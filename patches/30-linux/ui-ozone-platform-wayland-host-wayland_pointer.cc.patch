@@ -1,0 +1,18 @@
+--- a/ui/ozone/platform/wayland/host/wayland_pointer.cc
++++ b/ui/ozone/platform/wayland/host/wayland_pointer.cc
+@@ -278,7 +278,14 @@
+                                              wl_pointer* obj,
+                                              uint32_t axis,
+                                              uint32_t direction) {
+-  NOTIMPLEMENTED_LOG_ONCE();
++  // Loafer (LOAF-345): sent in the frame, before its axis events. Only
++  // the horizontal axis matters: the touchpad swipe's back and forward
++  // go by the fingers, which natural scrolling off runs the scroll
++  // against.
++  if (axis == WL_POINTER_AXIS_HORIZONTAL_SCROLL) {
++    SetLoaferHorizontalScrollInverted(
++        direction == WL_POINTER_AXIS_RELATIVE_DIRECTION_INVERTED);
++  }
+ }
+ 
+ }  // namespace ui

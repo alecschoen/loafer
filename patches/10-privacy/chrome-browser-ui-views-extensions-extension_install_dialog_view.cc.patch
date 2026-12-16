@@ -1,0 +1,46 @@
+--- a/chrome/browser/ui/views/extensions/extension_install_dialog_view.cc
++++ b/chrome/browser/ui/views/extensions/extension_install_dialog_view.cc
+@@ -293,6 +293,17 @@
+     SetExtraView(std::move(store_link));
+   }
+ 
++  // Loafer (LOAF-93): a .crx from a link, not the store.
++  if (prompt_->loafer_off_store()) {
++    auto note = std::make_unique<views::Label>(
++        u"Not from the Chrome Web Store. Only install extensions from "
++        u"sites you trust.",
++        views::style::CONTEXT_DIALOG_BODY_TEXT);
++    note->SetMultiLine(true);
++    note->SetHorizontalAlignment(gfx::ALIGN_LEFT);
++    SetFootnoteView(std::move(note));
++  }
++
+   SetButtonLabel(ui::mojom::DialogButton::kOk, prompt_->GetAcceptButtonLabel());
+   SetButtonLabel(ui::mojom::DialogButton::kCancel,
+                  prompt_->GetAbortButtonLabel());
+@@ -586,21 +597,19 @@
+                 IDS_EXTENSION_PROMPT_ALLOW_SITE_ACCESS_TITLE))
+             .AddChildren(
+                 views::Builder<views::Label>()
+-                    .SetText(l10n_util::GetStringUTF16(
+-                        IDS_EXTENSION_PROMPT_ALLOW_SITE_ACCESS_TITLE))
++                    // Loafer (LOAF-94): its own words.
++                    .SetText(u"Where may it run?")
+                     .SetTextContext(views::style::CONTEXT_DIALOG_BODY_TEXT)
+                     .SetHorizontalAlignment(gfx::ALIGN_LEFT)
+                     .SetMultiLine(true),
+                 views::Builder<views::RadioButton>()
+                     .CopyAddressTo(&on_click_radio_button_)
+-                    .SetText(l10n_util::GetStringUTF16(
+-                        IDS_EXTENSIONS_CONTEXT_MENU_PAGE_ACCESS_RUN_ON_CLICK))
++                    .SetText(u"Ask on each site")
+                     .SetGroup(kRadioGroupId)
+                     .SetChecked(true),
+                 views::Builder<views::RadioButton>()
+                     .CopyAddressTo(&always_all_sites_radio_button_)
+-                    .SetText(l10n_util::GetStringUTF16(
+-                        IDS_EXTENSIONS_CONTEXT_MENU_PAGE_ACCESS_RUN_ON_ALL_SITES_V2))
++                    .SetText(u"On all sites")
+                     .SetGroup(kRadioGroupId)));
+   }
+ 

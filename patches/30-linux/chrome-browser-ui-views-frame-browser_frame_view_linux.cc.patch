@@ -1,0 +1,69 @@
+--- a/chrome/browser/ui/views/frame/browser_frame_view_linux.cc
++++ b/chrome/browser/ui/views/frame/browser_frame_view_linux.cc
+@@ -17,6 +17,7 @@
+ #include "ui/linux/linux_ui.h"
+ #include "ui/views/layout/layout_provider.h"
+ #include "ui/views/window/frame_view_utils_linux.h"
++#include "chrome/browser/ui/loafer/shell/shell_prefs.h"
+ #include "ui/views/window/window_button_order_provider.h"
+ 
+ namespace {
+@@ -58,11 +59,20 @@
+   float radius = GetRestoredCornerRadiusDip();
+   return views::GetRestoredClipRegion(
+       gfx::RectF(GetLocalBounds()), border,
+-      gfx::RoundedCornersF(radius, radius, 0, 0));
++      loafer::shell::AlwaysCustomFrame()
++          ? gfx::RoundedCornersF(radius)
++          : gfx::RoundedCornersF(radius, radius, 0, 0));
+ }
+ 
+ // static
+ gfx::ShadowValues BrowserFrameViewLinux::GetShadowValues(bool active) {
++  // Loafer (LOAF-205): the Settings window's shadow.
++  if (loafer::shell::AlwaysCustomFrame()) {
++    return {gfx::ShadowValue(gfx::Vector2d(0, 10), 52,
++                             SkColorSetA(SK_ColorBLACK, active ? 0x4d : 0x33)),
++            gfx::ShadowValue(gfx::Vector2d(0, 2), 12,
++                             SkColorSetA(SK_ColorBLACK, active ? 0x33 : 0x24))};
++  }
+   int elevation = ChromeLayoutProvider::Get()->GetShadowElevationMetric(
+       active ? views::Emphasis::kMaximum : views::Emphasis::kMedium);
+   return gfx::ShadowValue::MakeMdShadowValues(elevation);
+@@ -97,8 +107,14 @@
+ 
+ void BrowserFrameViewLinux::OnWindowButtonOrderingChange() {
+   auto* provider = views::WindowButtonOrderProvider::GetInstance();
+-  layout_->SetButtonOrdering(provider->leading_buttons(),
+-                             provider->trailing_buttons());
++  if (loafer::shell::HideFrameCaptionButtons()) {
++    // None at all: the sidebar draws its own at the top left, where
++    // they sit over Loafer's colour instead of over the page.
++    layout_->SetButtonOrdering({}, {});
++  } else {
++    layout_->SetButtonOrdering(provider->leading_buttons(),
++                               provider->trailing_buttons());
++  }
+ 
+   // We can receive OnWindowButtonOrderingChange events before we've been added
+   // to a Widget. We need a Widget because layout crashes due to dependencies
+@@ -134,6 +150,9 @@
+       !views::Widget::IsWindowCompositingSupported()) {
+     return 0;
+   }
++  if (loafer::shell::AlwaysCustomFrame()) {
++    return loafer::shell::WindowCornerRadius();
++  }
+   return ChromeLayoutProvider::Get()->GetCornerRadiusMetric(
+       views::Emphasis::kHigh);
+ }
+@@ -208,6 +227,9 @@
+   if (auto* const widget = GetWidget();
+       widget && !widget->IsFullscreen() && !widget->IsMaximized()) {
+     const float radius_dip = GetRestoredCornerRadiusDip();
++    if (loafer::shell::AlwaysCustomFrame()) {
++      return gfx::RoundedCornersF(radius_dip);
++    }
+     return gfx::RoundedCornersF(radius_dip, radius_dip, 0, 0);
+   }
+   return gfx::RoundedCornersF();

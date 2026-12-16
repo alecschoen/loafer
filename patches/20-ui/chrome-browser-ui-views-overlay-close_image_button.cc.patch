@@ -1,0 +1,18 @@
+--- a/chrome/browser/ui/views/overlay/close_image_button.cc
++++ b/chrome/browser/ui/views/overlay/close_image_button.cc
+@@ -15,10 +15,11 @@
+ 
+ namespace {
+ 
+-constexpr int kCloseButtonTopMargin = 5;
+-constexpr int kCloseButtonMargin = 4;
+-constexpr int kCloseButtonSize = 24;
+-constexpr int kCloseButtonIconSize = 16;
++// Loafer (LOAF-116): a 32 px pill, 8 px from the edges.
++constexpr int kCloseButtonTopMargin = 8;
++constexpr int kCloseButtonMargin = 8;
++constexpr int kCloseButtonSize = 32;
++constexpr int kCloseButtonIconSize = 20;
+ 
+ }  // namespace
+ 

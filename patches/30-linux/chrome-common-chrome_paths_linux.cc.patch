@@ -1,0 +1,12 @@
+--- a/chrome/common/chrome_paths_linux.cc
++++ b/chrome/common/chrome_paths_linux.cc
+@@ -96,7 +96,8 @@
+ #elif BUILDFLAG(GOOGLE_CHROME_BRANDING)
+   std::string data_dir_basename = "google-chrome";
+ #else
+-  std::string data_dir_basename = "chromium";
++  // Loafer (LOAF-180): its own, not a Chromium's beside it.
++  std::string data_dir_basename = "loafer";
+ #endif
+   // LINT.ThenChange(//chrome/installer/linux/snap/build.py:ConfigDirName)
+   *result = config_dir.Append(data_dir_basename + GetChannelSuffixForDataDir());

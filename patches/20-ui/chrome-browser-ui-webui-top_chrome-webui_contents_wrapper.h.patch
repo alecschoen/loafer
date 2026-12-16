@@ -1,0 +1,23 @@
+--- a/chrome/browser/ui/webui/top_chrome/webui_contents_wrapper.h
++++ b/chrome/browser/ui/webui/top_chrome/webui_contents_wrapper.h
+@@ -101,6 +101,11 @@
+                        Profile* user_profile = nullptr);
+   ~WebUIContentsWrapper() override;
+ 
++  // Loafer (LOAF-347): whether Esc closes the UI before its page sees
++  // the key. The command bar's page steps back first -- a pill, a
++  // scope -- and closes itself; a hung page still closes on Esc.
++  void set_esc_closes_ui(bool closes) { esc_closes_ui_ = closes; }
++
+   // content::WebContentsDelegate:
+   void ResizeDueToAutoResize(content::WebContents* source,
+                              const gfx::Size& new_size) override;
+@@ -192,7 +197,7 @@
+ 
+   bool is_ready_to_show_ = false;
+   // If true will cause the ESC key to close the UI during pre-handling.
+-  const bool esc_closes_ui_;
++  bool esc_closes_ui_;
+ 
+   // Set if the wrapped contents should enable web platform draggable regions,
+   // tagged using the -webkit-app-region CSS property.

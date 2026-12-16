@@ -1,0 +1,11 @@
+--- a/third_party/blink/public/mojom/webpreferences/web_preferences.mojom
++++ b/third_party/blink/public/mojom/webpreferences/web_preferences.mojom
+@@ -215,6 +215,8 @@
+ 
+   ViewportStyle viewport_style;
+   bool smooth_scroll_for_find_enabled;
++  // Loafer (LOAF-103).
++  bool middle_click_autoscroll_enabled;
+   bool main_frame_resizes_are_orientation_changes;
+   bool initialize_at_minimum_page_scale;
+   bool smart_insert_delete_enabled;

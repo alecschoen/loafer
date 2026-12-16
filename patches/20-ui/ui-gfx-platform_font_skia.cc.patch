@@ -1,0 +1,183 @@
+--- a/ui/gfx/platform_font_skia.cc
++++ b/ui/gfx/platform_font_skia.cc
+@@ -5,16 +5,25 @@
+ #include "ui/gfx/platform_font_skia.h"
+ 
+ #include <algorithm>
++#include <array>
++#include <map>
+ #include <string>
++#include <utility>
+ 
++#include "base/containers/span.h"
++#include "base/i18n/char_iterator.h"
+ #include "base/logging.h"
+ #include "base/no_destructor.h"
++#include "base/synchronization/lock.h"
+ #include "base/strings/string_split.h"
+ #include "base/strings/utf_string_conversions.h"
+ #include "base/trace_event/trace_event.h"
+ #include "build/build_config.h"
+ #include "skia/ext/font_utils.h"
++#include "third_party/icu/source/common/unicode/uchar.h"
+ #include "third_party/skia/include/core/SkFont.h"
++#include "third_party/skia/include/core/SkFontArguments.h"
++#include "third_party/skia/include/core/SkFontParameters.h"
+ #include "third_party/skia/include/core/SkFontMetrics.h"
+ #include "third_party/skia/include/core/SkFontStyle.h"
+ #include "third_party/skia/include/core/SkString.h"
+@@ -53,6 +62,51 @@
+   return *default_font;
+ }
+ 
++// Loafer (LOAF-330): see PlatformFontSkia::SetLoaferUiFont.
++struct LoaferUiFont {
++  base::Lock lock;
++  std::string family;
++  std::vector<sk_sp<SkTypeface>> faces;
++  // Each face at each weight asked for, made once: a typeface's id keys
++  // the glyph caches and RenderText's fonts already tried.
++  std::map<std::pair<size_t, int>, sk_sp<SkTypeface>> weighted;
++  int generation = 0;
++};
++
++LoaferUiFont& GetLoaferUiFont() {
++  static base::NoDestructor<LoaferUiFont> font;
++  return *font;
++}
++
++// |font|.faces[index] at |weight| along its weight axis, within the
++// axis' range; the face itself if it has none. |font|.lock held.
++sk_sp<SkTypeface> LoaferWeighted(LoaferUiFont& font, size_t index, int weight) {
++  sk_sp<SkTypeface>& made = font.weighted[{index, weight}];
++  if (made) {
++    return made;
++  }
++  const sk_sp<SkTypeface>& face = font.faces[index];
++  made = face;
++  std::array<SkFontParameters::Variation::Axis, 8> axes;
++  const int count = face->getVariationDesignParameters(axes);
++  const size_t used = static_cast<size_t>(
++      std::clamp(count, 0, static_cast<int>(axes.size())));
++  for (const auto& axis : base::span(axes).first(used)) {
++    if (axis.tag != SkFontArguments::VariationPosition::Coordinate::wght) {
++      continue;
++    }
++    const SkFontArguments::VariationPosition::Coordinate wght = {
++        axis.tag,
++        std::clamp(static_cast<float>(weight), axis.min, axis.max)};
++    SkFontArguments args;
++    args.setVariationDesignPosition({&wght, 1});
++    if (sk_sp<SkTypeface> clone = face->makeClone(args)) {
++      made = std::move(clone);
++    }
++  }
++  return made;
++}
++
+ // Creates a SkTypeface for the passed-in Font::FontStyle and family. If a
+ // fallback typeface is used instead of the requested family, |family| will be
+ // updated to contain the fallback's family name.
+@@ -69,6 +123,12 @@
+   SkFontStyle sk_style(
+       font_weight, SkFontStyle::kNormal_Width,
+       italic ? SkFontStyle::kItalic_Slant : SkFontStyle::kUpright_Slant);
++  // Loafer (LOAF-330): the interface font, from Loafer's own files.
++  if (sk_sp<SkTypeface> loafer =
++          PlatformFontSkia::LoaferUiTypeface(*family, sk_style)) {
++    *out_success = true;
++    return loafer;
++  }
+   sk_sp<SkTypeface> typeface;
+   {
+     TRACE_EVENT1(TRACE_DISABLED_BY_DEFAULT("fonts"),
+@@ -202,6 +262,16 @@
+     params = gfx::GetFontRenderParams(FontRenderParamsQuery(), nullptr);
+   }
+ 
++  // Loafer (LOAF-330): the interface font Settings picks, at the
++  // desktop's size.
++  {
++    LoaferUiFont& loafer = GetLoaferUiFont();
++    base::AutoLock lock(loafer.lock);
++    if (!loafer.family.empty()) {
++      family = loafer.family;
++    }
++  }
++
+   bool success = false;
+   sk_sp<SkTypeface> typeface =
+       CreateSkTypeface(style & Font::ITALIC, weight, &family, &success);
+@@ -230,6 +300,72 @@
+ }
+ 
+ // static
++void PlatformFontSkia::SetLoaferUiFont(const std::string& family,
++                                       std::vector<sk_sp<SkTypeface>> faces) {
++  {
++    LoaferUiFont& font = GetLoaferUiFont();
++    base::AutoLock lock(font.lock);
++    font.family = faces.empty() ? std::string() : family;
++    font.faces = std::move(faces);
++    font.weighted.clear();
++    ++font.generation;
++  }
++  ReloadDefaultFont();
++}
++
++// static
++sk_sp<SkTypeface> PlatformFontSkia::LoaferUiTypeface(const std::string& family,
++                                                     SkFontStyle style) {
++  LoaferUiFont& font = GetLoaferUiFont();
++  base::AutoLock lock(font.lock);
++  if (font.family.empty() || family != font.family ||
++      style.slant() != SkFontStyle::kUpright_Slant) {
++    return nullptr;
++  }
++  return LoaferWeighted(font, 0, style.weight());
++}
++
++// static
++sk_sp<SkTypeface> PlatformFontSkia::LoaferUiFallbackTypeface(
++    const std::string& family,
++    int weight,
++    std::u16string_view text) {
++  LoaferUiFont& font = GetLoaferUiFont();
++  base::AutoLock lock(font.lock);
++  if (font.family.empty() || family != font.family || text.empty()) {
++    return nullptr;
++  }
++  for (size_t i = 0; i < font.faces.size(); ++i) {
++    bool all = true;
++    for (base::i18n::UTF16CharIterator it(text); all && !it.end();
++         it.Advance()) {
++      const UChar32 c = it.get();
++      all = u_hasBinaryProperty(c, UCHAR_DEFAULT_IGNORABLE_CODE_POINT) ||
++            font.faces[i]->unicharToGlyph(c) != 0;
++    }
++    if (all) {
++      return LoaferWeighted(
++          font, i, weight > 0 ? weight : static_cast<int>(Font::Weight::NORMAL));
++    }
++  }
++  return nullptr;
++}
++
++// static
++int PlatformFontSkia::LoaferUiFontGeneration() {
++  LoaferUiFont& font = GetLoaferUiFont();
++  base::AutoLock lock(font.lock);
++  return font.generation;
++}
++
++// static
++std::string PlatformFontSkia::LoaferUiFamily() {
++  LoaferUiFont& font = GetLoaferUiFont();
++  base::AutoLock lock(font.lock);
++  return font.family;
++}
++
++// static
+ void PlatformFontSkia::SetDefaultFontDescription(
+     const std::string& font_description) {
+   delete default_font_description_;

@@ -1,0 +1,22 @@
+--- a/net/dns/host_resolver_manager.cc
++++ b/net/dns/host_resolver_manager.cc
+@@ -795,6 +795,19 @@
+ 
+   out_job_key.secure_dns_mode =
+       GetEffectiveSecureDnsMode(parameters.secure_dns_policy);
++  // Loafer (LOAF-412): a name only the local network's DNS knows.
++  if (!is_ip && !loafer_insecure_names_.empty()) {
++    const std::string loafer_name = base::ToLowerASCII(
++        out_job_key.host.GetHostnameWithoutBrackets());
++    for (const std::string& pattern : loafer_insecure_names_) {
++      if (pattern.starts_with("*.")
++              ? loafer_name.ends_with(pattern.substr(1))
++              : loafer_name == pattern) {
++        out_job_key.secure_dns_mode = SecureDnsMode::kOff;
++        break;
++      }
++    }
++  }
+   out_job_key.flags = HostResolver::ParametersToHostResolverFlags(parameters) |
+                       additional_resolver_flags_;
+ 

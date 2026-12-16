@@ -1,0 +1,14 @@
+--- a/chrome/browser/ui/toasts/api/toast_id.h
++++ b/chrome/browser/ui/toasts/api/toast_id.h
+@@ -87,7 +87,10 @@
+   kEnterpriseCopyFailClosed = 64,
+   kTtcInactivityTimeout = 65,
+   kGlic = 66,
+-  kMaxValue = kGlic,
++  // Loafer's own, far above Chromium's so none of its new ones meets them.
++  kLoaferScreenshotSaved = 900,
++  kLoaferScreenshotCopied = 901,
++  kMaxValue = kLoaferScreenshotCopied,
+ };
+ // LINT.ThenChange(/tools/metrics/histograms/metadata/toasts/enums.xml:ToastId)
+ 

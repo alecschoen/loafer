@@ -1,0 +1,21 @@
+--- a/chrome/renderer/net/net_error_helper_core.h
++++ b/chrome/renderer/net/net_error_helper_core.h
+@@ -49,6 +49,7 @@
+     DIAGNOSE_ERROR,
+     PORTAL_SIGNIN,
+     DOWNLOAD_BUTTON,  // "Download page later" experiment.
++    SECURE_DNS_RETRY,  // Loafer: "Retry without private DNS" (LOAF-9).
+   };
+ 
+   // The Delegate handles all interaction with the RenderView, WebFrame, and
+@@ -96,6 +97,10 @@
+     // Show the captive portal signin page.
+     virtual void PortalSignin() = 0;
+ 
++    // Loafer (LOAF-9): resolve the failed page's host without secure DNS
++    // for the rest of the session, and reload.
++    virtual void RetryWithoutSecureDns() {}
++
+     // Schedule to download the page at a later time.
+     virtual void DownloadPageLater() = 0;
+ 

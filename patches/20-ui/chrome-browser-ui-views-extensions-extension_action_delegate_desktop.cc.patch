@@ -1,0 +1,22 @@
+--- a/chrome/browser/ui/views/extensions/extension_action_delegate_desktop.cc
++++ b/chrome/browser/ui/views/extensions/extension_action_delegate_desktop.cc
+@@ -14,6 +14,7 @@
+ #include "chrome/browser/ui/extensions/extension_action_view_model.h"
+ #include "chrome/browser/ui/views/extensions/extension_popup.h"
+ #include "chrome/browser/ui/views/extensions/extensions_container_views.h"
++#include "chrome/browser/ui/views/frame/loafer_extensions_bridge.h"
+ #include "extensions/common/api/extension_action/action_info.h"
+ #include "extensions/common/command.h"
+ #include "ui/views/view.h"
+@@ -91,6 +92,11 @@
+   views::BubbleBorder::Arrow arrow =
+       extensions_container_views_ ? extensions_container_views_->GetPopupArrow()
+                                   : views::BubbleBorder::TOP_RIGHT;
++  // Loafer (LOAF-87): from the sidebar on the window's left, the popup
++  // drops down and to the right, over the page, not off the window.
++  if (LoaferExtensionsBridge::AnchorFor(browser_)) {
++    arrow = views::BubbleBorder::TOP_LEFT;
++  }
+   ExtensionPopup::ShowPopup(
+       browser_, std::move(host),
+       extensions_container_views_->GetReferenceButtonForPopup(model_->GetId()),

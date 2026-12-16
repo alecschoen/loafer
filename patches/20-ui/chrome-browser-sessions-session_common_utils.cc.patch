@@ -1,0 +1,13 @@
+--- a/chrome/browser/sessions/session_common_utils.cc
++++ b/chrome/browser/sessions/session_common_utils.cc
+@@ -12,6 +12,10 @@
+ #include "url/gurl.h"
+ 
+ bool ShouldTrackURLForRestore(const GURL& url) {
++  // Loafer: the empty-window placeholder, about:blank#loafer-start.
++  if (url.IsAboutBlank() && url.ref() == "loafer-start") {
++    return false;
++  }
+   return url.is_valid() && !(url.SchemeIs(content::kChromeUIScheme) &&
+                              (url.host() == chrome::kChromeUIQuitHost ||
+                               url.host() == chrome::kChromeUIRestartHost));

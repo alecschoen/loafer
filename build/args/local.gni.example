@@ -1,0 +1,17 @@
+# Machine-specific overrides, here for an 8-core Ryzen 7 3700X with 31 GB RAM.
+# Gitignored -- safe to tune freely.
+
+# ccache: Chromium compiles with Clang modules, which ccache refuses by
+# default ("Could not use modules": 90-100% of compiles uncacheable). Since
+# LOAF-218 scripts/build.sh sets ccache's depend and direct mode and the
+# `modules` sloppiness in the environment, and module compiles cache: 296
+# touched files rebuilt in 12 s from the cache, 292 s without. Keep
+# cc_wrapper itself as it is -- changing it changes every compile command,
+# a full rebuild.
+# cc_wrapper = "ccache"
+
+# Compilation is CPU-bound and fine at full width, but LINKING is the memory
+# spike -- several GB per concurrent link. 16 parallel links on 31 GB would
+# OOM or thrash into swap. Cap the link pool; it costs almost no wall-clock
+# because there are few link steps relative to compile steps.
+concurrent_links = 2

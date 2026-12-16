@@ -1,0 +1,11 @@
+--- a/chrome/renderer/BUILD.gn
++++ b/chrome/renderer/BUILD.gn
+@@ -70,6 +70,8 @@
+     "browser_exposed_renderer_interfaces.h",
+     "chrome_content_renderer_client.cc",
+     "chrome_content_renderer_client.h",
++    "loafer/adblock_cosmetic.cc",
++    "loafer/adblock_cosmetic.h",
+     "chrome_content_settings_agent_delegate.cc",
+     "chrome_content_settings_agent_delegate.h",
+     "chrome_render_frame_observer.cc",

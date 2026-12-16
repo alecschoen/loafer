@@ -1,0 +1,28 @@
+# Optional: the meeting point on your reverse proxy's Docker network, so the
+# proxy reaches it by name -- forward to loafer-sync, port 8085 -- and no
+# address is written down anywhere. For a proxy that itself runs in Docker
+# (Nginx Proxy Manager, say), which can't reach the host's 127.0.0.1.
+#
+#   cp compose.override.example.yaml compose.override.yaml
+#
+# docker compose reads compose.override.yaml beside compose.yaml by itself
+# (it's git-ignored, as .env is). In .env:
+#   SYNC_PROXY_NETWORK  the proxy's Docker network (docker inspect <proxy>)
+#   SYNC_TRUSTED_PROXY  the proxy container's name, e.g. nginx: looked up
+#                       through Docker's DNS, so a recreated proxy is still
+#                       the one whose X-Forwarded-For is believed
+#
+# coturn stays on the host's network: its UDP relay range has to be the
+# host's ports.
+services:
+  sync:
+    network_mode: !reset null
+    container_name: loafer-sync
+    networks: [proxy]
+    environment:
+      SYNC_LISTEN: 0.0.0.0:8085
+
+networks:
+  proxy:
+    external: true
+    name: ${SYNC_PROXY_NETWORK:?set SYNC_PROXY_NETWORK in .env to your proxy's Docker network}

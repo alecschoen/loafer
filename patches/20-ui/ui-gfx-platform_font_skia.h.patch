@@ -1,0 +1,45 @@
+--- a/ui/gfx/platform_font_skia.h
++++ b/ui/gfx/platform_font_skia.h
+@@ -7,6 +7,8 @@
+ 
+ #include <memory>
+ #include <string>
++#include <string_view>
++#include <vector>
+ 
+ #include "build/build_config.h"
+ #include "third_party/skia/include/core/SkTypeface.h"
+@@ -46,6 +48,33 @@
+   //
+   static void SetDefaultFontDescription(const std::string& font_description);
+ 
++  // Loafer (LOAF-330): the interface font Settings picks, in native views
++  // too, and never registered with fontconfig -- web pages' renderers ask
++  // for fonts through the global fontconfig, so a registered face is one
++  // any site could detect. chrome/ decodes Loafer's own files and hands
++  // them in, one face per alphabet, the Latin one first; |family| is then
++  // the default font's family (at the desktop's size) and, asked for by
++  // name, is made from them -- in this process only. An empty |family| or
++  // no |faces| leaves the desktop's font. Reloads the default font;
++  // chrome/ then reloads ResourceBundle's.
++  static void SetLoaferUiFont(const std::string& family,
++                              std::vector<sk_sp<SkTypeface>> faces);
++  // |family|'s face at |style|'s weight when it's Loafer's and upright;
++  // null otherwise (an italic is the system's).
++  static sk_sp<SkTypeface> LoaferUiTypeface(const std::string& family,
++                                            SkFontStyle style);
++  // For font fallback: the first of Loafer's faces for |family| that has
++  // every character of |text|, at |weight|; null when none has.
++  static sk_sp<SkTypeface> LoaferUiFallbackTypeface(
++      const std::string& family,
++      int weight,
++      std::u16string_view text);
++  // Counts the changes, for what measures fonts once and keeps them.
++  static int LoaferUiFontGeneration();
++  // The family set, empty for the desktop's font: for what takes a
++  // font of its own rather than the default's (Windows' menus, LOAF-476).
++  static std::string LoaferUiFamily();
++
+   // Overridden from PlatformFont:
+   Font DeriveFont(int size_delta,
+                   int style,

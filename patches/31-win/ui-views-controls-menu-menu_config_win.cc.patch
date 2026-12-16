@@ -1,0 +1,25 @@
+--- a/ui/views/controls/menu/menu_config_win.cc
++++ b/ui/views/controls/menu/menu_config_win.cc
+@@ -8,13 +8,20 @@
+ 
+ #include <Vssym32.h>
+ 
++#include "ui/gfx/platform_font_skia.h"
+ #include "ui/gfx/system_fonts_win.h"
+ 
+ namespace views {
+ 
+ void MenuConfig::InitPlatform() {
+-  context_menu_font_list = font_list =
+-      gfx::FontList(gfx::win::GetSystemFont(gfx::win::SystemFont::kMenu));
++  // Loafer (LOAF-476): the interface font Settings picks, at Windows'
++  // menu size; Windows' own menu font for the system font.
++  gfx::Font menu_font = gfx::win::GetSystemFont(gfx::win::SystemFont::kMenu);
++  if (const std::string loafer = gfx::PlatformFontSkia::LoaferUiFamily();
++      !loafer.empty()) {
++    menu_font = gfx::Font(loafer, menu_font.GetFontSize());
++  }
++  context_menu_font_list = font_list = gfx::FontList(menu_font);
+ 
+   BOOL show_cues;
+   show_mnemonics =

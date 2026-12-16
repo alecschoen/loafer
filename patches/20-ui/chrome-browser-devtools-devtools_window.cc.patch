@@ -1,0 +1,12 @@
+--- a/chrome/browser/devtools/devtools_window.cc
++++ b/chrome/browser/devtools/devtools_window.cc
+@@ -1916,6 +1916,9 @@
+ #endif
+ 
+   Show(DevToolsToggleAction::Show());
++  // Loafer (LOAF-292): docked in a Loafer window DevTools takes its look,
++  // so its colours are asked for again, docked or not.
++  bindings_->CallClientMethod("DevToolsAPI", "colorThemeChanged");
+ }
+ 
+ int DevToolsWindow::GetDockStateForLogging() {

@@ -1,0 +1,12 @@
+--- a/third_party/devtools-frontend/src/front_end/ui/legacy/rootView.css
++++ b/third_party/devtools-frontend/src/front_end/ui/legacy/rootView.css
+@@ -5,7 +5,8 @@
+  */
+ 
+ .root-view {
+-  background-color: var(--sys-color-cdt-base-container);
++  /* Loafer (LOAF-292): clear, docked in Loafer's window. */
++  background-color: var(--loafer-dt-root, var(--sys-color-cdt-base-container));
+   overflow: hidden;
+   position: absolute !important; /* stylelint-disable-line declaration-no-important */
+   inset: 0;

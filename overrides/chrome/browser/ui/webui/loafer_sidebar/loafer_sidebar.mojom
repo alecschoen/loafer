@@ -1,0 +1,605 @@
+// Loafer sidebar <-> browser interface. Phase B: live tabs.
+module loafer_sidebar.mojom;
+
+import "url/mojom/url.mojom";
+
+struct Tab {
+  // Stable tab handle (survives reordering), not an index.
+  int32 id;
+  string title;
+  url.mojom.Url url;
+  bool active;
+  bool pinned;
+  // Phase C: which space this tab lives in. Tabs are not in folders; folders
+  // hold pins (LOAF-82).
+  int32 space_id;
+  // The pin (Pin.id) this tab is bound to, 0 = none. Set by the browser and
+  // kept wherever the tab navigates; the sidebar must not re-derive it from
+  // the URL (LOAF-60).
+  int32 pin_id;
+  // The name the user gave the tab, shown instead of |title|; "" = none
+  // (LOAF-101).
+  string name;
+  // Lives in another window: normal windows share one list of tabs, and a
+  // tab is open in one of them at a time (LOAF-129). Listed as any other;
+  // used, it moves here.
+  bool elsewhere;
+  // Split view (LOAF-113): the split the tab is half of, "" for none -- the
+  // sidebar shows its two tabs as one pill, in strip order -- and whether
+  // it is stacked (one above the other) rather than side by side.
+  string split_id;
+  bool split_stacked;
+  // Back and forward (LOAF-185): whether the tab can go each way, so the
+  // arrows are dimmed only when they'd do nothing. Back also counts closing
+  // a tab opened from a link to show the tab it came from (LOAF-184); then
+  // |back_to| is that tab's title, "" otherwise.
+  bool can_go_back;
+  bool can_go_forward;
+  string back_to;
+  // Loading (LOAF-225): the page is loading, so ↻ is Stop while it shows.
+  bool loading;
+  // Sound (LOAF-212): playing now or in the last 2 s -- RecentlyAudibleHelper,
+  // so the row doesn't flicker between tracks -- and muted.
+  bool audible;
+  bool muted;
+  // Unloaded (LOAF-233): no page running -- Memory Saver or an idle space
+  // unloaded it, or it's waiting since a restart to be opened -- so the row
+  // is dimmed; opening it loads it.
+  bool unloaded;
+  // Its site and the "always keep loaded" list (LOAF-248), for its menu:
+  // "" while nothing unloads tabs (Memory Saver and idle spaces both off) or
+  // for a page that isn't http(s); "add" when its site isn't listed;
+  // "listed" when it is.
+  string keep_loaded;
+  // Whether it would unload if asked now (LOAF-401): a live page, not on
+  // screen, not playing or holding typed input or otherwise kept as Memory
+  // Saver keeps it. Its menu's "Unload tab", and "Unload other tabs" and
+  // "Unload this space" while any tab they'd take has it.
+  bool unloadable;
+  // The same tabs everywhere (LOAF-437): the device a tab came from while
+  // it hasn't been opened here, and the device that closed it while it was
+  // on screen here -- it closes once it's left. "" for none.
+  string mirrored_from;
+  string closed_on;
+  // The page's icon (LOAF-491): its own URL, from the tab's navigation
+  // entry, once one has arrived; "" before. It changes as the icon arrives
+  // (a TabChangedAt, which pushes), so a row drawn before -- a page pinned
+  // while it loads -- knows to ask chrome://favicon2 again; by then the
+  // icon is in the favicon database.
+  string favicon_key;
+};
+
+// What an "Unload" item takes (LOAF-401).
+enum UnloadScope {
+  kTab,
+  kOtherTabs,
+  kSpace,
+};
+
+// Phase C: a space is a view-layer filter over the one tab strip. Pins are
+// URL slots, not live tabs. Folders are in the pinned area and hold pins;
+// they nest (LOAF-82). A folder's children -- pins and folders alike -- and
+// the pinned area's own (folder 0) are ordered by |position|, 0, 1, 2, ...
+struct Folder {
+  int32 id;
+  string name;
+  int32 parent_id;   // 0 = the pinned area itself
+  string color;      // "#rrggbb" or "" = inherit the space accent
+  bool collapsed;
+  int32 position;
+};
+
+struct Pin {
+  int32 id;
+  url.mojom.Url url;
+  string title;
+  int32 folder_id;   // 0 = the pinned area itself
+  int32 position;
+  // The name the user gave the pin, shown before any title; "" = none
+  // (LOAF-101).
+  string name;
+};
+
+// Global favorites (the grid at the top), shared by every space.
+// A pinned extension, for the search bar (LOAF-87).
+struct PinnedExtension {
+  string id;
+  string name;
+  // Its icon with its badge drawn in, a PNG data URL.
+  string icon;
+  // It can run on the active tab.
+  bool enabled;
+  // It has an options page: its right-click menu offers Options (LOAF-96).
+  bool has_options;
+};
+
+struct Favorite {
+  url.mojom.Url url;
+  string title;
+};
+
+enum FooterCommand {
+  kSettings,
+  // The ⋯ menu's own (LOAF-316), Chromium's commands, so each behaves as
+  // its key does.
+  kNewWindow,
+  kFind,
+  kPrint,
+  kSavePage,
+  kCopyLink,
+  kPasswords,
+  kClearBrowsingData,
+  kTaskManager,
+  kDevTools,
+  kFullscreen,
+  kQuit,
+  kAppMenu,
+  kProfileMenu,
+  kHistory,
+  kDownloads,
+  kBookmarks,
+  kExtensions,
+  kIncognitoWindow,
+  // Window controls: the frame draws none, the sidebar draws them instead.
+  kMinimizeWindow,
+  kToggleMaximizeWindow,
+  kCloseWindow,
+  // The sidebar's own ▯ button (LOAF-76): the same as Ctrl+B.
+  kToggleSidebar,
+  // ⋯ > Quick start (LOAF-181): the guide again, at its first step.
+  kQuickStart,
+};
+
+struct Space {
+  int32 id;
+  string name;
+  // The space's glyph, opaque to the browser (LOAF-74): "icon:<name>" is a
+  // line icon from the sidebar's set, other text an emoji, empty none.
+  string emoji;
+  string color;      // "#rrggbb"
+  // A gradient space's second colour; empty for a solid colour (LOAF-73).
+  string color2;
+  // The sidebar's text on this space: "auto", "light" or "dark" (LOAF-73).
+  string text;
+  // Its profile (LOAF-301): a SpaceProfile's id, 0 for the default.
+  int32 profile_id;
+  array<Folder> folders;
+  array<Pin> pins;
+};
+
+// A profile spaces can be given (LOAF-301): its own cookies, site data and
+// logins. The default, 0, isn't listed.
+struct SpaceProfile {
+  int32 id;
+  string name;
+  string color;  // "#rrggbb", its chip's
+};
+
+// A download, for the downloads sheet (LOAF-83).
+enum DownloadState {
+  kInProgress,
+  kPaused,
+  kComplete,
+  kCancelled,
+  // Stopped by an error; |failure| says which, |resumable| whether Resume
+  // picks it up where it stopped (else Retry starts it again).
+  kInterrupted,
+  // Waiting for the user to keep or discard it (a dangerous or insecure
+  // file).
+  kDangerous,
+  // Complete, but the file was since moved or deleted.
+  kFileGone,
+  // Complete, and its file dragged out of the sheet and moved by whatever it
+  // was dropped on (LOAF-314): where to, the drop never says.
+  kMoved,
+};
+
+enum DownloadAction {
+  kPause,
+  kResume,
+  kCancel,
+  kOpen,
+  kShowInFolder,
+  // Off the list; the file stays where it is.
+  kRemove,
+  // A cancelled or failed download, from the start.
+  kRetry,
+  // A dangerous or insecure download kept.
+  kKeep,
+};
+
+struct Download {
+  uint32 id;
+  // The file's name, as the user sees it.
+  string name;
+  // The file's full path, for its icon (chrome://fileicon).
+  string path;
+  url.mojom.Url url;
+  DownloadState state;
+  // Bytes so far and in all; |total| -1 when the server didn't say.
+  double received;
+  double total;
+  // Bytes a second, while it runs.
+  double speed;
+  // Milliseconds left, -1 unknown.
+  double time_left;
+  // Why it stopped (kInterrupted), in words.
+  string failure;
+  bool resumable;
+  // When it started, in JavaScript milliseconds: the sheet groups by day.
+  double start_time;
+};
+
+// What is playing (LOAF-206): the browser's most recent media session --
+// playing, or paused and not yet gone -- in a tab of this profile.
+struct MediaPlayer {
+  // The tab it plays in (Tab.id), and its page, for the favicon.
+  int32 tab_id;
+  url.mojom.Url url;
+  // The site's own words for it (Media Session metadata), else the tab's
+  // title; the artist or channel; the site ("youtube.com").
+  string title;
+  string artist;
+  string source;
+  bool playing;
+  // Where it is, in seconds, as of when this was sent, and how fast that
+  // moves (0 paused); 0 duration: unknown, no scrub bar.
+  double position;
+  double duration;
+  double rate;
+  // What the page lets the browser do.
+  bool can_play_pause;
+  bool can_previous;
+  bool can_next;
+  bool can_seek;
+  // A video that can go into picture-in-picture, or is in it.
+  bool can_pip;
+  bool in_pip;
+};
+
+// Bootstraps the bidirectional pipe (tab_search pattern).
+interface PageHandlerFactory {
+  CreatePageHandler(pending_remote<Page> page,
+                    pending_receiver<PageHandler> handler);
+};
+
+// Browser-side. The handler pushes initial state on connect, so there is no
+// GetTabs(): one code path for first paint and every later change.
+interface PageHandler {
+  ActivateTab(int32 tab_id);
+  // A player's buttons (LOAF-206): "playpause", "previous", "next", "pip"
+  // (into picture-in-picture, or back out); and its scrub bar. Each player
+  // of the stack is its tab's (LOAF-223).
+  MediaAction(int32 tab_id, string action);
+  MediaSeekTo(int32 tab_id, double seconds);
+  // The player clicked: its tab on screen, in its own space -- activating a
+  // tab alone leaves the window on the space it was showing.
+  ShowMediaTab(int32 tab_id);
+  CloseTab(int32 tab_id);
+  // The row's speaker (LOAF-212), as the tab strip's own.
+  SetTabMuted(int32 tab_id, bool muted);
+  // A tab another device closed while it was on screen here (LOAF-437):
+  // kept open, and open on that device again, or closed now.
+  AnswerClosedTab(int32 tab_id, bool keep);
+  // Its site onto the "always keep loaded" list, or off it (LOAF-248).
+  SetKeepLoaded(int32 tab_id, bool keep);
+  // Unloads, as Memory Saver does, the tab, every listed tab but it, or the
+  // space's tabs -- each only if it's unloadable (LOAF-401).
+  Unload(UnloadScope scope, int32 tab_id, int32 space_id);
+  NewTab();
+  SetTabPinned(int32 tab_id, bool pinned);
+  // to_index is a position in the full model order (pinned block first),
+  // matching how the sidebar renders.
+  MoveTab(int32 tab_id, int32 to_index);
+  // One drop = one call. |pinned| is the section the tab was dropped in and
+  // |index_in_section| its final position within that section (counting
+  // only the other tabs of that section). The browser does the pin flip and
+  // the move together, so the sidebar never computes a model index against a
+  // list that SetTabPinned is about to reorder underneath it -- the cause of
+  // the "reorder feels random, pinning is impossible" drag behaviour.
+  DropTab(int32 tab_id, bool pinned, int32 index_in_section);
+
+  // --- phase C: spaces -------------------------------------------------------
+  SwitchSpace(int32 space_id);
+  // The space sheet's Create (LOAF-73): the space exists only from here.
+  CreateSpace(string name, string emoji, string color, string color2,
+              string text);
+  RenameSpace(int32 space_id, string name);
+  SetSpaceEmoji(int32 space_id, string emoji);
+  // |color2| empty makes the space a solid colour.
+  SetSpaceColor(int32 space_id, string color, string color2);
+  SetSpaceText(int32 space_id, string text);
+  // The space sheet's live preview: paint this window as |color| without
+  // saving anything. EndSpacePreview puts the space's own colour back.
+  PreviewSpaceColor(string color, string color2);
+  EndSpacePreview();
+  DeleteSpace(int32 space_id);
+  ReorderSpace(int32 space_id, int32 index);
+  // A split tab leaves its split and goes alone; with |whole_split|, the
+  // split goes whole (a pill dragged into another space, LOAF-115).
+  // To a space on another profile (LOAF-301) the tab reopens there, and the
+  // page is told (OnTabReopened) for its undo bar -- unless it would lose
+  // unsaved changes or something live, when the page is asked first
+  // (OnMoveAsks) and moves it with MoveTabToSpaceAnyway.
+  MoveTabToSpace(int32 tab_id, int32 space_id, bool whole_split);
+  MoveTabToSpaceAnyway(int32 tab_id, int32 space_id, bool whole_split);
+  // The undo bar's Undo: the original tab back as it was.
+  UndoReopen();
+  // Profiles (LOAF-301), from the space editor.
+  CreateSpaceProfile(string name) => (int32 profile_id);
+  RenameSpaceProfile(int32 profile_id, string name);
+  // Its spaces go back to the default; its cookies and site data are deleted.
+  DeleteSpaceProfile(int32 profile_id);
+  // |reopen_now|: the space's open tabs reopen in the new profile at once;
+  // otherwise each as it is next shown.
+  SetSpaceProfile(int32 space_id, int32 profile_id, bool reopen_now);
+  // Split view (LOAF-114), for either half's tab: swap the two sides; side
+  // by side or stacked; and separate them, both staying open as tabs.
+  ReverseSplit(int32 tab_id);
+  SetSplitLayout(int32 tab_id, bool stacked);
+  Unsplit(int32 tab_id);
+  // folders, in the pinned area. A new folder goes to |index| among its
+  // parent's pins and folders (-1: at the end).
+  CreateFolder(int32 space_id, string name, int32 parent_id, int32 index);
+  // To |index| among |parent_id|'s pins and folders, counted without it;
+  // refused into itself or its own subfolders.
+  MoveFolder(int32 space_id, int32 folder_id, int32 parent_id, int32 index);
+  RenameFolder(int32 space_id, int32 folder_id, string name);
+  SetFolderCollapsed(int32 space_id, int32 folder_id, bool collapsed);
+  SetFolderColor(int32 space_id, int32 folder_id, string color);
+  // Deletes the folder and everything in it; open tabs stay, in Today.
+  DeleteFolder(int32 space_id, int32 folder_id);
+  // pinned URL slots. |index| in RemovePin, OpenPin and ResetPin is into
+  // Space.pins; |index| elsewhere is a place among a folder's children.
+  // Pin the tab's current page in the space at |index| in |folder_id| (-1:
+  // at the end); the tab becomes the pin's tab.
+  PinTab(int32 space_id, int32 tab_id, int32 folder_id, int32 index);
+  RemovePin(int32 space_id, int32 index);
+  // A pin dragged out into Today (LOAF-121): it goes, and its tab stays as a
+  // Today tab -- a pin with no tab gets one first, of its URL, in the
+  // background, so dragging it there never just deletes it. |today_index|:
+  // where among Today's tabs it was let go, where the drop slot showed
+  // (LOAF-352); -1 leaves the tab where it is (a new one at the end).
+  UnpinToToday(int32 space_id, int32 index, int32 today_index);
+  // To |index| among |folder_id|'s pins and folders, counted without it.
+  MovePin(int32 space_id, int32 pin_id, int32 folder_id, int32 index);
+  // Switch to the pin's tab wherever it has navigated, or open the pinned
+  // URL in a new tab bound to the pin.
+  OpenPin(int32 space_id, int32 index);
+  // Take the pin's tab back to the pinned URL (the sidebar's reset button).
+  ResetPin(int32 space_id, int32 index);
+  // Ctrl-click on a pin's icon while its tab is off the pin's page, Zen's
+  // "Separate from pinned tab" (LOAF-484): the page goes on as an ordinary
+  // tab, active, at the end of the space's tabs, and the pin's tab goes back
+  // to the pinned URL behind it.
+  SeparatePin(int32 space_id, int32 index);
+  // A copy of the tab, with its history and name, directly below it and
+  // active (LOAF-109).
+  DuplicateTab(int32 tab_id);
+  // A pin's Duplicate: a copy of its tab as an ordinary tab, at the end of
+  // the space's tabs; a pin with no tab opens its URL as one.
+  DuplicatePin(int32 space_id, int32 index);
+  // Puts back the last pin or folder removed (RemovePin, DeleteFolder), if
+  // still in time (LOAF-120). False: nothing to put back.
+  UndoRemove() => (bool ok);
+
+  // A row being dragged, drawn over the whole window rather than only in the
+  // sidebar, where it was cut off (LOAF-122). On the press: capture the row
+  // at |x|,|y| |width|x|height| (this page's coordinates) to draw on a card
+  // of |card| (0xAARRGGBB) with corners of |radius|. |ok| once it is ready,
+  // and the window's bounds in this page's coordinates, to tell a drop
+  // outside it (LOAF-123).
+  CaptureDragRow(int32 x, int32 y, int32 width, int32 height, uint32 card,
+                 int32 radius)
+      => (bool ok, int32 window_x, int32 window_y, int32 window_width,
+          int32 window_height);
+  // The card's top left, in this page's coordinates; |visible| false while
+  // the pointer is outside the window.
+  DragGhostMoved(int32 x, int32 y, bool visible);
+  DragGhostEnded();
+  // A tab or pin dragged out of the window (LOAF-125, 126): from here it is
+  // a drag of the desktop's, its image following the pointer anywhere, and
+  // every Loafer sidebar a place to drop it. |grab_x|,|grab_y| is where in
+  // the row the pointer holds it. |os_drag| false where the platform has
+  // none (headless): the page's own drag goes on, and a release outside the
+  // window tears it out (TearOut*), then EndTabDrag().
+  StartTabDrag(int32 tab_id, int32 grab_x, int32 grab_y) => (bool os_drag);
+  StartPinDrag(int32 space_id, int32 index, int32 grab_x, int32 grab_y)
+      => (bool os_drag);
+  EndTabDrag();
+  // Split view by dragging (LOAF-112), where the platform has no desktop
+  // drag (headless; with one, the browser follows the drag itself): the
+  // pointer at |x|,|y| of this page, past the sidebar. |split| is whether
+  // Chromium's drop target shows at the page's edge there, so a release
+  // splits (DropOnPage) rather than landing where the drag was.
+  DragOverPage(int32 x, int32 y) => (bool split);
+  // Let go over the page with the drop target showing: the dragged tab or
+  // pin and the page on screen are one split, on that side.
+  DropOnPage();
+  // Let go outside the window (LOAF-123): the tab moves to a new window, the
+  // same page, not reloaded. A pin stays; its tab moves, or a pin with no
+  // tab opens its URL there.
+  TearOutTab(int32 tab_id);
+  TearOutPin(int32 space_id, int32 index);
+  // A tab being dragged was dropped on this sidebar: into this window's
+  // space on screen, |index| among its Today tabs.
+  AcceptDraggedTab(int32 index) => (bool ok);
+  // Dropped on this sidebar's pinned area (LOAF-128): pinned there, at
+  // |index| among |folder_id|'s pins and folders (-1: the end), in the space
+  // on screen. The drag's own pin, back in its own space, moves there
+  // instead. |index| counts what the sidebar shows, the pin itself included.
+  AcceptDraggedTabAsPin(int32 folder_id, int32 index) => (bool ok);
+  // Point the pin at what the user typed, fixed up as the address bar does
+  // (LOAF-100). Its tab, if still on the old pinned page, follows. False:
+  // not a URL.
+  SetPinUrl(int32 space_id, int32 pin_id, string text) => (bool ok);
+  // Make the page the pin's tab is on now the pin's URL (LOAF-100).
+  PinCurrentPage(int32 space_id, int32 pin_id) => (bool ok);
+  // The user's name for a pin or a tab; "" clears it (LOAF-101).
+  RenamePin(int32 space_id, int32 pin_id, string name);
+  RenameTab(int32 tab_id, string name);
+  // favorites (global URL slots)
+  AddFavorite(url.mojom.Url url, string title);
+  RemoveFavorite(int32 index);
+  MoveFavorite(int32 from, int32 to);
+  // Adopt an open tab on that URL in this window, else open it in the active space.
+  OpenFavorite(int32 index);
+  // Auto-archive: close unpinned, inactive tabs untouched for |hours| (0 = off).
+  SetArchiveHours(int32 hours);
+  // The footer's buttons, now that the toolbar is gone. Symbolic on purpose:
+  // the page never sees IDC_* numbers.
+  RunCommand(FooterCommand command);
+  // What's new (LOAF-279): its pages in the command bar's popup -- this
+  // run's update (|update|, from the card) or this minor version's notes
+  // (⋯ > What's new).
+  OpenWhatsNew(bool update);
+  // Loafer's own update (LOAF-498): the "Update ready" card's click
+  // restarts into it, windows and tabs kept; its x puts it away until the
+  // next start, in every window.
+  RestartToUpdate();
+  DismissUpdate();
+  // Safety check took back permissions from sites not used for a while
+  // (LOAF-290): how many sites, not yet cleared from the list, for the ⋯
+  // menu's note -- and Loafer's Settings window at |route| for it.
+  GetRevokedPermissionSites() => (int32 count);
+  OpenSettings(string route);
+  // Navigation for the sidebar's own controls (the toolbar goes away in E).
+  GoBack();
+  GoForward();
+  Reload();
+  // Stops the active tab loading: ↻ while it loads (LOAF-225).
+  Stop();
+  // Arc's "Clear": close every unpinned tab of the space except the active one.
+  ClearSpaceTabs(int32 space_id);
+  // Interim until the phase-D command bar: the URL chip focuses the real
+  // omnibox so typing has somewhere to go while the toolbar still exists.
+  FocusOmnibox();
+  // The sliders button in the search bar (LOAF-13): opens the site-controls
+  // panel just below the search bar -- |x|, |y|, |width|, |height|, in this
+  // page's CSS pixels -- drawn in |look|, the sidebar's resolved colours (CSS
+  // custom property -> value); or closes it if it is open.
+  ToggleSiteControls(int32 x, int32 y, int32 width, int32 height,
+                     map<string, string> look);
+  // The same resolved colours, whenever they change, for the command bar to
+  // open in (LOAF-88): it is opened by Ctrl+L and Ctrl+T, not from here.
+  SetLook(map<string, string> look);
+  // Where the search bar is, in this page's CSS pixels, whenever it moves or
+  // resizes: an extension popup that isn't from a click here (its own
+  // openPopup(), a shortcut) opens below it (LOAF-87).
+  SetSearchBarBounds(int32 x, int32 y, int32 width, int32 height);
+  // As a click on its toolbar button: its popup, below what was clicked --
+  // |x|, |y|, |width|, |height| in this page's CSS pixels -- or its click.
+  RunExtension(string id, int32 x, int32 y, int32 width, int32 height);
+  // Chromium's own pinned list.
+  SetExtensionPinned(string id, bool pinned);
+  // loafer://extensions, at |id|.
+  ManageExtension(string id);
+  // Its options page, as Chrome's extension menu opens it.
+  OpenExtensionOptions(string id);
+  // The hidden sidebar's peek (LOAF-78): whether the pointer is over this
+  // page -- a native window of its own, which the browser's hover tracking
+  // doesn't see into -- and whether something here is open that the peek
+  // stays out for (a menu, the space sheet, a name being typed, a drag).
+  SetPeekState(bool pointer_inside, bool hold);
+  // A menu that doesn't fit the sidebar reaches this far past its right
+  // edge, over the page (LOAF-142); 0 when it closes. The browser widens
+  // this page's view by that much, without moving the page.
+  SetMenuOverhang(int32 px);
+  // The open menus' boxes, as x, y, width, height in this page's pixels,
+  // four numbers each, and their corners' radius (LOAF-359): cut out of the
+  // hidden sidebar's shadow, which the browser draws over this page, so the
+  // menus lie on top of it. Empty when none is open.
+  SetMenuShapes(array<int32> rects, int32 radius);
+  // A pin dragged into another space while dragging (LOAF-139): into
+  // |folder_id| there at |index|, or with |to_today|, into that space's
+  // Today as a tab, as a pin dragged out of the pinned area does.
+  MovePinToSpace(int32 from_space, int32 pin_id, int32 to_space,
+                 int32 folder_id, int32 index, bool to_today);
+  // A link dragged here from a page (LOAF-139): a background tab at |index|
+  // in Today, or with |pin| a pin in |folder_id| at |index|, in the space on
+  // screen. Web links only.
+  DropLink(url.mojom.Url url, string title, bool pin, int32 folder_id,
+           int32 index);
+  // The downloads sheet (LOAF-83) opened: files deleted since are checked
+  // for, so a gone file says so.
+  DownloadsShown();
+  RunDownloadAction(uint32 id, DownloadAction action);
+  // A finished download's row dragged (LOAF-314): its file, as a native drag
+  // a file manager, the desktop or a page takes, to copy or to move.
+  DragDownload(uint32 id);
+  // Every download that isn't running off the list; no file is touched.
+  ClearDownloads();
+  // Loafer's history page (loafer://history), searching |text|: the tab
+  // that has it, or a new one.
+  OpenHistoryPage(string text);
+  // The ⋯ menu (LOAF-316): the keys its rows show, by name ("newWindow",
+  // "private", "find", ...), as the user has them; "" for one switched off...
+  GetMenuKeys() => (map<string, string> keys);
+  // ...and the page on screen's zoom: |step| -1 out, 1 in, 0 only read.
+  // |percent| what it is after; 0 with no page to zoom.
+  Zoom(int32 step) => (int32 percent);
+};
+
+// Renderer-side (the sidebar page).
+interface Page {
+  OnTabsChanged(array<Tab> tabs);
+  // A tab opened behind the one on screen, from a link (a middle-click,
+  // Ctrl+click, "Open link in new tab"): its row arrives lit and fades
+  // (LOAF-376). Not for New Tab, session restore or a tab moved here.
+  OnTabOpenedBehind(int32 tab_id);
+  // A tab moved to a space on another profile reopened there as |tab_id|
+  // (LOAF-301): the undo bar, for MoveReopenUndo's time.
+  OnTabReopened(int32 tab_id, int32 space_id);
+  // Moving |tab_id| to |space_id| would reopen it and lose something --
+  // unsaved changes, or (|live|) something playing, a call, a screen share.
+  OnMoveAsks(int32 tab_id, int32 space_id, bool whole_split, bool live);
+  // Phase C: the spaces this window lists plus its active space. Sent on
+  // connect and on every change, like tabs. |window_space|: the list is the
+  // window's own one space (LOAF-124), which it cannot leave, edit or add to.
+  // |private_window|: a private window (LOAF-140), which saves nothing -- no
+  // pins, folders or favourite edits -- and says so.
+  OnSpacesChanged(array<Space> spaces, int32 active_space_id,
+                  int32 archive_hours, bool window_space, bool private_window,
+                  array<SpaceProfile> profiles);
+  OnFavoritesChanged(array<Favorite> favorites);
+  // The site-controls panel appeared or went, so the button can show it.
+  OnSiteControlsShown(bool shown);
+  // The pinned extensions, in their order, whenever any of it changes; and
+  // whether some extension wants the page on screen (LOAF-94), a dot on the
+  // site-controls button.
+  OnPinnedExtensions(array<PinnedExtension> extensions, bool wants_access);
+  // The sidebar is peeking over the page (LOAF-78): the window's colour isn't
+  // behind it then, so it paints its own. |flush|: against the screen's edge
+  // in F11 (LOAF-98), no margin -- square on the left, no window buttons.
+  // |parked|: hidden and slid away, the page kept drawn out of sight; it
+  // pauses its animations meanwhile (LOAF-207).
+  OnPeek(bool peeking, bool flush, bool parked);
+  // The interface font's CSS stack (LOAF-326), Settings' choice: sent on
+  // connect and whenever it changes. The sidebar draws its text in it and
+  // hands it on with its look (SetLook) to the command bar and site controls.
+  OnUiFont(string stack);
+  // A Loafer tab drag started or ended, in any window: while one is on, this
+  // sidebar is somewhere to drop it (LOAF-126).
+  OnTabDragChanged(bool active);
+  // The profile's downloads (LOAF-83), newest first. |full|: |changed| is the
+  // whole list, sent on connect and when the history has loaded; otherwise
+  // it holds the ones that changed or are new, at most four times a second,
+  // and |removed| the ones gone from the list.
+  OnDownloadsChanged(array<Download> changed, array<uint32> removed,
+                     bool full);
+  // Ctrl+J or the menu's Downloads: opens the downloads sheet, or shuts it.
+  ToggleDownloads();
+  // What is playing (LOAF-206), on connect and whenever it changes: every
+  // tab's media session, newest last (LOAF-223); empty when none.
+  OnMediaPlayersChanged(array<MediaPlayer> players);
+  // What's new (LOAF-279): this run brought an update; the card shows
+  // |title| and |sub| above the players for |seconds|.
+  ShowWhatsNew(string title, string sub, int32 seconds);
+  // An update is installed and waits for a restart (LOAF-498): the card
+  // shows "Restart for Loafer |version|" above the players while |shown|.
+  OnUpdateReady(bool shown, string version);
+  // The quick start (LOAF-181) rings the part of the sidebar a step is
+  // about: "spaces", "address", "pins", "player", "sidebar", "downloads",
+  // "sitecontrols", "menu"; "" takes the ring away.
+  Highlight(string part);
+};

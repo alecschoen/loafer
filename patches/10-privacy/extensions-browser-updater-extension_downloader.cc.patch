@@ -1,0 +1,53 @@
+--- a/extensions/browser/updater/extension_downloader.cc
++++ b/extensions/browser/updater/extension_downloader.cc
+@@ -160,8 +160,9 @@
+ std::optional<GURL> SanitizeUpdateURL(const ExtensionId& extension_id,
+                                       const GURL& update_url) {
+   if (update_url.is_empty()) {
+-    // Fill in default update URL.
+-    return std::nullopt;
++    // Fill in default update URL. Loafer (LOAF-91): the store's, as
++    // upstream; checks only run when the store mode allows.
++    return extension_urls::GetWebstoreUpdateUrl();
+   }
+ 
+   // Skip extensions with non-empty invalid update URLs.
+@@ -179,6 +180,11 @@
+     return std::nullopt;
+   }
+ 
++  // Loafer (LOAF-91): store-hosted extensions over https, as upstream.
++  if (extension_urls::IsWebstoreUpdateUrl(update_url) &&
++      !update_url.SchemeIsCryptographic()) {
++    return extension_urls::GetWebstoreUpdateUrl();
++  }
+ 
+   return update_url;
+ }
+@@ -350,6 +356,13 @@
+     AddToFetches(fetches_preparing, std::move(task));
+   pending_tasks_.clear();
+ 
++  // Loafer (LOAF-91): ungoogled dropped this, so no update check ever
++  // ran. Whether one should is ExtensionUpdater's to decide (the store
++  // mode); what it is asked to fetch is fetched.
++  for (auto& fetch_list : fetches_preparing) {
++    for (auto& fetch : fetch_list.second)
++      StartUpdateCheck(std::move(fetch));
++  }
+ }
+ 
+ void ExtensionDownloader::SetIdentityManager(
+@@ -1420,6 +1433,12 @@
+   // fetch.
+   switch (fetch->credentials) {
+     case ExtensionFetch::CREDENTIALS_NONE:
++      // Loafer (LOAF-91): Google never gets cookies. A refusal from the
++      // store is the end of that fetch, not a retry with them.
++      if (extension_urls::IsWebstoreUpdateUrl(fetch->url) ||
++          extension_urls::IsWebstoreDomain(fetch->url)) {
++        return false;
++      }
+       fetch->credentials = ExtensionFetch::CREDENTIALS_COOKIES;
+       return true;
+     case ExtensionFetch::CREDENTIALS_OAUTH2_TOKEN:

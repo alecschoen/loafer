@@ -1,0 +1,32 @@
+--- a/extensions/browser/unpacked_installer.cc
++++ b/extensions/browser/unpacked_installer.cc
+@@ -9,6 +9,7 @@
+ 
+ #include "base/files/file_util.h"
+ #include "base/functional/bind.h"
++#include "base/feature_list.h"
+ #include "base/functional/callback.h"
+ #include "base/path_service.h"
+ #include "base/strings/string_util.h"
+@@ -34,6 +35,7 @@
+ #include "extensions/browser/extension_system.h"
+ #include "extensions/browser/extension_util.h"
+ #include "extensions/browser/extensions_browser_client.h"
++#include "extensions/common/extension_features.h"
+ #include "extensions/browser/install_flag.h"
+ #include "extensions/browser/install_prefs_helper.h"
+ #include "extensions/browser/load_error_reporter.h"
+@@ -291,6 +293,13 @@
+     result |= Extension::REQUIRE_MODERN_MANIFEST_VERSION;
+   }
+ 
++  // Loafer (LOAF-94): loaded unpacked, held back too, asking on each
++  // site, as 156 did with its withholding feature.
++  if (base::FeatureList::IsEnabled(
++          extensions_features::kExtensionInstallSiteAccessOptions)) {
++    result |= Extension::WITHHOLD_PERMISSIONS;
++  }
++
+   if (installed_via_cdp_) {
+     result |= Extension::INSTALLED_VIA_CDP;
+   }

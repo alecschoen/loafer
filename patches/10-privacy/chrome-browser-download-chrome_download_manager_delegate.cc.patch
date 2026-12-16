@@ -1,0 +1,131 @@
+--- a/chrome/browser/download/chrome_download_manager_delegate.cc
++++ b/chrome/browser/download/chrome_download_manager_delegate.cc
+@@ -36,6 +36,12 @@
+ #include "chrome/browser/download/download_core_service.h"
+ #include "chrome/browser/download/download_core_service_factory.h"
+ #include "chrome/browser/download/download_crx_util.h"
++#include "extensions/buildflags/buildflags.h"
++#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
++#include "chrome/browser/ui/extensions/loafer_webstore_consent_dialog.h"
++#include "extensions/common/extension_urls.h"
++#include "extensions/browser/loafer_webstore_mode.h"
++#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+ #include "chrome/browser/download/download_dialog_types.h"
+ #include "chrome/browser/download/download_file_picker.h"
+ #include "chrome/browser/download/download_history.h"
+@@ -82,6 +88,9 @@
+ #include "components/safe_browsing/content/browser/navigation_observer/safe_browsing_navigation_observer_manager.h"
+ #include "components/safe_browsing/content/browser/web_ui/web_ui_content_info_singleton.h"
+ #include "components/safe_browsing/core/common/features.h"
++#if BUILDFLAG(IS_ANDROID)
++#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
++#endif
+ #include "components/safe_search_api/safe_search_util.h"
+ #include "components/saved_tab_groups/public/features.h"
+ #include "components/services/quarantine/public/mojom/quarantine.mojom.h"
+@@ -1208,27 +1217,77 @@
+   if (extensions::util::IsExtensionDownload(*item) &&
+       !extensions::WebstoreInstaller::GetAssociatedApproval(*item) &&
+       !profile_->IsOffTheRecord()) {
+-    scoped_refptr<CrxInstaller> installer(
+-        download_crx_util::CreateCrxInstaller(profile_, *item));
+-
+-    if (download_crx_util::OffStoreInstallAllowedByPrefs(profile_, *item)) {
++    // Loafer (LOAF-93): a .crx opened from a link installs after the
++    // usual prompt, wherever it comes from -- one from the store asks
++    // first while the store is off, as "Add to Chrome" does.
++    using Install = void (*)(base::WeakPtr<ChromeDownloadManagerDelegate>,
++                             uint32_t, content::DownloadOpenDelayedCallback,
++                             bool);
++    namespace loafer_webstore = extensions::loafer_webstore;
++    Install install = [](base::WeakPtr<ChromeDownloadManagerDelegate> self,
++                         uint32_t id,
++                         content::DownloadOpenDelayedCallback callback,
++                         bool allowed) {
++      DownloadItem* item = self && self->download_manager_
++                               ? self->download_manager_->GetDownload(id)
++                               : nullptr;
++      if (!item || !allowed) {
++        // Cancelled: nothing installed, and no file left behind.
++        std::move(callback).Run(false);
++        if (item) {
++          item->DeleteFile(base::DoNothing());
++        }
++        return;
++      }
++      scoped_refptr<CrxInstaller> installer(
++          download_crx_util::CreateCrxInstaller(self->profile_, *item));
+       installer->set_off_store_install_allow_reason(
+           CrxInstaller::OffStoreInstallAllowedBecausePref);
++      auto token = base::UnguessableToken::Create();
++      self->running_crx_installs_[token] = installer;
++      installer->AddInstallerCallback(base::BindOnce(
++          &ChromeDownloadManagerDelegate::OnInstallerDone, self, token,
++          std::move(callback)));
++      installer->InstallCrx(item->GetFullPath());
++      // The status text and percent complete indicator will change now
++      // that we are installing a CRX.  Update observers so that they
++      // pick up the change.
++      item->UpdateObservers();
++    };
++
++    const GURL& from = item->GetOriginalUrl();
++    const bool from_store = extension_urls::IsWebstoreUpdateUrl(from) ||
++                            extension_urls::IsWebstoreDomain(from);
++    if (from_store &&
++        loafer_webstore::GetMode(profile_) == loafer_webstore::Mode::kOff) {
++      content::WebContents* contents =
++          content::DownloadItemUtils::GetWebContents(item);
++      if (!contents) {
++        // Its tab is gone, so there's nowhere to ask: not installed.
++        install(weak_ptr_factory_.GetWeakPtr(), item->GetId(),
++                std::move(callback), false);
++        return false;
++      }
++      extensions::ShowLoaferWebstoreConsentDialog(
++          contents,
++          base::BindOnce(
++              [](Install install,
++                 base::WeakPtr<ChromeDownloadManagerDelegate> self,
++                 uint32_t id, content::DownloadOpenDelayedCallback callback,
++                 loafer_webstore::Mode mode) {
++                const bool chosen =
++                    self && mode != loafer_webstore::Mode::kOff;
++                if (chosen) {
++                  loafer_webstore::SetMode(self->profile_, mode);
++                }
++                install(self, id, std::move(callback), chosen);
++              },
++              install, weak_ptr_factory_.GetWeakPtr(), item->GetId(),
++              std::move(callback)));
++      return false;
+     }
+-
+-    auto token = base::UnguessableToken::Create();
+-    running_crx_installs_[token] = installer;
+-
+-    installer->AddInstallerCallback(base::BindOnce(
+-        &ChromeDownloadManagerDelegate::OnInstallerDone,
+-        weak_ptr_factory_.GetWeakPtr(), token, std::move(callback)));
+-
+-    installer->InstallCrx(item->GetFullPath());
+-
+-    // The status text and percent complete indicator will change now
+-    // that we are installing a CRX.  Update observers so that they pick
+-    // up the change.
+-    item->UpdateObservers();
++    install(weak_ptr_factory_.GetWeakPtr(), item->GetId(),
++            std::move(callback), true);
+     return false;
+   }
+ #endif
+@@ -1238,7 +1297,8 @@
+ 
+ bool ChromeDownloadManagerDelegate::ShouldObfuscateDownload(
+     download::DownloadItem* item) {
+-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
++#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || \
++    (BUILDFLAG(IS_ANDROID) && BUILDFLAG(SAFE_BROWSING_AVAILABLE))
+   if (!base::FeatureList::IsEnabled(
+           enterprise_obfuscation::kEnterpriseFileObfuscation)) {
+     return false;

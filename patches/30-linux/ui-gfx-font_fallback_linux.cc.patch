@@ -1,0 +1,26 @@
+--- a/ui/gfx/font_fallback_linux.cc
++++ b/ui/gfx/font_fallback_linux.cc
+@@ -28,6 +28,7 @@
+ #include "ui/gfx/font_fallback.h"
+ #include "ui/gfx/linux/fontconfig_util.h"
+ #include "ui/gfx/platform_font.h"
++#include "ui/gfx/platform_font_skia.h"
+ 
+ namespace gfx {
+ 
+@@ -233,6 +234,15 @@
+   if (text.empty())
+     return false;
+ 
++  // Loafer (LOAF-330): the interface font's other alphabets first --
++  // Loafer's own files, which fontconfig doesn't know.
++  if (sk_sp<SkTypeface> loafer = PlatformFontSkia::LoaferUiFallbackTypeface(
++          font.GetFontName(), static_cast<int>(font.GetWeight()), text)) {
++    *result = Font(PlatformFont::CreateFromSkTypeface(
++        std::move(loafer), font.GetFontSize(), font.GetFontRenderParams()));
++    return true;
++  }
++
+   FallbackFontEntriesCache* cache = GetFallbackFontEntriesCacheInstance();
+   FallbackFontKey key(locale_tag, font);
+   FallbackFontEntriesCache::iterator cache_entry = cache->Get(key);

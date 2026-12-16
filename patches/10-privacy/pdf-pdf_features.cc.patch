@@ -1,0 +1,11 @@
+--- a/pdf/pdf_features.cc
++++ b/pdf/pdf_features.cc
+@@ -85,7 +85,7 @@
+ 
+ #if BUILDFLAG(ENABLE_PDF_SAVE_TO_DRIVE)
+ // Saves the PDF file to Google Drive.
+-BASE_FEATURE(kPdfSaveToDrive, base::FEATURE_ENABLED_BY_DEFAULT);
++BASE_FEATURE(kPdfSaveToDrive, base::FEATURE_DISABLED_BY_DEFAULT);
+ 
+ // Enables the survey for saving PDF to Google Drive.
+ BASE_FEATURE(kPdfSaveToDriveSurvey, base::FEATURE_DISABLED_BY_DEFAULT);

@@ -1,0 +1,13 @@
+--- a/chrome/browser/importer/importer_uma.cc
++++ b/chrome/browser/importer/importer_uma.cc
+@@ -59,6 +59,10 @@
+     case user_data_importer::TYPE_BOOKMARKS_FILE:
+       metrics_type = IMPORTER_METRICS_BOOKMARKS_FILE;
+       break;
++    // Loafer (LOAF-527): no bucket of its own; metrics are off.
++    case user_data_importer::TYPE_LOAFER_CHROMIUM:
++      metrics_type = IMPORTER_METRICS_UNKNOWN;
++      break;
+   }
+ 
+   // Note: This leaks memory, which is the expected behavior as the factory

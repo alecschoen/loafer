@@ -1,0 +1,67 @@
+--- a/chrome/browser/ui/views/frame/browser_view.h
++++ b/chrome/browser/ui/views/frame/browser_view.h
+@@ -16,6 +16,7 @@
+ #include "base/gtest_prod_util.h"
+ #include "base/memory/raw_ptr.h"
+ #include "base/scoped_observation.h"
++#include "components/prefs/pref_change_registrar.h"
+ #include "base/task/cancelable_task_tracker.h"
+ #include "base/time/time.h"
+ #include "base/timer/timer.h"
+@@ -77,6 +78,7 @@
+ class AccessibilityFocusHighlight;
+ class BookmarkBarController;
+ class BookmarkBarView;
++class LoaferCommandBarHost;
+ class BrowserWindowInterface;
+ class BrowserViewLayout;
+ class ContentsContainerView;
+@@ -782,6 +784,24 @@
+ 
+   void CreateTabSearchBubble() override;
+   void CloseTabSearchBubble() override;
++  // Loafer: the floating command bar (phase D).
++  void ShowLoaferCommandBar(bool for_new_tab = false,
++                            bool for_split = false);
++  void CloseLoaferCommandBar();
++  // Loafer: the native toolbar was shown or hidden (phase E).
++  void LoaferToolbarHiddenChanged();
++  // Loafer: the sidebar was shown or hidden (Ctrl+B).
++  void LoaferSidebarHiddenChanged();
++  // Loafer: the margin around the page was changed (LOAF-250).
++  void LoaferContentMarginChanged();
++  // Loafer: true once, if this command bar was opened by "new tab".
++  bool ConsumeLoaferCommandBarNewTab();
++  // Loafer: true once, if it was opened to start a split (LOAF-112).
++  bool ConsumeLoaferCommandBarSplit();
++  // Loafer (LOAF-83): the sidebar's downloads sheet opened or shut,
++  // a hidden sidebar peeking out for it. False without the sidebar.
++  bool ToggleLoaferDownloads();
++  bool HasLoaferSidebar();
+ 
+   bool IsBookmarkBarVisible() const;
+   bool IsBookmarkBarAnimating() const;
+@@ -984,6 +1004,8 @@
+   // Copy the accelerator table from the app resources into something we can
+   // use.
+   void LoadAccelerators();
++  // Loafer: drop and re-register all accelerators (shortcut rebound).
++  void ReloadAccelerators();
+ 
+   // Retrieves the command id for the specified Windows app command.
+   int GetCommandIDForAppCommandID(int app_command_id) const;
+@@ -1271,6 +1293,14 @@
+ 
+   // A mapping between accelerators and command IDs.
+   std::map<ui::Accelerator, int> accelerator_table_;
++  PrefChangeRegistrar loafer_shortcuts_registrar_;
++  std::unique_ptr<LoaferCommandBarHost> loafer_commandbar_host_;
++  bool loafer_commandbar_new_tab_ = false;
++  bool loafer_commandbar_split_ = false;
++  // The sidebar's key pressed twice (LOAF-186): when the last press
++  // came, and whether the sidebar was hidden then.
++  base::TimeTicks loafer_sidebar_key_at_;
++  bool loafer_sidebar_hidden_at_key_ = false;
+ 
+   // True if we have already been initialized.
+   bool initialized_ = false;

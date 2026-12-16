@@ -1,0 +1,45 @@
+--- a/chrome/browser/resources/pdf/pdf_viewer.css
++++ b/chrome/browser/resources/pdf/pdf_viewer.css
+@@ -23,7 +23,7 @@
+ 
+ viewer-pdf-sidenav,
+ viewer-toolbar {
+-  --pdf-toolbar-text-color: rgb(241, 241, 241);
++  --pdf-toolbar-text-color: var(--loafer-pdf-on, rgb(241, 241, 241));
+ }
+ 
+ <if expr="enable_pdf_ink2">
+@@ -33,7 +33,7 @@
+ </if>
+ 
+ viewer-toolbar {
+-  --active-button-bg: rgba(255, 255, 255, 0.24);
++  --active-button-bg: var(--loafer-pdf-active, rgba(255, 255, 255, 0.24));
+   z-index: 1;
+ }
+ 
+@@ -148,6 +148,24 @@
+   overflow: hidden;
+ }
+ 
++/* Loafer (LOAF-261): the thumbnails a rail of tinted glass, floating
++   beside the page, the page's full height inside a margin; the page
++   moves aside while it's open. */
++:host #sidenav-container {
++  backdrop-filter: blur(14px) saturate(1.4);
++  background: var(--loafer-pdf-glass, transparent) fixed;
++  border-inline-end: none;
++  border-radius: 16px;
++  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
++  margin: 4px 0 12px 12px;
++  width: fit-content;
++}
++
++:host #sidenav-container[closed] {
++  margin: 0;
++  width: 0;
++}
++
+ .spinner {
+   mask-image: url(chrome://resources/images/throbber_small.svg);
+   margin-inline-end: 8px;

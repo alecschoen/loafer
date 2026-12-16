@@ -1,0 +1,51 @@
+--- a/chrome/browser/ui/webui/theme_source.cc
++++ b/chrome/browser/ui/webui/theme_source.cc
+@@ -27,6 +27,7 @@
+ #endif
+ #include "chrome/browser/ui/color/chrome_color_id.h"
+ #include "chrome/browser/ui/color/chrome_color_provider_utils.h"
++#include "chrome/browser/ui/loafer/shell/page_colors.h"
+ #include "chrome/browser/ui/webui/current_channel_logo.h"
+ #include "chrome/common/channel_info.h"
+ #include "chrome/common/url_constants.h"
+@@ -519,7 +520,12 @@
+     std::move(callback).Run(nullptr);
+     return;
+   }
+-  const ui::ColorProvider& color_provider = web_contents->GetColorProvider();
++  // Loafer (LOAF-253): in a space's window, the page in the space's
++  // colours, not the window's colours for menus and bubbles over it.
++  const ui::ColorProvider* page_provider =
++      loafer::shell::PageColorProvider(web_contents);
++  const ui::ColorProvider& color_provider =
++      page_provider ? *page_provider : web_contents->GetColorProvider();
+ 
+   bool is_grayscale = false;
+   bool is_baseline = true;
+@@ -539,6 +545,26 @@
+     std::move(callback).Run(nullptr);
+     return;
+   }
++  // Loafer (LOAF-253): Google's palette, which the pages fall back to,
++  // on the space's shades too.
++  if (page_provider) {
++    css_content->append(
++        loafer::shell::PageFallbackCss(*page_provider, web_contents, url));
++    // LOAF-262: on a gradient space, the page paints both ends.
++    loafer::shell::PageGradientCss(*page_provider, web_contents, url,
++                                   *css_content);
++    // LOAF-260: the PDF viewer has no listener of its own; the tab
++    // has it fetch the stylesheet again when its colours change.
++    loafer::shell::WatchPageColors(web_contents);
++    // LOAF-292: docked DevTools' surfaces in the space's shades.
++    css_content->append(
++        loafer::shell::DevToolsCss(*page_provider, web_contents));
++  }
++  // LOAF-326: the interface font, in every window, space or not; the
++  // page fetches this again when Settings' font changes. DevTools'
++  // carries the face itself (LOAF-330).
++  css_content->append(loafer::shell::UiFontCss(web_contents));
++  loafer::shell::WatchUiFont(web_contents);
+ 
+   std::move(callback).Run(
+       base::MakeRefCounted<base::RefCountedString>(std::move(*css_content)));

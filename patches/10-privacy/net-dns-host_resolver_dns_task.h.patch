@@ -1,0 +1,13 @@
+--- a/net/dns/host_resolver_dns_task.h
++++ b/net/dns/host_resolver_dns_task.h
+@@ -377,6 +377,10 @@
+ 
+   std::optional<DohResolutionDetails> doh_details_;
+ 
++  // Loafer (LOAF-360): a server failure on one address query, held while
++  // the other address query can still answer.
++  int loafer_address_failure_ = 0;
++
+   base::WeakPtrFactory<HostResolverDnsTask> weak_ptr_factory_{this};
+ };
+ 

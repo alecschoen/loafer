@@ -1,0 +1,167 @@
+// Loafer site controls <-> browser (LOAF-13). The panel that opens from the
+// sliders button in the sidebar's search bar: the active tab's connection,
+// the permissions it has used, and its cookies and site data. Behind it is
+// Chromium's own page info presenter (components/page_info), drawn our way.
+// And the extensions (LOAF-87), in place of the hidden toolbar's.
+module loafer_sitecontrols.mojom;
+
+// One permission the site has asked for, used, or had changed. Which ones
+// is Chromium's rule (PageInfo::ShouldShowPermission).
+struct Permission {
+  // ContentSettingsType, handed back to SetPermission.
+  int32 type;
+  // Which line icon: camera, mic, location, notifications, popups, sound, or
+  // other.
+  string icon;
+  // Chromium's names and states, in the user's language.
+  string label;
+  string state;
+  // The effective setting, "allow", "ask" or "block"; "" if it is not one
+  // of those (a permission that can only be changed in site settings).
+  string current;
+  // What it can be set to here, from "allow", "ask", "block". Empty: it can
+  // only be changed in site settings.
+  array<string> options;
+};
+
+// An extension with an action, as the toolbar's extensions menu has it.
+struct Extension {
+  string id;
+  string name;
+  // Its icon with its badge drawn in, a PNG data URL.
+  string icon;
+  // In Chromium's pinned list (the sidebar's search bar shows those).
+  bool pinned;
+  // It can run on the active tab.
+  bool enabled;
+  // Its access to this site (LOAF-94): "none" (wants nothing here),
+  // "on_click", "on_site" or "all_sites"; empty where none is shown.
+  string access;
+  // What may be chosen here, of on_click, on_site and all_sites.
+  array<string> access_options;
+  // It asked for this site, or was held back: Allow grants it; a request
+  // can also be dismissed.
+  bool wants_access;
+  bool can_dismiss;
+};
+
+// A host the ad and tracker blocker stopped on this page (LOAF-381), with
+// the list that matched: "ad" or "tracker".
+struct BlockedHost {
+  string host;
+  string kind;
+  int32 count;
+};
+
+// The ad and tracker blocker on this page (LOAF-381, option D).
+struct Adblock {
+  // Settings' switch, "Block ads and trackers".
+  bool enabled;
+  // This site's own choice: "block_both", "allow_ads" or "allow_both".
+  string level;
+  // Whether it leaves its own ad boxes (LOAF-396): its own choice, or else
+  // Settings'.
+  bool leave_own_boxes;
+  // Requests blocked on the page on screen, by list, and by host, most
+  // first.
+  int32 ads;
+  int32 trackers;
+  array<BlockedHost> hosts;
+};
+
+struct SiteInfo {
+  // False with no page on screen (an empty window) or an internal page.
+  bool has_page;
+  // The page's address, for its favicon.
+  string page_url;
+  string host;
+  // Chromium's summary of the connection ("Connection is secure").
+  string security_summary;
+  bool secure;
+  // Chromium's certificate viewer can open for this page.
+  bool has_certificate;
+  array<Permission> permissions;
+  // Some permission has a setting of the user's own that Reset would undo.
+  bool can_reset;
+  // Sites that have stored cookies or site data while on this page.
+  int32 cookie_sites;
+  // A permission changed: the page needs a reload to see it.
+  bool needs_reload;
+  // Cookies and site data are cleared when Loafer quits (LOAF-69), and
+  // this site is one kept through it.
+  bool clear_on_quit;
+  bool kept;
+  // Third-party cookies on this site (LOAF-199): "" where the block doesn't
+  // apply (no switch), "blocked" or "allowed" (this site's exception).
+  string third_party;
+  // Set by policy, an extension or a site setting: shown, not changeable.
+  string third_party_locked_by;
+  // Sites whose cookies were blocked while on this page.
+  int32 blocked_sites;
+  // A web page's: null for one the blocker doesn't look at.
+  Adblock? adblock;
+  // Names this page's lookups couldn't find through secure DNS while it's
+  // "Always" (LOAF-412), not yet among the names that skip it.
+  array<string> dns_failed;
+};
+
+interface PageHandlerFactory {
+  CreatePageHandler(pending_remote<Page> page,
+                    pending_receiver<PageHandler> handler);
+};
+
+interface PageHandler {
+  // |value| is "allow", "ask" or "block".
+  SetPermission(int32 type, string value);
+  // Every permission of the user's own back to its default, as page info's
+  // Reset does.
+  ResetPermissions();
+  // Removes what every site stored while on this page.
+  ClearSiteData();
+  // Keeps this site's cookies and site data through a quit that clears the
+  // rest (LOAF-69), or stops keeping them.
+  SetKept(bool kept);
+  // Third-party cookies allowed on this site, or blocked again (LOAF-199).
+  SetThirdPartyCookiesAllowed(bool allowed);
+  // This site's choice for ads and trackers (LOAF-381): |level| as
+  // Adblock's. Takes effect on its next requests; "Reload to apply" shows.
+  SetAdblockLevel(string level);
+  // "Leave this site's own ad boxes" (LOAF-396). Settings' own value keeps
+  // nothing for the site. "Reload to apply" shows.
+  SetLeaveOwnBoxes(bool leave);
+  // Privacy in the Settings window, where the blocker's switch is. The
+  // panel closes.
+  OpenAdblockSettings();
+  OpenCertificate();
+  OpenSiteSettings();
+  Reload();
+  // |name| to the names that skip secure DNS (LOAF-412), and the page
+  // reloaded.
+  UseNormalDns(string name);
+  // As a click on its toolbar button: its popup, over the page below the
+  // search bar, or its click. The panel closes.
+  RunExtension(string id);
+  SetExtensionPinned(string id, bool pinned);
+  // loafer://extensions. The panel closes.
+  ManageExtensions();
+  // Its access to this site, of its access_options (LOAF-94).
+  SetExtensionSiteAccess(string id, string access);
+  // Grants what it asked for here, or dismisses the request.
+  AllowExtensionAccess(string id);
+  DismissExtensionRequest(string id);
+  // Its page in the Settings window, where its sites are listed. The panel
+  // closes.
+  ManageExtension(string id);
+  // The page has painted; the popup may show.
+  Show();
+  Close();
+};
+
+interface Page {
+  OnSiteInfo(SiteInfo info);
+  // By name; again whenever any of it changes.
+  OnExtensions(array<Extension> extensions);
+  // The sidebar's resolved colours, as CSS custom property name -> value,
+  // so the panel is drawn in the space's own look (its menus' look).
+  OnLook(map<string, string> look);
+};

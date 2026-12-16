@@ -1,0 +1,13 @@
+--- a/chrome/browser/ui/views/frame/multi_contents_resize_area.h
++++ b/chrome/browser/ui/views/frame/multi_contents_resize_area.h
+@@ -67,6 +67,10 @@
+   void OnMouseExited(const ui::MouseEvent& event) override;
+   void SetVisible(bool visible) override;
+ 
++  // Loafer (LOAF-250): the margin around the page changed; its width
++  // follows (BrowserView::LoaferContentMarginChanged).
++  void LoaferMarginChanged() { OnLayoutUpdated(); }
++
+  private:
+   // Sets the layout manager orientation and preferred size according to the
+   // split view layout.

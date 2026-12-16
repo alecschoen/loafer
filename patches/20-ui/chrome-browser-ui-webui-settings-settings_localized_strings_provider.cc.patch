@@ -1,0 +1,26 @@
+--- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
++++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+@@ -15,7 +15,10 @@
+ #include "base/json/json_writer.h"
+ #include "base/strings/escape.h"
+ #include "base/strings/string_number_conversions.h"
++#include "base/strings/strcat.h"
+ #include "base/strings/utf_string_conversions.h"
++#include "base/version_info/version_info.h"
++#include "chrome/browser/ui/loafer/loafer_version.h"
+ #include "build/branding_buildflags.h"
+ #include "build/build_config.h"
+ #include "build/buildflag.h"
+@@ -362,7 +365,11 @@
+       l10n_util::GetStringUTF16(IDS_SETTINGS_UPGRADE_UP_TO_DATE));
+ #endif
+ 
+-  std::u16string browser_version = VersionUI::GetAnnotatedVersionStringForUi();
++  // Loafer (LOAF-170): "Loafer 0.1.47 (a7e7f28) · Chromium 154.0.8037.57".
++  std::u16string browser_version = base::StrCat(
++      {u"Loafer ", kLoaferVersion, u" \u00b7 Chromium ",
++       base::UTF8ToUTF16(version_info::GetVersionNumber()),
++       version_info::IsOfficialBuild() ? u"" : u" (Dev build)"});
+ 
+   html_source->AddString("aboutBrowserVersion", browser_version);
+   html_source->AddString(

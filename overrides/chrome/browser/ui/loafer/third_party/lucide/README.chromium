@@ -1,0 +1,18 @@
+Name: Lucide
+URL: https://lucide.dev
+Version: 1.47.0
+Update Mechanism: Manual
+License: ISC, MIT
+License File: //chrome/browser/resources/loafer_sidebar/LICENSE.lucide
+Security Critical: no
+Shipped: yes
+
+Description:
+Lucide's icons, the ones Loafer draws: the sidebar, the command bar,
+Settings, history, the site controls, the native views and DevTools' panel
+menu. Generated from the lucide-static package by scripts/gen-space-icons.py
+into each page's lucide_icons.ts and chrome/browser/ui/loafer/shell/
+lucide_icons.h. About 115 of Lucide's icons are derived from Feather
+(https://feathericons.com, (c) 2013-present Cole Bemis), under the MIT
+licence; both licences, and the list of those icons, are in LICENSE.lucide.
+This directory holds only this credit.

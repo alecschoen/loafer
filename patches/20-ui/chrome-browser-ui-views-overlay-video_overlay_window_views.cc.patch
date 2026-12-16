@@ -1,0 +1,310 @@
+--- a/chrome/browser/ui/views/overlay/video_overlay_window_views.cc
++++ b/chrome/browser/ui/views/overlay/video_overlay_window_views.cc
+@@ -4,10 +4,12 @@
+ 
+ #include "chrome/browser/ui/views/overlay/video_overlay_window_views.h"
+ 
++#include <algorithm>
+ #include <memory>
+ #include <string>
+ 
+ #include "base/check.h"
++#include "base/command_line.h"
+ #include "base/feature_list.h"
+ #include "base/functional/bind.h"
+ #include "base/memory/ptr_util.h"
+@@ -70,6 +72,7 @@
+ #include "ui/gfx/canvas.h"
+ #include "ui/gfx/favicon_size.h"
+ #include "ui/gfx/geometry/resize_utils.h"
++#include "ui/gfx/geometry/rounded_corners_f.h"
+ #include "ui/gfx/geometry/skia_conversions.h"
+ #include "ui/gfx/text_constants.h"
+ #include "ui/views/background.h"
+@@ -106,7 +109,8 @@
+ 
+ // Lower bound size of the window is a fixed value to allow for minimal sizes
+ // on UI affordances, such as buttons.
+-constexpr gfx::Size kMinWindowSize(284, 160);
++// Loafer (LOAF-116): 320x180, to hold the bigger controls.
++constexpr gfx::Size kMinWindowSize(320, 180);
+ 
+ constexpr int kOverlayBorderThickness = 10;
+ 
+@@ -114,7 +118,7 @@
+ constexpr gfx::Size kOverlayViewPadding(64, 46);
+ 
+ // Size for action buttons.
+-constexpr gfx::Size kActionButtonSize(28, 28);
++constexpr gfx::Size kActionButtonSize(40, 40);  // Loafer (LOAF-116)
+ 
+ // The amount of time the seek buttons next to the play button seek.
+ constexpr base::TimeDelta kSeekTime = base::Seconds(10);
+@@ -367,6 +371,13 @@
+       gfx::RoundedCornersF(chromeos::kPipRoundedCornerRadius);
+ #endif
+ 
++#if BUILDFLAG(IS_WIN)
++  // Loafer (LOAF-477): a resizable window can't be translucent on
++  // Windows, so the layer's rounding above would leave black corners.
++  // Windows 11 rounds the window itself (DWM's own radius, about 8 px);
++  // Windows 10's stays square.
++  params.rounded_corners = gfx::RoundedCornersF(10);
++#endif
+   overlay_window->Init(std::move(params));
+   overlay_window->OnRootViewReady();
+ 
+@@ -432,7 +443,7 @@
+       min_size_(kMinWindowSize),
+       hide_controls_timer_(
+           FROM_HERE,
+-          base::Milliseconds(2500),
++          base::Milliseconds(1000),  // Loafer (LOAF-182)
+           base::BindRepeating(
+               &VideoOverlayWindowViews::UpdateControlsVisibility,
+               base::Unretained(this),
+@@ -666,7 +677,9 @@
+       // since setting visibility to false during the drag will prevent the drag
+       // from functioning properly (and we'll lose the drag end).
+       const bool should_update_control_visibility =
++#if BUILDFLAG(IS_WIN)
+           !GetWindowBackgroundView()->bounds().Contains(event->location()) &&
++#endif
+           progress_view_drag_state_ ==
+               global_media_controls::DragState::kDragEnded;
+       if (should_update_control_visibility) {
+@@ -1073,6 +1086,8 @@
+ 
+   auto controls_container_view = std::make_unique<views::View>();
+   auto title_view = std::make_unique<views::View>();
++  // Loafer (LOAF-116): the favicon and the site on a glass pill.
++  title_view->SetBackground(views::CreateRoundedRectBackground(kLoaferPipGlass, 16));
+   auto close_controls_view = std::make_unique<CloseImageButton>(
+       base::BindRepeating(&VideoOverlayWindowViews::CloseAndPauseIfAvailable,
+                           base::Unretained(this)));
+@@ -1106,7 +1121,8 @@
+   favicon_view->SetSize(kFaviconSize);
+ 
+   auto origin = std::make_unique<views::Label>(
+-      std::u16string(), views::style::CONTEXT_LABEL, views::style::STYLE_BODY_4,
++      std::u16string(), views::style::CONTEXT_LABEL,
++      views::style::STYLE_BODY_3_MEDIUM,  // Loafer (LOAF-116)
+       gfx::DirectionalityMode::DIRECTIONALITY_AS_URL);
+   origin->SetEnabledColor(ui::kColorSysOnSurface);
+   origin->SetBackgroundColor(SK_ColorTRANSPARENT);
+@@ -1195,7 +1211,8 @@
+   auto progress_view =
+       std::make_unique<global_media_controls::MediaProgressView>(
+           /*use_squiggly_line=*/false,
+-          /*playing_foreground_color_id=*/ui::kColorSysPrimary,
++          // Loafer (LOAF-116): white, not the theme's blue.
++          /*playing_foreground_color_id=*/kColorPipWindowForeground,
+           /*playing_background_color_id=*/ui::kColorSysStateDisabled,
+           /*paused_foreground_color_id=*/ui::kColorSysStateDisabled,
+           /*paused_background_color_id=*/ui::kColorSysStateDisabled,
+@@ -1238,6 +1255,7 @@
+                           base::Unretained(this)));
+   live_caption_button->SetSize(kActionButtonSize);
+   live_caption_button->SetIsLiveCaptionDialogOpen(false);
++  live_caption_button->SetVisible(false);  // Loafer (LOAF-188)
+ 
+   auto live_caption_dialog = std::make_unique<OverlayWindowLiveCaptionDialog>(
+       Profile::FromBrowserContext(
+@@ -1414,6 +1432,13 @@
+   GetRootView()->SetPaintToLayer(ui::LAYER_TEXTURED);
+   GetRootView()->layer()->SetName("VideoOverlayWindowViews:RootView");
+   GetRootView()->layer()->SetMasksToBounds(true);
++  // Loafer (LOAF-116): the page's corners, 10 px, clipping the video
++  // and the controls; the window is translucent, so they show. Not on
++  // Windows, where it isn't: there the window itself is rounded.
++#if !BUILDFLAG(IS_WIN)
++  GetRootView()->layer()->SetRoundedCornerRadius(gfx::RoundedCornersF(10));
++  GetRootView()->layer()->SetIsFastRoundedCorner(true);
++#endif
+ 
+   views::View* const contents_view = GetContentsView();
+   for (std::unique_ptr<views::View>& child : view_holder_) {
+@@ -1423,6 +1448,12 @@
+ 
+   // Don't show the controls until the mouse hovers over the window.
+   UpdateControlsVisibility(false, /*should_animate=*/false);
++  // Loafer: --loafer-pip-controls-shown keeps them shown, for
++  // verify-pip.mjs -- headless has no pointer to hover with.
++  if (base::CommandLine::ForCurrentProcess()->HasSwitch(
++          "loafer-pip-controls-shown")) {
++    ForceControlsVisibleForTesting(true);
++  }
+ }
+ 
+ void VideoOverlayWindowViews::UpdateLayerBoundsWithLetterboxing(
+@@ -1497,22 +1528,30 @@
+   UpdateResizeHandleBounds(quadrant);
+ #endif
+ 
+-  constexpr int kTopControlsHeight = 34;
+-  constexpr int kBottomControlsHeight = 64;
++  // Loafer (LOAF-116): a row of 32 px pills at the top, 8 px from the
++  // edges (the title's favicon and origin inside its pill); at the
++  // bottom the progress bar over a row of 40 px buttons, 8 px from the
++  // edge, the time centred on that row.
++  constexpr int kTopControlsHeight = 48;
++  constexpr int kBottomControlsHeight = 74;
+   constexpr int kTopScrimHeight = 160;
+   constexpr int kBottomScrimHeight = 160;
+-  constexpr int kFaviconLeftMargin = 8;
+-  constexpr int kFaviconTopMargin = 5;
+-  constexpr int kFaviconRightMargin = 4;
+-  constexpr int kOriginTopMargin = 5;
++  constexpr int kTitlePillMargin = 8;
++  constexpr int kTitlePillHeight = 32;
++  constexpr int kTitlePillEndPadding = 12;
++  constexpr int kFaviconLeftMargin = 4;
++  constexpr int kFaviconTopMargin = 4;
++  constexpr int kFaviconRightMargin = 6;
++  constexpr int kOriginTopMargin = 4;
+   constexpr int kOriginHeight = 24;
+-  constexpr int kOriginRightMargin = 80;
++  constexpr int kOriginRightMargin = 120;
+   constexpr int kProgressBarHeight = 26;
+-  constexpr int kCenterControlMargin = 16;
+-  constexpr int kBottomControlsHorizontalMargin = 12;
+-  constexpr int kBottomControlsVerticalMargin = 4;
+-  constexpr int kTimestampHorizontalMargin = 16;
+-  constexpr int kTimestampVerticalMargin = 10;
++  constexpr int kProgressBarHorizontalMargin = 12;
++  constexpr int kCenterControlMargin = 12;
++  constexpr int kBottomControlsHorizontalMargin = 8;
++  constexpr int kBottomControlsVerticalMargin = 8;
++  constexpr int kTimestampHorizontalMargin = 14;
++  constexpr int kTimestampVerticalMargin = 20;
+   constexpr int kTimestampHeight = 16;
+ 
+   gfx::Rect bounds = GetBounds();
+@@ -1539,16 +1578,23 @@
+       top_controls_bounds.bottom_left(),
+       {bounds.width(), bounds.height() - (2 * top_controls_bounds.height())});
+ 
+-  // TODO(crbug.com/433972713): Set to default behavior once fix is confirmed.
+-  if (base::FeatureList::IsEnabled(
+-          media::kVideoPipDisplaySmoothnessOptimization)) {
+-    title_view_->SetBoundsRect(
+-        {top_controls_bounds.x(), top_controls_bounds.y(),
+-         top_controls_bounds.width() - kOriginRightMargin,
+-         kFaviconTopMargin + kFaviconSize.height()});
+-  } else {
+-    title_view_->SetSize(bounds.size());
+-  }
++  // Loafer (LOAF-116): the title is a pill at the top left, as wide as
++  // the origin needs, clear of the buttons; only the favicon's circle
++  // while there is no origin. (Chromium's smoothness experiment only
++  // shrank this view, which the pill does anyway.)
++  const int origin_x =
++      kFaviconLeftMargin + kFaviconSize.width() + kFaviconRightMargin;
++  const int title_max_width = std::max(
++      0, top_controls_bounds.width() - kTitlePillMargin - kOriginRightMargin);
++  const int origin_width = std::clamp(
++      origin_->GetPreferredSize().width(), 0,
++      std::max(0, title_max_width - origin_x - kTitlePillEndPadding));
++  title_view_->SetBoundsRect(
++      {top_controls_bounds.x() + kTitlePillMargin,
++       top_controls_bounds.y() + kTitlePillMargin,
++       origin_width > 0 ? origin_x + origin_width + kTitlePillEndPadding
++                        : kTitlePillHeight,
++       kTitlePillHeight});
+ 
+   playback_controls_container_view_->SetSize(bounds.size());
+   vc_controls_container_view_->SetSize(bounds.size());
+@@ -1561,17 +1607,10 @@
+            kBottomScrimHeight,
+        bottom_controls_bounds.width(), kBottomScrimHeight});
+ 
+-  gfx::Rect favicon_view_bounds({top_controls_bounds.x() + kFaviconLeftMargin,
+-                                 top_controls_bounds.y() + kFaviconTopMargin},
+-                                kFaviconSize);
+-  favicon_view_->SetPosition(favicon_view_bounds.origin());
+-
+-  gfx::Point origin_position(favicon_view_bounds.right() + kFaviconRightMargin,
+-                             kOriginTopMargin);
+-  origin_->SetPosition(origin_position);
+-  origin_->SetSize(
+-      {top_controls_bounds.width() - origin_position.x() - kOriginRightMargin,
+-       kOriginHeight});
++  // Inside the pill.
++  favicon_view_->SetPosition({kFaviconLeftMargin, kFaviconTopMargin});
++  origin_->SetPosition({origin_x, kOriginTopMargin});
++  origin_->SetSize({origin_width, kOriginHeight});
+ 
+   minimize_button_->SetPosition(GetBounds().size());
+   back_to_tab_button_->SetPosition(GetBounds().size());
+@@ -1618,15 +1657,17 @@
+   replay_10_seconds_button_->SetPosition(center_left_control_position);
+   forward_10_seconds_button_->SetPosition(center_right_control_position);
+ 
+-  // The previous and next track buttons are placed on the top left/right
+-  // edges of the bottom controls area.
++  // Loafer (LOAF-116): the previous and next track buttons are in the
++  // middle row, outside replay and forward, so the progress bar has the
++  // bottom's whole width.
+   previous_track_controls_view_->SetPosition(
+-      {bottom_controls_bounds.x() + kBottomControlsHorizontalMargin,
+-       bottom_controls_bounds.y() + kBottomControlsVerticalMargin});
++      {center_left_control_position.x() - kCenterControlMargin -
++           kActionButtonSize.width(),
++       center_left_control_position.y()});
+   next_track_controls_view_->SetPosition(
+-      {bottom_controls_bounds.x() + bottom_controls_bounds.width() -
+-           (kBottomControlsHorizontalMargin + kActionButtonSize.width()),
+-       bottom_controls_bounds.y() + kBottomControlsVerticalMargin});
++      {center_right_control_position.x() + kActionButtonSize.width() +
++           kCenterControlMargin,
++       center_right_control_position.y()});
+ 
+   // The previous and next track buttons are always both visible if at least
+   // one of them is visible.
+@@ -1640,20 +1681,13 @@
+   previous_track_controls_view_->SetEnabled(should_enable_prev);
+   next_track_controls_view_->SetEnabled(should_enable_next);
+ 
+-  // The progress bars should take up all the space that is left after the
+-  // previous and next buttons. Here we calculate how much horizontal space
+-  // one of those buttons takes up and use that to calculate the width and x
+-  // position of the progress view.
+-  constexpr int kPreviousNextTrackWidthPlusHorizontalMargins =
+-      kBottomControlsHorizontalMargin + kActionButtonSize.width();
+-  const int used_horizontal_space_left_of_progress_bar =
+-      should_show_prev_next ? kPreviousNextTrackWidthPlusHorizontalMargins
+-                            : kBottomControlsHorizontalMargin;
++  // Loafer (LOAF-116): the progress bar the bottom's whole width, at its
++  // top, above the row of the time and the buttons.
+   progress_view_->SetPosition(
+-      {bottom_controls_bounds.x() + used_horizontal_space_left_of_progress_bar,
+-       bottom_controls_bounds.y() + kBottomControlsVerticalMargin});
++      {bottom_controls_bounds.x() + kProgressBarHorizontalMargin,
++       bottom_controls_bounds.y()});
+   progress_view_->SetSize(
+-      {bounds.width() - (2 * used_horizontal_space_left_of_progress_bar),
++      {bounds.width() - (2 * kProgressBarHorizontalMargin),
+        kProgressBarHeight});
+ 
+   gfx::Point timestamp_position(
+@@ -1684,9 +1718,9 @@
+   live_caption_button_->SetPosition(live_caption_button_bounds.origin());
+ 
+   if (toggle_mute_button_) {
++    // Loafer (LOAF-188): in the captions button's slot, which is empty.
+     toggle_mute_button_->SetPosition(
+-        {live_caption_button_bounds.x() - kActionButtonSize.width() - 4,
+-         live_caption_button_bounds.y()});
++        {live_caption_button_bounds.x(), live_caption_button_bounds.y()});
+   }
+ 
+   live_caption_dialog_->SetPosition(
+@@ -1954,6 +1988,8 @@
+ void VideoOverlayWindowViews::SetSourceTitle(
+     const std::u16string& source_title) {
+   origin_->SetText(source_title);
++  // Loafer (LOAF-116): the title's pill is as wide as the name.
++  OnUpdateControlsBounds();
+ }
+ 
+ void VideoOverlayWindowViews::SetFaviconImages(

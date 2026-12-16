@@ -1,0 +1,24 @@
+--- a/extensions/browser/install_prompt_data.h
++++ b/extensions/browser/install_prompt_data.h
+@@ -119,6 +119,13 @@
+ 
+   bool has_webstore_data() const { return has_webstore_data_; }
+ 
++  // Loafer (LOAF-93): a .crx from a link, not from the store. The
++  // prompt says so.
++  bool loafer_off_store() const { return loafer_off_store_; }
++  void set_loafer_off_store(bool off_store) {
++    loafer_off_store_ = off_store;
++  }
++
+   void AddObserver(ExtensionInstallPromptClient::Observer* observer);
+   void RemoveObserver(ExtensionInstallPromptClient::Observer* observer);
+ 
+@@ -171,6 +178,7 @@
+   // Whether or not this prompt has been populated with data from the
+   // webstore.
+   bool has_webstore_data_ = false;
++  bool loafer_off_store_ = false;
+ 
+   base::ObserverList<ExtensionInstallPromptClient::Observer> observers_;
+ };

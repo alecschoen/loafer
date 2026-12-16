@@ -1,0 +1,21 @@
+--- a/chrome/browser/ui/views/frame/browser_desktop_window_tree_host_linux.cc
++++ b/chrome/browser/ui/views/frame/browser_desktop_window_tree_host_linux.cc
+@@ -26,6 +26,7 @@
+ #include "ui/gfx/geometry/rect.h"
+ #include "ui/gfx/geometry/rect_conversions.h"
+ #include "ui/linux/linux_ui.h"
++#include "chrome/browser/ui/loafer/shell/shell_prefs.h"
+ #include "ui/ozone/public/ozone_platform.h"
+ #include "ui/platform_window/extensions/x11_extension.h"
+ #include "ui/platform_window/platform_window_init_properties.h"
+@@ -36,6 +37,10 @@
+ 
+ #if BUILDFLAG(USE_DBUS)
+ bool ShouldCreateGlobalMenuBar() {
++  // Loafer: the shell carries its own menu; see the note in gen-shell.py.
++  if (loafer::shell::AlwaysCustomFrame()) {
++    return false;
++  }
+   return ui::OzonePlatform::GetInstance()
+       ->GetPlatformRuntimeProperties()
+       .supports_global_application_menus;

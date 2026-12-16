@@ -1,0 +1,20 @@
+--- a/third_party/blink/renderer/core/exported/web_view_impl.cc
++++ b/third_party/blink/renderer/core/exported/web_view_impl.cc
+@@ -1995,13 +1995,10 @@
+       prefs.default_maximum_page_scale_factor);
+ #endif
+ 
+-#if BUILDFLAG(IS_WIN)
+-  RuntimeEnabledFeatures::SetMiddleClickAutoscrollEnabled(true);
+-#elif BUILDFLAG(IS_LINUX)
+-  if (base::FeatureList::IsEnabled(features::kMiddleClickAutoscroll)) {
+-    RuntimeEnabledFeatures::SetMiddleClickAutoscrollEnabled(true);
+-  }
+-#endif
++  // Loafer (LOAF-103): the profile's setting, on every platform, and
++  // able to turn it off again (the Windows line only ever turned on).
++  RuntimeEnabledFeatures::SetMiddleClickAutoscrollEnabled(
++      prefs.middle_click_autoscroll_enabled);
+ 
+   RuntimeEnabledFeatures::SetTranslateServiceEnabled(
+       prefs.translate_service_available);

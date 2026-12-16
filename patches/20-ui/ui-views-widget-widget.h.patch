@@ -1,0 +1,17 @@
+--- a/ui/views/widget/widget.h
++++ b/ui/views/widget/widget.h
+@@ -1899,6 +1899,14 @@
+   base::WeakPtrFactory<Widget> weak_ptr_factory_{this};
+ };
+ 
++// Loafer (LOAF-216): adjusts a child widget's colour key -- in a
++// gradient space's window, the colour where the widget is. Set by
++// chrome/ (SpacesService); null otherwise.
++using LoaferColorKeyAdjuster = void (*)(const Widget& widget,
++                                        ui::ColorProviderKey& key);
++VIEWS_EXPORT void SetLoaferColorKeyAdjuster(
++    LoaferColorKeyAdjuster adjuster);
++
+ }  // namespace views
+ 
+ #endif  // UI_VIEWS_WIDGET_WIDGET_H_

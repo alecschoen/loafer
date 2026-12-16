@@ -1,0 +1,21 @@
+--- a/components/error_page/common/localized_error.cc
++++ b/components/error_page/common/localized_error.cc
+@@ -1144,6 +1144,18 @@
+     result.strings.Set("reloadButton", std::move(reload_button));
+   }
+ 
++  // Loafer (LOAF-9): a name secure DNS couldn't find may be one only the
++  // local network knows. Offer to ask it, for this host, this session.
++  if (error_domain == Error::kNetErrorDomain &&
++      is_secure_dns_network_error &&
++      net::IsHostnameResolutionError(error_code) &&
++      failed_url.SchemeIsHTTPOrHTTPS() && !failed_url.HostIsIPAddress()) {
++    base::DictValue retry_button;
++    retry_button.Set("msg", u"Retry without private DNS");
++    retry_button.Set("note", u"Loafer looks names up privately, through your secure DNS provider. Names only your own network knows, such as a NAS, a router or a work intranet, can\u2019t be found that way. Retrying asks your network instead, for this site, until Loafer quits.");
++    result.strings.Set("secureDnsRetryButton", std::move(retry_button));
++  }
++
+ #if BUILDFLAG(IS_CHROMEOS)
+   // ChromeOS has its own diagnostics extension, which doesn't rely on a
+   // browser-initiated dialog.

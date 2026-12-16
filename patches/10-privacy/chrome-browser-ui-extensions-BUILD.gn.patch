@@ -1,0 +1,11 @@
+--- a/chrome/browser/ui/extensions/BUILD.gn
++++ b/chrome/browser/ui/extensions/BUILD.gn
+@@ -162,6 +162,8 @@
+     "extension_install_ask_parent_dialog.cc",
+     "extension_install_blocked_dialog.cc",
+     "extension_install_friction_dialog.cc",
++    "loafer_webstore_consent_dialog.cc",
++    "loafer_webstore_consent_dialog.h",
+     "extension_install_ui.cc",
+     "extension_installed_watcher.cc",
+     "extension_multiple_uninstall_dialog.cc",

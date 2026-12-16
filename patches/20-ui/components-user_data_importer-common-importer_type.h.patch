@@ -1,0 +1,11 @@
+--- a/components/user_data_importer/common/importer_type.h
++++ b/components/user_data_importer/common/importer_type.h
+@@ -28,6 +28,8 @@
+ #if BUILDFLAG(IS_WIN)
+   TYPE_EDGE = 6,
+ #endif
++  // Loafer (LOAF-527): Chrome and the browsers built on Chromium.
++  TYPE_LOAFER_CHROMIUM = 7,
+ };
+ 
+ }  // namespace user_data_importer

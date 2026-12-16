@@ -1,0 +1,244 @@
+// Loafer command bar <-> browser (docs/milestone-3.md, phase D). The bar owns
+// its own AutocompleteController; results come from the real providers.
+module loafer_commandbar.mojom;
+
+import "url/mojom/url.mojom";
+
+struct Match {
+  string contents;             // primary text (URL or query)
+  string description;          // title / "Google Search" etc.
+  url.mojom.Url destination_url;
+  string fill_into_edit;       // what the input becomes when selected
+  string type;                 // AutocompleteMatchType::ToString
+  bool is_search;
+  // An open tab already shows this URL; OpenMatch switches to it instead.
+  bool is_open_tab;
+};
+
+// A site searched from the bar by its name or keyword (LOAF-16): one of the
+// profile's search engines.
+struct SiteSearch {
+  string name;
+  string keyword;
+  url.mojom.Url site;          // its home page, for its icon
+  // Added by Chromium itself after a visit (an OpenSearch description or a
+  // form): the same site as a ready-made or user entry may be twice, and
+  // the command bar shows it once (LOAF-222).
+  bool auto_added;
+};
+
+// An open tab, a page from history or a space (the @ shortcuts, LOAF-16).
+struct ScopeItem {
+  string id;
+  string title;
+  string subtitle;
+  url.mojom.Url url;           // for its icon; empty for a space
+  string glyph;                // a space's icon ("icon:<name>" or an emoji)
+  bool current;                // the tab or space on screen
+  // @settings (LOAF-315): what a setting is set to, shown beside it
+  // ("chosen", "on", "off"), and a switch the bar may flip in place: 1 on,
+  // 0 off, -1 none.
+  string value;
+  int32 toggle = -1;
+  // @tabs (LOAF-430): a paired device's tab, listed under its name; "" for
+  // this device's own.
+  string device;
+};
+
+// A search engine the quick start offers (LOAF-181).
+struct QuickStartEngine {
+  string key;                  // "duckduckgo", ...: its icon, engines/<key>.png
+  string name;
+  bool current;                // the default now
+  bool suggests;               // it has suggestions as you type
+};
+
+// A browser profile the quick start's "Moving in" step can bring things
+// over from (LOAF-527).
+struct QuickStartSource {
+  int32 index;                 // for QuickStartImport
+  string key;                  // "chrome", "edge", "brave", "vivaldi",
+                               // "chromium", "firefox"
+  string name;                 // "Chrome"
+  string profile;              // its profile's name there: "Person 1"
+  string icon;                 // a data: URL of the browser's own icon, or ""
+  bool is_default;             // the system's default browser
+  // Its passwords come over as the CSV file it exports (Chrome's family
+  // keeps them locked to itself), not with the rest.
+  bool passwords_as_file;
+  // What it has to bring.
+  bool bookmarks;
+  bool history;
+  bool search;
+  bool autofill;
+  bool passwords;
+};
+
+// How bringing things over goes, and what came so far from |from| (LOAF-527).
+struct QuickStartImportState {
+  bool running;
+  string from;                 // "Chrome", or "a file"
+  string item;                 // what is being read now: "bookmarks",
+                               // "history", "search", "autofill", "passwords"
+  int32 bookmarks;
+  int32 history;
+  int32 search;
+  int32 autofill;
+  int32 passwords;
+  // The space the old bookmarks bar was pinned in, and the folder's name;
+  // "" when nothing was pinned.
+  string space;
+  string folder;
+  string error;                // why something didn't come, "" when fine
+};
+
+// One of What's new's notes (LOAF-279).
+struct WhatsNewNote {
+  // "new", "better" or "fixed".
+  string kind;
+  string title;
+  string text;
+  // A name from the command bar's icon set (space_icons.ts).
+  string icon;
+};
+
+interface PageHandlerFactory {
+  CreatePageHandler(pending_remote<Page> page,
+                    pending_receiver<PageHandler> handler);
+};
+
+interface PageHandler {
+  // Run autocomplete for |text| with the caret at |cursor_position|.
+  Query(string text, int32 cursor_position);
+  // Navigate to result |index| of the last published result set.
+  OpenMatch(int32 index, bool new_tab);
+  // No match selected: treat |text| as typed URL/search (URL fixup + default
+  // search engine), like pressing Enter in the omnibox.
+  OpenText(string text, bool new_tab);
+  // The bar is opening (LOAF-107, LOAF-88): what the field starts with --
+  // the current page's URL, or "" for a bar opened as a new tab or over the
+  // empty window -- and the sidebar's resolved colours (CSS custom property
+  // -> value; empty until the sidebar has reported them). |for_split|: the
+  // bar was opened by Alt+Shift+N, and what is chosen opens beside the page
+  // as a split (LOAF-112). |quick_start|: this opening is the quick start's
+  // card (LOAF-181), not the bar. |whats_new|: it's What's new's pages
+  // (LOAF-279). |scope|: the @ shortcut it opens in, "" for none --
+  // "history" for Ctrl+H (LOAF-312).
+  Opening() => (string start_text, map<string, string> look, bool for_split,
+                bool quick_start, bool whats_new, string scope);
+  // The page has painted; the bubble may show.
+  Show();
+  // Dismiss the bar.
+  Close();
+  // Escape (LOAF-339): the bar fades out, then closes -- at once under
+  // --loafer-no-animations. Close() stays for a bar left for a page, which
+  // must hand the focus back now.
+  Dismiss();
+
+  // Site searches (LOAF-16): the profile's search engines to find by name.
+  SiteSearches() => (array<SiteSearch> sites);
+  // Autocomplete within the site |keyword| searches: its own results, and
+  // its suggestions when search suggestions are on.
+  QueryKeyword(string keyword, string text, int32 cursor_position);
+  // |text| searched on the site |keyword|.
+  OpenKeyword(string keyword, string text, bool new_tab);
+  // The @ shortcuts: "tabs", "history" or "spaces", filtered by |text|.
+  QueryScope(string scope, string text) => (array<ScopeItem> items);
+  OpenScopeItem(string scope, string id, bool new_tab);
+  // Loafer's history page (loafer://history), searching |text|: the tab
+  // that has it, or a new one -- @history's "All history" (LOAF-312).
+  OpenHistoryPage(string text);
+  // A command the bar offers by name, as its key runs it: "pip", the video
+  // on screen into picture in picture and back (LOAF-390); "screenshot" and
+  // "screenshotFull", the page as shown and the whole page (LOAF-395);
+  // "unloadOthers" and "unloadSpace", every tab but the one on screen and the
+  // space's (LOAF-401); "checkUpdates" and "restartUpdate" (LOAF-498).
+  RunCommand(string name);
+  // How many tabs "unloadOthers" and "unloadSpace" would unload now
+  // (LOAF-401): each is offered only when it would unload something.
+  UnloadableCounts() => (int32 other_tabs, int32 space);
+  // Loafer's own updates (LOAF-498): "checkUpdates" is offered where this
+  // build updates itself and updates aren't off, "restartUpdate" once one
+  // is ready -- |version|, "1.0.2".
+  UpdateCommands() => (bool check, bool restart, string version);
+  // @settings (LOAF-315): the Settings page that answers it starts loading,
+  // as the bar offers @settings...
+  PrepareSettings();
+  // ...and a switch flipped from the bar: |id| an item's id from
+  // QueryScope("settings"). |on| what it is now; |ok| false if it can't be.
+  FlipSetting(string id) => (bool ok, bool on);
+
+  // The quick start (LOAF-181).
+  // The current keys for the guide's chips, by name ("commandBar",
+  // "newTab", "pin", ...), as the user has them: "" for one switched off.
+  QuickStartKeys(array<string> names) => (map<string, string> keys);
+  // The window's space, which the first step makes with the user: its name,
+  // its colour ("#rrggbb") and its icon ("icon:<name>" or an emoji); and
+  // after how many hours unused tabs archive themselves, in every space (0:
+  // never).
+  QuickStartSpace() => (string name, string color, string icon,
+                        int32 archive_hours);
+  // Archive unused tabs after |hours|, every space's (0: never).
+  QuickStartSetArchive(int32 hours);
+  // The common search engines this profile has, to choose the command bar's
+  // from -- a new profile has none chosen (Alec, 2026-10-15) -- and whether
+  // the engine's suggestions as you type are on.
+  // A default that isn't one of them comes back as |custom_name| and
+  // |custom_url| (with %s for the words).
+  QuickStartSearch() => (array<QuickStartEngine> engines, bool suggest,
+                         string custom_name, string custom_url);
+  // One of the engines, by its key; added to the profile if it hasn't it.
+  QuickStartSetSearch(string key);
+  // A search engine of the user's own: |url| with %s where the words go.
+  // |error| says why it wasn't taken, "" when it was.
+  QuickStartSetCustomSearch(string name, string url) => (string error);
+  QuickStartSetSuggest(bool on);
+  // Sets them, as chosen; the window takes the colour at once.
+  QuickStartSetSpace(string name, string color, string icon);
+  // Opens Loafer's Settings window on |group| ("privacy", "data", ...).
+  QuickStartOpenSettings(string group);
+  // Rings the part of the sidebar a step is about ("spaces", "address",
+  // "pins", "player", "sidebar", "downloads", "sitecontrols", "menu"), or
+  // none for "".
+  QuickStartHighlight(string part);
+  // "Moving in" (LOAF-527). Whether Loafer opens the system's links:
+  // "default", "not-default", "asked" (Windows' Settings is open for the
+  // user to choose it there), "policy" (an administrator decides) or
+  // "unavailable" (this system can't tell or set it).
+  QuickStartDefaultBrowser() => (string state);
+  // Makes Loafer the default browser, or opens the system's place for it;
+  // the state after.
+  QuickStartMakeDefault() => (string state);
+  // The other browsers' profiles on this computer, the default's first.
+  QuickStartSources() => (array<QuickStartSource> sources);
+  // Brings |items| ("bookmarks", "history", "search", "autofill",
+  // "passwords") over from Sources()' |index|; OnImport follows it.
+  QuickStartImport(int32 index, array<string> items);
+  // Asks for a file and brings it in: "bookmarks" (an HTML bookmarks
+  // export) or "passwords" (a CSV passwords export). |source| is the
+  // Sources() index of the browser it's from, -1 for none.
+  QuickStartImportFile(string kind, int32 source);
+  // The guide is over: seen for good. |start_browsing|: the card becomes the
+  // command bar, focused; otherwise it closes.
+  QuickStartDone(bool start_browsing);
+
+  // What's new (LOAF-279): this opening's notes -- this run's update, or
+  // this minor version's -- newest first, with what changed in Chromium
+  // ("" for nothing) and this build's version.
+  WhatsNew() => (string version, string chromium_line,
+                 array<WhatsNewNote> notes);
+  // Its pages are done with: the popup closes.
+  WhatsNewDone();
+};
+
+interface Page {
+  // A new result set; |inline_completion| is the text to suggest after the
+  // caret for the default match, "" if none.
+  OnResults(array<Match> matches, string inline_completion, string current_url);
+  // The window's colours changed while the bar or the quick start is open --
+  // a colour picked in the guide, a space switched, a private window's
+  // sidebar reporting its black after the bar opened (LOAF-181).
+  OnLook(map<string, string> look);
+  // Bringing things over moved on (LOAF-527).
+  OnImport(QuickStartImportState state);
+};

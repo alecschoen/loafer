@@ -1,0 +1,26 @@
+--- a/chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.h
++++ b/chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.h
+@@ -77,6 +77,11 @@
+   int GetVirtualKeyboardHeight(content::WebContents* contents) override;
+   void SetTopControlsGestureScrollInProgress(bool in_progress) override;
+   bool CanOverscrollContent() override;
++  // Loafer (LOAF-184): the mouse's back button and the swipe.
++  bool CanGoBackToOpener(content::WebContents* source) override;
++  void GoBackToOpener(content::WebContents* source) override;
++  content::WebContents* GetBackToOpenerContents(
++      content::WebContents* source) override;
+   bool ShouldPreserveAbortedURLs(content::WebContents* source) override;
+   void SetFocusToLocationBar() override;
+   void PreHandleDragUpdate(const content::DropData& drop_data,
+@@ -268,4 +273,11 @@
+   ui::ScopedUnownedUserData<BrowserWebContentsDelegate> scoped_data_holder_;
+ };
+ 
++// Loafer (LOAF-217): called as a tab is asked to come forward
++// (ActivateContents), before it does: its space comes first. Set by
++// SpacesService; null otherwise.
++using LoaferActivateContentsHook =
++    void (*)(BrowserWindowInterface* browser, content::WebContents* contents);
++void SetLoaferActivateContentsHook(LoaferActivateContentsHook hook);
++
+ #endif  // CHROME_BROWSER_UI_BROWSER_WEB_CONTENTS_DELEGATE_BROWSER_WEB_CONTENTS_DELEGATE_H_

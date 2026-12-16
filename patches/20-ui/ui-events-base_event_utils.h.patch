@@ -1,0 +1,26 @@
+--- a/ui/events/base_event_utils.h
++++ b/ui/events/base_event_utils.h
+@@ -7,6 +7,8 @@
+ 
+ #include <stdint.h>
+ 
++#include <optional>
++
+ #include "base/time/tick_clock.h"
+ #include "ui/events/events_base_export.h"
+ 
+@@ -54,6 +56,14 @@
+ // back to using the current ticks for event timestamp.
+ EVENTS_BASE_EXPORT void ValidateEventTimeClock(base::TimeTicks* timestamp);
+ 
++// Loafer (LOAF-345): whether the last horizontal scroll ran against the
++// fingers -- true for Wayland's "inverted" (natural scrolling), false for
++// "identical" -- from wl_pointer.axis_relative_direction; nullopt while no
++// compositor has said. The touchpad swipe's back and forward go by the
++// fingers (content's LoaferSwipeNav). UI thread only.
++EVENTS_BASE_EXPORT void SetLoaferHorizontalScrollInverted(bool inverted);
++EVENTS_BASE_EXPORT std::optional<bool> LoaferHorizontalScrollInverted();
++
+ }  // namespace ui
+ 
+ #endif  // UI_EVENTS_BASE_EVENT_UTILS_H_

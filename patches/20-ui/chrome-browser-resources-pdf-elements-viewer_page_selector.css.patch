@@ -1,0 +1,25 @@
+--- a/chrome/browser/resources/pdf/elements/viewer_page_selector.css
++++ b/chrome/browser/resources/pdf/elements/viewer_page_selector.css
+@@ -11,7 +11,7 @@
+  * affected and be reversed. */
+ #content {
+   align-items: center;
+-  color: #fff;
++  color: var(--loafer-pdf-on, #fff);
+   direction: ltr;
+   display: flex;
+   font-size: 0.81rem;
+@@ -33,9 +33,11 @@
+ }
+ 
+ input {
+-  background: rgba(0, 0, 0, 0.5);
++  /* Loafer (LOAF-261): rounded like the zoom box, in the dock's tint. */
++  background: var(--loafer-pdf-soft, rgba(0, 0, 0, 0.5)) fixed;
+   border: none;
+-  color: white;
++  border-radius: 8px;
++  color: inherit;
+   font-family: inherit;
+   line-height: inherit;
+   outline: none;

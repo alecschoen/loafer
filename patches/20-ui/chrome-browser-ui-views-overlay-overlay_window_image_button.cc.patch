@@ -1,0 +1,23 @@
+--- a/chrome/browser/ui/views/overlay/overlay_window_image_button.cc
++++ b/chrome/browser/ui/views/overlay/overlay_window_image_button.cc
+@@ -5,6 +5,8 @@
+ #include "chrome/browser/ui/views/overlay/overlay_window_image_button.h"
+ 
+ #include "chrome/browser/ui/color/chrome_color_id.h"
++#include "chrome/browser/ui/views/overlay/constants.h"
++#include "ui/views/background.h"
+ #include "ui/base/cursor/cursor.h"
+ #include "ui/base/metadata/metadata_impl_macros.h"
+ #include "ui/views/animation/ink_drop.h"
+@@ -21,6 +23,11 @@
+   views::InstallCircleHighlightPathGenerator(this);
+ 
+   SetInstallFocusRingOnFocus(true);
++
++  // Loafer (LOAF-116): a round glass pill, whatever the size (the
++  // radius is cut to half of it), the highlight above it.
++  SetBackground(views::CreateRoundedRectBackground(kLoaferPipGlass, 999));
++  views::InkDrop::Get(this)->SetLayerRegion(views::LayerRegion::kAbove);
+ }
+ 
+ ui::Cursor OverlayWindowImageButton::GetCursor(const ui::MouseEvent& event) {

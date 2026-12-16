@@ -1,0 +1,64 @@
+--- a/content/browser/web_contents/aura/gesture_nav_simple.cc
++++ b/content/browser/web_contents/aura/gesture_nav_simple.cc
+@@ -15,6 +15,7 @@
+ #include "content/browser/web_contents/web_contents_impl.h"
+ #include "content/public/browser/overscroll_configuration.h"
+ #include "content/public/browser/preloading.h"
++#include "content/public/browser/web_contents_delegate.h"
+ #include "ui/aura/window.h"
+ #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
+ #include "ui/base/ui_base_features.h"
+@@ -89,9 +90,17 @@
+          controller->CanGoForward();
+ }
+ 
+-bool ShouldNavigateBack(NavigationController* controller, OverscrollMode mode) {
++// Loafer (LOAF-184): an earlier page, or the tab this one was opened
++// from, which back closes this one for.
++bool CanGoBackOrToOpener(WebContentsImpl* web_contents) {
++  return web_contents->GetController().CanGoBack() ||
++         (web_contents->GetDelegate() &&
++          web_contents->GetDelegate()->CanGoBackToOpener(web_contents));
++}
++
++bool ShouldNavigateBack(WebContentsImpl* web_contents, OverscrollMode mode) {
+   return mode == (base::i18n::IsRTL() ? OVERSCROLL_WEST : OVERSCROLL_EAST) &&
+-         controller->CanGoBack();
++         CanGoBackOrToOpener(web_contents);
+ }
+ 
+ // Records user action for the cancelled overscroll.
+@@ -453,8 +462,13 @@
+   if (ShouldNavigateForward(&controller, overscroll_mode)) {
+     controller.GoForward();
+     RecordAction(base::UserMetricsAction("Overscroll_Navigated.Forward"));
+-  } else if (ShouldNavigateBack(&controller, overscroll_mode)) {
+-    controller.GoBack();
++  } else if (ShouldNavigateBack(web_contents_, overscroll_mode)) {
++    if (controller.CanGoBack()) {
++      controller.GoBack();
++    } else {
++      // Loafer (LOAF-184): closes this tab, posted (the delegate's).
++      web_contents_->GetDelegate()->GoBackToOpener(web_contents_);
++    }
+     RecordAction(base::UserMetricsAction("Overscroll_Navigated.Back"));
+   } else {
+     RecordGestureOverscrollCancelled(overscroll_mode);
+@@ -492,7 +506,7 @@
+ 
+   NavigationControllerImpl& controller = web_contents_->GetController();
+   if (!ShouldNavigateForward(&controller, mode_) &&
+-      !ShouldNavigateBack(&controller, mode_)) {
++      !ShouldNavigateBack(web_contents_, mode_)) {
+     // If there is an overscroll in progress - record its cancellation.
+     if (affordance_ && !affordance_->IsFinishing()) {
+       RecordGestureOverscrollCancelled(old_mode);
+@@ -503,7 +517,7 @@
+ 
+   CHECK_NE(OverscrollSource::NONE, source, base::NotFatalUntil::M158);
+ 
+-  if (ShouldNavigateBack(&controller, mode_)) {
++  if (ShouldNavigateBack(web_contents_, mode_)) {
+     web_contents_->BackNavigationLikely(
+         preloading_predictor::kBackGestureNavigation,
+         ui::mojom::WindowOpenDisposition::kCurrentTab);

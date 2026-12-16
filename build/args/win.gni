@@ -1,0 +1,14 @@
+target_os = "win"
+target_cpu = "x64"
+
+# Cross-compiled from Linux (LOAF-466): Chromium's clang and lld, with
+# Microsoft's headers and libraries from the packaged toolchain
+# (WIN_TOOLCHAIN_HASH in config.sh, unpacked by the tree's win_toolchain hook).
+# common.gni's use_sysroot stays true: it's the Linux host tools that use it.
+
+# The installer doesn't ask the Microsoft Store for the Windows App Runtime
+# (LOAF-495). Upstream's setup.exe starts installing that package (for
+# WebNN's ONNX backend) on every install, a request to Microsoft that Loafer
+# wouldn't make by itself. The browser asks for it only while WebNN is on,
+# and WebNN is off by default.
+webnn_install_runtime_in_chrome_installer = false

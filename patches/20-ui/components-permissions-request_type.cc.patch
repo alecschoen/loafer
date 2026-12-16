@@ -1,0 +1,44 @@
+--- a/components/permissions/request_type.cc
++++ b/components/permissions/request_type.cc
+@@ -204,6 +204,10 @@
+       return ::features::IsRoundedIconsEnabled()
+                  ? vector_icons::kFolderFilledIcon
+                  : vector_icons::kFolderOldIcon;
++    case RequestType::kLoaferWidevine:
++      return vector_icons::kPlayArrowIcon;
++    case RequestType::kLoaferExtensionAccess:
++      return vector_icons::kExtensionFilledIcon;
+   }
+   NOTREACHED();
+ }
+@@ -284,6 +288,10 @@
+                  : vector_icons::kPointerLockOffOldIcon;
+     case RequestType::kWebAppInstallation:
+       return vector_icons::kInstallDesktopOffCustomIcon;
++    case RequestType::kLoaferWidevine:
++      return vector_icons::kPlayArrowIcon;
++    case RequestType::kLoaferExtensionAccess:
++      return vector_icons::kExtensionFilledIcon;
+     default:
+       NOTREACHED();
+   }
+@@ -469,6 +477,8 @@
+ #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+     case RequestType::kRegisterProtocolHandler:
+ #endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
++    case RequestType::kLoaferWidevine:
++    case RequestType::kLoaferExtensionAccess:
+       return std::nullopt;
+   }
+ }
+@@ -597,6 +607,10 @@
+       return "window_management";
+     case permissions::RequestType::kIdentityProvider:
+       return "identity_provider";
++    case permissions::RequestType::kLoaferWidevine:
++      return "loafer_widevine";
++    case permissions::RequestType::kLoaferExtensionAccess:
++      return "loafer_extension_access";
+   }
+ 
+   return nullptr;

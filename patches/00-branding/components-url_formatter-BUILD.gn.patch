@@ -1,0 +1,10 @@
+--- a/components/url_formatter/BUILD.gn
++++ b/components/url_formatter/BUILD.gn
+@@ -58,6 +58,7 @@
+     "elide_url.h",
+     "url_fixer.cc",
+     "url_fixer.h",
++    "product_scheme.h",
+     "url_formatter.cc",
+     "url_formatter.h",
+   ]

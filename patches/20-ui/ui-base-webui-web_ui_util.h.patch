@@ -1,0 +1,15 @@
+--- a/ui/base/webui/web_ui_util.h
++++ b/ui/base/webui/web_ui_util.h
+@@ -78,6 +78,12 @@
+ 
+ // Get some common font styles for all of WebUI.
+ COMPONENT_EXPORT(UI_BASE) std::string GetFontFamily();
++
++// Loafer (LOAF-326): the CSS stack of the interface font Settings picks,
++// for GetFontFamilyMd(). ui/base can't read prefs; chrome/ hands in the
++// getter once Local State exists.
++COMPONENT_EXPORT(UI_BASE)
++void SetLoaferUiFontStackGetter(std::string (*getter)());
+ COMPONENT_EXPORT(UI_BASE) std::string GetFontSize();
+ COMPONENT_EXPORT(UI_BASE) std::string GetTextDirection();
+ 

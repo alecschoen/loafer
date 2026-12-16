@@ -1,0 +1,20 @@
+--- a/chrome/browser/download/download_crx_util.cc
++++ b/chrome/browser/download/download_crx_util.cc
+@@ -83,9 +83,14 @@
+     TabListInterface* tab_list = TabListInterface::From(browser);
+     web_contents = tab_list->GetActiveTab()->GetContents();
+   }
+-  return std::make_unique<ExtensionInstallPrompt>(
+-      web_contents, std::make_unique<extensions::InstallPromptData>(
+-                        extensions::InstallPromptData::UNSET_PROMPT_TYPE));
++  auto data = std::make_unique<extensions::InstallPromptData>(
++      extensions::InstallPromptData::UNSET_PROMPT_TYPE);
++  // Loafer (LOAF-93): the prompt says when it isn't from the store.
++  const GURL& from = download_item.GetOriginalUrl();
++  data->set_loafer_off_store(!extension_urls::IsWebstoreUpdateUrl(from) &&
++                             !extension_urls::IsWebstoreDomain(from));
++  return std::make_unique<ExtensionInstallPrompt>(web_contents,
++                                                  std::move(data));
+ }
+ }  // namespace
+ 

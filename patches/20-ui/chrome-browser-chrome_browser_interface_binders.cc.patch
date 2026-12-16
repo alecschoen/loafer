@@ -1,0 +1,28 @@
+--- a/chrome/browser/chrome_browser_interface_binders.cc
++++ b/chrome/browser/chrome_browser_interface_binders.cc
+@@ -34,7 +34,10 @@
+ #include "chrome/browser/speech/on_device_speech_recognition_impl.h"
+ #include "chrome/browser/ssl/chrome_security_state_util.h"
+ #include "chrome/browser/translate/translate_frame_binder.h"
++#include "chrome/browser/ui/loafer/adblock/adblock_cosmetic.h"
++#include "chrome/browser/ui/loafer/widevine/widevine_prompt.h"
+ #include "chrome/browser/ui/search_engines/search_engine_tab_helper.h"
++#include "third_party/blink/public/mojom/loafer/loafer_widevine.mojom.h"
+ #include "chrome/common/buildflags.h"
+ #include "chrome/common/pref_names.h"
+ #include "chrome/services/speech/buildflags/buildflags.h"
+@@ -466,6 +469,14 @@
+     map->Add<pwc::mojom::PrivilegedBridge>(&pwc::BindPrivilegedBridge);
+   }
+   map->Add<image_annotation::mojom::Annotator>(&BindImageAnnotator);
++#if !BUILDFLAG(IS_ANDROID)  // desktop for now (LOAF-426)
++  // Loafer (LOAF-8): a page asked for Widevine.
++  map->Add<blink::mojom::LoaferWidevineHost>(
++      &loafer::BindLoaferWidevineHost);
++#endif
++  // Loafer (LOAF-383): the ad blocker's hiding rules for a document.
++  map->Add<blink::mojom::LoaferAdblockCosmetic>(
++      &loafer::adblock::BindCosmetic);
+ 
+   map->Add<blink::mojom::ScriptToolHost>(
+       &actor::ActorScriptToolReceiver::Create);

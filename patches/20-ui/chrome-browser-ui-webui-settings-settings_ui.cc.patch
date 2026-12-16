@@ -1,0 +1,12 @@
+--- a/chrome/browser/ui/webui/settings/settings_ui.cc
++++ b/chrome/browser/ui/webui/settings/settings_ui.cc
+@@ -450,7 +450,8 @@
+ #if BUILDFLAG(IS_CHROMEOS)
+   const bool download_bubble_controlled_by_pref = false;
+ #else
+-  const bool download_bubble_controlled_by_pref = true;
++  // Loafer (LOAF-83): no download bubble, so no switch for it.
++  const bool download_bubble_controlled_by_pref = false;
+ #endif
+   html_source->AddBoolean("downloadBubblePartialViewControlledByPref",
+                           download_bubble_controlled_by_pref);

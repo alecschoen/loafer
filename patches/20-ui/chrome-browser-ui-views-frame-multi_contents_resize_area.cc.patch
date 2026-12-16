@@ -1,0 +1,34 @@
+--- a/chrome/browser/ui/views/frame/multi_contents_resize_area.cc
++++ b/chrome/browser/ui/views/frame/multi_contents_resize_area.cc
+@@ -8,6 +8,7 @@
+ #include "base/i18n/rtl.h"
+ #include "base/numerics/safe_conversions.h"
+ #include "chrome/browser/ui/color/chrome_color_id.h"
++#include "chrome/browser/ui/loafer/shell/shell_prefs.h"
+ #include "chrome/browser/ui/views/frame/multi_contents_view.h"
+ #include "chrome/grit/generated_resources.h"
+ #include "components/split_tabs/split_tab_visual_data.h"
+@@ -170,10 +171,19 @@
+       axis() == Axis::kHorizontal ? views::LayoutOrientation::kVertical
+                                   : views::LayoutOrientation::kHorizontal);
+ 
+-  gfx::Size preferred_size(kHandleResizeAxisSize + kHandleResizeAxisPadding,
+-                           kHandleOffAxisSize);
+-  gfx::Size resize_handle_preferred_size(kHandleResizeAxisSize,
+-                                         kHandleOffAxisSize);
++  // Loafer: as wide as the margin, so the gap between the two cards is
++  // the divider, grabbed anywhere in it (LOAF-112).
++  gfx::Size preferred_size(
++      loafer::shell::AlwaysCustomFrame()
++          ? loafer::shell::ContentMargin()
++          : kHandleResizeAxisSize + kHandleResizeAxisPadding,
++      kHandleOffAxisSize);
++  // Loafer: twice as long, and in a selected row's colour (Loafer's
++  // colour mixer): Chromium's was all but invisible (LOAF-175).
++  gfx::Size resize_handle_preferred_size(
++      kHandleResizeAxisSize,
++      loafer::shell::AlwaysCustomFrame() ? 2 * kHandleOffAxisSize
++                                         : kHandleOffAxisSize);
+   if (axis() == Axis::kVertical) {
+     preferred_size.Transpose();
+     resize_handle_preferred_size.Transpose();

@@ -1,0 +1,30 @@
+--- a/components/update_client/update_checker.cc
++++ b/components/update_client/update_checker.cc
+@@ -30,6 +30,7 @@
+ #include "components/update_client/cancellation.h"
+ #include "components/update_client/component.h"
+ #include "components/update_client/configurator.h"
++#include "components/update_client/loafer_widevine_gate.h"
+ #include "components/update_client/persisted_data.h"
+ #include "components/update_client/protocol_definition.h"
+ #include "components/update_client/protocol_handler.h"
+@@ -104,7 +105,18 @@
+     scoped_refptr<UpdateContext> context,
+     const base::flat_map<std::string, std::string>& additional_attributes,
+     UpdateCheckCallback update_check_callback) {
+-  return;
++  // ungoogled's block-requests stops every update check; it stays,
++  // except a check of the Widevine CDM alone, as the user chose
++  // (LOAF-8). A blocked check completes, as a failed one: update tasks
++  // queue, and one that never finished held every later one back.
++  if (!loafer::UpdateCheckAllowed(context->components_to_check_for_updates,
++                                  context->is_foreground)) {
++    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
++        FROM_HERE, base::BindOnce(std::move(update_check_callback),
++                                  std::nullopt, ErrorCategory::kUpdateCheck,
++                                  -1, 0));
++    return;
++  }
+   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+ 
+   update_check_callback_ = std::move(update_check_callback);

@@ -1,0 +1,23 @@
+--- a/ui/native_theme/features/native_theme_features.cc
++++ b/ui/native_theme/features/native_theme_features.cc
+@@ -21,8 +21,9 @@
+ constexpr base::FeatureState kOverlayScrollbarFeatureState =
+     base::FEATURE_ENABLED_BY_DEFAULT;
+ #else
++// Loafer (LOAF-104): overlay scrollbars on desktop too.
+ constexpr base::FeatureState kOverlayScrollbarFeatureState =
+-    base::FEATURE_DISABLED_BY_DEFAULT;
++    base::FEATURE_ENABLED_BY_DEFAULT;
+ #endif
+ 
+ // Controls the scrollbar mode in Blink (i.e. web content) on desktop
+@@ -40,7 +41,8 @@
+ //   other platforms
+ BASE_FEATURE(kOverlayScrollbar, kOverlayScrollbarFeatureState);
+ constinit const base::FeatureParam<ScrollbarMode> kScrollbarMode{
+-    &kOverlayScrollbar, "mode", ScrollbarMode::kDevice, &kScrollbarModeOptions};
++    // Loafer (LOAF-104): overlay, not "device" -- see the issue.
++    &kOverlayScrollbar, "mode", ScrollbarMode::kOverlay, &kScrollbarModeOptions};
+ 
+ // Disable to keep scrollbars visible forever once shown, and immediately
+ // update scrollbar states instead of animating. This is used to ensure

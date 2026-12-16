@@ -1,0 +1,132 @@
+--- a/chrome/browser/BUILD.gn
++++ b/chrome/browser/BUILD.gn
+@@ -1043,6 +1043,8 @@
+   }
+ 
+   deps = [
++    "//chrome/browser/ui/loafer/adblock",
++    "//chrome/browser/ui/loafer/dns",
+     ":active_use_util",
+     ":after_startup_task_utils",
+     ":bad_message",
+@@ -1556,7 +1558,101 @@
+       "chrome_process_singleton.cc",
+       "process_singleton_startup_lock.cc",
+       "repost_form_warning_controller.cc",
+-    ]
++      "ui/loafer/shell/ui_font.cc",
++      "ui/loafer/shell/ui_font.h",
++      "ui/loafer/data/loafer_profile_transfer.cc",
++      "ui/loafer/data/loafer_profile_transfer.h",
++      "ui/loafer/extensions/extension_access_prompt.cc",
++      "ui/loafer/extensions/extension_access_prompt.h",
++      "ui/loafer/search/site_searches.cc",
++      "ui/loafer/search/site_searches.h",
++      "ui/loafer/shell/blocked_pages.cc",
++      "ui/loafer/shell/blocked_pages.h",
++      "ui/loafer/shell/page_colors.cc",
++      "ui/loafer/shell/page_colors.h",
++      "ui/loafer/shell/pip_bring_back.cc",
++      "ui/loafer/shell/pip_bring_back.h",
++      "ui/loafer/shell/pip_toggle.cc",
++      "ui/loafer/shell/pip_toggle.h",
++      "ui/loafer/shell/screenshot.cc",
++      "ui/loafer/shell/screenshot.h",
++      "ui/loafer/shell/motion.cc",
++      "ui/loafer/shell/motion.h",
++      "ui/loafer/shell/prompt_motion.cc",
++      "ui/loafer/shell/prompt_motion.h",
++      "ui/loafer/shell/shell_prefs.cc",
++      "ui/loafer/shell/shell_prefs.h",
++      "ui/loafer/shell/link_window.cc",
++      "ui/loafer/shell/link_window.h",
++      "ui/loafer/widevine/widevine_prompt.cc",
++      "ui/loafer/widevine/widevine_prompt.h",
++      "ui/loafer/shell/placeholder_tab.cc",
++      "ui/loafer/shell/placeholder_tab.h",
++      "ui/loafer/shortcuts/shortcuts.cc",
++      "ui/views/frame/loafer_commandbar_host.cc",
++      "ui/views/frame/loafer_space_outline_view.cc",
++      "ui/views/frame/loafer_space_outline_view.h",
++      "ui/views/frame/loafer_commandbar_host.h",
++      "ui/views/frame/loafer_sitecontrols_host.cc",
++      "ui/views/frame/loafer_sitecontrols_host.h",
++      "ui/views/frame/loafer_extensions_bridge.cc",
++      "ui/views/frame/loafer_extensions_bridge.h",
++      "ui/views/frame/loafer_drag_ghost_view.cc",
++      "ui/views/frame/loafer_drag_ghost_view.h",
++      "ui/views/frame/loafer_frozen_page.cc",
++      "ui/views/frame/loafer_frozen_page.h",
++      "ui/views/frame/loafer_resize_handle.cc",
++      "ui/views/frame/loafer_resize_handle.h",
++      "ui/views/frame/loafer_sidebar_peek.cc",
++      "ui/views/frame/loafer_sidebar_peek.h",
++      "ui/views/frame/loafer_sidebar_slide.cc",
++      "ui/views/frame/loafer_sidebar_slide.h",
++      "ui/views/frame/loafer_popup_bar.cc",
++      "ui/views/frame/loafer_popup_bar.h",
++      "ui/views/frame/loafer_loading_line.cc",
++      "ui/views/frame/loafer_loading_line.h",
++      "ui/views/frame/loafer_tab_fade.cc",
++      "ui/views/frame/loafer_tab_fade.h",
++      "ui/loafer/shortcuts/shortcuts.h",
++      "ui/loafer/whats_new/whats_new.cc",
++      "ui/loafer/whats_new/whats_new.h",
++      "ui/loafer/update/update_service.cc",
++      "ui/loafer/update/update_service.h",
++      "ui/loafer/spaces/space_tab_data.cc",
++      "ui/loafer/spaces/space_tab_data.h",
++      "ui/loafer/spaces/space_storage.cc",
++      "ui/loafer/spaces/space_storage.h",
++      "ui/loafer/spaces/spaces_service.cc",
++      "ui/loafer/spaces/spaces_service.h",
++      "ui/loafer/spaces/spaces_service_factory.cc",
++      "ui/loafer/spaces/spaces_service_factory.h",
++      "ui/loafer/sync/sync_model.cc",
++      "ui/loafer/sync/sync_model.h",
++      "ui/loafer/sync/sync_lan.cc",
++      "ui/loafer/sync/sync_lan.h",
++      "ui/loafer/adblock/tracker_warning.cc",
++      "ui/loafer/adblock/tracker_warning.h",
++      "ui/loafer/sync/sync_parts.cc",
++      "ui/loafer/sync/sync_parts.h",
++      "ui/loafer/sync/sync_service.cc",
++      "ui/loafer/sync/sync_service.h",
++      "ui/loafer/sync/sync_service_factory.cc",
++      "ui/loafer/sync/sync_service_factory.h",
++      "ui/views/frame/loafer_sidebar_web_view.cc",
++      "ui/views/frame/loafer_sidebar_web_view.h",
++      "ui/views/frame/loafer_settings_window.cc",
++      "ui/views/frame/loafer_settings_window.h",
++    ]
++    # Loafer: what its files in ui/ need.
++    deps += [
++      "//chrome/browser/ui/loafer/adblock:adblock_rust",
++      "//chrome/browser/ui/loafer/adblock:lists",
++      "//components/os_crypt/async/browser",
++      "//components/os_crypt/async/common",
++    ]
++    # Loafer (LOAF-330): the interface font's files decoded for native
++    # views (loafer/shell/ui_font.cc).
++    deps += [ "//third_party/woff2:woff2_dec" ]
+     deps += [
+       ":chrome_process_singleton",
+       ":repost_form_warning_controller",
+@@ -2266,6 +2362,17 @@
+     "//components/webui/chrome_urls/mojom:mojo_bindings",
+   ]
+ 
++  # Loafer: the views include the WebUI controllers' headers, and
++  # those their generated mojom headers -- generated first.
++  if (!is_android) {
++    public_deps += [
++      "//chrome/browser/ui/webui/loafer_commandbar:mojo_bindings",
++      "//chrome/browser/ui/webui/loafer_settings:mojo_bindings",
++      "//chrome/browser/ui/webui/loafer_sidebar:mojo_bindings",
++      "//chrome/browser/ui/webui/loafer_sitecontrols:mojo_bindings",
++    ]
++  }
++
+   # :core must appear after //chrome/common in public_deps so that on Windows,
+   # //chrome/common/win:delay_load_hooks is linked before
+   # chrome_browser_main_win.obj (which pulls in delayimp.lib).

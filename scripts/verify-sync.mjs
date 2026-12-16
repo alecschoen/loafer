@@ -1,0 +1,690 @@
+#!/usr/bin/env node
+// Sync between your devices (LOAF-428 to LOAF-431), end to end: the meeting
+// point (server/sync, built here and run on loopback) and real browsers.
+//
+//  - Set up from Settings > Your data > Sync: a meeting point and its
+//    password; a wrong password is refused by the meeting point. A has an
+//    extension watching every request, which once aborted Connect.
+//  - Pairing: a code on A, typed on B, six digits the same on both; "They
+//    don't match" stops it on both; a code no one shows fails; then paired,
+//    each lists the other.
+//  - Spaces: A's reach B as they pair; spaces made on each apart reach the
+//    other live; one deleted on A goes on B; a pin added on B reaches A.
+//  - Settings: one changed on A reaches B; the ad blocker switched off on B
+//    stays on A (only towards stronger).
+//  - Site settings: a site blocked on A is blocked on B; one allowed on A
+//    isn't allowed on B.
+//  - Open tabs: A's tab in B's @tabs under "On Laptop", opened as a copy.
+//  - The same tabs everywhere (LOAF-437), off to start: switched on on
+//    both, a tab opened on one opens on the other asleep, never loaded
+//    there; closed, it closes there; the one on screen there waits, with
+//    its note, and closes once it's left.
+//  - History, off to start: A's pages not on B; switched on on both, they
+//    are, and a page removed on A goes on B.
+//  - An unpaired device C on the same meeting point gets nothing; A
+//    removing B stops their sync.
+//  - Relay only (with Docker: coturn on loopback): A and B relaunched with
+//    --loafer-sync-relay-only still sync.
+//  - Home network (LOAF-431), no meeting point running: D and E pair and
+//    sync on their own.
+//
+//   node scripts/verify-sync.mjs <loafer binary> <port>
+//
+// Ports: <port>..+4 the browsers' DevTools, +5 the meeting point, +6 the
+// test pages, +7 TURN, +8 the home network's group (on the loopback
+// interface, --loafer-sync-lan-loopback). Headless has no file
+// dialog: --loafer-transfer-file, as verify-profile-transfer's, is how the
+// check reads each browser's state back -- its own plain export.
+import {execFileSync, spawn} from 'node:child_process';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {quitCleanly} from './lib/browser-exit.mjs';
+import {openSettingsWindow, closeSettingsWindow} from './lib/settings-window.mjs';
+import {blank, encodePng} from './lib/png-write.mjs';
+import {spaceSheet} from './lib/space-sheet.mjs';
+
+const [BIN, portArg] = process.argv.slice(2);
+if (!BIN || !portArg) { console.error('usage: see the header'); process.exit(2); }
+const PORT = +portArg;
+const MEET = PORT + 5, SITE = `http://127.0.0.1:${PORT + 6}`, TURN = PORT + 7, LAN = PORT + 8;
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'loafer-sync-'));
+const PASSWORD = crypto.randomBytes(16).toString('hex');
+const TURN_SECRET = crypto.randomBytes(24).toString('hex');
+
+let failures = 0;
+const check = (ok, what) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures++; };
+async function until(fn, ms = 15000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) { try { const v = await fn(); if (v) return v; } catch {} await sleep(250); }
+  return false;
+}
+
+// Every page links a solid red icon (LOAF-435): a synced pin should show it
+// on a device that never visited the page, and never fetch it there.
+const ICON = encodePng(blank(16, 16, [255, 0, 0, 255]));
+let iconFetches = 0;
+const pageHits = new Map();
+http.createServer((req, res) => {
+  pageHits.set(req.url, (pageHits.get(req.url) || 0) + 1);
+  if (req.url === '/icon.png') {
+    iconFetches++;
+    res.writeHead(200, {'content-type': 'image/png'});
+    res.end(ICON);
+    return;
+  }
+  res.writeHead(200, {'content-type': 'text/html'});
+  res.end(`<!doctype html><title>Page ${req.url.slice(1)}</title><link rel="icon" href="/icon.png"><p>${req.url}`);
+}).listen(PORT + 6, '127.0.0.1');
+
+// --- the meeting point, and the relay -------------------------------------------------
+const children = [];
+process.on('exit', () => { for (const c of children) try { c.kill('SIGKILL'); } catch {} });
+process.on('SIGTERM', () => process.exit(1));
+const docker = (() => { try { execFileSync('docker', ['info'], {stdio: 'ignore'}); return true; } catch { return false; } })();
+const TURN_NAME = `loafer-sync-verify-${PORT}`;
+// The relay the server runs (server/sync/compose.yaml), with its config: a
+// test pinned to its own coturn drifted from both (4.7 refused 4.18's conf).
+const TURN_IMAGE = fs.readFileSync(path.join(REPO, 'server/sync/compose.yaml'), 'utf8')
+  .match(/image:\s*(coturn\/coturn:\S+)/)[1];
+if (docker) {
+  try { execFileSync('docker', ['rm', '-f', TURN_NAME], {stdio: 'ignore'}); } catch {}
+  execFileSync('docker', ['run', '--rm', '-d', '--name', TURN_NAME, '--network', 'host',
+    '-v', `${REPO}/server/sync/turnserver.conf:/etc/coturn/turnserver.conf:ro`, TURN_IMAGE,
+    '-c', '/etc/coturn/turnserver.conf', `--static-auth-secret=${TURN_SECRET}`, '--realm=127.0.0.1',
+    // No certificate: no TLS (DTLS is off unless asked for, since 4.10).
+    '--no-tls', '--listening-ip=127.0.0.1', '--relay-ip=127.0.0.1',
+    // Ports of its own: a real relay on this machine has 3478 and
+    // 49160-49200 (the ones docs/sync-server.md suggests).
+    `--listening-port=${TURN}`, '--min-port=49350', '--max-port=49390',
+    // Both browsers' relays are on this computer: let them reach each other.
+    '--allowed-peer-ip=127.0.0.1', '--allow-loopback-peers'], {stdio: 'ignore'});
+  process.on('exit', () => { try { execFileSync('docker', ['rm', '-f', TURN_NAME], {stdio: 'ignore'}); } catch {} });
+}
+try { execFileSync('go', ['version'], {stdio: 'ignore'}); } catch {
+  console.log('  skip verify-sync: no Go to build the meeting point'); process.exit(0);
+}
+const syncd = path.join(TMP, 'syncd');
+execFileSync('go', ['build', '-o', syncd, '.'], {cwd: path.join(REPO, 'server/sync'), stdio: 'inherit'});
+let meeting = null;
+function startMeeting() {
+  const log = fs.openSync(path.join(TMP, 'syncd.log'), 'a');
+  meeting = spawn(syncd, [], {stdio: ['ignore', log, log], env: {...process.env,
+    SYNC_HOST: `127.0.0.1:${MEET}`, SYNC_LISTEN: `127.0.0.1:${MEET}`, SYNC_PASSWORD: PASSWORD,
+    ...(process.env.VERIFY_SYNC_DEBUG ? {SYNC_LOG: 'debug'} : {}),
+    ...(docker ? {SYNC_TURN_SECRET: TURN_SECRET, SYNC_TURN_URLS: `turn:127.0.0.1:${TURN}?transport=udp`} : {})}});
+  children.push(meeting);
+}
+startMeeting();
+if (!await until(() => fetch(`http://127.0.0.1:${MEET}/healthz`).then(r => r.ok), 20000)) {
+  console.log('  FAIL the meeting point never came up'); process.exit(1);
+}
+
+// --- the browsers -------------------------------------------------------------------------
+function cdp(wsUrl) {
+  const ws = new WebSocket(wsUrl);
+  let id = 0; const pending = new Map();
+  ws.addEventListener('message', ev => {
+    const m = JSON.parse(ev.data);
+    if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); }
+  });
+  ws.addEventListener('close', () => { for (const r of pending.values()) r({}); pending.clear(); });
+  const ready = new Promise(r => ws.addEventListener('open', r));
+  const c = {ready, close: () => ws.close(),
+             send: (method, params = {}) => new Promise(res => { const i = ++id; pending.set(i, res); setTimeout(() => pending.delete(i) && res({timedOut: true}), 60000); ws.send(JSON.stringify({id: i, method, params})); })};
+  c.eval = async expression =>
+    (await c.send('Runtime.evaluate', {expression, awaitPromise: true, returnByValue: true}))?.result?.result?.value;
+  return c;
+}
+const targets = async port => (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+
+// An extension that watches every request, as Proton Pass does: with one,
+// every WebSocket goes through extensions' webRequest proxy, which aborted
+// the Dev build on the sync page's (LOAF-428, 2026-11-04). A loads it.
+const WATCHER = path.join(TMP, 'watcher');
+fs.mkdirSync(WATCHER);
+fs.writeFileSync(path.join(WATCHER, 'manifest.json'), JSON.stringify({
+  manifest_version: 3, name: 'Request watcher', version: '1', permissions: ['webRequest'],
+  host_permissions: ['<all_urls>'], background: {service_worker: 'bg.js'}}));
+fs.writeFileSync(path.join(WATCHER, 'bg.js'),
+                 `chrome.webRequest.onBeforeRequest.addListener(() => {}, {urls: ['<all_urls>']});`);
+
+async function launch(name, port, prefs, extra = []) {
+  const profile = path.join(TMP, name);
+  if (!fs.existsSync(profile)) {
+    fs.mkdirSync(path.join(profile, 'Default'), {recursive: true});
+    fs.writeFileSync(path.join(profile, 'Default', 'Preferences'), JSON.stringify(prefs));
+    fs.writeFileSync(path.join(profile, 'Local State'), '{}');
+  }
+  const file = path.join(TMP, `${name}.loafer`);
+  const logPath = path.join(profile, 'chrome.log');
+  const child = spawn(BIN, [
+    '--ozone-platform=headless', '--no-sandbox', '--disable-gpu', '--test-type',
+    '--enable-features=LoaferShell', '--disable-features=OptimizationHints,MediaRouter',
+    '--password-store=basic', '--loafer-no-animations', `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`,
+    '--no-first-run', '--no-default-browser-check', '--window-size=1600,1000',
+    `--loafer-transfer-file=${file}`, `--loafer-sync-lan-port=${LAN}`,
+    // The group on the loopback interface: off the real network, and through
+    // a firewall that drops multicast from it (firewalld's default).
+    '--loafer-sync-lan-loopback', ...(name === 'a' ? [`--load-extension=${WATCHER}`] : []),
+    ...(process.env.VERIFY_SYNC_DEBUG ? ['--enable-logging=stderr', '--log-level=0'] : []), ...extra, `${SITE}/start-${name}`,
+  ], {stdio: ['ignore', fs.openSync(logPath, 'a'), fs.openSync(logPath, 'a')]});
+  children.push(child);
+  if (!await until(() => fetch(`http://127.0.0.1:${port}/json/version`).then(r => r.ok), 30000)) {
+    console.log(`  FAIL ${name}'s browser never came up`); process.exit(1);
+  }
+  await sleep(2000);
+  const b = {name, child, logPath, file, port};
+  b.settings = await openSettingsWindow(port, {group: 'data'});
+  const sb = (await targets(port)).find(t => (t.url || '').startsWith('chrome://loafer-sidebar'));
+  b.sidebar = cdp(sb.webSocketDebuggerUrl); await b.sidebar.ready;
+  b.sheet = spaceSheet(expr => b.sidebar.eval(expr));
+  return b;
+}
+async function quit(b) {
+  await closeSettingsWindow(b.settings).catch(() => {});
+  b.sidebar.close();
+  const br = cdp((await (await fetch(`http://127.0.0.1:${b.port}/json/version`)).json()).webSocketDebuggerUrl);
+  await br.ready;
+  await quitCleanly(b.child, b.logPath, check, b.name, () => br.send('Browser.close'));
+}
+
+const space = (name, color, pins = []) => ({id: 0, name, emoji: '', color, color2: '', text: 'auto', folders: [],
+                                             pins: pins.map((p, i) => ({id: 100 + i, url: `${SITE}/${p}`, title: p, folder: 0, pos: i}))});
+const seed = spaces => ({loafer: {spaces: {folders_v2: true, next_id: 200, favorites: [],
+                                           spaces: spaces.map((s, i) => ({...s, id: i + 1}))}}});
+
+// Settings > Your data > Sync, as a person drives it.
+const ev = (b, expr) => b.settings.eval(expr);
+const text = (b, sel) => ev(b, `document.querySelector('${sel}')?.textContent || ''`);
+const shown = (b, sel) => ev(b, `(() => { const e = document.querySelector('${sel}'); return !!e && !e.closest('[hidden]'); })()`);
+const click = (b, sel) => ev(b, `(() => { const e = document.querySelector('${sel}'); if (!e) return false; e.click(); return true; })()`);
+const setValue = (b, sel, v) => ev(b, `(() => { const i = document.querySelector('${sel}'); i.value = ${JSON.stringify(v)};
+    i.dispatchEvent(new Event('input', {bubbles: true})); i.dispatchEvent(new Event('change', {bubbles: true})); return 1; })()`);
+const stage = b => ev(b, `document.querySelector('#sync-pairing')?.dataset.stage || ''`);
+const devices = b => ev(b, `[...document.querySelectorAll('#sync-devices .sync-device')].map(d => d.querySelector('.row-label').textContent)`);
+const part = (b, name) => ev(b, `document.querySelector('#sync-part-${name}').classList.contains('on')`);
+
+async function setUp(b, {server = `ws://127.0.0.1:${MEET}`, password = PASSWORD, name}) {
+  await until(() => shown(b, '#sync-server'));
+  await setValue(b, '#sync-server', server);
+  await setValue(b, '#sync-password', password);
+  await click(b, '#sync-connect');
+  await until(() => shown(b, '#sync-card'));
+  if (name) await setValue(b, '#sync-name', name);
+}
+const connected = b => until(async () => /^Connected to /.test(await text(b, '#sync-status')), 20000);
+
+async function pair(a, b, {match = true, setup = 'both'} = {}) {
+  await until(() => ev(a, `!document.querySelector('#sync-pair').disabled`));
+  await click(a, '#sync-pair');
+  const code = await until(async () => { const c = await text(a, '#sync-pair-big'); return /^[a-z]+-[a-z]+-\d\d$/.test(c) && c; });
+  await click(b, '#sync-enter-code');
+  await setValue(b, '#sync-code-input', code);
+  await click(b, '#sync-code-go');
+  const da = await until(async () => await stage(a) === 'compare' && text(a, '#sync-pair-big'));
+  const db = await until(async () => await stage(b) === 'compare' && text(b, '#sync-pair-big'));
+  if (!match) {
+    await click(b, '#sync-nomatch');
+    return {code, da, db, a: await until(async () => await stage(a) === 'failed' && text(a, '#sync-pairing')),
+            b: await until(async () => await stage(b) === 'failed' && text(b, '#sync-pairing'))};
+  }
+  await click(a, '#sync-match');
+  await click(b, '#sync-match');
+  // Whose setup (LOAF-433): asked on the device that typed the code; the
+  // other waits.
+  const asked = await until(async () => await stage(b) === 'setup' &&
+                                        await ev(b, `document.querySelectorAll('#sync-choices .sync-choice').length === 3`), 20000);
+  const waiting = await stage(a) === 'setup-wait';
+  const choices = asked && await setupChoices(b);
+  if (asked) {
+    await ev(b, `document.querySelector('#sync-choices .sync-choice[data-id="${setup}"]').click(), 1`);
+    await click(b, '#sync-setup-go');
+  }
+  return {code, da, db, asked: !!asked, waiting, choices,
+          a: await until(async () => await stage(a) === 'done', 20000),
+          b: await until(async () => await stage(b) === 'done', 20000)};
+}
+// The setup step's choices, each with what it says it changes.
+async function setupChoices(b) {
+  const out = {initial: await ev(b, `document.querySelector('.sync-choice.on')?.dataset.id`)};
+  for (const id of ['theirs', 'mine', 'both']) {
+    await ev(b, `document.querySelector('#sync-choices .sync-choice[data-id="${id}"]').click(), 1`);
+    await sleep(150);
+    out[id] = await ev(b, `({selected: document.querySelector('.sync-choice.on')?.dataset.id,
+        go: document.querySelector('#sync-setup-go').textContent,
+        lines: [...document.querySelectorAll('#sync-setup-preview .sync-preview-line')].map(l => l.dataset.sign + l.textContent.slice(1))})`);
+  }
+  await ev(b, `document.querySelector('#sync-choices .sync-choice[data-id="theirs"]').click(), 1`);
+  return out;
+}
+
+// Its state, from its own plain export (Settings > Your data > Export).
+async function state(b) {
+  const locked = await ev(b, `document.querySelector('#data-lock').classList.contains('on')`);
+  if (locked) await click(b, '#data-lock-row');
+  try { fs.unlinkSync(b.file); } catch {}
+  await click(b, '#data-export');
+  await until(async () => /^Saved/.test(await text(b, '#data-export-result')) && fs.existsSync(b.file), 30000);
+  await ev(b, `document.querySelector('#data-export-result').textContent = '', 1`);
+  return JSON.parse(fs.readFileSync(b.file, 'utf8'));
+}
+const spaceNames = st => (st.spaces?.spaces || []).map(s => s.name).sort();
+const pinsOf = (st, name) => ((st.spaces?.spaces || []).find(s => s.name === name)?.pins || []).map(p => p.url.replace(SITE, ''));
+async function waitState(b, fn, ms = 20000) {
+  let last = null;
+  const ok = await until(async () => { last = await state(b); return fn(last); }, ms);
+  return {ok: !!ok, st: last};
+}
+// An import that changes this device: a file of its own, merged.
+async function importMerge(b, data) {
+  fs.writeFileSync(b.file, JSON.stringify({format: 'loafer-profile', version: 1, created: Date.now(),
+                                           made_by: '0.0.0', ...data}));
+  await click(b, '#data-import');
+  await until(() => shown(b, '#data-preview-what'), 20000);
+  await click(b, '#data-mode-merge');
+  await click(b, '#data-apply');
+  const r = await until(async () => { const t = await text(b, '#data-import-result'); return /^(Imported|Nothing)/.test(t) && t; }, 20000);
+  await ev(b, `document.querySelector('#data-import-result').textContent = '', 1`);
+  return r;
+}
+// The command bar's @scope, typed, and its rows.
+async function scopeRows(b, scope, typed) {
+  await b.sidebar.eval(`document.querySelector('#urlopen').click(), 1`);
+  const t = await until(async () => (await targets(b.port)).find(t => (t.url || '').startsWith('chrome://loafer-commandbar')));
+  const bar = cdp(t.webSocketDebuggerUrl); await bar.ready;
+  await until(() => bar.eval(`document.visibilityState === 'visible'`));
+  await sleep(700);
+  const type = v => bar.eval(`(() => { const i = document.getElementById('input'); i.value = ${JSON.stringify(v)};
+      i.setSelectionRange(i.value.length, i.value.length); i.dispatchEvent(new Event('input', {bubbles: true})); return 1; })()`);
+  await type(`@${scope.slice(0, 2)}`);
+  await sleep(400);
+  await bar.eval(`document.getElementById('input').dispatchEvent(new KeyboardEvent('keydown', {key: 'Tab', bubbles: true, cancelable: true})), 1`);
+  await sleep(400);
+  await type(typed);
+  await sleep(1200);
+  const rows = await bar.eval(`[...document.querySelectorAll('#results > *')].map(r => r.classList.contains('device-head') ?
+      {head: r.textContent} : {main: r.querySelector('.main')?.textContent, desc: r.querySelector('.desc')?.textContent,
+                                kind: r.querySelector('.kind')?.textContent})`);
+  return {bar, rows};
+}
+const escBar = async bar => {
+  await bar.eval(`document.getElementById('input').dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true})), 1`);
+  await sleep(400);
+  bar.close();
+};
+async function openPage(b, url) {
+  // The whole address encoded: /json/new reads it as one query parameter.
+  const t = await (await fetch(`http://127.0.0.1:${b.port}/json/new?${encodeURIComponent(url)}`, {method: 'PUT'})).json();
+  await sleep(1500);
+  return t;
+}
+
+// VERIFY_SYNC_ONLY=lan runs the home network's section alone.
+const lanOnly = process.env.VERIFY_SYNC_ONLY === 'lan';
+let p, w, st;
+if (!lanOnly) {
+  // ===== A and B: set up, pair ==============================================================
+  console.log('>> setting up');
+  const A = await launch('a', PORT, seed([space('Home', '#2fda85', ['home-pin'])]));
+  const B = await launch('b', PORT + 1, seed([space('Work', '#4ea6dc', ['work-pin'])]));
+  check(await shown(A, '#sync-server') && !(await shown(A, '#sync-enabled')),
+        'with no meeting point set, Settings asks for one and nothing else');
+  check(await shown(A, '#sync-lan-only'), 'and offers the home network alone');
+  await setUp(A, {password: 'not-the-password-0000', name: 'Laptop'});
+  check(!!await until(async () => /password/.test(await text(A, '#sync-status')), 15000),
+        `a wrong password is refused by the meeting point (${await text(A, '#sync-status')})`);
+  await click(A, '#sync-change');
+  await setUp(A, {name: 'Laptop'});
+  await setUp(B, {name: 'Desktop'});
+  check(!!await connected(A) && !!await connected(B), 'both connect to the meeting point');
+  {
+    const on = [];
+    for (const name of ['spaces', 'favorites', 'settings', 'sites', 'tabs', 'extensions', 'history']) {
+      if (await part(A, name)) on.push(name);
+    }
+    check(on.join() === 'spaces,favorites,settings,sites,tabs,extensions', `every part on to start but History (${on})`);
+  }
+
+  console.log('>> pairing');
+  p = await pair(A, B, {match: false});
+  check(/^\d{3} · \d{3}$/.test(p.da) && p.da === p.db, `the same six digits on both (${p.da} / ${p.db})`);
+  check(/didn.t match|don.t match/.test(p.a) && /didn.t match/.test(p.b),
+        `"They don't match" stops it on both (A: ${p.a.slice(0, 60)}, B: ${p.b.slice(0, 60)})`);
+  await click(B, '#sync-enter-code');
+  await setValue(B, '#sync-code-input', 'acorn-acorn-00');
+  await click(B, '#sync-code-go');
+  check(!!await until(async () => await stage(B) === 'failed' && /No device is showing/.test(await text(B, '#sync-pairing'))),
+        'a code no one shows fails');
+  p = await pair(A, B);
+  check(p.asked && p.waiting, 'then the device that typed the code asks whose setup to keep, and the other waits');
+  check(p.choices?.initial === 'theirs', `"Use Laptop's" chosen to start (${p.choices?.initial})`);
+  {
+    const t = p.choices?.theirs?.lines || [], m = p.choices?.mine?.lines || [], b = p.choices?.both?.lines || [];
+    check(t.includes('+Home, with 1 pin') && t.includes('-Work, with 1 pin') && /Laptop/.test(p.choices.theirs.go),
+          `"Use Laptop's" lists Home arriving and Work going here (${t.join(' | ')})`);
+    check(m.includes('+Work, with 1 pin') && m.includes('-Home, with 1 pin'),
+          `"Use this device's" lists Work arriving and Home going on Laptop (${m.join(' | ')})`);
+    check(b.includes('+Home, with 1 pin') && !b.some(l => l.startsWith('-')),
+          `"Combine both" adds Home and takes nothing away (${b.join(' | ')})`);
+  }
+  check(p.a && p.b && p.da === p.db, `combined: paired, both saying so (${p.da})`);
+  check(!!await until(async () => (await devices(A)).includes('Desktop') && (await devices(B)).includes('Laptop')),
+        `each lists the other (${await devices(A)} / ${await devices(B)})`);
+
+  console.log('>> spaces');
+  w = await waitState(B, st => spaceNames(st).includes('Home'));
+  check(w.ok && pinsOf(w.st, 'Home').includes('/home-pin'), `A's space and its pin reach B as they pair (${spaceNames(w.st)})`);
+  w = await waitState(A, st => spaceNames(st).includes('Work'));
+  check(w.ok && pinsOf(w.st, 'Work').includes('/work-pin'), `and B's reach A (${spaceNames(w.st)})`);
+  await A.sheet.create('Garden', {color: '#e0a458'});
+  await B.sheet.create('Office', {color: '#232E3E'});
+  w = await waitState(B, st => spaceNames(st).includes('Garden'));
+  check(w.ok, `a space made on A reaches B live (${spaceNames(w.st)})`);
+  {
+    const sub = await text(B, '#sync-devices .sync-device .row-sub');
+    await click(B, '#sync-devices .sync-more');
+    const lines = await ev(B, `[...document.querySelectorAll('.sync-got-line')].map(l => l.textContent)`);
+    check(/changed/.test(sub) && lines?.some(l => /Space Garden/.test(l)),
+          `B's row for Laptop says what arrived, and lists it (${sub} | ${lines?.join(', ')})`);
+  }
+  w = await waitState(A, st => spaceNames(st).includes('Office'));
+  check(w.ok, `and one made on B reaches A (${spaceNames(w.st)})`);
+  await A.sidebar.eval(`document.querySelector('#spaces .sp[title="Office"]').click(), 1`);
+  await A.sheet.until(`document.querySelector('#space-head .space-name')?.textContent.trim() === 'Office'`);
+  await A.sheet.remove();
+  w = await waitState(B, st => !spaceNames(st).includes('Office'));
+  check(w.ok, `deleted on A, it goes on B (${spaceNames(w.st)})`);
+  await importMerge(B, {spaces: {spaces: [space('Home', '#2fda85', ['home-pin', 'from-b'])], favorites: []}});
+  w = await waitState(A, st => pinsOf(st, 'Home').includes('/from-b'));
+  check(w.ok, `a pin added on B reaches A (${pinsOf(w.st, 'Home')})`);
+  w = await waitState(B, st => !spaceNames(st).includes('Office'), 3000);
+  check(w.ok, 'and the deleted space stays deleted');
+
+  console.log('>> settings');
+  await importMerge(A, {settings: {profile: {pip_when_covered: true, sidebar_width: 333}}});
+  w = await waitState(B, st => st.settings?.profile?.pip_when_covered === true);
+  check(w.ok, 'a setting changed on A reaches B');
+  check(w.st?.settings?.profile?.sidebar_width !== 333,
+        `the sidebar's width stays each device's own (B: ${w.st?.settings?.profile?.sidebar_width})`);
+  await importMerge(A, {spaces: {profiles: [{id: 7, name: 'Studio', color: '#4ea6dc'}], spaces: [], favorites: []}});
+  w = await waitState(B, st => (st.spaces?.profiles || []).some(x => x.name === 'Studio'));
+  check(w.ok, `a profile made on A reaches B (${(w.st?.spaces?.profiles || []).map(x => x.name)})`);
+  await importMerge(B, {settings: {profile: {adblock_enabled: false}}});
+  await sleep(4000);
+  st = await state(A);
+  check(st.settings?.profile?.adblock_enabled === true, 'the ad blocker switched off on B stays on on A: only towards stronger');
+  await importMerge(B, {settings: {profile: {adblock_enabled: true}}});
+
+  console.log('>> site settings');
+  await importMerge(A, {sites: [
+    {type: 'notifications', primary: 'https://blocked.test:443', secondary: '*', setting: 2},
+    {type: 'media-stream-camera', primary: 'https://allowed.test:443', secondary: '*', setting: 1}]});
+  w = await waitState(B, st => (st.sites || []).some(x => x.primary.includes('blocked.test')));
+  check(w.ok && w.st.sites.find(x => x.primary.includes('blocked.test')).setting === 2,
+        'a site blocked on A is blocked on B');
+  check(!(w.st?.sites || []).some(x => x.primary.includes('allowed.test')), 'one allowed on A isn\'t allowed on B');
+
+  console.log('>> sites you keep');
+  await importMerge(A, {settings: {profile: {clear_on_quit: true}},
+                        sites: [{type: 'cookies', primary: 'https://kept.test:443', secondary: '*', setting: 1}]});
+  await click(A, '#sync-now');
+  await ev(B, `document.querySelector('.group[data-group="privacy"]').click(), 1`);
+  const offered = await until(() => ev(B, `!!document.querySelector('#kept-suggested .kept-offered[data-pattern*="kept.test"]')`), 20000);
+  check(!!offered, 'a site A keeps from clearing on quit is offered in B\'s Privacy, not kept by itself');
+  await ev(B, `[...document.querySelectorAll('#kept-suggested .kept-offered')].find(r => r.dataset.pattern.includes('kept.test'))
+      .querySelector('.btn').click(), 1`);
+  check(!!await until(() => ev(B, `!!document.querySelector('#kept-sites .kept-site[data-pattern*="kept.test"]')`), 10000),
+        'Keep keeps it on B');
+  await ev(B, `document.querySelector('.group[data-group="data"]').click(), 1`);
+
+  console.log('>> icons');
+  await openPage(A, `${SITE}/home-pin`);
+  await until(() => iconFetches > 0, 10000);
+  await sleep(1500);
+  const fetchesBefore = iconFetches;
+  await click(A, '#sync-now');
+  // B's own favicon for the pin's page, read in its own image document.
+  const redOnB = async () => {
+    const t = await openPage(B, `chrome://favicon2/?size=16&scaleFactor=1x&pageUrl=${encodeURIComponent(`${SITE}/home-pin`)}`);
+    const c = cdp(t.webSocketDebuggerUrl); await c.ready;
+    const red = await c.eval(`(() => { const i = document.querySelector('img'); if (!i || !i.complete) return false;
+        const cv = document.createElement('canvas'); cv.width = cv.height = 16; const x = cv.getContext('2d');
+        x.drawImage(i, 0, 0, 16, 16); const d = x.getImageData(8, 8, 1, 1).data; return d[0] > 200 && d[1] < 60 && d[2] < 60; })()`);
+    c.close();
+    await fetch(`http://127.0.0.1:${B.port}/json/close/${t.id}`);
+    return red;
+  };
+  check(!!await until(redOnB, 20000), "A's pin's icon shows on B, which never visited the page");
+  check(iconFetches === fetchesBefore, `and B never fetched it (${iconFetches - fetchesBefore} fetches)`);
+
+  console.log('>> open tabs');
+  // B's own tabs fill the list first; A's still get their rows, and come
+  // without Sync now -- a tab opened is a change (LOAF-430).
+  for (let i = 0; i < 8; i++) await openPage(B, `${SITE}/b-tab-${i}`);
+  await openPage(A, `${SITE}/tab-on-a`);
+  let bar, rows;
+  const listed = await until(async () => {
+    const r = await scopeRows(B, 'tabs', '');
+    const ok = r.rows.some(x => /^On Laptop/.test(x.head || '')) && r.rows.some(x => x.main === 'Page tab-on-a');
+    await escBar(r.bar);
+    return ok ? r.rows : null;
+  }, 30000);
+  check(!!listed, `with B's own tabs filling @tabs, A's new tab is still listed under "On Laptop", no Sync now pressed (${
+        JSON.stringify((listed || []).map(x => x.head || x.main))})`);
+  ({bar, rows} = await scopeRows(B, 'tabs', 'tab-on-a'));
+  const head = rows.findIndex(r => /^On Laptop/.test(r.head || ''));
+  check(head >= 0 && rows.slice(head + 1).some(r => r.main === 'Page tab-on-a' && r.kind === 'open here'),
+        `A's tab is in B's @tabs under "On Laptop" (${JSON.stringify(rows)})`);
+  await bar.eval(`[...document.querySelectorAll('#results .match')].find(r => r.querySelector('.main').textContent === 'Page tab-on-a')?.click(), 1`);
+  check(!!await until(async () => (await targets(B.port)).some(t => t.type === 'page' && t.url === `${SITE}/tab-on-a`)),
+        'chosen, it opens on B as a copy');
+  bar.close();
+
+  console.log('>> the same tabs everywhere');
+  check(!await part(A, 'sametabs') && !await part(B, 'sametabs'), 'the same tabs everywhere is off to start, on both');
+  for (const b of [A, B]) await click(b, '#sync-part-sametabs-row');
+  check(await part(A, 'sametabs') && await part(B, 'sametabs'), 'switched on on both');
+  {
+    const page = (b, url) => until(async () => (await targets(b.port)).find(t => t.type === 'page' && t.url === url), 30000);
+    const gone = (b, url) => until(async () => !(await targets(b.port)).some(t => t.url === url), 30000);
+    const closeOn = async (b, url) => {
+      const t = (await targets(b.port)).find(t => t.url === url);
+      await fetch(`http://127.0.0.1:${b.port}/json/close/${t.id}`);
+    };
+    await openPage(A, `${SITE}/mirror-a`);
+    check(!!await page(B, `${SITE}/mirror-a`), 'a tab opened on A opens on B, no Sync now pressed');
+    await sleep(2000);
+    check(pageHits.get('/mirror-a') === 1, `asleep: B didn't load it (${pageHits.get('/mirror-a')} loads in all)`);
+    await closeOn(A, `${SITE}/mirror-a`);
+    check(!!await gone(B, `${SITE}/mirror-a`), 'closed on A, it closes on B');
+    await openPage(B, `${SITE}/mirror-b`);
+    check(!!await page(A, `${SITE}/mirror-b`), 'and one opened on B opens on A');
+    // On screen on B when A closes it: it stays, with its note, until left.
+    await openPage(A, `${SITE}/mirror-c`);
+    const onB = await page(B, `${SITE}/mirror-c`);
+    await fetch(`http://127.0.0.1:${B.port}/json/activate/${onB.id}`);
+    await until(() => pageHits.get('/mirror-c') === 2, 10000);
+    await closeOn(A, `${SITE}/mirror-c`);
+    const note = await until(() => B.sidebar.eval(`(() => { const n = [...document.querySelectorAll('.tab .closed-note')].find(n => !n.hidden);
+        return n && n.querySelector('.closed-text').textContent; })()`), 30000);
+    check(/^Closed on Laptop\. It closes here when you leave it\.$/.test(note || ''), `the tab on screen on B stays, with its note (${note})`);
+    check((await targets(B.port)).some(t => t.url === `${SITE}/mirror-c`), 'and it is still open');
+    const other = (await targets(B.port)).find(t => t.type === 'page' && t.url === `${SITE}/mirror-b`);
+    await fetch(`http://127.0.0.1:${B.port}/json/activate/${other.id}`);
+    check(!!await gone(B, `${SITE}/mirror-c`), 'left, it closes');
+    check(!(await targets(A.port)).some(t => t.url === `${SITE}/mirror-c`), 'and stays closed on A');
+
+    // The note's two buttons, on B's tab on screen that A closed.
+    const shownNote = () => B.sidebar.eval(`!![...document.querySelectorAll('.tab .closed-note')].find(n => !n.hidden)`);
+    const pressNote = sel => B.sidebar.eval(`[...document.querySelectorAll('.tab .closed-note')].find(n => !n.hidden)
+        ?.querySelector('${sel}')?.click(), 1`);
+    const onScreenOnB = async name => {
+      await openPage(A, `${SITE}/${name}`);
+      const t = await page(B, `${SITE}/${name}`);
+      await fetch(`http://127.0.0.1:${B.port}/json/activate/${t.id}`);
+      await until(() => pageHits.get(`/${name}`) === 2, 10000);
+      await closeOn(A, `${SITE}/${name}`);
+      return until(shownNote, 30000);
+    };
+    check(!!await onScreenOnB('mirror-d'), 'again on screen on B, closed on A: the note');
+    await pressNote('.keep');
+    check(!!await page(A, `${SITE}/mirror-d`), '"Keep it open": it opens on A again');
+    await fetch(`http://127.0.0.1:${B.port}/json/activate/${other.id}`);
+    await sleep(7000);
+    check((await targets(B.port)).some(t => t.url === `${SITE}/mirror-d`) && !await shownNote(),
+          'and on B it stays, left or not, its note gone');
+    check(!!await onScreenOnB('mirror-e'), 'another, on screen on B and closed on A');
+    await pressNote('button:not(.keep)');
+    check(!!await gone(B, `${SITE}/mirror-e`), '"Close now" closes it on B');
+    check(!(await targets(A.port)).some(t => t.url === `${SITE}/mirror-e`), 'and it stays closed on A');
+
+    // A tab that moves to another page: the other device follows.
+    await openPage(A, `${SITE}/mirror-f`);
+    await page(B, `${SITE}/mirror-f`);
+    {
+      const t = (await targets(A.port)).find(t => t.url === `${SITE}/mirror-f`);
+      const c = cdp(t.webSocketDebuggerUrl); await c.ready;
+      await c.send('Page.navigate', {url: `${SITE}/mirror-g`});
+      c.close();
+    }
+    check(!!await page(B, `${SITE}/mirror-g`) && !!await gone(B, `${SITE}/mirror-f`),
+          'a tab on A going to another page: B\'s copy follows');
+
+    // A private window's tabs never travel.
+    {
+      const br = cdp((await (await fetch(`http://127.0.0.1:${A.port}/json/version`)).json()).webSocketDebuggerUrl);
+      await br.ready;
+      const ctx = (await br.send('Target.createBrowserContext')).result?.browserContextId;
+      await br.send('Target.createTarget', {url: `${SITE}/mirror-private`, browserContextId: ctx});
+      await sleep(12000);
+      check(!(await targets(B.port)).some(t => t.url === `${SITE}/mirror-private`), 'a private window\'s tab on A never reaches B');
+      await br.send('Target.disposeBrowserContext', {browserContextId: ctx});
+      br.close();
+    }
+
+    // Off on one device: nothing mirrors; on again, they meet.
+    await click(B, '#sync-part-sametabs-row');
+    check(!await part(B, 'sametabs'), 'switched off on B');
+    await openPage(A, `${SITE}/mirror-h`);
+    await sleep(12000);
+    check(!(await targets(B.port)).some(t => t.url === `${SITE}/mirror-h`), 'then a tab opened on A doesn\'t reach B');
+    await click(B, '#sync-part-sametabs-row');
+    check(!!await page(B, `${SITE}/mirror-h`), 'on again, A\'s tabs arrive');
+  }
+
+  console.log('>> history');
+  await openPage(A, `${SITE}/history-on-a`);
+  await click(A, '#sync-now');
+  await sleep(3000);
+  ({bar, rows} = await scopeRows(B, 'history', 'history-on-a'));
+  // "All history", last, names what was typed: not a page.
+  const pageRows = rows => rows.filter(r => r.main && r.main !== 'All history');
+  check(!pageRows(rows).some(r => (r.desc || '').includes('history-on-a')), 'history is off to start: A\'s pages aren\'t on B');
+  await escBar(bar);
+  for (const b of [A, B]) await click(b, '#sync-part-history-row');
+  check(await part(A, 'history') && await part(B, 'history'), 'History switched on on both');
+  await click(A, '#sync-now');
+  const histOnB = async () => { const r = await scopeRows(B, 'history', 'history-on-a'); await escBar(r.bar);
+                                return pageRows(r.rows).some(x => (x.desc || '').includes('history-on-a')); };
+  check(!!await until(histOnB, 20000), 'then A\'s pages are in B\'s @history');
+  {
+    const t = await openPage(A, 'chrome://loafer-history');
+    const hp = cdp(t.webSocketDebuggerUrl); await hp.ready;
+    await until(() => hp.eval(`[...document.querySelectorAll('.row')].some(r => r.querySelector('.t').textContent === 'Page history-on-a')`));
+    await hp.eval(`(() => { const r = [...document.querySelectorAll('.row')].find(r => r.querySelector('.t').textContent === 'Page history-on-a');
+        [...r.querySelectorAll('.acts .x')].find(b => b.title === 'Remove from history').click(); })()`);
+    hp.close();
+    await sleep(1000);
+    await click(A, '#sync-now');
+    check(!!await until(async () => !(await histOnB()), 20000), 'a page removed from A\'s history goes from B\'s');
+  }
+
+  console.log('>> an unpaired device, and Remove');
+  const C = await launch('c', PORT + 2, seed([space('Elsewhere', '#aa3344')]));
+  await setUp(C, {name: 'Stranger'});
+  check(!!await connected(C), 'C connects to the same meeting point');
+  await sleep(5000);
+  st = await state(C);
+  check(!spaceNames(st).includes('Home') && (await devices(C)).length === 0, `C gets nothing of A's or B's (${spaceNames(st)})`);
+  st = await state(A);
+  check(!spaceNames(st).includes('Elsewhere') && (await devices(A)).length === 1, 'nor do they get C\'s');
+  await quit(C);
+  await ev(A, `document.querySelector('#sync-devices .sync-device .btn').click(), 1`);
+  await until(() => shown(A, '#sync-remove-dialog'));
+  await click(A, '#sync-remove-dialog-confirm');
+  check(!!await until(async () => (await devices(A)).length === 0), 'A removes B: its list is empty');
+  await B.sheet.create('After', {color: '#232E3E'});
+  await sleep(5000);
+  st = await state(A);
+  check(!spaceNames(st).includes('After'), 'and what B makes next doesn\'t reach A');
+
+  // Pair again, B choosing its own setup: A becomes B's, and Undo on A.
+  await A.sheet.create('OnlyA', {color: '#e0a458'});
+  p = await pair(A, B, {setup: 'mine'});
+  check(p.a && p.b, 'paired again, B choosing "Use this device\'s"');
+  w = await waitState(A, st => spaceNames(st).includes('After') && !spaceNames(st).includes('OnlyA'), 30000);
+  check(w.ok, `A became set up like B: After arrived, OnlyA went (${spaceNames(w.st)})`);
+  check(!!await until(() => shown(A, '#sync-undo-row')), 'A offers Undo');
+  await click(A, '#sync-undo');
+  w = await waitState(A, st => spaceNames(st).includes('OnlyA'), 20000);
+  check(w.ok, `Undo puts OnlyA back on A (${spaceNames(w.st)})`);
+  await quit(A);
+  await quit(B);
+
+  if (docker) {
+    console.log('>> relay only');
+    const A2 = await launch('a', PORT, null, ['--loafer-sync-relay-only']);
+    const B2 = await launch('b', PORT + 1, null, ['--loafer-sync-relay-only']);
+    await connected(A2); await connected(B2);
+    await A2.sheet.create('Relayed', {color: '#e0a458'});
+    w = await waitState(B2, st => spaceNames(st).includes('Relayed'), 30000);
+    check(w.ok, 'with only the relay allowed, a space made on A still reaches B');
+    await quit(A2);
+    await quit(B2);
+  } else {
+    console.log('  skip relay only: no Docker for coturn');
+  }
+}
+
+console.log('>> home network');
+meeting.kill('SIGTERM');
+const D = await launch('d', PORT + 3, seed([space('Den', '#2fda85', ['den-pin'])]));
+const E = await launch('e', PORT + 4, seed([space('Easel', '#4ea6dc')]));
+for (const [b, name] of [[D, 'Den PC'], [E, 'Easel PC']]) {
+  await until(() => shown(b, '#sync-lan-only'));
+  await click(b, '#sync-lan-only');
+  await until(() => shown(b, '#sync-name'));
+  await setValue(b, '#sync-name', name);
+}
+check(!!await until(async () => /On your home network\./.test(await text(D, '#sync-status')) &&
+                                /On your home network\./.test(await text(E, '#sync-status')) &&
+                                /home network only/.test(await text(D, '#sync-server-row'))),
+      `on the home network alone, both: no meeting point (${await text(D, '#sync-status')} / ${await text(E, '#sync-status')})`);
+await importMerge(D, {settings: {profile: {pip_when_covered: true}}});
+p = await pair(D, E, {setup: 'theirs'});
+check(p.a && p.b && p.da === p.db, `paired on the home network, the same digits (${p.da}), E taking D's setup`);
+if (!(p.a && p.b)) {
+  for (const b of [D, E]) {
+    console.log(`    ${b.name}: stage "${await stage(b)}", ${(await text(b, '#sync-pairing')).slice(0, 120)}`);
+  }
+}
+w = await waitState(E, st => pinsOf(st, 'Den').includes('/den-pin') && !spaceNames(st).includes('Easel'), 30000);
+check(w.ok, `E is set up like D: Den arrived, its own Easel went, no meeting point running (${spaceNames(w.st)})`);
+check(w.st?.settings?.profile?.pip_when_covered === true, 'and D\'s settings with it');
+await E.sheet.create('Echo', {color: '#e0a458'});
+w = await waitState(D, st => spaceNames(st).includes('Echo'));
+check(w.ok, 'and a space made on E reaches D live');
+await click(D, '#sync-lan-row');
+check(!!await until(async () => !(await ev(D, `document.querySelector('#sync-lan').classList.contains('on')`))),
+      'switched off, the home network stops');
+await quit(D);
+await quit(E);
+
+console.log(failures ? `verify-sync: ${failures} FAILED` : 'verify-sync: all passed');
+process.exit(failures ? 1 : 0);

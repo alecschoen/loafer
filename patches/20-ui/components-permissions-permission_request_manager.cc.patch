@@ -1,0 +1,15 @@
+--- a/components/permissions/permission_request_manager.cc
++++ b/components/permissions/permission_request_manager.cc
+@@ -231,7 +231,11 @@
+     return;
+   }
+ 
+-  if (display::Screen::Get()->IsHeadless()) {
++  // Loafer: --loafer-headless-prompts shows it headless too, for
++  // verify-permission-prompt.mjs (LOAF-131).
++  if (display::Screen::Get()->IsHeadless() &&
++      !base::CommandLine::ForCurrentProcess()->HasSwitch(
++          "loafer-headless-prompts")) {
+     request->PermissionDenied();
+     return;
+   }

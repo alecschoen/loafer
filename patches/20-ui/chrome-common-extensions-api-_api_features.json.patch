@@ -1,0 +1,72 @@
+--- a/chrome/common/extensions/api/_api_features.json
++++ b/chrome/common/extensions/api/_api_features.json
+@@ -120,7 +120,8 @@
+     "channel": "stable",
+     "contexts": ["webui"],
+     "matches": [
+-      "chrome://settings/*"
++      "chrome://settings/*",
++      "chrome://loafer-settings.top-chrome/*"
+     ],
+     // "desktop_android" is not supported.
+     "platforms": ["chromeos", "linux", "mac", "win"]
+@@ -332,7 +333,8 @@
+   }, {
+     "channel": "stable",
+     "contexts": ["webui"],
+-    "matches": ["chrome://extensions/*"]
++    "matches": ["chrome://extensions/*",
++                "chrome://loafer-settings.top-chrome/*"]
+   }],
+   // All devtools APIs are implemented by hand, so don't compile them.
+   "devtools.inspectedWindow": {
+@@ -507,7 +509,8 @@
+     "internal": true,
+     "channel": "stable",
+     "contexts": ["webui"],
+-    "matches": ["chrome://extensions/*"]
++    "matches": ["chrome://extensions/*",
++                "chrome://loafer-settings.top-chrome/*"]
+   },
+   // This is not a real API, only here for documentation purposes.
+   // See http://crbug.com/41038651 for background.
+@@ -564,7 +567,8 @@
+       // TODO(maybelle): Audit and remove chrome://settings or
+       // chrome://os-settings as appropriate
+       "chrome://os-settings/*",
+-      "chrome://settings/*"
++      "chrome://settings/*",
++      "chrome://loafer-settings.top-chrome/*"
+     ]
+   }],
+   // chrome-untrusted://lens-overlay only needs getLanguageList and
+@@ -578,7 +582,8 @@
+     "dependencies": [],
+     "matches": [
+       "chrome://os-settings/*",
+-      "chrome://settings/*"
++      "chrome://settings/*",
++      "chrome://loafer-settings.top-chrome/*"
+     ]
+   }, {
+     "channel": "stable",
+@@ -596,7 +601,8 @@
+     "dependencies": [],
+     "matches": [
+       "chrome://os-settings/*",
+-      "chrome://settings/*"
++      "chrome://settings/*",
++      "chrome://loafer-settings.top-chrome/*"
+     ]
+   }, {
+     "channel": "stable",
+@@ -726,7 +732,8 @@
+     "matches": [
+       "chrome://os-settings/*",
+       "chrome://settings/*",
+-      "chrome://password-manager/*"
++      "chrome://password-manager/*",
++      "chrome://loafer-settings.top-chrome/*"
+     ]
+   }],
+   "sidePanel": {

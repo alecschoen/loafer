@@ -1,0 +1,27 @@
+--- a/chrome/browser/resources/print_preview/ui/print_preview_vars.css
++++ b/chrome/browser/resources/print_preview/ui/print_preview_vars.css
+@@ -17,12 +17,13 @@
+       - var(--print-preview-title-width)
+       - 3 * var(--print-preview-sidebar-margin));
+ 
+-  --print-preview-settings-border: 1px solid var(--google-grey-200);
++  --print-preview-settings-border: 1px solid var(--color-sys-divider,
++      var(--google-grey-200));
+   --print-preview-dialog-margin: 34px;
+   --cr-form-field-label-height: initial;
+   --cr-form-field-label-line-height: .75rem;
+   --destination-item-height: 32px;
+-  --preview-area-background-color: var(--google-grey-300);
++  --preview-area-background-color: var(--color-sys-base, var(--google-grey-300));
+   --iron-icon-fill-color: var(--google-grey-700);
+   --iron-icon-height: var(--cr-icon-size);
+   --iron-icon-width: var(--cr-icon-size);
+@@ -32,7 +33,7 @@
+ 
+ @media (prefers-color-scheme: dark) {
+   html {
+-    --preview-area-background-color: var(--google-grey-700);
++    --preview-area-background-color: var(--color-sys-base, var(--google-grey-700));
+     --print-preview-settings-border: var(--cr-separator-line);
+     --iron-icon-fill-color: var(--google-grey-500);
+   }

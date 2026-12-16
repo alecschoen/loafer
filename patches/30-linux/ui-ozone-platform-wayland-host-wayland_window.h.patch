@@ -1,0 +1,30 @@
+--- a/ui/ozone/platform/wayland/host/wayland_window.h
++++ b/ui/ozone/platform/wayland/host/wayland_window.h
+@@ -30,6 +30,7 @@
+ #include "ui/gfx/geometry/insets.h"
+ #include "ui/gfx/geometry/point_f.h"
+ #include "ui/gfx/geometry/rect.h"
++#include "ui/gfx/geometry/size_f.h"
+ #include "ui/gfx/native_ui_types.h"
+ #include "ui/ozone/platform/wayland/common/wayland_object.h"
+ #include "ui/ozone/platform/wayland/host/wayland_output.h"
+@@ -456,6 +457,9 @@
+ 
+   const gfx::Rect& restored_bounds_dip() const { return restored_bounds_dip_; }
+ 
++  // Loafer (LOAF-116): set by SetAspectRatio, empty if none.
++  const gfx::SizeF& aspect_ratio() const { return aspect_ratio_; }
++
+   // Sets the restored bounds together with their window geometry size in
+   // Wayland DIP. An empty `geometry_size_dip` means it is derived from
+   // `bounds` when needed.
+@@ -696,6 +700,9 @@
+   // The bounds of the platform window before it went maximized or fullscreen in
+   // dip.
+   gfx::Rect restored_bounds_dip_;
++
++  // Loafer (LOAF-116): the ratio an interactive resize keeps.
++  gfx::SizeF aspect_ratio_;
+   gfx::Size restored_geometry_size_dip_;
+ 
+   // A focus client that, once set, is expected to live at least as long as this

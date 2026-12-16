@@ -1,0 +1,10 @@
+--- a/chrome/browser/net/net_error_tab_helper.h
++++ b/chrome/browser/net/net_error_tab_helper.h
+@@ -98,6 +98,7 @@
+       content::NavigationHandle* navigation_handle) override;
+ 
+   // chrome::mojom::NetErrorPageSupport:
++  void RetryWithoutSecureDns() override;
+ #if BUILDFLAG(ENABLE_OFFLINE_PAGES)
+   void DownloadPageLater() override;
+   void SetIsShowingDownloadButtonInErrorPage(

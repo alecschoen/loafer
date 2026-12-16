@@ -1,0 +1,25 @@
+--- a/chrome/browser/resources/inspect/inspect.html
++++ b/chrome/browser/resources/inspect/inspect.html
+@@ -10,6 +10,22 @@
+ <title>Inspect with Chrome Developer Tools</title>
+ <link rel="stylesheet" href="chrome://resources/css/text_defaults.css">
+ <link rel="stylesheet" href="inspect.css">
++<link rel="stylesheet" href="chrome://theme/colors.css?sets=ui,chrome">
++<style>/* Loafer (LOAF-303) */
++html:not(#z) { background: var(--loafer-page-gradient, var(--color-sys-surface, #fff)); color: var(--color-sys-on-surface, #202124); }
++body { background: none; }
++body { color: var(--color-sys-on-surface, #202124); }
++#navigation .navigation-item, .content-header, .tab-header > button {
++  background: none; color: inherit; border-color: var(--color-sys-divider, rgba(0, 0, 0, .12));
++}
++.row:hover, .list .row:hover { background-color: color-mix(in srgb, var(--color-sys-on-surface, #202124) 8%, transparent); }
++.subrow .url, .name, .url { color: inherit; }
++#caption, .tab-header:not(.selected) > button, .device-serial,
++.browser-header > .browser-user, .invisible-view, .url { color: color-mix(in srgb, var(--color-sys-on-surface, #202124) 85%, transparent); }
++.action, a { color: var(--color-sys-on-surface, #202124); }
++dialog, dialog.config { background: var(--color-sys-surface, #fff); color: var(--color-sys-on-surface, #202124); border-color: var(--color-sys-divider, rgba(0, 0, 0, .12)); }
++input[type="text"], input[type="number"] { background: var(--color-sys-base, #f1f3f4); color: var(--color-sys-on-surface, #202124); border-color: var(--color-sys-divider, rgba(0, 0, 0, .12)); }
++</style>
+ <script type="module" src="inspect.js"></script>
+ </head>
+ 

@@ -1,0 +1,30 @@
+--- a/components/webui/flags/resources/experiment.css
++++ b/components/webui/flags/resources/experiment.css
+@@ -219,3 +219,27 @@
+ .links-container a {
+   display: block;
+ }
++
++/* Loafer (LOAF-303): in the space's colours (colors.css). */
++:host(:not(#z)) select {
++  background: var(--color-sys-base, #f1f3f4);
++  border: none;
++  border-radius: 999px;
++  color: var(--color-sys-on-surface, #202124);
++}
++
++:host(:not(#z)) option {
++  background: var(--color-sys-surface, #fff);
++  color: var(--color-sys-on-surface, #202124);
++}
++
++:host(:not(#z):not([is-default_])) select {
++  background: var(--color-sys-on-surface, #202124);
++  color: var(--color-sys-surface, #fff);
++}
++
++:host(:not(#z)) textarea,
++:host(:not(#z)) input {
++  background: var(--color-sys-base, #f1f3f4);
++  border: none;
++}

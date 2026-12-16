@@ -1,0 +1,19 @@
+--- a/components/autofill_strings.grdp
++++ b/components/autofill_strings.grdp
+@@ -29,13 +29,13 @@
+   </if>
+   <if expr="is_win">
+     <message name="IDS_AUTOFILL_AI_FILLING_REAUTH" desc="Message shown to the user when they need to authenticate to fill an Autofill AI form.">
+-      Google Chrome is trying to fill your sensitive info on <ph name="APP_NAME">$1<ex>google.com</ex></ph>.
++      Loafer is trying to fill your sensitive info on <ph name="APP_NAME">$1<ex>google.com</ex></ph>.
+     </message>
+     <message name="IDS_AUTOFILL_AI_VIEWING_REAUTH" desc="Message shown to the user when they need to authenticate to view Autofill AI data.">
+-      Google Chrome is trying to show sensitive info
++      Loafer is trying to show sensitive info
+     </message>
+     <message name="IDS_AUTOFILL_AI_UPDATE_REAUTH_REQUIREMENT" desc="Message shown to the user when they need to authenticate to update whether reauth is required when filling or viewing Autofill AI sensitive data.">
+-      Google Chrome wants to verify it's you before you change settings
++      Loafer wants to verify it's you before you change settings
+     </message>
+   </if>
+   <if expr="is_macosx">

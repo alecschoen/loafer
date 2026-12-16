@@ -1,0 +1,56 @@
+--- a/chrome/browser/picture_in_picture/auto_picture_in_picture_tab_helper.cc
++++ b/chrome/browser/picture_in_picture/auto_picture_in_picture_tab_helper.cc
+@@ -22,6 +22,9 @@
+ #include "chrome/browser/picture_in_picture/auto_pip_setting_helper.h"
+ #include "chrome/browser/picture_in_picture/picture_in_picture_window_manager.h"
+ #include "chrome/browser/profiles/profile.h"
++#include "chrome/browser/ui/loafer/shell/shell_prefs.h"
++#include "chrome/browser/ui/loafer/spaces/spaces_service.h"
++#include "components/prefs/pref_service.h"
+ #include "chrome/browser/ui/recently_audible_helper.h"
+ #include "components/content_settings/browser/page_specific_content_settings.h"
+ #include "components/content_settings/core/browser/host_content_settings_map.h"
+@@ -485,6 +488,13 @@
+       active_tab_helper->OnTabBecameActive();
+     }
+ 
++#if !BUILDFLAG(IS_ANDROID)  // desktop for now (LOAF-426)
++    // Loafer (LOAF-388): not a tab on its way back to the window showing
++    // its picture (LOAF-386) -- it's about to be shown there.
++    if (loafer::SpacesService::IsGoingHome(web_contents())) {
++      return;
++    }
++#endif
+     MaybeEnterAutoPictureInPicture();
+     MaybeScheduleAsyncTasks();
+   }
+@@ -500,6 +510,14 @@
+ 
+   switch (occlusion_state) {
+     case OcclusionState::kOccluded:
++#if !BUILDFLAG(IS_ANDROID)  // desktop for now (LOAF-426)
++      // Loafer (LOAF-116): only when asked for, in Settings > Appearance.
++      if (!Profile::FromBrowserContext(web_contents()->GetBrowserContext())
++               ->GetPrefs()
++               ->GetBoolean(loafer::shell::kPipWhenCoveredPref)) {
++        break;
++      }
++#endif
+       if (!is_in_picture_in_picture_) {
+         MaybeEnterAutoPictureInPicture();
+         MaybeScheduleAsyncTasks();
+@@ -727,6 +745,14 @@
+ 
+ bool AutoPictureInPictureTabHelper::IsEligibleForAutoPictureInPicture(
+     bool should_record_blocking_metrics) {
++#if !BUILDFLAG(IS_ANDROID)  // desktop for now (LOAF-426)
++  // Loafer (LOAF-116): Settings > Appearance, "Pop out playing videos".
++  if (!Profile::FromBrowserContext(web_contents()->GetBrowserContext())
++           ->GetPrefs()
++           ->GetBoolean(loafer::shell::kPipOnTabSwitchPref)) {
++    return false;
++  }
++#endif
+   // Don't try to autopip if picture-in-picture is currently disabled.
+   if (PictureInPictureWindowManager::GetInstance()
+           ->IsPictureInPictureDisabled()) {

@@ -1,0 +1,14 @@
+--- a/chrome/browser/resources/app_home/app_home_empty_page.css
++++ b/chrome/browser/resources/app_home/app_home_empty_page.css
+@@ -35,3 +35,11 @@
+ cr-button:hover {
+   --cr-button-background-color: rgba(var(--google-blue-300-rgb), .08);
+ }
++
++/* Loafer (LOAF-303): in the space's colours (colors.css). */
++:host(:not(#z)) {
++  --cr-button-text-color: var(--color-sys-on-surface, #202124);
++  --cr-button-border-color: var(--color-sys-divider, rgba(0, 0, 0, .12));
++  --cr-button-background-color: var(--color-sys-base, #f1f3f4);
++  color: var(--color-sys-on-surface, #202124);
++}

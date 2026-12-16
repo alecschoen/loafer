@@ -1,0 +1,25 @@
+--- a/chrome/browser/ssl/https_only_mode_tab_helper.cc
++++ b/chrome/browser/ssl/https_only_mode_tab_helper.cc
+@@ -12,6 +12,7 @@
+ #include "content/public/browser/navigation_handle.h"
+ #include "content/public/browser/reload_type.h"
+ #include "content/public/browser/web_contents.h"
++#include "net/base/net_errors.h"
+ #include "url/gurl.h"
+ 
+ HttpsOnlyModeTabHelper::~HttpsOnlyModeTabHelper() = default;
+@@ -72,7 +73,13 @@
+   if (base::FeatureList::IsEnabled(
+           security_interstitials::features::kHttpsFirstDialogUi) &&
+       is_navigation_fallback_ &&
+-      !navigation_handle->GetURL().SchemeIsCryptographic()) {
++      !navigation_handle->GetURL().SchemeIsCryptographic() &&
++      // Loafer (LOAF-305): not over an error page of the http load's own
++      // (a name that doesn't resolve): there's nothing to continue to, and
++      // the page says what's wrong. The throttle's blank page, over which
++      // the dialog asks for an http-only site, is ERR_BLOCKED_BY_CLIENT.
++      (!navigation_handle->IsErrorPage() ||
++       navigation_handle->GetNetErrorCode() == net::ERR_BLOCKED_BY_CLIENT)) {
+     auto* tab = tabs::TabInterface::MaybeGetFromContents(
+         navigation_handle->GetWebContents());
+     if (!tab) {

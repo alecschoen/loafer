@@ -1,0 +1,176 @@
+--- a/chrome/browser/chrome_content_browser_client.cc
++++ b/chrome/browser/chrome_content_browser_client.cc
+@@ -82,6 +82,13 @@
+ #include "chrome/browser/chrome_content_browser_client_binder_policies.h"
+ #include "chrome/browser/chrome_content_browser_client_navigation_throttles.h"
+ #include "chrome/browser/chrome_content_browser_client_parts.h"
++#include "chrome/browser/ui/loafer/adblock/adblock_factory.h"
++#include "chrome/browser/ui/loafer/adblock/tracker_warning.h"
++#include "chrome/browser/ui/loafer/dns/dns_names.h"
++#include "chrome/browser/ui/loafer/shell/blocked_pages.h"
++#include "chrome/browser/ui/loafer/dns/dns_retry.h"
++#include "chrome/browser/ui/loafer/shell/page_colors.h"
++#include "chrome/browser/ui/loafer/shell/shell_prefs.h"
+ #include "chrome/browser/content_settings/cookie_settings_factory.h"
+ #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
+ #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service.h"
+@@ -946,6 +953,37 @@
+ }
+ #endif
+ 
++// Rewrites loafer:// URLs to chrome:// so every WebUI page is reachable
++// under the product's own scheme.
++//
++// Returns false ON PURPOSE. RewriteURLIfNecessary stops at the first
++// handler that returns true, so returning true here would skip the
++// NTP-policy and chrome://about rewrites for loafer:// URLs. Returning
++// false leaves the URL rewritten and lets the remaining handlers run
++// against it.
++bool HandleProductSchemeRewrite(GURL* url,
++                                content::BrowserContext* browser_context) {
++  if (!url->SchemeIs("loafer")) {
++    return false;
++  }
++  GURL::Replacements replacements;
++  replacements.SetSchemeStr(content::kChromeUIScheme);
++  // Loafer's own history page (LOAF-283) under the old name;
++  // Chromium's stays at chrome://history.
++  if (url->host() == "history") {
++    replacements.SetHostStr("loafer-history");
++  }
++  *url = url->ReplaceComponents(replacements);
++  return false;
++}
++
++// There is deliberately no reverse handler. The displayed (virtual) URL is
++// always the URL that was REQUESTED (NavigationControllerImpl::
++// RewriteUrlForNavigation: `*url_to_load = *virtual_url = original_url`),
++// and a reverse handler is only consulted after a redirect. Showing
++// loafer:// for chrome:// pages is done at the presentation layer
++// instead: url_formatter::BrandInternalUrl (see docs/internal-urls.md).
++
+ // Handles the rewriting of the new tab page URL based on group policy.
+ bool HandleNewTabPageLocationOverride(
+     GURL* url,
+@@ -4154,6 +4192,21 @@
+           effective_page_colors.preferred_color_scheme);
+     }
+   }
++  // Loafer (LOAF-253): Chromium's own pages in a space's window are drawn
++  // in the space's colours, so they take the space's text: dark mode where
++  // it's white, light where it's dark, and their built-in fallback colours
++  // read on the space. Loafer's own pages keep the window's mode.
++  // DevTools, docked in the window, the same (LOAF-292).
++  if ((security_principal.IsWebUI() ||
++       security_principal.SchemeIs(content::kChromeDevToolsScheme)) &&
++      !web_contents->GetVisibleURL().host().starts_with("loafer")) {
++    if (std::optional<bool> dark =
++            loafer::shell::PageDarkScheme(web_contents)) {
++      preferred_color_scheme = *dark
++                                   ? blink::mojom::PreferredColorScheme::kDark
++                                   : blink::mojom::PreferredColorScheme::kLight;
++    }
++  }
+   // Update the preferred root scrollbar color based on the lightness level of
+   // the toolbar's color.
+   preferred_root_scrollbar_color_scheme =
+@@ -4807,6 +4860,11 @@
+   web_prefs->javascript_can_access_clipboard =
+       prefs->GetBoolean(prefs::kWebKitJavascriptCanAccessClipboard);
+   web_prefs->tabs_to_links = prefs->GetBoolean(prefs::kWebkitTabsToLinks);
++#if !BUILDFLAG(IS_ANDROID)  // desktop for now (LOAF-426)
++  // Loafer (LOAF-103).
++  web_prefs->middle_click_autoscroll_enabled =
++      prefs->GetBoolean(loafer::shell::kMiddleClickAutoscrollPref);
++#endif
+ 
+   if (!prefs->GetBoolean(prefs::kWebKitJavascriptEnabled)) {
+     web_prefs->javascript_enabled = false;
+@@ -5260,6 +5318,11 @@
+   // The group policy NTP URL handler must be registered before the other NTP
+   // URL handlers below. Also register it before the "parts" handlers, so the
+   // NTP policy takes precedence over extensions that override the NTP.
++  // Rewrite loafer:// to chrome:// first, so every handler below sees
++  // a normal chrome:// URL and needs no knowledge of the alias.
++  handler->AddHandlerPair(&HandleProductSchemeRewrite,
++                          BrowserURLHandler::null_handler());
++
+   handler->AddHandlerPair(&HandleNewTabPageLocationOverride,
+                           BrowserURLHandler::null_handler());
+ 
+@@ -5271,6 +5334,13 @@
+   handler->AddHandlerPair(&HandleChromeAboutAndChromeSyncRewrite,
+                           BrowserURLHandler::null_handler());
+ 
++#if !BUILDFLAG(IS_ANDROID)  // desktop for now (LOAF-426)
++  // Loafer (LOAF-302): chrome://newtab is Loafer's empty tab, unless an
++  // extension or ungoogled's custom new tab page took it above.
++  handler->AddHandlerPair(&loafer::blocked_pages::RewriteNewTab,
++                          BrowserURLHandler::null_handler());
++#endif
++
+ #if BUILDFLAG(IS_ANDROID)
+   // Handler to rewrite chrome://newtab on Android.
+   handler->AddHandlerPair(&chrome::android::HandleAndroidNativePageURL,
+@@ -5812,6 +5882,21 @@
+ void ChromeContentBrowserClient::CreateThrottlesForNavigation(
+     content::NavigationThrottleRegistry& registry) {
+   CreateAndAddChromeThrottlesForNavigation(registry);
++#if !BUILDFLAG(IS_ANDROID)  // desktop for now (LOAF-426)
++  // Loafer (LOAF-302): pages that crash or are dead don't open in a tab.
++  loafer::blocked_pages::MaybeAddThrottle(registry);
++  // Loafer (LOAF-421): a tracker's site warns before it opens.
++  loafer::adblock::MaybeAddTrackerWarning(registry);
++  // Loafer (LOAF-412): the names a tab's lookups couldn't find, for
++  // its site controls' "Use normal DNS for it".
++  loafer::dns_names::WatchFailures(
++      registry.GetNavigationHandle().GetWebContents(),
++      g_browser_process->local_state());
++#else
++  // Loafer Mobile (LOAF-440, LMOB-53): the tracker warning on the phone
++  // too; desktop's call above stays where it was.
++  loafer::adblock::MaybeAddTrackerWarning(registry);
++#endif
+ }
+ 
+ void ChromeContentBrowserClient::CreateThrottlesForCommitWithoutUrlLoader(
+@@ -6303,6 +6388,12 @@
+           wc_getter.Run()));
+ #endif
+ 
++  // Loafer (LOAF-9): a host listed by "Retry without private DNS".
++  if (auto dns_retry_throttle =
++          loafer::dns_retry::MaybeCreateThrottle(browser_context, request.url)) {
++    result.push_back(std::move(dns_retry_throttle));
++  }
++
+ #if BUILDFLAG(ENABLE_REQUEST_HEADER_INTEGRITY)
+   if (request_header_integrity::RequestHeaderIntegrityURLLoaderThrottle::
+           IsFeatureEnabled()) {
+@@ -7012,6 +7103,11 @@
+       frame, type == URLLoaderFactoryType::kNavigation, request_initiator,
+       isolation_info, factory_builder);
+ 
++  // Loafer (LOAF-381): ads and trackers, for a page's own requests.
++  loafer::adblock::URLLoaderFactory::MaybeProxyRequest(
++      frame, type == URLLoaderFactoryType::kNavigation, isolation_info,
++      factory_builder);
++
+ #if BUILDFLAG(ENABLE_CAPTIVE_PORTAL_DETECTION)
+   if (disable_secure_dns) {
+     WebContents* web_contents = WebContents::FromRenderFrameHost(frame);
+@@ -7022,6 +7118,14 @@
+             ->is_captive_portal_window();
+   }
+ #endif
++  // Loafer (LOAF-9): a listed host's documents load their subresources
++  // without DoH too. They come from the renderer, which can't ask per
++  // request, so it's the whole factory.
++  if (disable_secure_dns && type == URLLoaderFactoryType::kDocumentSubResource &&
++      loafer::dns_retry::IsAllowed(browser_context,
++                                   request_initiator.GetURL())) {
++    *disable_secure_dns = true;
++  }
+ 
+ #if BUILDFLAG(IS_MAC)
+   // WARNING: This factory blocks certain requests from going out via the

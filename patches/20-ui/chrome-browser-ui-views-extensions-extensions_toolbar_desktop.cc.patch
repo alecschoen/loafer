@@ -1,0 +1,21 @@
+--- a/chrome/browser/ui/views/extensions/extensions_toolbar_desktop.cc
++++ b/chrome/browser/ui/views/extensions/extensions_toolbar_desktop.cc
+@@ -68,6 +68,7 @@
+ #include "ui/views/layout/flex_layout.h"
+ #include "ui/views/layout/flex_layout_types.h"
+ #include "ui/views/view_class_properties.h"
++#include "chrome/browser/ui/views/frame/loafer_extensions_bridge.h"
+ #include "ui/views/view_tracker.h"
+ #include "ui/views/widget/widget.h"
+ #include "ui/views/widget/widget_observer.h"
+@@ -1282,6 +1283,10 @@
+ 
+ views::BubbleAnchor ExtensionsToolbarDesktop::GetReferenceButtonForPopup(
+     const extensions::ExtensionId& action_id) {
++  // Loafer (LOAF-87): with the toolbar hidden, where it was clicked.
++  if (views::View* anchor = LoaferExtensionsBridge::AnchorFor(browser_)) {
++    return views::BubbleAnchor(anchor);
++  }
+   ToolbarActionView* view = GetViewForId(action_id);
+   return view ? view->GetReferenceButtonForPopup()
+               : GetExtensionsButtonAnchor();

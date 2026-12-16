@@ -1,0 +1,23 @@
+# The error page and Chromium's warning pages in the space's colours on
+# Android (LOAF-439, for Loafer Mobile): desktop's tint (page_colors.cc,
+# LOAF-304), its colours from a source the Android app registers. Only
+# //chrome/browser/net's "impl" depends on it, under is_android
+# (gen-error-page.py), so desktop's build never loads this file.
+
+assert(is_android)
+
+source_set("tint") {
+  sources = [
+    "error_page_tint.cc",
+    "error_page_tint.h",
+  ]
+  deps = [
+    "//base",
+    "//chrome/common",
+    "//content/public/browser",
+    "//content/public/common",
+    "//skia",
+    "//ui/gfx",
+    "//url",
+  ]
+}

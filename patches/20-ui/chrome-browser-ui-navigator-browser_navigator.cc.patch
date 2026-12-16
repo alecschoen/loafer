@@ -1,0 +1,47 @@
+--- a/chrome/browser/ui/navigator/browser_navigator.cc
++++ b/chrome/browser/ui/navigator/browser_navigator.cc
+@@ -30,6 +30,7 @@
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/renderer_host/chrome_navigation_ui_data.h"
+ #include "chrome/browser/tab_contents/tab_util.h"
++#include "chrome/browser/ui/loafer/spaces/space_storage.h"
+ #include "chrome/browser/ui/browser_init_state.h"
+ #include "chrome/browser/ui/browser_ui_controller/browser_ui_controller.h"
+ #include "chrome/browser/ui/browser_window.h"
+@@ -584,6 +585,15 @@
+       params.opener ? params.opener->GetSiteInstance()
+                     : tab_util::GetSiteInstanceForNewTab(
+                           params.browser->GetProfile(), url);
++  // Loafer (LOAF-301): in its space's profile's storage, if that isn't
++  // the default. An opener's tab is already in its own.
++  if (!params.opener) {
++    if (scoped_refptr<content::SiteInstance> space =
++            loafer::SiteInstanceForNewTab(params.browser,
++                                          params.source_contents, url)) {
++      initial_site_instance_for_new_contents = std::move(space);
++    }
++  }
+ 
+   WebContents::CreateParams create_params(
+       params.browser->GetProfile(), initial_site_instance_for_new_contents);
+@@ -1068,6 +1078,20 @@
+         // same as the source.
+         DCHECK(params->source_contents);
+         contents_to_navigate_or_insert = params->source_contents;
++        // Loafer (LOAF-301): a tab's storage can't change. A page the
++        // browser opens in a tab of another space profile's goes in a
++        // new tab in its place, which is then the one navigated.
++        if (!params->is_renderer_initiated &&
++            loafer::NeedsOtherStorage(params->browser,
++                                      contents_to_navigate_or_insert,
++                                      params->url)) {
++          if (content::WebContents* swapped = loafer::SwapForStorage(
++                  params->browser, contents_to_navigate_or_insert,
++                  params->url)) {
++            contents_to_navigate_or_insert = swapped;
++            params->source_contents = swapped;
++          }
++        }
+       }
+     }
+ 

@@ -1,0 +1,13 @@
+--- a/chrome/browser/ui/webui/chrome_web_ui_controller_factory.cc
++++ b/chrome/browser/ui/webui/chrome_web_ui_controller_factory.cc
+@@ -351,7 +351,9 @@
+       // https://crbug.com/376417346
+       origin.host() == chrome::kChromeUIExtensionsHost ||
+       // https://crbug.com/509216218
+-      origin.host() == chrome::kChromeUIDrivePickerHostHost;
++      origin.host() == chrome::kChromeUIDrivePickerHostHost ||
++      // Loafer's sync, to the meeting point (LOAF-428).
++      origin.host() == "loafer-sync";
+ }
+ 
+ ChromeWebUIControllerFactory::ChromeWebUIControllerFactory() = default;

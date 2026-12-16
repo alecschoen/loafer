@@ -1,0 +1,51 @@
+--- a/chrome/installer/mini_installer/mini_installer.cc
++++ b/chrome/installer/mini_installer/mini_installer.cc
+@@ -47,6 +47,7 @@
+ #include "chrome/installer/mini_installer/decompress.h"
+ #include "chrome/installer/mini_installer/delete_with_retry.h"
+ #include "chrome/installer/mini_installer/enumerate_resources.h"
++#include "chrome/installer/mini_installer/loafer_setup_card.h"
+ #include "chrome/installer/mini_installer/memory_range.h"
+ #include "chrome/installer/mini_installer/mini_file.h"
+ #include "chrome/installer/mini_installer/mini_installer_constants.h"
+@@ -720,9 +721,16 @@
+     return ProcessExitResult(INVALID_OPTION);
+   }
+ 
++  // Loafer (LOAF-512): the card, showing what the install does, unless
++  // --silent.
++  loafer_card::Show(module, configuration.command_line(),
++                    configuration.is_system_level());
++
+   // First get a path where we can extract payload
+   PathString base_path;
+   if (!GetWorkDir(module, &base_path, &exit_code)) {
++    loafer_card::Finish(exit_code.exit_code);  // Loafer (LOAF-512)
++    loafer_card::WaitUntilClosed();
+     return exit_code;
+   }
+ 
+@@ -741,10 +749,14 @@
+   ::SetProcessWorkingSetSize(::GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1);
+ 
+   if (exit_code.IsSuccess()) {
++    loafer_card::SetupStarting();  // Loafer (LOAF-512)
+     exit_code = RunSetup(configuration, module, archive_name.get(),
+                          archive_type.get(), setup_path.get());
+   }
+ 
++  // Loafer (LOAF-512): the card says how it ended.
++  loafer_card::Finish(exit_code.exit_code);
++
+   if (configuration.should_delete_extracted_files()) {
+     DeleteExtractedFiles(module, setup_path, base_path, max_delete_attempts);
+   }
+@@ -763,6 +775,8 @@
+   }
+ #endif
+ 
++  // Loafer (LOAF-512): until the card is closed, or goes by itself.
++  loafer_card::WaitUntilClosed();
+   return exit_code;
+ }
+ 

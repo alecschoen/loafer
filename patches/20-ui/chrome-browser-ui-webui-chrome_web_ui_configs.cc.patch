@@ -1,0 +1,28 @@
+--- a/chrome/browser/ui/webui/chrome_web_ui_configs.cc
++++ b/chrome/browser/ui/webui/chrome_web_ui_configs.cc
+@@ -103,6 +103,12 @@
+ #include "chrome/browser/ui/webui/autofill_ml_internals/autofill_ml_internals_ui.h"
+ #include "chrome/browser/ui/webui/bookmarks/bookmarks_ui.h"
+ #include "chrome/browser/ui/webui/color_pipeline_internals/color_pipeline_internals_ui.h"
++#include "chrome/browser/ui/webui/loafer_commandbar/loafer_commandbar_ui.h"
++#include "chrome/browser/ui/webui/loafer_history/loafer_history_ui.h"
++#include "chrome/browser/ui/webui/loafer_settings/loafer_settings_ui.h"
++#include "chrome/browser/ui/webui/loafer_sidebar/loafer_sidebar_ui.h"
++#include "chrome/browser/ui/webui/loafer_sitecontrols/loafer_sitecontrols_ui.h"
++#include "chrome/browser/ui/webui/loafer_sync/loafer_sync_ui.h"
+ #include "chrome/browser/ui/webui/commerce/shopping_insights_side_panel_ui.h"
+ #include "chrome/browser/ui/webui/craft/craft_ui.h"
+ #include "chrome/browser/ui/webui/critical_actions/critical_actions_ui.h"
+@@ -410,6 +416,12 @@
+   map.AddWebUIConfig(std::make_unique<ReadingListUIConfig>());
+   map.AddWebUIConfig(std::make_unique<SearchEngineChoiceUIConfig>());
+   map.AddWebUIConfig(std::make_unique<settings::SettingsUIConfig>());
++  map.AddWebUIConfig(std::make_unique<LoaferCommandBarUIConfig>());
++  map.AddWebUIConfig(std::make_unique<LoaferHistoryUIConfig>());
++  map.AddWebUIConfig(std::make_unique<LoaferSettingsUIConfig>());
++  map.AddWebUIConfig(std::make_unique<LoaferSidebarUIConfig>());
++  map.AddWebUIConfig(std::make_unique<LoaferSiteControlsUIConfig>());
++  map.AddWebUIConfig(std::make_unique<LoaferSyncUIConfig>());
+   map.AddWebUIConfig(std::make_unique<ShoppingInsightsSidePanelUIConfig>());
+   map.AddWebUIConfig(std::make_unique<SupportToolUIConfig>());
+   map.AddWebUIConfig(std::make_unique<SystemInfoUIConfig>());

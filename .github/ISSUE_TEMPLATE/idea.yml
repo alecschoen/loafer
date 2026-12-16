@@ -1,0 +1,24 @@
+name: Idea
+description: Something Loafer could do, or do better.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Loafer is a personal project, made by one person. I read every suggestion and look at whether it fits where I want Loafer to go, and whether I can build it well. Some ideas will make it in and some won't, but each one gets a look.
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like Loafer to do?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What are you trying to get done?
+      description: The situation it would help with. This often matters more than the exact solution.
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else?
+      description: Another browser that does it, screenshots, a sketch.

@@ -1,0 +1,25 @@
+--- a/chrome/browser/ui/views/frame/system_menu_model_builder.cc
++++ b/chrome/browser/ui/views/frame/system_menu_model_builder.cc
+@@ -111,13 +111,21 @@
+ #if BUILDFLAG(IS_WIN)
+   // On Windows we put the menu items in the system menu (not at the end). Doing
+   // this necessitates adding a trailing separator.
+-  if (!features::IsMenuSimplificationEnabled()) {
++  // Loafer (LOAF-471): none, as nothing is put there.
++  if (!features::IsMenuSimplificationEnabled() && model->GetItemCount()) {
+     model->AddSeparator(ui::NORMAL_SEPARATOR);
+   }
+ #endif  // BUILDFLAG(IS_WIN)
+ }
+ 
+ void SystemMenuModelBuilder::BuildMenu(ui::SimpleMenuModel* model) {
++#if BUILDFLAG(IS_WIN)
++  // Loafer (LOAF-471): Windows' own window menu, nothing added to it.
++  // There's no tab strip to show, collapse or name.
++  if (!features::IsMenuSimplificationEnabled()) {
++    return;
++  }
++#endif
+   // We add the menu items in reverse order so that insertion_index never needs
+   // to change.
+   if (browser()->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL) {

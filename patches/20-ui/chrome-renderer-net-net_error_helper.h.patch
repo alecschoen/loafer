@@ -1,0 +1,10 @@
+--- a/chrome/renderer/net/net_error_helper.h
++++ b/chrome/renderer/net/net_error_helper.h
+@@ -96,6 +96,7 @@
+   void ReloadFrame() override;
+   void DiagnoseError(const GURL& page_url) override;
+   void PortalSignin() override;
++  void RetryWithoutSecureDns() override;
+   void DownloadPageLater() override;
+   void SetIsShowingDownloadButton(bool show) override;
+   content::RenderFrame* GetRenderFrame() override;

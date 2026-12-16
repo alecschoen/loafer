@@ -1,0 +1,10 @@
+--- a/chrome/browser/resources/settings/route.ts
++++ b/chrome/browser/resources/settings/route.ts
+@@ -150,7 +150,6 @@
+ function addSharedPeopleRoutes(r: Partial<SettingsRoutes>, parent: Route) {
+   if (loadTimeData.getBoolean('replaceSyncPromosWithSignInPromos')) {
+     r.ACCOUNT = parent.createChild('/account');
+-    r.GOOGLE_SERVICES = parent.createChild('/googleServices');
+   }
+   // <if expr="not is_chromeos">
+   r.SIGN_OUT = parent.createChild('/signOut');

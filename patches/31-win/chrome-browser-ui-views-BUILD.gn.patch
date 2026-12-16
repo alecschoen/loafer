@@ -1,0 +1,17 @@
+--- a/chrome/browser/ui/views/BUILD.gn
++++ b/chrome/browser/ui/views/BUILD.gn
+@@ -388,7 +388,13 @@
+ 
+   source_set("uninstall_browser_prompt") {
+     public = [ "uninstall_view.h" ]
+-    sources = [ "uninstall_view.cc" ]
++    sources = [
++      # Loafer (LOAF-496): its own uninstall card.
++      "loafer_uninstall_card_win.cc",
++      "loafer_uninstall_card_win.h",
++      "uninstall_view.cc",
++    ]
++    libs = [ "gdiplus.lib" ]  # Loafer (LOAF-496)
+     deps = [
+       ":layout_provider",
+       "//base",

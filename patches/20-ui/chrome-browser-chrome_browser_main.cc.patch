@@ -1,0 +1,45 @@
+--- a/chrome/browser/chrome_browser_main.cc
++++ b/chrome/browser/chrome_browser_main.cc
+@@ -76,6 +76,7 @@
+ #include "chrome/browser/ui/actions/chrome_actions.h"
+ #include "chrome/browser/ui/color/chrome_color_mixers.h"
+ #include "chrome/browser/ui/javascript_dialogs/chrome_javascript_app_modal_dialog_view_factory.h"
++#include "chrome/browser/ui/loafer/shell/ui_font.h"
+ #include "chrome/browser/ui/profiles/profile_error_dialog.h"
+ #include "chrome/browser/ui/startup/bad_flags_prompt.h"
+ #include "chrome/browser/ui/webui/chrome_untrusted_web_ui_configs.h"
+@@ -1363,7 +1364,7 @@
+   if (first_run::IsChromeFirstRun()) {
+     if (!base::CommandLine::ForCurrentProcess()->HasSwitch(switches::kApp) &&
+         !base::CommandLine::ForCurrentProcess()->HasSwitch(switches::kAppId)) {
+-      browser_creator_->AddFirstRunTabs({GURL("chrome://ungoogled-first-run")});
++      // Loafer (LOAF-302): no ungoogled welcome page; Loafer has its own.
+       browser_creator_->AddFirstRunTabs(master_prefs_->new_tabs);
+     }
+   }
+@@ -1569,6 +1570,12 @@
+     chrome_extra_part->PreProfileInit();
+   }
+ 
++#if !BUILDFLAG(IS_ANDROID)  // desktop for now (LOAF-426)
++  // Loafer (LOAF-330): native views in the interface font Settings picks,
++  // from before the first window, following it.
++  loafer::shell::StartNativeUiFont();
++#endif
++
+   DisallowKeyedServiceFactoryRegistration();
+ 
+ #if !BUILDFLAG(IS_ANDROID)
+@@ -2243,6 +2250,12 @@
+   // Android specific MessageLoop
+   NOTREACHED();
+ #else
++#if !BUILDFLAG(IS_ANDROID)  // desktop for now (LOAF-426)
++  // Loafer (LOAF-330): no longer following Settings' font, before Local
++  // State goes.
++  loafer::shell::StopNativeUiFont();
++#endif
++
+   // Shutdown the UpgradeDetector here before `ChromeBrowserMainPartsAsh`
+   // disconnects DBus services in its PostDestroyThreads.
+   UpgradeDetector::GetInstance()->Shutdown();

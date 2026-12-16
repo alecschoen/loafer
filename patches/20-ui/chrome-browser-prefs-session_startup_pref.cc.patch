@@ -1,0 +1,12 @@
+--- a/chrome/browser/prefs/session_startup_pref.cc
++++ b/chrome/browser/prefs/session_startup_pref.cc
+@@ -82,7 +82,8 @@
+     return SessionStartupPref::LAST;
+   }
+ #endif
+-  return SessionStartupPref::DEFAULT;
++  // Loafer: tabs outlive a restart; only closing one closes it.
++  return SessionStartupPref::LAST;
+ #endif
+ }
+ 

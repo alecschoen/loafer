@@ -1,0 +1,17 @@
+--- a/chrome/browser/resources/settings/autofill_page/autofill_page.html.ts
++++ b/chrome/browser/resources/settings/autofill_page/autofill_page.html.ts
+@@ -73,14 +73,6 @@
+         @click="${this.onPasswordManagerRelatedServiceClick_}"
+         start-icon="cr20:password-manager" external>
+     </cr-link-row>
+-    <cr-link-row id="googleWalletButton" label="$i18n{googleWalletTitle}"
+-        @click="${this.onGoogleWalletRelatedServiceClick_}"
+-        start-icon="settings20:wallet" external>
+-    </cr-link-row>
+-    <cr-link-row id="googleAccountButton" label="$i18n{googleAccount}"
+-        @click="${this.onGoogleAccountRelatedServiceClick_}"
+-        start-icon="settings20:google" external>
+-    </cr-link-row>
+   </div>
+ </settings-section>
+ <!--_html_template_end_-->`;

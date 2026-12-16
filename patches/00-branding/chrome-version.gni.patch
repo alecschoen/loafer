@@ -1,0 +1,28 @@
+--- a/chrome/version.gni
++++ b/chrome/version.gni
+@@ -161,6 +161,25 @@
+ 
+ # Full version. For example "45.0.12321.0"
+ chrome_version_full = _result.full
++if (is_win) {
++  # Loafer (LOAF-495): the Windows version is Loafer's, read after
++  # VERSION; only the full string, the parts below stay Chromium's.
++  chrome_version_full =
++      exec_script("//build/util/version.py",
++                  [
++                    "-f",
++                    rebase_path(chrome_version_file, root_build_dir),
++                    "-f",
++                    rebase_path("//chrome/LOAFER_VERSION", root_build_dir),
++                    "-t",
++                    "@MAJOR@.@MINOR@.@BUILD@.@PATCH@",
++                  ],
++                  "trim string",
++                  [
++                    chrome_version_file,
++                    "//chrome/LOAFER_VERSION",
++                  ])
++}
+ 
+ # The constituent parts of the full version.
+ chrome_version_major = _result.major

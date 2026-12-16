@@ -1,0 +1,11 @@
+--- a/chrome/browser/shell_integration_linux.cc
++++ b/chrome/browser/shell_integration_linux.cc
+@@ -587,7 +587,7 @@
+ #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+   return "google-chrome";
+ #else  // BUILDFLAG(CHROMIUM_BRANDING)
+-  return "chromium-browser";
++  return "loafer";  // Loafer (LOAF-179): the icon the packaging installs
+ #endif
+ }
+ 

@@ -1,0 +1,15 @@
+--- a/components/omnibox/browser/builtin_provider.cc
++++ b/components/omnibox/browser/builtin_provider.cc
+@@ -20,7 +20,11 @@
+ #include "third_party/metrics_proto/omnibox_input_type.pb.h"
+ #include "url/url_constants.h"
+ 
+-const int BuiltinProvider::kRelevance = 860;
++// Loafer: 860 loses to history/shortcut matches (1200-1400), which is why
++// stale chrome:// history outranked correct loafer:// suggestions for
++// scheme-prefixed input. 1330 wins against ordinary history while still
++// losing to an exact what-you-typed URL (1400+).
++const int BuiltinProvider::kRelevance = 1330;
+ 
+ BuiltinProvider::BuiltinProvider(AutocompleteProviderClient* client)
+     : AutocompleteProvider(AutocompleteProvider::Type::kBuiltin),

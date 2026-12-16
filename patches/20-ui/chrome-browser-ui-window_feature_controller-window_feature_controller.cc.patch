@@ -1,0 +1,43 @@
+--- a/chrome/browser/ui/window_feature_controller/window_feature_controller.cc
++++ b/chrome/browser/ui/window_feature_controller/window_feature_controller.cc
+@@ -8,6 +8,7 @@
+ #include "base/check_deref.h"
+ #include "build/build_config.h"
+ #include "chrome/browser/ui/fullscreen/browser_window_fullscreen_controller.h"
++#include "chrome/browser/ui/loafer/shell/shell_prefs.h"
+ #include "chrome/browser/ui/web_applications/app_browser_controller.h"
+ 
+ DEFINE_USER_DATA(WindowFeatureController);
+@@ -80,11 +81,17 @@
+     bool check_can_support) const {
+   switch (feature) {
+     case WindowFeature::kFeatureBookmarkBar:
+-      return true;
++      // Loafer: with the toolbar row hidden the detached bookmarks bar on
++      // the new-tab page would be the only thing left up there; hide it too.
++      return check_can_support || !loafer::shell::ToolbarHidden();
+     case WindowFeature::kFeatureTabStrip:
++      return check_can_support || !IsFullscreen();
+     case WindowFeature::kFeatureToolbar:
+     case WindowFeature::kFeatureLocationBar:
+-      return check_can_support || !IsFullscreen();
++      // Loafer: the shell hides the native toolbar row (Alt+T toggles) the
++      // same way fullscreen does, so every consumer already copes.
++      return check_can_support ||
++             (!IsFullscreen() && !loafer::shell::ToolbarHidden());
+     case WindowFeature::kFeatureTitleBar:
+     case WindowFeature::kFeatureNone:
+       return false;
+@@ -97,6 +104,12 @@
+   switch (feature) {
+     case WindowFeature::kFeatureTitleBar:
+     case WindowFeature::kFeatureLocationBar:
++      // Loafer (LOAF-268): Loafer's popup bar shows the address and
++      // the window needs no title strip.
++      if (browser_type_ == BrowserWindowInterface::Type::TYPE_POPUP &&
++          loafer::shell::AlwaysCustomFrame()) {
++        return check_can_support;
++      }
+       return check_can_support || (!IsFullscreen() && !is_trusted_source_);
+     case WindowFeature::kFeatureTabStrip:
+     case WindowFeature::kFeatureToolbar:

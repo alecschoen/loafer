@@ -1,0 +1,15 @@
+--- a/chrome/browser/ui/webui/settings/BUILD.gn
++++ b/chrome/browser/ui/webui/settings/BUILD.gn
+@@ -172,6 +172,12 @@
+     "languages_handler.cc",
+     "metrics_reporting_handler.cc",
+     "omnibox_everywhere_settings_handler.cc",
++    "loafer_shortcuts_handler.cc",
++    "loafer_shortcuts_handler.h",
++    "loafer_webstore_handler.cc",
++    "loafer_webstore_handler.h",
++    "loafer_widevine_handler.cc",
++    "loafer_widevine_handler.h",
+     "on_startup_handler.cc",
+     "password_manager_handler.cc",
+     "people_handler.cc",

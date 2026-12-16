@@ -1,0 +1,13 @@
+--- a/chrome/browser/ui/views/extensions/extension_permissions_view.cc
++++ b/chrome/browser/ui/views/extensions/extension_permissions_view.cc
+@@ -16,8 +16,8 @@
+     const extensions::InstallPromptPermissions& permissions) {
+   SetLayoutManager(std::make_unique<views::BoxLayout>(
+       views::BoxLayout::Orientation::kVertical, gfx::Insets(),
+-      ChromeLayoutProvider::Get()->GetDistanceMetric(
+-          views::DISTANCE_RELATED_CONTROL_VERTICAL)));
++      // Loafer (LOAF-93): 4 px, not the related-control gap.
++      4));
+ 
+   for (size_t i = 0; i < permissions.permissions.size(); ++i) {
+     AddItem(permissions.permissions.at(i), permissions.visible_details.at(i),

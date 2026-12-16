@@ -1,0 +1,14 @@
+# Development-loop overrides. Appended AFTER common.gni and local.gni, so
+# these win.
+#
+#   ./scripts/build.sh --dev        (builds into out/Dev)
+#
+# Component build: the browser links as hundreds of small shared libraries
+# instead of one 2.2GB static binary. A .cc edit recompiles one object and
+# relinks one small .so -- the edit-run loop drops from minutes to seconds.
+# This is how Chromium developers actually work day to day.
+#
+# NEVER ship a component build: it is slower at runtime, loads dozens of
+# .so files, and some release-only behavior differs. out/Default stays the
+# shippable static shape; out/Release stays LTO+PGO.
+is_component_build = true

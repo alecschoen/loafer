@@ -1,0 +1,73 @@
+--- a/components/neterror/resources/neterror.ts
++++ b/components/neterror/resources/neterror.ts
+@@ -26,6 +26,7 @@
+   detailsButtonClick(): void;
+   diagnoseErrorsButtonClick(): void;
+   portalSigninButtonClick(): void;
++  secureDnsRetryButtonClick(): void;
+   savePageForLater(): void;
+   cancelSavePage(): void;
+   updateEasterEggHighScore(score: number): void;
+@@ -58,6 +59,12 @@
+     reloadUrl: string,
+   };
+ 
++  // Loafer (LOAF-9).
++  secureDnsRetryButton?: {
++    msg: string,
++    note: string,
++  };
++
+   // TODO(crbug.com/378692755): Mark as Android only.
+   downloadButton?: {
+     msg: string,
+@@ -176,6 +183,12 @@
+   }
+ }
+ 
++function secureDnsRetryButtonClick() {
++  if (window.errorPageController) {
++    window.errorPageController.secureDnsRetryButtonClick();
++  }
++}
++
+ function detailsButtonClick() {
+   if (window.errorPageController) {
+     window.errorPageController.detailsButtonClick();
+@@ -209,7 +222,10 @@
+   const downloadButtonVisible =
+       !!data.downloadButton && !!data.downloadButton.msg;
+   const reloadButtonVisible = !!data.reloadButton && !!data.reloadButton.msg;
+-  return reloadButtonVisible || downloadButtonVisible;
++  const secureDnsRetryVisible =
++      !isSubFrame && !!data.secureDnsRetryButton;
++  return reloadButtonVisible || downloadButtonVisible ||
++      secureDnsRetryVisible;
+ }
+ 
+ function shouldShowDetailsButton(data: TemplateData): boolean {
+@@ -313,6 +329,10 @@
+             </div>
+           ` : ''}
+ 
++          ${data.secureDnsRetryButton && !isSubFrame ? html`
++            <p id="secure-dns-retry-note">${data.secureDnsRetryButton.note}</p>
++          ` : ''}
++
+           <div class="error-code">${data.errorCode}</div>
+ 
+           ${data.savePageLater ? html`
+@@ -330,6 +350,13 @@
+       </div>
+       <div id="buttons" class="nav-wrapper ${getButtonsCssClass()}">
+         <div id="control-buttons" ?hidden="${!shouldShowControlButtons(data)}">
++          ${data.secureDnsRetryButton && !isSubFrame ? html`
++            <button id="secure-dns-retry-button"
++                class="blue-button text-button"
++                @click="${secureDnsRetryButtonClick}">
++              ${data.secureDnsRetryButton.msg}
++            </button>
++          ` : ''}
+           ${data.reloadButton ? html`
+             <button id="reload-button"
+                 class="blue-button text-button"

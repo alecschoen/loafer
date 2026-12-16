@@ -1,0 +1,30 @@
+--- a/ui/base/webui/web_ui_util.cc
++++ b/ui/base/webui/web_ui_util.cc
+@@ -43,7 +43,16 @@
+ // Generous cap to guard against out-of-memory issues.
+ constexpr float kMaxScaleFactor = 1000.0f;
+ 
++// Loafer (LOAF-326): see SetLoaferUiFontStackGetter.
++std::string (*g_loafer_ui_font_stack)() = nullptr;
++
+ std::string GetFontFamilyMd() {
++  // Loafer (LOAF-326): the interface font, with chrome://theme/colors.css's
++  // --loafer-ui-font taking over on the pages that load it, so a change
++  // shows without a restart (this value is filled once per profile).
++  if (g_loafer_ui_font_stack) {
++    return "var(--loafer-ui-font, " + g_loafer_ui_font_stack() + ")";
++  }
+ #if BUILDFLAG(IS_LINUX)
+   return "Roboto, " + GetFontFamily();
+ #else
+@@ -252,6 +261,10 @@
+   return font_family;
+ }
+ 
++void SetLoaferUiFontStackGetter(std::string (*getter)()) {
++  g_loafer_ui_font_stack = getter;
++}
++
+ std::string GetFontSize() {
+   return l10n_util::GetStringUTF8(IDS_WEB_FONT_SIZE);
+ }

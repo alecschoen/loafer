@@ -1,0 +1,20 @@
+--- a/chrome/browser/ui/views/frame/browser_frame_view_layout_linux.cc
++++ b/chrome/browser/ui/views/frame/browser_frame_view_layout_linux.cc
+@@ -5,6 +5,7 @@
+ #include "chrome/browser/ui/views/frame/browser_frame_view_layout_linux.h"
+ 
+ #include "base/i18n/rtl.h"
++#include "chrome/browser/ui/loafer/shell/shell_prefs.h"
+ #include "chrome/browser/ui/views/frame/browser_frame_view_linux.h"
+ #include "chrome/browser/ui/views/frame/opaque_browser_frame_view_layout.h"
+ #include "ui/gfx/geometry/insets.h"
+@@ -72,5 +73,9 @@
+ }
+ 
+ int BrowserFrameViewLayoutLinux::NonClientExtraTopThickness() const {
++  // Loafer (LOAF-268): no strip of frame colour above a popup's bar.
++  if (loafer::shell::AlwaysCustomFrame()) {
++    return 0;
++  }
+   return delegate_->IsTabStripVisible() ? 0 : kExtraTopBorder;
+ }

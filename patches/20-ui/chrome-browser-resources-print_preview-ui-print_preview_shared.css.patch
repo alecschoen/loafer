@@ -1,0 +1,20 @@
+--- a/chrome/browser/resources/print_preview/ui/print_preview_shared.css
++++ b/chrome/browser/resources/print_preview/ui/print_preview_shared.css
+@@ -20,6 +20,17 @@
+   --md-select-width: calc(100% - 2 * var(--print-preview-sidebar-margin));
+ }
+ 
++/* Loafer (LOAF-255): the choices as pills, in the selected row's colour. */
++:host select.md-select {
++  background-color: var(--color-sys-tonal-container);
++  border: none;
++  border-radius: 14px;
++  color: var(--color-sys-on-surface);
++  font-weight: 600;
++  margin-inline: 0;
++  --md-select-width: 100%;
++}
++
+ .checkbox cr-checkbox {
+   min-height: var(--print-preview-row-height);
+ }

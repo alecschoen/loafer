@@ -1,0 +1,21 @@
+--- a/chrome/browser/component_updater/registration.cc
++++ b/chrome/browser/component_updater/registration.cc
+@@ -148,7 +148,8 @@
+ #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+ 
+ #if BUILDFLAG(ENABLE_WIDEVINE_CDM_COMPONENT)
+-  RegisterWidevineCdmComponent(cus);
++  // Loafer (LOAF-8): only once the user chooses Widevine.
++  StartLoaferWidevine(cus);
+ #endif  // BUILDFLAG(ENABLE_WIDEVINE_CDM_COMPONENT)
+ 
+   RegisterSubresourceFilterComponent(cus);
+@@ -192,7 +193,7 @@
+ #endif  // !BUILDFLAG(IS_ANDROID)
+ 
+ #if BUILDFLAG(IS_ANDROID)
+-  RegisterRealTimeUrlChecksAllowlistComponent(cus);
++  // Loafer Mobile: Safe Browsing's allowlist component isn't built.
+ #endif  // BUIDLFLAG(IS_ANDROID)
+ 
+ 

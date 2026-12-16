@@ -1,0 +1,13 @@
+--- a/chrome/utility/BUILD.gn
++++ b/chrome/utility/BUILD.gn
+@@ -104,6 +104,10 @@
+       "importer/importer_creator.h",
+       "importer/profile_import_impl.cc",
+       "importer/profile_import_impl.h",
++
++      # Loafer (LOAF-527): Chrome and its family.
++      "importer/loafer_chromium_importer.cc",
++      "importer/loafer_chromium_importer.h",
+     ]
+     if (!is_chromeos) {
+       sources += [

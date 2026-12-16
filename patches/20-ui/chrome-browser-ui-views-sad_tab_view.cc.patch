@@ -1,0 +1,23 @@
+--- a/chrome/browser/ui/views/sad_tab_view.cc
++++ b/chrome/browser/ui/views/sad_tab_view.cc
+@@ -4,6 +4,8 @@
+ 
+ #include "chrome/browser/ui/views/sad_tab_view.h"
+ 
++#include "chrome/browser/ui/loafer/shell/page_colors.h"
++
+ #include <algorithm>
+ #include <string>
+ 
+@@ -193,6 +195,11 @@
+ SadTabView::~SadTabView() = default;
+ 
+ void SadTabView::AddedToWidget() {
++  // Loafer (LOAF-306): on a gradient space, the page's gradient, not
++  // the dialog colour's flat midpoint.
++  if (auto background = loafer::shell::TabPageGradientBackground(GetWidget())) {
++    SetBackground(std::move(background));
++  }
+   if (action_button_->GetWidget() && action_button_->GetWidget()->IsActive()) {
+     action_button_->RequestFocus();
+   }

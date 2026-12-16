@@ -1,0 +1,29 @@
+--- a/chrome/common/BUILD.gn
++++ b/chrome/common/BUILD.gn
+@@ -453,6 +453,18 @@
+   output = "$target_gen_dir/chrome_version.h"
+ }
+ 
++if (is_win) {
++  # Loafer (LOAF-495): its version as Windows sees it, kChromeVersion.
++  process_version("loafer_install_version") {
++    sources = [
++      "//chrome/VERSION",
++      "//chrome/LOAFER_VERSION",
++    ]
++    template_file = "loafer_install_version.h.in"
++    output = "$target_gen_dir/loafer_install_version.h"
++  }
++}
++
+ # Separate out the constants that aren't intermingled with or dependent on code
+ # so that they can be used without adding any binary bloat.
+ static_library("non_code_constants") {
+@@ -479,6 +491,7 @@
+ 
+   if (is_win) {
+     sources += [ "chrome_icon_resources_win.h" ]
++    deps += [ ":loafer_install_version" ]  # Loafer (LOAF-495)
+   }
+ 
+   if (is_chromeos) {

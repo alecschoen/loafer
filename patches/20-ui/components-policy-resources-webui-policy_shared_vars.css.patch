@@ -1,0 +1,29 @@
+--- a/components/policy/resources/webui/policy_shared_vars.css
++++ b/components/policy/resources/webui/policy_shared_vars.css
+@@ -88,3 +88,26 @@
+     --warning-icon-color: var(--google-yellow-300);
+   }
+ }
++
++/* Loafer (LOAF-303): in the space's colours (colors.css). */
++html:not(#z) {
++  --page-background: var(--loafer-page-gradient, var(--color-sys-surface, #fff));
++  --text-color: var(--color-sys-on-surface, #202124);
++  --link-color: var(--color-sys-on-surface, #202124);
++  --table-border: var(--color-sys-divider, rgba(0, 0, 0, .12));
++  --table-header: var(--color-sys-base, #f1f3f4);
++  --table-row-expanded-background: var(--color-sys-base, #f1f3f4);
++  --status-box-background: var(--color-sys-base, #f1f3f4);
++  --search-field-container-background: var(--color-sys-base, #f1f3f4);
++  --search-field-input-text-color: var(--color-sys-on-surface, #202124);
++  --search-field-caret-color: var(--color-sys-on-surface, #202124);
++  --search-field-icon-background: color-mix(in srgb, var(--color-sys-on-surface, #202124) 85%, transparent);
++  --action-row-button-background: var(--color-sys-base, #f1f3f4);
++  --action-row-button-color: var(--color-sys-on-surface, #202124);
++  --action-row-button-border: var(--color-sys-divider, rgba(0, 0, 0, .12));
++  --element-hover: color-mix(in srgb, var(--color-sys-on-surface, #202124) 8%, transparent);
++  --cr-card-background-color: var(--color-sys-base, #f1f3f4);
++  --cr-separator-color: var(--color-sys-divider, rgba(0, 0, 0, .12));
++  --cr-primary-text-color: var(--color-sys-on-surface, #202124);
++  --cr-secondary-text-color: color-mix(in srgb, var(--color-sys-on-surface, #202124) 85%, transparent);
++}

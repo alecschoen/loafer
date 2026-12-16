@@ -1,0 +1,19 @@
+--- a/components/permissions/permission_request.h
++++ b/components/permissions/permission_request.h
+@@ -174,6 +174,16 @@
+   // The default implementation returns std::nullopt (ie, use generic text).
+   virtual std::optional<std::u16string> GetBlockText() const;
+ 
++  // Loafer (LOAF-8): the "allow this time" button's text -- a request
++  // with no content setting that names one gets the three-button
++  // prompt -- and a "not now" button of its own, which dismisses.
++  virtual std::optional<std::u16string> GetAllowOnceText() const;
++  virtual std::optional<std::u16string> GetDismissText() const;
++  // Loafer (LOAF-94): a title of the request's own, in place of
++  // "<site> wants to", and how many characters from its start are bold.
++  virtual std::optional<std::pair<std::u16string, size_t>>
++  GetLoaferTitle() const;
++
+   // Whether the request was initiated by the user clicking on the permission
+   // element.
+   bool IsEmbeddedPermissionElementInitiated() const;

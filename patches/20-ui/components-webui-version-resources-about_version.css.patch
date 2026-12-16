@@ -1,0 +1,181 @@
+--- a/components/webui/version/resources/about_version.css
++++ b/components/webui/version/resources/about_version.css
+@@ -135,3 +135,178 @@
+   position: fixed;
+   width: 1px;
+ }
++
++/* Loafer (LOAF-303): in the space's colours (colors.css). */
++html:not(#z) {
++  --background-color: var(--color-sys-surface, #fff);
++  --primary-color: var(--color-sys-on-surface, #202124);
++  --active-background-color: color-mix(in srgb, var(--color-sys-on-surface, #202124) 16%, transparent);
++  --hover-background-color: color-mix(in srgb, var(--color-sys-on-surface, #202124) 8%, transparent);
++  background: var(--loafer-page-gradient, var(--color-sys-surface, #fff));
++}
++
++html:not(#z) body {
++  background: none;
++}
++
++/* Loafer (LOAF-308): Loafer's look -- a column with the version, the rows in
++   cards -- on the space's colours (LOAF-303). */
++html:not(#z) #outer {
++  align-items: start;
++  box-sizing: border-box;
++  display: grid;
++  gap: 28px;
++  grid-template-columns: 250px minmax(0, 1fr);
++  margin: 0 auto;
++  max-width: 1080px;
++  min-width: 0;
++  padding: 36px 32px 48px;
++  width: auto;
++}
++
++html:not(#z) #loafer-side {
++  display: flex;
++  flex-direction: column;
++  gap: 14px;
++  position: sticky;
++  text-align: start;
++  top: 24px;
++}
++
++html:not(#z) #loafer-side > * {
++  text-align: start;
++}
++
++html:not(#z) #logo {
++  float: none;
++  margin: 0;
++  width: auto;
++}
++
++html:not(#z) #logo img {
++  height: auto;
++  max-width: 150px;
++}
++
++html:not(#z) #loafer-version {
++  font-size: 1.8rem;
++  font-weight: 700;
++  line-height: 1.15;
++}
++
++html:not(#z) #loafer-chips {
++  display: flex;
++  flex-wrap: wrap;
++  gap: 6px;
++}
++
++html:not(#z) .loafer-chip {
++  background: var(--color-sys-base, #f1f3f4);
++  border-radius: 999px;
++  font-size: 0.75rem;
++  font-weight: 600;
++  padding: 4px 10px;
++}
++
++html:not(#z) #loafer-copy-all {
++  align-self: flex-start;
++  background: color-mix(in srgb, var(--color-sys-on-surface, #202124) 14%, transparent);
++  border: none;
++  border-radius: 999px;
++  color: inherit;
++  cursor: pointer;
++  font: inherit;
++  font-size: 0.85rem;
++  font-weight: 600;
++  padding: 7px 15px;
++}
++
++html:not(#z) #loafer-copy-all:hover {
++  background: color-mix(in srgb, var(--color-sys-on-surface, #202124) 22%, transparent);
++}
++
++html:not(#z) .copy-button {
++  background: none;
++  border-radius: 6px;
++  padding: 3px 5px;
++}
++
++html:not(#z) .copy-button:hover {
++  background: color-mix(in srgb, var(--color-sys-on-surface, #202124) 12%, transparent);
++}
++
++html:not(#z) #company,
++html:not(#z) #copyright {
++  color: color-mix(in srgb, var(--color-sys-on-surface, #202124) 85%, transparent);
++  font-size: 0.78rem;
++  margin: 0;
++}
++
++html:not(#z) .loafer-group + .loafer-group {
++  margin-top: 18px;
++}
++
++html:not(#z) .loafer-group h2 {
++  color: color-mix(in srgb, var(--color-sys-on-surface, #202124) 85%, transparent);
++  font-size: 0.72rem;
++  font-weight: 600;
++  letter-spacing: 0.08em;
++  margin: 0 0 6px;
++  text-transform: uppercase;
++}
++
++html:not(#z) .loafer-card {
++  background: var(--color-sys-base, #f1f3f4);
++  border-collapse: separate;
++  border-radius: 12px;
++  border-spacing: 0;
++  overflow: hidden;
++  width: 100%;
++}
++
++html:not(#z) .loafer-card td {
++  border-top: 1px solid var(--color-sys-divider, rgba(0, 0, 0, .12));
++  padding: 9px 14px;
++  vertical-align: top;
++}
++
++html:not(#z) .loafer-card tr:first-child td {
++  border-top: none;
++}
++
++html:not(#z) .loafer-card td.label {
++  color: color-mix(in srgb, var(--color-sys-on-surface, #202124) 85%, transparent);
++  font-size: 0.85rem;
++  font-weight: normal;
++  width: 170px;
++}
++
++html:not(#z) .loafer-card td.label::after {
++  content: none;
++}
++
++html:not(#z) .loafer-card td.version,
++html:not(#z) .loafer-card td.version-wide {
++  font-size: 0.8rem;
++  max-width: none;
++  overflow-wrap: anywhere;
++}
++
++html:not(#z) .loafer-variation {
++  background: color-mix(in srgb, var(--color-sys-on-surface, #202124) 10%, transparent);
++  border-radius: 6px;
++  display: inline-block;
++  font-size: 0.72rem;
++  margin: 0 5px 5px 0;
++  padding: 2px 6px;
++}
++
++@media (max-width: 760px) {
++  html:not(#z) #outer {
++    grid-template-columns: minmax(0, 1fr);
++  }
++
++  html:not(#z) #loafer-side {
++    position: static;
++  }
++}

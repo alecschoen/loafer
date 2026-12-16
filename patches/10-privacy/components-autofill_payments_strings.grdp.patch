@@ -1,0 +1,24 @@
+--- a/components/autofill_payments_strings.grdp
++++ b/components/autofill_payments_strings.grdp
+@@ -587,7 +587,7 @@
+   </if>
+   <if expr="is_win">
+     <message name="IDS_PAYMENTS_AUTOFILL_FILLING_MANDATORY_REAUTH" desc="Text that appears in the payments autofill mandatory re-authentication popup, asking the user to authenticate using biometric or device unlock before filling.">
+-      Google Chrome is trying to verify it's you so it can fill in your payment info.
++      Loafer is trying to verify it's you so it can fill in your payment info.
+     </message>
+   </if>
+   <if expr="is_ios">
+@@ -608,10 +608,10 @@
+         Verify it's you so Chrome can fill in your payment info.
+       </message>
+       <message name="IDS_PAYMENTS_AUTOFILL_SETTINGS_TOGGLE_MANDATORY_REAUTH" desc="Text that appears in the payments autofill mandatory re-authentication popup as the sublabel when users try to switch the mandatory reauth settings page toggle, asking the user to authenticate using biometric or device unlock before the toggle is switched.">
+-        Google Chrome is trying to modify settings for filling payment methods.
++        Loafer is trying to modify settings for filling payment methods.
+       </message>
+       <message name="IDS_PAYMENTS_AUTOFILL_SETTINGS_EDIT_MANDATORY_REAUTH" desc="Text that appears in the payments autofill mandatory re-authentication popup as the sublabel when users try to edit cards in the settings page, asking the user to authenticate using biometric or device unlock first.">
+-        Google Chrome is trying to edit payment methods.
++        Loafer is trying to edit payment methods.
+       </message>
+     </if>
+     <if expr="not _google_chrome">

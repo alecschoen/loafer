@@ -1,0 +1,36 @@
+--- a/chrome/browser/ui/views/overlay/playback_image_button.cc
++++ b/chrome/browser/ui/views/overlay/playback_image_button.cc
+@@ -19,7 +19,7 @@
+ 
+ namespace {
+ 
+-constexpr int kPlaybackButtonIconSize = 24;
++constexpr int kPlaybackButtonIconSize = 28;  // Loafer (LOAF-116)
+ 
+ }  // namespace
+ 
+@@ -35,7 +35,7 @@
+       features::IsRoundedIconsEnabled()
+           ? vector_icons::kPlayArrowFilledFlippableIcon
+           : vector_icons::kPlayArrowOldIcon,
+-      ui::kColorSysOnSecondaryContainer, kPlaybackButtonIconSize);
++      kColorPipWindowForeground, kPlaybackButtonIconSize);
+   pause_image_ = ui::ImageModel::FromVectorIcon(
+       features::IsRoundedIconsEnabled() ? vector_icons::kPauseFilledIcon
+                                         : vector_icons::kPauseOldIcon,
+@@ -99,12 +99,12 @@
+ }
+ 
+ void PlaybackImageButton::SetPlayButtonBackground() {
+-  SetBackground(views::CreatePillBackground(ui::kColorSysSecondaryContainer));
++  // Loafer (LOAF-116): glass, as the other buttons.
++  SetBackground(views::CreatePillBackground(kLoaferPipGlass));
+ }
+ 
+ void PlaybackImageButton::SetPauseButtonBackground() {
+-  SetBackground(
+-      views::CreatePillBackground(SkColorSetARGB(0x33, 0xFF, 0xFF, 0xFF)));
++  SetBackground(views::CreatePillBackground(kLoaferPipGlass));
+ }
+ 
+ BEGIN_METADATA(PlaybackImageButton)

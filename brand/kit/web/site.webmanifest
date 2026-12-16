@@ -1,0 +1,20 @@
+{
+  "name": "Loafer",
+  "short_name": "Loafer",
+  "description": "A calm, spatial browser built for privacy.",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "theme_color": "#1C314E",
+  "background_color": "#F2F5F8",
+  "display": "standalone"
+}

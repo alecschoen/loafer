@@ -1,0 +1,15 @@
+--- a/content/browser/renderer_host/overscroll_controller_delegate.cc
++++ b/content/browser/renderer_host/overscroll_controller_delegate.cc
+@@ -9,6 +9,12 @@
+ OverscrollControllerDelegate::OverscrollControllerDelegate() = default;
+ OverscrollControllerDelegate::~OverscrollControllerDelegate() = default;
+ 
++std::optional<bool> OverscrollControllerDelegate::LoaferShouldComplete(
++    float distance,
++    float speed) const {
++  return std::nullopt;
++}
++
+ base::WeakPtr<OverscrollControllerDelegate>
+ OverscrollControllerDelegate::GetWeakPtr() {
+   return weak_factory_.GetWeakPtr();

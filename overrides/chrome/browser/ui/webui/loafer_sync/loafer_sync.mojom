@@ -1,0 +1,59 @@
+// Loafer's sync page (LOAF-428): chrome://loafer-sync, loaded hidden by
+// loafer::sync::SyncService while sync is on. It does the network -- the
+// meeting point's WebSocket and WebRTC's data channels -- and asks the
+// browser for everything else: the config, signatures, checking the other
+// device's, and the data.
+module loafer_sync.mojom;
+
+struct Config {
+  string url;        // wss://host/v1/ws, or "" for none
+  string host;       // the name signed for
+  string password;
+  string key;        // this device's public key
+  string name;       // this device's name
+  array<string> peers;
+  bool relay_only;
+  // The home network is up (LOAF-431): its messages come by LanMessage.
+  bool lan;
+};
+
+interface PageHandlerFactory {
+  CreatePageHandler(pending_remote<Page> page,
+                    pending_receiver<PageHandler> handler);
+};
+
+interface PageHandler {
+  GetConfig() => (Config config);
+  SignAuth(string host, string nonce) => (string sig);
+  SignDtls(string peer, string local_fp, string remote_fp) => (string sig);
+  VerifyDtls(string peer, string local_fp, string remote_fp, string sig)
+      => (bool ok);
+  SignPair(string peer, string room) => (string sig);
+  PairPeer(string peer, string name, string room, string sig) => (bool ok);
+  PairConfirmedByPeer(bool match);
+  PairClosed(string reason);
+  BuildState(string peer) => (string json);
+  ApplyState(string peer, string json) => (bool ok);
+  SetStatus(bool connected, string error);
+  PeerOnline(string peer, bool online);
+  // A message for the home network, as it would be sent the meeting point:
+  // signal, pair-open, pair-join, pair-msg, pair-close (LOAF-431).
+  LanSend(string json);
+  // Pairing's setup choice from |peer|, over its link (LOAF-433).
+  SetupFromPeer(string peer, string mode);
+};
+
+interface Page {
+  ConfigChanged();
+  SyncNow();
+  LocalChanged();
+  OpenPairing(string room);
+  JoinPairing(string room);
+  SendPairConfirm(bool match);
+  ClosePairing();
+  // From the home network, as the meeting point would send it: presence,
+  // signal, pair-peer, pair-msg, pair-closed, error.
+  LanMessage(string json);
+  // Send pairing's setup choice to |peer| over its link (LOAF-433).
+  SendSetup(string peer, string mode);
+};

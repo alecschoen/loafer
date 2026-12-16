@@ -1,0 +1,28 @@
+--- a/services/network/network_service.cc
++++ b/services/network/network_service.cc
+@@ -34,6 +34,7 @@
+ #include "base/metrics/histogram_macros.h"
+ #include "base/numerics/safe_conversions.h"
+ #include "base/strings/string_number_conversions.h"
++#include "base/strings/string_util.h"
+ #include "base/task/bind_post_task.h"
+ #include "base/task/sequenced_task_runner.h"
+ #include "base/task/task_traits.h"
+@@ -812,6 +813,17 @@
+   }
+ }
+ 
++void NetworkService::LoaferSetInsecureDnsNames(
++    const std::vector<std::string>& names) {
++  std::vector<std::string> clean;
++  for (const std::string& name : names) {
++    if (!name.empty() && name.size() <= 253 && clean.size() < 1000) {
++      clean.push_back(base::ToLowerASCII(name));
++    }
++  }
++  host_resolver_manager_->SetLoaferInsecureNames(std::move(clean));
++}
++
+ void NetworkService::DisableQuic() {
+   quic_disabled_ = true;
+ 

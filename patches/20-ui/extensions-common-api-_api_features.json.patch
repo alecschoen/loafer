@@ -1,0 +1,20 @@
+--- a/extensions/common/api/_api_features.json
++++ b/extensions/common/api/_api_features.json
+@@ -289,6 +289,7 @@
+         "chrome://add-supervision/*",
+         "chrome://contextual-tasks/*",
+         "chrome://extensions/*",
++        "chrome://loafer-settings.top-chrome/*",
+         "chrome://glic/*",
+         "chrome://glic-fre/*",
+         "chrome://glic-experimental-opt-in/*",
+@@ -349,7 +350,8 @@
+     "contexts": ["webui"],
+     "matches": [
+       "chrome://extensions/*",
+-      "chrome://settings/*"
++      "chrome://settings/*",
++      "chrome://loafer-settings.top-chrome/*"
+     ]
+   }, {
+     "channel": "stable",

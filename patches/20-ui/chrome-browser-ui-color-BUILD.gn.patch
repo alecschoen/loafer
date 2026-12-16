@@ -1,0 +1,13 @@
+--- a/chrome/browser/ui/color/BUILD.gn
++++ b/chrome/browser/ui/color/BUILD.gn
+@@ -22,6 +22,10 @@
+     "chrome_color_mixer.cc",
+     "chrome_color_mixer.h",
+     "chrome_color_mixers.cc",
++    "loafer_scrollbar_color_mixer.cc",
++    "loafer_scrollbar_color_mixer.h",
++    "loafer_space_color_mixer.cc",
++    "loafer_space_color_mixer.h",
+     "chrome_color_mixers.h",
+     "chrome_color_provider_utils.cc",
+     "chrome_color_provider_utils.h",

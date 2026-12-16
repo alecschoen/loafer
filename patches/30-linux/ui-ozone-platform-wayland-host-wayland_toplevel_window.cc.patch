@@ -1,0 +1,98 @@
+--- a/ui/ozone/platform/wayland/host/wayland_toplevel_window.cc
++++ b/ui/ozone/platform/wayland/host/wayland_toplevel_window.cc
+@@ -5,6 +5,8 @@
+ #include "ui/ozone/platform/wayland/host/wayland_toplevel_window.h"
+ 
+ #include <algorithm>
++#include <algorithm>
++#include <cmath>
+ #include <string>
+ #include <vector>
+ 
+@@ -18,6 +20,7 @@
+ #include "third_party/skia/include/core/SkPath.h"
+ #include "ui/base/hit_test.h"
+ #include "ui/base/ui_base_features.h"
++#include "ui/gfx/geometry/size_conversions.h"
+ #include "ui/display/types/display_constants.h"
+ #include "ui/events/base_event_utils.h"
+ #include "ui/gfx/geometry/insets.h"
+@@ -675,6 +678,26 @@
+   pending_configure_state_.tiled_edges = window_states.tiled_edges;
+   pending_configure_state_.window_state = window_state;
+ 
++  // Loafer (LOAF-116): where an interactive resize begins, in the
++  // compositor's units (DIP before the UI scale, no insets).
++  if (window_states.is_resizing && !was_resizing_) {
++    gfx::Rect content = GetBoundsInDIP();
++    content.Inset(delegate()->CalculateInsetsInDIP(window_state));
++    resize_start_size_dip_ =
++        gfx::ScaleToRoundedSize(content.size(), applied_state().ui_scale);
++  }
++  was_resizing_ = window_states.is_resizing;
++  const bool tiled =
++      window_states.tiled_edges.left || window_states.tiled_edges.right ||
++      window_states.tiled_edges.top || window_states.tiled_edges.bottom;
++  if (window_state == PlatformWindowState::kNormal && !tiled &&
++      !aspect_ratio().IsEmpty() && resize_start_size_dip_ &&
++      width_dip > 1 && height_dip > 1) {
++    const gfx::Size fitted = FitToAspectRatio({width_dip, height_dip});
++    width_dip = fitted.width();
++    height_dip = fitted.height();
++  }
++
+   // Width or height set to 0 means that we should decide on width and height by
+   // ourselves, but we don't want to set them to anything else. Use restored
+   // bounds size or the current bounds when the current state is normal, or keep
+@@ -786,6 +809,51 @@
+   }
+ }
+ 
++gfx::Size WaylandToplevelWindow::FitToAspectRatio(
++    const gfx::Size& proposed_dip) const {
++  const float ratio = aspect_ratio().width() / aspect_ratio().height();
++  const gfx::Size& from = *resize_start_size_dip_;
++  // A side the compositor does not move stays where it began, so the
++  // edge being dragged is the side that changed; from a corner, the one
++  // that changed more, against the fixed start so it doesn't flip.
++  const float moved_w =
++      from.width() > 0
++          ? std::abs(proposed_dip.width() - from.width()) /
++                static_cast<float>(from.width())
++          : 0.f;
++  const float moved_h =
++      from.height() > 0
++          ? std::abs(proposed_dip.height() - from.height()) /
++                static_cast<float>(from.height())
++          : 0.f;
++  gfx::SizeF size(proposed_dip.width(), proposed_dip.height());
++  if (moved_w >= moved_h) {
++    size.set_height(size.width() / ratio);
++  } else {
++    size.set_width(size.height() * ratio);
++  }
++  // Within the window's limits, keeping the ratio.
++  if (const auto min = delegate()->GetMinimumSizeForWindow()) {
++    const float grow = std::max(
++        {1.f, min->width() / std::max(size.width(), 1.f),
++         min->height() / std::max(size.height(), 1.f)});
++    size.Scale(grow);
++  }
++  if (const auto max = delegate()->GetMaximumSizeForWindow()) {
++    float shrink = 1.f;
++    if (max->width() > 0) {
++      shrink = std::min(shrink, max->width() / std::max(size.width(), 1.f));
++    }
++    if (max->height() > 0) {
++      shrink =
++          std::min(shrink, max->height() / std::max(size.height(), 1.f));
++    }
++    size.Scale(shrink);
++  }
++  return gfx::Size(std::max(1, static_cast<int>(std::round(size.width()))),
++                   std::max(1, static_cast<int>(std::round(size.height()))));
++}
++
+ void WaylandToplevelWindow::SetOrigin(const gfx::Point& origin) {
+   gfx::Rect new_bounds(origin, GetBoundsInDIP().size());
+   WaylandWindow::SetBoundsInDIP(new_bounds);

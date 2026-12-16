@@ -1,0 +1,41 @@
+--- a/chrome/browser/ui/unload_controller.cc
++++ b/chrome/browser/ui/unload_controller.cc
+@@ -55,6 +55,8 @@
+ 
+ #if BUILDFLAG(ENABLE_EXTENSIONS)
+ #include "chrome/browser/profiles/profile.h"
++#include "chrome/browser/ui/loafer/spaces/spaces_service.h"
++#include "chrome/browser/ui/loafer/spaces/spaces_service_factory.h"
+ #include "extensions/browser/extension_registry.h"
+ #include "extensions/common/constants.h"
+ #endif  // (ENABLE_EXTENSIONS)
+@@ -112,6 +114,15 @@
+ }
+ 
+ bool UnloadController::HandleBeforeClose() {
++  // Loafer (LOAF-379): a shared window's tabs go on in another
++  // window, live, before any page is asked whether it may leave.
++  if (state_ == State::kIdle && !force_skip_warning_user_on_close()) {
++    if (loafer::SpacesService* spaces =
++            loafer::SpacesServiceFactory::GetForProfile(
++                browser_->GetProfile())) {
++      spaces->OnWindowClosing(browser_);
++    }
++  }
+   // If `force_skip_warning_user_on_close_` is true, then we should immediately
+   // return true.
+   if (force_skip_warning_user_on_close()) {
+@@ -186,6 +197,13 @@
+     return;
+   }
+ 
++  // Loafer: its tabs go on in another window (LOAF-129).
++  if (loafer::SpacesService* spaces =
++          loafer::SpacesServiceFactory::GetForProfile(
++              browser_->GetProfile())) {
++    spaces->OnWindowClosing(browser_);
++  }
++
+   // Don't use GetForProfileIfExisting here, we want to force creation of the
+   // session service so that user can restore what was open.
+   SessionServiceBase* service =

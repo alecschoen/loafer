@@ -1,0 +1,25 @@
+--- a/chrome/browser/spellchecker/spellcheck_hunspell_dictionary.cc
++++ b/chrome/browser/spellchecker/spellcheck_hunspell_dictionary.cc
+@@ -24,6 +24,9 @@
+ #include "base/task/thread_pool.h"
+ #include "base/threading/scoped_blocking_call.h"
+ #include "build/build_config.h"
++#if BUILDFLAG(IS_LINUX)
++#include "chrome/browser/spellchecker/loafer_system_dictionaries.h"
++#endif
+ #include "chrome/browser/spellchecker/spellcheck_service.h"
+ #include "chrome/common/chrome_paths.h"
+ #include "components/spellcheck/browser/spellcheck_platform.h"
+@@ -358,6 +361,12 @@
+   base::FilePath dict_path =
+       spellcheck::GetVersionedFileName(language, dict_dir);
+ 
++#if BUILDFLAG(IS_LINUX)
++  // Loafer (LOAF-270): from the system's Hunspell files, or shipped.
++  // Linux alone (LOAF-477): Windows and macOS check spelling with
++  // their own, Hunspell only for what those don't have.
++  loafer::EnsureSpellcheckDictionary(dict_path);
++#endif
+   return OpenDictionaryFile(task_runner, dict_path);
+ }
+ 

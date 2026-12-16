@@ -1,0 +1,118 @@
+--- a/third_party/blink/renderer/modules/encryptedmedia/media_key_session.cc
++++ b/third_party/blink/renderer/modules/encryptedmedia/media_key_session.cc
+@@ -36,6 +36,10 @@
+ #include "encrypted_media_utils.h"
+ #include "media/base/content_decryption_module.h"
+ #include "media/base/eme_constants.h"
++#include "build/build_config.h"
++#include "mojo/public/cpp/bindings/remote.h"
++#include "third_party/blink/public/mojom/loafer/loafer_widevine.mojom-blink.h"
++#include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
+ #include "services/metrics/public/cpp/ukm_builders.h"
+ #include "third_party/blink/public/platform/task_type.h"
+ #include "third_party/blink/public/platform/web_content_decryption_module.h"
+@@ -371,6 +375,25 @@
+ // implementation of complete() will resolve the promise with void. All other
+ // complete() methods are not expected to be called (and will reject the
+ // promise).
++// Loafer (LOAF-168): a session's event, for the browser to tell, when
++// Widevine won't play, that an old module may be why. Widevine's
++// sessions only, and Clear Key's, which the tests stand in with.
++void LoaferEmeEvent(ExecutionContext* context,
++                    const String& key_system,
++                    const String& session_id,
++                    mojom::blink::LoaferEmeEvent event) {
++  if (!context || !(key_system.starts_with("com.widevine.alpha") ||
++                    key_system == "org.w3.clearkey")) {
++    return;
++  }
++#if !BUILDFLAG(IS_ANDROID)  // desktop for now (LOAF-426)
++  mojo::Remote<mojom::blink::LoaferWidevineHost> host;
++  context->GetBrowserInterfaceBroker().GetInterface(
++      host.BindNewPipeAndPassReceiver());
++  host->EmeEvent(key_system, session_id, event);
++#endif
++}
++
+ class SimpleResultPromise : public ContentDecryptionModuleResultPromise {
+  public:
+   SimpleResultPromise(ScriptPromiseResolver<IDLUndefined>* resolver,
+@@ -378,10 +401,24 @@
+                       MediaKeySession* session,
+                       EmeApiType type)
+       : ContentDecryptionModuleResultPromise(resolver, config, type),
+-        session_(session) {}
++        session_(session),
++        loafer_type_(type) {}
+ 
+   ~SimpleResultPromise() override = default;
+ 
++  // Loafer (LOAF-168): the module turned the page's licence down.
++  void CompleteWithError(WebContentDecryptionModuleException exception_code,
++                         uint32_t system_code,
++                         const WebString& error_message) override {
++    if (loafer_type_ == EmeApiType::kUpdate && session_) {
++      LoaferEmeEvent(GetExecutionContext(), GetMediaKeysConfig().key_system,
++                     session_->sessionId(),
++                     mojom::blink::LoaferEmeEvent::kLicenceRejected);
++    }
++    ContentDecryptionModuleResultPromise::CompleteWithError(
++        exception_code, system_code, error_message);
++  }
++
+   // ContentDecryptionModuleResultPromise implementation.
+   void Complete() override {
+     DVLOG(MEDIA_KEY_SESSION_LOG_LEVEL) << "SimpleResultPromise::" << __func__;
+@@ -401,6 +438,7 @@
+   // Keep track of the MediaKeySession that created this promise so that it
+   // remains reachable as long as this promise is reachable.
+   Member<MediaKeySession> session_;
++  const EmeApiType loafer_type_;
+ };
+ 
+ MediaKeySession::MediaKeySession(ExecutionContext* execution_context,
+@@ -789,6 +827,9 @@
+   // 4. Let response copy be a copy of the contents of the response parameter.
+   DOMArrayBuffer* response_copy = DOMArrayBuffer::Create(response);
+ 
++  LoaferEmeEvent(GetExecutionContext(), config_.key_system, sessionId(),
++                 mojom::blink::LoaferEmeEvent::kLicenceAnswered);
++
+   // Log the usage of update().
+   EncryptedMediaUtils::ReportUsage(EmeApiType::kUpdate, GetExecutionContext(),
+                                    config_.key_system,
+@@ -973,6 +1014,10 @@
+ 
+   // Verify that 'message' not fired before session initialization is complete.
+   DCHECK(is_callable_);
++  if (message_type == media::CdmMessageType::LICENSE_REQUEST) {
++    LoaferEmeEvent(GetExecutionContext(), config_.key_system, sessionId(),
++                   mojom::blink::LoaferEmeEvent::kLicenceRequested);
++  }
+ 
+   // From https://w3c.github.io/encrypted-media/#queue-message:
+   // The following steps are run:
+@@ -1023,6 +1068,8 @@
+ 
+   // 4. Set the session's closing or closed value to true.
+   is_closed_ = true;
++  LoaferEmeEvent(GetExecutionContext(), config_.key_system, sessionId(),
++                 mojom::blink::LoaferEmeEvent::kClosed);
+ 
+   // 5. Run the Update Key Statuses algorithm on the session, providing
+   //    an empty sequence.
+@@ -1086,6 +1133,14 @@
+       << __func__ << "(" << this << ") with " << keys.size()
+       << " keys and hasAdditionalUsableKey is "
+       << base::ToString(has_additional_usable_key);
++  if (has_additional_usable_key ||
++      std::ranges::any_of(keys, [](const WebEncryptedMediaKeyInformation& key) {
++        return key.Status() ==
++               WebEncryptedMediaKeyInformation::KeyStatus::kUsable;
++      })) {
++    LoaferEmeEvent(GetExecutionContext(), config_.key_system, sessionId(),
++                   mojom::blink::LoaferEmeEvent::kKeysUsable);
++  }
+ 
+   // From https://w3c.github.io/encrypted-media/#update-key-statuses:
+   // The following steps are run:

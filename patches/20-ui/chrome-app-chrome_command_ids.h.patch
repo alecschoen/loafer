@@ -1,0 +1,45 @@
+--- a/chrome/app/chrome_command_ids.h
++++ b/chrome/app/chrome_command_ids.h
+@@ -59,6 +59,42 @@
+ #define IDC_EXIT                        34031
+ #define IDC_MOVE_TAB_NEXT               34032
+ #define IDC_MOVE_TAB_PREVIOUS           34033
++// Loafer spaces (docs/milestone-3.md, phase C1).
++#define IDC_LOAFER_NEXT_SPACE           34990
++#define IDC_LOAFER_PREVIOUS_SPACE       34991
++#define IDC_LOAFER_COMMAND_BAR          34992
++#define IDC_LOAFER_TOGGLE_TOOLBAR       34993
++#define IDC_LOAFER_TOGGLE_SIDEBAR       34994
++// Loafer's Arc keys (LOAF-186), in the free block below its others.
++#define IDC_LOAFER_SELECT_SPACE_1       34970
++#define IDC_LOAFER_SELECT_SPACE_2       34971
++#define IDC_LOAFER_SELECT_SPACE_3       34972
++#define IDC_LOAFER_SELECT_SPACE_4       34973
++#define IDC_LOAFER_SELECT_SPACE_5       34974
++#define IDC_LOAFER_SELECT_SPACE_6       34975
++#define IDC_LOAFER_SELECT_SPACE_7       34976
++#define IDC_LOAFER_SELECT_SPACE_8       34977
++#define IDC_LOAFER_SELECT_SPACE_9       34978
++#define IDC_LOAFER_TOGGLE_PIN           34979
++#define IDC_LOAFER_CLEAR_SPACE          34980
++#define IDC_LOAFER_CLOSE_SPLIT          34981
++#define IDC_LOAFER_FOCUS_SPLIT_1        34982
++#define IDC_LOAFER_FOCUS_SPLIT_2        34983
++// Picture in picture on purpose (LOAF-390).
++#define IDC_LOAFER_PICTURE_IN_PICTURE   34984
++// Screenshots of the page (LOAF-395).
++#define IDC_LOAFER_SCREENSHOT           34985
++#define IDC_LOAFER_SCREENSHOT_FULL_PAGE 34986
++// Unloading tabs on demand (LOAF-401); no default keys.
++#define IDC_LOAFER_UNLOAD_OTHER_TABS    34987
++#define IDC_LOAFER_UNLOAD_SPACE         34988
++// Links from other apps' small window (LOAF-504): an empty one, and
++// its page into the main window. Outside the space loop's range.
++#define IDC_LOAFER_NEW_LINK_WINDOW      34989
++#define IDC_LOAFER_OPEN_IN_MAIN_WINDOW  34969
++// Loafer's own updates (LOAF-498); no default keys.
++#define IDC_LOAFER_CHECK_FOR_UPDATES    34968
++#define IDC_LOAFER_RESTART_TO_UPDATE    34967
+ #define IDC_SEARCH                      34035
+ #define IDC_MINIMIZE_WINDOW             34046
+ #define IDC_MAXIMIZE_WINDOW             34047

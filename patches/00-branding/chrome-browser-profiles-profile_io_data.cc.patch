@@ -1,0 +1,22 @@
+--- a/chrome/browser/profiles/profile_io_data.cc
++++ b/chrome/browser/profiles/profile_io_data.cc
+@@ -12,6 +12,7 @@
+ #include "chrome/common/buildflags.h"
+ #include "chrome/common/url_constants.h"
+ #include "components/web_distiller/core/url_constants.h"
++#include "components/url_formatter/product_scheme.h"
+ #include "extensions/buildflags/buildflags.h"
+ #include "net/net_buildflags.h"
+ #include "url/gurl.h"
+@@ -45,6 +46,11 @@
+ #endif
+       content::kChromeUIScheme,
+       content::kChromeUIUntrustedScheme,
++      // The product scheme navigates (rewritten to chrome:// before load),
++      // so it is a handled protocol. Without this the omnibox classifies a
++      // bare "loafer://" as an unknown scheme and offers nothing, while
++      // "chrome://" lists the builtin pages.
++      url_formatter::kProductInternalScheme,
+       url::kDataScheme,
+ #if BUILDFLAG(IS_CHROMEOS)
+       content::kExternalFileScheme,

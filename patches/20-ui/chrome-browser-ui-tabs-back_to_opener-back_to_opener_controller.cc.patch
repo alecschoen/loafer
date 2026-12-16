@@ -1,0 +1,15 @@
+--- a/chrome/browser/ui/tabs/back_to_opener/back_to_opener_controller.cc
++++ b/chrome/browser/ui/tabs/back_to_opener/back_to_opener_controller.cc
+@@ -62,6 +62,12 @@
+     return;
+   }
+ 
++  // Loafer (LOAF-184): the opener moving on to another page keeps the
++  // link -- back returns to the opener tab wherever it is now. Only
++  // its closing (WebContentsDestroyed), a space move or a pin ends it.
++  if (navigation_handle) {
++    return;
++  }
+   GURL current_url = navigation_handle->GetURL();
+ 
+   // Clear relationship if the opener navigated to a different URL.

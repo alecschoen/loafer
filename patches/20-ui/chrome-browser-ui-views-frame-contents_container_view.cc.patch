@@ -1,0 +1,76 @@
+--- a/chrome/browser/ui/views/frame/contents_container_view.cc
++++ b/chrome/browser/ui/views/frame/contents_container_view.cc
+@@ -22,6 +22,7 @@
+ #include "chrome/browser/ui/view_ids.h"
+ #include "chrome/browser/ui/views/frame/browser_view.h"
+ #include "chrome/browser/ui/views/frame/contents_capture_border_view.h"
++#include "chrome/browser/ui/loafer/shell/shell_prefs.h"
+ #include "chrome/browser/ui/views/frame/contents_container_outline.h"
+ #include "chrome/browser/ui/views/frame/contents_separator.h"
+ #include "chrome/browser/ui/views/frame/contents_web_view.h"
+@@ -199,7 +200,10 @@
+   const bool split_changed = is_in_split != is_in_split_;
+   is_in_split_ = is_in_split;
+ 
+-  if (!is_in_split) {
++  // Loafer: a half is dressed as the single page is -- no padding,
++  // outline or mini toolbar; nothing marks the active one (Alec,
++  // 2026-09-28, LOAF-112).
++  if (!is_in_split || loafer::shell::AlwaysCustomFrame()) {
+     if (split_changed) {
+       SetBorder(nullptr);
+       UpdateBorderRoundedCorners();
+@@ -242,18 +246,22 @@
+   devtools_web_view_->holder()->SetNativeViewCornerRadii(corner_radii);
+   devtools_scrim_view_->SetRoundedCorners(corner_radii);
+ 
++  // Loafer (LOAF-292): the page is a card of its own beside DevTools,
++  // all four corners rounded.
++  const bool devtools_beside = devtools_web_view_->GetVisible() &&
++                               !loafer::shell::AlwaysCustomFrame();
+   const bool devtools_in_upper_left =
+-      devtools_web_view_->GetVisible() &&
++      devtools_beside &&
+       current_devtools_docked_placement_ == DevToolsDockedPlacement::kLeft;
+   const bool devtools_in_upper_right =
+-      devtools_web_view_->GetVisible() &&
++      devtools_beside &&
+       current_devtools_docked_placement_ == DevToolsDockedPlacement::kRight;
+   const bool devtools_in_lower_left =
+-      devtools_web_view_->GetVisible() &&
++      devtools_beside &&
+       (current_devtools_docked_placement_ == DevToolsDockedPlacement::kBottom ||
+        current_devtools_docked_placement_ == DevToolsDockedPlacement::kLeft);
+   const bool devtools_in_lower_right =
+-      devtools_web_view_->GetVisible() &&
++      devtools_beside &&
+       (current_devtools_docked_placement_ == DevToolsDockedPlacement::kBottom ||
+        current_devtools_docked_placement_ == DevToolsDockedPlacement::kRight);
+ 
+@@ -486,6 +494,26 @@
+   ApplyDevToolsContentsResizingStrategy(strategy_, full_contents_bounds,
+                                         &devtools_bounds,
+                                         &non_devtools_contents_bounds);
++  // Loafer (LOAF-292): docked DevTools a margin apart from the page --
++  // when the page is beside it, filling its side. In device mode it is
++  // an emulated screen inside DevTools' area, inset all round, and keeps
++  // its size: cut, it lost 14px at its right edge (LOAF-295).
++  if (loafer::shell::AlwaysCustomFrame() && devtools_web_view_->GetVisible() &&
++      !strategy_.hide_inspected_contents() &&
++      non_devtools_contents_bounds != full_contents_bounds) {
++    const int m = loafer::shell::ContentMargin();
++    gfx::Rect& page = non_devtools_contents_bounds;
++    const gfx::Rect& full = full_contents_bounds;
++    const bool full_height = page.y() == full.y() && page.bottom() == full.bottom();
++    const bool full_width = page.x() == full.x() && page.right() == full.right();
++    if (full_height && page.x() == full.x() && page.right() < full.right()) {
++      page.set_width(std::max(0, page.width() - m));
++    } else if (full_width && page.y() == full.y() && page.bottom() < full.bottom()) {
++      page.set_height(std::max(0, page.height() - m));
++    } else if (full_height && page.right() == full.right() && page.x() > full.x()) {
++      page.Inset(gfx::Insets::TLBR(0, std::min(m, page.width()), 0, 0));
++    }
++  }
+   gfx::Rect contents_view_bounds = non_devtools_contents_bounds;
+ 
+   // DevTools cares about the specific position, so we have to compensate RTL

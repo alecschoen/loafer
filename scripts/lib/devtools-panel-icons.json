@@ -1,0 +1,349 @@
+{
+ "generated": "by scripts/gen-space-icons.py from lucide-static 1.47.0; do not edit by hand",
+ "license": "ISC License\n\nCopyright (c) 2026 Lucide Icons and Contributors\n\nPermission to use, copy, modify, and/or distribute this software for any\npurpose with or without fee is hereby granted, provided that the above\ncopyright notice and this permission notice appear in all copies.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\" AND THE AUTHOR DISCLAIMS ALL WARRANTIES\nWITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF\nMERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR\nANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES\nWHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN\nACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF\nOR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.\n\n---\n\nThe following Lucide icons are derived from the Feather project:\n\nairplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out\n\nThe MIT License (MIT) (for the icons listed above)\n\nCopyright (c) 2013-present Cole Bemis\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n",
+ "icons": {
+  "elements": {
+   "name": "code",
+   "shapes": [
+    [
+     "path",
+     {
+      "d": "m16 18 6-6-6-6"
+     }
+    ],
+    [
+     "path",
+     {
+      "d": "m8 6-6 6 6 6"
+     }
+    ]
+   ]
+  },
+  "console": {
+   "name": "terminal",
+   "shapes": [
+    [
+     "path",
+     {
+      "d": "M12 19h8"
+     }
+    ],
+    [
+     "path",
+     {
+      "d": "m4 17 6-6-6-6"
+     }
+    ]
+   ]
+  },
+  "sources": {
+   "name": "file-code",
+   "shapes": [
+    [
+     "path",
+     {
+      "d": "M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"
+     }
+    ],
+    [
+     "path",
+     {
+      "d": "M14 2v5a1 1 0 0 0 1 1h5"
+     }
+    ],
+    [
+     "path",
+     {
+      "d": "M10 12.5 8 15l2 2.5"
+     }
+    ],
+    [
+     "path",
+     {
+      "d": "m14 12.5 2 2.5-2 2.5"
+     }
+    ]
+   ]
+  },
+  "network": {
+   "name": "globe",
+   "shapes": [
+    [
+     "circle",
+     {
+      "cx": "12",
+      "cy": "12",
+      "r": "10"
+     }
+    ],
+    [
+     "path",
+     {
+      "d": "M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"
+     }
+    ],
+    [
+     "path",
+     {
+      "d": "M2 12h20"
+     }
+    ]
+   ]
+  },
+  "timeline": {
+   "name": "activity",
+   "shapes": [
+    [
+     "path",
+     {
+      "d": "M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"
+     }
+    ]
+   ]
+  },
+  "heap-profiler": {
+   "name": "memory-stick",
+   "shapes": [
+    [
+     "path",
+     {
+      "d": "M12 12v-2"
+     }
+    ],
+    [
+     "path",
+     {
+      "d": "M12 18v-2"
+     }
+    ],
+    [
+     "path",
+     {
+      "d": "M16 12v-2"
+     }
+    ],
+    [
+     "path",
+     {
+      "d": "M16 18v-2"
+     }
+    ],
+    [
+     "path",
+     {
+      "d": "M2 11h1.5"
+     }
+    ],
+    [
+     "path",
+     {
+      "d": "M20 18v-2"
+     }
+    ],
+    [
+     "path",
+     {
+      "d": "M20.5 11H22"
+     }
+    ],
+    [
+     "path",
+     {
+      "d": "M4 18v-2"
+     }
+    ],
+    [
+     "path",
+     {
+      "d": "M8 12v-2"
+     }
+    ],
+    [
+     "path",
+     {
+      "d": "M8 18v-2"
+     }
+    ],
+    [
+     "rect",
+     {
+      "x": "2",
+      "y": "6",
+      "width": "20",
+      "height": "10",
+      "rx": "2"
+     }
+    ]
+   ]
+  },
+  "resources": {
+   "name": "app-window",
+   "shapes": [
+    [
+     "rect",
+     {
+      "x": "2",
+      "y": "4",
+      "width": "20",
+      "height": "16",
+      "rx": "2"
+     }
+    ],
+    [
+     "path",
+     {
+      "d": "M10 4v4"
+     }
+    ],
+    [
+     "path",
+     {
+      "d": "M2 8h20"
+     }
+    ],
+    [
+     "path",
+     {
+      "d": "M6 4v4"
+     }
+    ]
+   ]
+  },
+  "security": {
+   "name": "shield",
+   "shapes": [
+    [
+     "path",
+     {
+      "d": "M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+     }
+    ]
+   ]
+  },
+  "lighthouse": {
+   "name": "lighthouse",
+   "shapes": [
+    [
+     "path",
+     {
+      "d": "M12 3V2"
+     }
+    ],
+    [
+     "path",
+     {
+      "d": "M16.066 16.865 7 22l2-11V6a3 3 0 016 0v5l2 11"
+     }
+    ],
+    [
+     "path",
+     {
+      "d": "m19.792 4.5.866-.5"
+     }
+    ],
+    [
+     "path",
+     {
+      "d": "m19.797 13.5.866.5"
+     }
+    ],
+    [
+     "path",
+     {
+      "d": "M21 9h1"
+     }
+    ],
+    [
+     "path",
+     {
+      "d": "M3 9H2"
+     }
+    ],
+    [
+     "path",
+     {
+      "d": "m4.203 13.5-.866.5"
+     }
+    ],
+    [
+     "path",
+     {
+      "d": "M4.208 4.5 3.342 4"
+     }
+    ],
+    [
+     "path",
+     {
+      "d": "M5.5 22h13"
+     }
+    ],
+    [
+     "path",
+     {
+      "d": "m7.932 16.875 7.377-4.178"
+     }
+    ],
+    [
+     "path",
+     {
+      "d": "M8 11h8"
+     }
+    ],
+    [
+     "path",
+     {
+      "d": "M8 7h8"
+     }
+    ]
+   ]
+  },
+  "chrome-recorder": {
+   "name": "circle-dot",
+   "shapes": [
+    [
+     "circle",
+     {
+      "cx": "12",
+      "cy": "12",
+      "r": "1"
+     }
+    ],
+    [
+     "circle",
+     {
+      "cx": "12",
+      "cy": "12",
+      "r": "10"
+     }
+    ]
+   ]
+  },
+  "": {
+   "name": "panels-top-left",
+   "shapes": [
+    [
+     "rect",
+     {
+      "width": "18",
+      "height": "18",
+      "x": "3",
+      "y": "3",
+      "rx": "2"
+     }
+    ],
+    [
+     "path",
+     {
+      "d": "M3 9h18"
+     }
+    ],
+    [
+     "path",
+     {
+      "d": "M9 21V9"
+     }
+    ]
+   ]
+  }
+ }
+}

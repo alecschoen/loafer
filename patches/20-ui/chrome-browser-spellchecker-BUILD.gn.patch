@@ -1,0 +1,43 @@
+--- a/chrome/browser/spellchecker/BUILD.gn
++++ b/chrome/browser/spellchecker/BUILD.gn
+@@ -59,6 +59,16 @@
+     "spellcheck_service.cc",
+   ]
+ 
++  # Loafer (LOAF-270): dictionaries from the system, or shipped.
++  # Linux alone (LOAF-477): the others have their own spell checker.
++  if (is_linux) {
++    sources += [
++      "loafer_system_dictionaries.cc",
++      "loafer_system_dictionaries.h",
++    ]
++    data_deps = [ ":loafer_shipped_dictionaries" ]
++  }
++
+   if (use_browser_spellchecker && enable_spelling_service) {
+     sources += [ "spelling_request.cc" ]
+   }
+@@ -99,6 +109,9 @@
+   if (!is_android) {
+     deps += [ "//third_party/hunspell" ]
+   }
++  if (is_linux) {
++    deps += [ "//chrome/tools/convert_dict:lib" ]
++  }
+ 
+   if (is_chromeos) {
+     deps += [ "//ash/constants" ]
+@@ -129,6 +142,13 @@
+   }
+ }
+ 
++# Loafer (LOAF-270): American English, shipped beside the browser in
++# dictionaries/, as Arch's Firefox ships it.
++copy("loafer_shipped_dictionaries") {
++  sources = [ "//third_party/hunspell_dictionaries/en-US-10-2.bdic" ]
++  outputs = [ "$root_out_dir/dictionaries/{{source_file_part}}" ]
++}
++
+ source_set("unit_tests") {
+   testonly = true
+ 

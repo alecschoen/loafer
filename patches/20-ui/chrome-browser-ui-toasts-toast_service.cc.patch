@@ -1,0 +1,34 @@
+--- a/chrome/browser/ui/toasts/toast_service.cc
++++ b/chrome/browser/ui/toasts/toast_service.cc
+@@ -27,6 +27,7 @@
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+ #include "chrome/browser/ui/chrome_pages.h"
+ #include "chrome/browser/ui/commerce/commerce_ui_tab_helper.h"
++#include "chrome/browser/ui/loafer/shell/screenshot.h"
+ #include "chrome/browser/ui/send_tab_to_self/send_tab_to_self_receiving_ui_handler.h"
+ #include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
+ #include "chrome/browser/ui/side_panel/side_panel_enums.h"
+@@ -96,6 +97,23 @@
+                                   IDS_LINK_COPIED_TOAST_BODY)
+           .Build());
+ 
++  // Loafer (LOAF-395).
++  toast_registry_->RegisterToast(
++      ToastId::kLoaferScreenshotSaved,
++      ToastSpecification::Builder(vector_icons::kContentCopyIcon,
++                                  IDS_COPIED_TO_CLIPBOARD_TOAST_BODY)
++          // "View": Chromium has no plain "Show" on the desktop.
++          .AddActionButton(
++              IDS_PRICE_INSIGHTS_SNACKBAR_BUTTON_TITLE,
++              base::BindRepeating(&loafer::ShowScreenshotDownloads))
++          .AddCloseButton()
++          .Build());
++  toast_registry_->RegisterToast(
++      ToastId::kLoaferScreenshotCopied,
++      ToastSpecification::Builder(vector_icons::kContentCopyIcon,
++                                  IDS_COPIED_TO_CLIPBOARD_TOAST_BODY)
++          .Build());
++
+   toast_registry_->RegisterToast(
+       ToastId::kImageCopied,
+       ToastSpecification::Builder(features::IsRoundedIconsEnabled()

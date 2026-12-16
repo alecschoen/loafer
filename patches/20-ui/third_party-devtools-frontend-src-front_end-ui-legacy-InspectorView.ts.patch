@@ -1,0 +1,12 @@
+--- a/third_party/devtools-frontend/src/front_end/ui/legacy/InspectorView.ts
++++ b/third_party/devtools-frontend/src/front_end/ui/legacy/InspectorView.ts
+@@ -190,6 +190,9 @@
+     this.drawerSplitWidget.hideSidebar();
+     this.drawerSplitWidget.enableShowModeSaving();
+     this.drawerSplitWidget.show(this.element);
++    // Loafer (LOAF-292): the drawer a card of its own, a gap from the
++    // panels, docked in Loafer's window (splitWidget.css).
++    this.drawerSplitWidget.element.classList.add('loafer-drawer-split');
+ 
+     this.tabDelegate = new InspectorViewTabDelegate();
+ 

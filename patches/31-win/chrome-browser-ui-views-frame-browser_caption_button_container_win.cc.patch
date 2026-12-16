@@ -1,0 +1,53 @@
+--- a/chrome/browser/ui/views/frame/browser_caption_button_container_win.cc
++++ b/chrome/browser/ui/views/frame/browser_caption_button_container_win.cc
+@@ -10,6 +10,8 @@
+ 
+ #include "base/win/windows_version.h"
+ #include "chrome/browser/ui/frame/window_frame_util.h"
++#include "chrome/browser/ui/loafer/shell/shell_prefs.h"
++#include "ui/compositor/layer.h"
+ #include "chrome/browser/ui/views/frame/browser_frame_view_win.h"
+ #include "chrome/browser/ui/views/frame/browser_view.h"
+ #include "chrome/browser/ui/views/frame/windows_caption_button.h"
+@@ -28,9 +30,15 @@
+     BrowserFrameViewWin* frame_view,
+     ViewID button_type,
+     int accessible_name_resource_id) {
+-  return std::make_unique<WindowsCaptionButton>(
++  auto button = std::make_unique<WindowsCaptionButton>(
+       std::move(callback), frame_view, button_type,
+       l10n_util::GetStringUTF16(accessible_name_resource_id));
++  // Loafer (LOAF-476): Loafer's tooltip, in its font, not Windows'.
++  if (loafer::shell::AlwaysCustomFrame()) {
++    button->SetTooltipText(
++        l10n_util::GetStringUTF16(accessible_name_resource_id));
++  }
++  return button;
+ }
+ 
+ bool HitTestCaptionButton(WindowsCaptionButton* button,
+@@ -143,6 +151,11 @@
+     // BrowserView paints to a layer, so this view must do the same to ensure
+     // that it paints on top of the BrowserView.
+     SetPaintToLayer();
++  } else if (loafer::shell::AlwaysCustomFrame()) {
++    // Loafer (LOAF-471): over BrowserView in its strip, see-through.
++    SetBackground(nullptr);
++    SetPaintToLayer();
++    layer()->SetFillsBoundsOpaquely(false);
+   } else {
+     SetBackground(nullptr);
+     DestroyLayer();
+@@ -180,6 +193,12 @@
+     // BrowserView paints to a layer, so this must do the same to ensure that it
+     // paints on top of the BrowserView.
+     SetPaintToLayer();
++  } else if (loafer::shell::AlwaysCustomFrame()) {
++    // Loafer (LOAF-471): BrowserView covers the whole window, its margin
++    // the strip the buttons sit in: above it on a layer, see-through,
++    // the space's colour showing behind them.
++    SetPaintToLayer();
++    layer()->SetFillsBoundsOpaquely(false);
+   }
+ }
+ 

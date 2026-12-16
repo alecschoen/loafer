@@ -1,0 +1,34 @@
+// Copyright 2026 Alec Schoenmaekers
+// SPDX-License-Identifier: MPL-2.0
+module blink.mojom;
+
+// LOAF-383: the ad blocker's hiding rules for a frame's document, asked for
+// by the frame (chrome/renderer/loafer/adblock_cosmetic.h) and answered by
+// the browser (chrome/browser/ui/loafer/adblock/adblock_cosmetic.h), which
+// knows the document's URL, the top site's choice and Settings' switch. The
+// renderer sends nothing but class and id names it saw, and inserts what it
+// gets back as a user stylesheet.
+interface LoaferAdblockCosmetic {
+  // The document's own rules: CSS to insert at once (empty when nothing is
+  // hidden here), and whether the generic rules apply to it -- false with
+  // blocking off, "Allow ads", or the list's $generichide. LOAF-396:
+  // |leave_own_boxes| when the site leaves its own ad boxes, and then the
+  // generic selectors not keyed by a class or id come apart, in
+  // |generic_selectors|, for the frame to hide and check (with Hide they're
+  // in |css|).
+  GetPageRules() => (string css, bool generic, bool leave_own_boxes,
+                     array<string> generic_selectors);
+
+  // The generic rules the given class and id names call for, as selectors
+  // to hide (LOAF-396: and with Leave, to check); names already asked
+  // about are left out by the frame.
+  GetGenericRules(array<string> classes, array<string> ids)
+      => (array<string> selectors);
+
+  // LOAF-384: the scriptlets the lists' +js rules name for this document,
+  // as one script to run in the page's own world before its first script --
+  // so asked synchronously, at document start. Empty when none apply, with
+  // blocking off, or with the site's ads allowed.
+  [Sync]
+  GetScriptlets() => (string script);
+};

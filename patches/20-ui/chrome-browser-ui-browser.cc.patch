@@ -1,0 +1,61 @@
+--- a/chrome/browser/ui/browser.cc
++++ b/chrome/browser/ui/browser.cc
+@@ -78,6 +78,10 @@
+ #include "chrome/browser/ui/browser_ui_controller/browser_ui_controller.h"
+ #include "chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.h"
+ #include "chrome/browser/ui/browser_window.h"
++#include "chrome/browser/ui/browser_tabstrip.h"
++#include "chrome/browser/ui/loafer/shell/placeholder_tab.h"
++#include "chrome/browser/ui/loafer/shell/shell_prefs.h"
++#include "url/url_constants.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
+ #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
+@@ -622,6 +626,47 @@
+     return;
+   }
+ 
++  // Loafer: the window outlives its last tab. closing_all() tells the two
++  // cases apart -- the user closing one tab that happens to be the last,
++  // versus the window itself going away and taking its tabs with it.
++  // Normal windows only: a popup -- a sign-in page that closes itself
++  // when done -- goes with its page, as in Chromium (LOAF-256).
++  if (loafer::shell::KeepWindowOnLastTabClose() && GetType() == TYPE_NORMAL &&
++      !IsDeleteScheduled() &&
++      tab_strip_model_ && !tab_strip_model_->closing_all()) {
++    // Not inline: this runs from inside the model's close operation, and
++    // on some paths (Ctrl+W -> CloseSelectedTabs) the model holds its
++    // re-entrancy guard, so adding a tab here is a CHECK failure. Add it
++    // once the close has finished, if nothing else filled the strip or
++    // closed the window in the meantime (LOAF-57).
++    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
++        FROM_HERE, base::BindOnce(
++                       [](base::WeakPtr<Browser> browser) {
++                         if (!browser || browser->IsDeleteScheduled()) {
++                           return;
++                         }
++                         // UnloadController also watches the strip, and
++                         // took it emptying as the window closing. Say the
++                         // close was cancelled, or the next time the strip
++                         // empties it finishes that close and the window
++                         // goes (LOAF-57: a second Ctrl+W).
++                         UnloadController::From(browser.get())
++                             ->CancelWindowClose();
++                         if (!browser->tab_strip_model()->empty()) {
++                           return;
++                         }
++                         // The marker URL, so the session never saves it
++                         // (session_common_utils.cc, LOAF-59).
++                         content::WebContents* blank =
++                             chrome::AddAndReturnTabAt(
++                                 browser.get(),
++                                 loafer::shell::StartupPlaceholderURL(),
++                                 -1, /*foreground=*/true);
++                         loafer::shell::MarkPlaceholderTab(blank);
++                       },
++                       weak_factory_.GetWeakPtr()));
++    return;
++  }
+   // Note: even though the tab strip is empty, the call to Close() may not
+   // result in closing this Browser. This can happen in the case of closing
+   // the last Browser with ongoing downloads.

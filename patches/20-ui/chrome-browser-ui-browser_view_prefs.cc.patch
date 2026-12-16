@@ -1,0 +1,13 @@
+--- a/chrome/browser/ui/browser_view_prefs.cc
++++ b/chrome/browser/ui/browser_view_prefs.cc
+@@ -31,7 +31,8 @@
+ void RegisterBrowserViewProfilePrefs(
+     user_prefs::PrefRegistrySyncable* registry) {
+ #if BUILDFLAG(IS_LINUX)
+-  registry->RegisterBooleanPref(prefs::kUseCustomChromeFrame,
+-                                GetCustomFramePrefDefault());
++  // Loafer: the shell draws its own chrome, so a system title bar reads as
++  // a foreign strip bolted to the top of the window.
++  registry->RegisterBooleanPref(prefs::kUseCustomChromeFrame, true);
+ #endif
+ }

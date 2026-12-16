@@ -1,0 +1,11 @@
+--- a/services/network/network_service.h
++++ b/services/network/network_service.h
+@@ -185,6 +185,8 @@
+       const net::DnsOverHttpsConfig& dns_over_https_config,
+       bool additional_dns_types_enabled,
+       const std::vector<net::IPEndPoint>& fallback_doh_nameservers) override;
++  void LoaferSetInsecureDnsNames(
++      const std::vector<std::string>& names) override;
+   void DisableQuic() override;
+   void SetUpHttpAuth(
+       mojom::HttpAuthStaticParamsPtr http_auth_static_params) override;

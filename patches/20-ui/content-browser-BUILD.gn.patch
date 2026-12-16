@@ -1,0 +1,20 @@
+--- a/content/browser/BUILD.gn
++++ b/content/browser/BUILD.gn
+@@ -2194,6 +2194,8 @@
+     "wake_lock/wake_lock_service_impl.h",
+     "web_contents/aura/gesture_nav_simple.cc",
+     "web_contents/aura/gesture_nav_simple.h",
++    "web_contents/aura/loafer_swipe_nav.cc",  # Loafer (LOAF-345)
++    "web_contents/aura/loafer_swipe_nav.h",
+     "web_contents/file_chooser_impl.cc",
+     "web_contents/file_chooser_impl.h",
+     "web_contents/java_script_dialog_commit_deferring_condition.cc",
+@@ -3539,6 +3541,8 @@
+       "renderer_host/render_widget_host_view_aura.h",
+       "web_contents/aura/gesture_nav_simple.cc",
+       "web_contents/aura/gesture_nav_simple.h",
++      "web_contents/aura/loafer_swipe_nav.cc",
++      "web_contents/aura/loafer_swipe_nav.h",
+       "web_contents/web_contents_view_aura.cc",
+       "web_contents/web_contents_view_aura.h",
+     ]

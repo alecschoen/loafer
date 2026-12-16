@@ -1,0 +1,12 @@
+--- a/third_party/devtools-frontend/src/front_end/panels/elements/ElementsPanel.ts
++++ b/third_party/devtools-frontend/src/front_end/panels/elements/ElementsPanel.ts
+@@ -238,6 +238,9 @@
+     this.registerRequiredCSS(elementsPanelStyles);
+ 
+     this.splitWidget = new UI.SplitWidget.SplitWidget(true, true, 'elements-panel-split-view-state', 325, 325);
++    // Loafer (LOAF-292): the tree and Styles as two cards, docked in
++    // Loafer's window (inspectorCommon.css, splitWidget.css).
++    this.splitWidget.element.classList.add('loafer-elements-split');
+     this.splitWidget.addEventListener(
+         UI.SplitWidget.Events.SIDEBAR_SIZE_CHANGED, this.updateTreeOutlineVisibleWidth.bind(this));
+     this.splitWidget.show(this.element);

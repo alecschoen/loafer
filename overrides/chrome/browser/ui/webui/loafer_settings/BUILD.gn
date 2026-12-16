@@ -1,0 +1,6 @@
+import("//mojo/public/tools/bindings/mojom.gni")
+
+mojom("mojo_bindings") {
+  sources = [ "loafer_settings.mojom" ]
+  webui_module_path = "/"
+}

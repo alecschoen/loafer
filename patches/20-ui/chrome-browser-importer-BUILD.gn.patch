@@ -1,0 +1,18 @@
+--- a/chrome/browser/importer/BUILD.gn
++++ b/chrome/browser/importer/BUILD.gn
+@@ -14,6 +14,7 @@
+     "importer_progress_observer.h",
+     "importer_uma.h",
+     "in_process_importer_bridge.h",
++    "loafer_chromium_profiles.h",
+     "profile_writer.h",
+   ]
+ 
+@@ -41,6 +42,7 @@
+     "importer_list.cc",
+     "importer_uma.cc",
+     "in_process_importer_bridge.cc",
++    "loafer_chromium_profiles.cc",
+     "profile_writer.cc",
+   ]
+ 

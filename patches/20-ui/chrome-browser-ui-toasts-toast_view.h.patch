@@ -1,0 +1,37 @@
+--- a/chrome/browser/ui/toasts/toast_view.h
++++ b/chrome/browser/ui/toasts/toast_view.h
+@@ -12,6 +12,7 @@
+ #include "base/functional/callback_forward.h"
+ #include "base/functional/callback_helpers.h"
+ #include "base/memory/raw_ptr.h"
++#include "third_party/skia/include/core/SkColor.h"
+ #include "ui/base/interaction/element_identifier.h"
+ #include "ui/views/bubble/bubble_dialog_delegate_view.h"
+ #include "ui/views/widget/widget.h"
+@@ -54,6 +55,18 @@
+ 
+  public:
+   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kToastViewId);
++
++  // Loafer (LOAF-108): a toast in a Loafer window wears its space's
++  // colours, which the sidebar reports, kept per window (keyed by its
++  // BrowserWindowInterface); nullopt forgets the window.
++  struct LoaferColors {
++    SkColor background;
++    SkColor text;
++  };
++  static void SetLoaferColorsFor(const void* window,
++                                 std::optional<LoaferColors> colors);
++  static std::optional<LoaferColors> LoaferColorsFor(const void* window);
++  void SetLoaferColors(std::optional<LoaferColors> colors);
+   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kToastActionButton);
+   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kToastCloseButton);
+   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kToastMenuButton);
+@@ -166,6 +179,7 @@
+ 
+   // Raw pointers to child views.
+   raw_ptr<views::Label> label_ = nullptr;
++  std::optional<LoaferColors> loafer_colors_;
+   raw_ptr<views::ImageView> icon_view_ = nullptr;
+   raw_ptr<views::Throbber> throbber_ = nullptr;
+   raw_ptr<views::MdTextButton> action_button_ = nullptr;

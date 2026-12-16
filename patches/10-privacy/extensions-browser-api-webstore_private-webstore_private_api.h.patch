@@ -1,0 +1,14 @@
+--- a/extensions/browser/api/webstore_private/webstore_private_api.h
++++ b/extensions/browser/api/webstore_private/webstore_private_api.h
+@@ -96,6 +96,11 @@
+   // ExtensionFunction:
+   ExtensionFunction::ResponseAction Run() override;
+ 
++  // Loafer (LOAF-91): the store may be used, or the user said no.
++  void OnLoaferWebstoreDecision(bool allowed);
++  // The rest of Run(), once the store may be used.
++  void BeginInstall();
++
+   void OnWebstoreParseFinished(WebstoreParseResult result);
+ 
+   // Handles the result of GetWebstoreExtensionInstallStatus.

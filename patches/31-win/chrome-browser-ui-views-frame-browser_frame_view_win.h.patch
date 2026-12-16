@@ -1,0 +1,28 @@
+--- a/chrome/browser/ui/views/frame/browser_frame_view_win.h
++++ b/chrome/browser/ui/views/frame/browser_frame_view_win.h
+@@ -6,6 +6,7 @@
+ #define CHROME_BROWSER_UI_VIEWS_FRAME_BROWSER_FRAME_VIEW_WIN_H_
+ 
+ #include <array>
++#include <memory>
+ 
+ #include "base/memory/raw_ptr.h"
+ #include "base/win/scoped_gdi_object.h"
+@@ -19,6 +20,7 @@
+ 
+ class BrowserView;
+ class BrowserCaptionButtonContainer;
++class LoaferCaptionStrip;
+ 
+ namespace views {
+ class Label;
+@@ -176,6 +178,9 @@
+   // The container holding the caption buttons (minimize, maximize, close, etc.)
+   raw_ptr<BrowserCaptionButtonContainer> caption_button_container_;
+ 
++  // Loafer (LOAF-471): the strip the caption buttons live in.
++  std::unique_ptr<LoaferCaptionStrip> loafer_strip_;
++
+   // Whether or not the window throbber is currently animating.
+   bool throbber_running_ = false;
+ 

@@ -1,0 +1,12 @@
+<!-- Loafer (LOAF-475): Windows reads <exe name>.VisualElementsManifest.xml
+     beside loafer.exe for its Start menu tile. The brand kit's moonlit navy
+     behind the tile. -->
+<Application xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <VisualElements
+    BackgroundColor="#1C314E"
+    ShowNameOnSquare150x150Logo="on"
+    ForegroundText="light"
+    Square150x150Logo="Logo.png"
+    Square70x70Logo="SmallLogo.png"
+    Square44x44Logo="SmallLogo.png"/>
+</Application>

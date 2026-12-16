@@ -1,0 +1,21 @@
+--- a/content/browser/web_contents/web_contents_view_aura.h
++++ b/content/browser/web_contents/web_contents_view_aura.h
+@@ -42,6 +42,7 @@
+ 
+ namespace content {
+ class GestureNavSimple;
++class LoaferSwipeNav;
+ class RenderWidgetHostImpl;
+ class RenderWidgetHostViewAura;
+ class TouchSelectionControllerClientAura;
+@@ -485,6 +486,10 @@
+   // Responsible for handling gesture-nav UI.
+   std::unique_ptr<GestureNavSimple> gesture_nav_simple_;
+ 
++  // Loafer (LOAF-345): the swipe's slide, in GestureNavSimple's place
++  // with Loafer's shell on.
++  std::unique_ptr<LoaferSwipeNav> loafer_swipe_nav_;
++
+   // This is true when the drag is in process from the perspective of this
+   // class. It means it gets true when drag enters and gets reset when either
+   // drop happens or drag exits.

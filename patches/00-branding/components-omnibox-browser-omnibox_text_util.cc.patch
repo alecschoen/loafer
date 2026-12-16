@@ -1,0 +1,24 @@
+--- a/components/omnibox/browser/omnibox_text_util.cc
++++ b/components/omnibox/browser/omnibox_text_util.cc
+@@ -16,6 +16,7 @@
+ #include "components/omnibox/browser/omnibox_client.h"
+ #include "components/strings/grit/components_strings.h"
+ #include "components/web_distiller/core/url_constants.h"
++#include "components/url_formatter/product_scheme.h"
+ #include "components/web_distiller/core/url_utils.h"
+ #include "content/public/common/url_constants.h"
+ #include "third_party/metrics_proto/omnibox_event.pb.h"
+@@ -195,8 +196,11 @@
+   // text (whether it's in the elided or unelided form), copy the omnibox
+   // contents as a hyperlink to the current page.
+   if (!has_user_modified_text) {
+-    *url_from_text = GetUrlForCopyOfUnmodifiedText(
+-        navigation_entry_url, contextual_tasks_inner_frame_url);
++    // Copying the unmodified omnibox writes the navigation entry's URL,
++    // bypassing url_formatter -- brand it or Ctrl+C leaks chrome://.
++    *url_from_text =
++        url_formatter::BrandInternalUrl(GetUrlForCopyOfUnmodifiedText(
++            navigation_entry_url, contextual_tasks_inner_frame_url));
+     *write_url = true;
+     *text = base::UTF8ToUTF16(url_from_text->spec());
+     return;

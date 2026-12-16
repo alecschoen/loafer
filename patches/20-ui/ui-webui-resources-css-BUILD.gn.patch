@@ -1,0 +1,16 @@
+--- a/ui/webui/resources/css/BUILD.gn
++++ b/ui/webui/resources/css/BUILD.gn
+@@ -36,6 +36,13 @@
+     in_files += [ "roboto.css" ]
+   }
+ 
++  # Loafer: the interface fonts (LOAF-326) and the motion timings
++  # (LOAF-331).
++  in_files += [
++    "loafer_fonts.css",
++    "loafer_motion.css",
++  ]
++
+   if (include_polymer || is_desktop_android) {
+     in_files += [ "md_colors.css" ]
+   }

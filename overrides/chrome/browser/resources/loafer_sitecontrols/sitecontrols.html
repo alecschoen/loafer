@@ -1,0 +1,128 @@
+<!doctype html>
+<!-- Loafer site controls (LOAF-13): the panel from the sliders button in the
+     sidebar's search bar. No inline script/style: WebUI CSP. -->
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Site controls</title>
+  <link rel="stylesheet" href="chrome://resources/css/loafer_fonts.css">
+  <link rel="stylesheet" href="chrome://resources/css/loafer_motion.css">
+  <link rel="stylesheet" href="sitecontrols.css">
+</head>
+<body>
+  <div class="panel">
+    <!-- The page's part: a web page only (LOAF-13). -->
+    <div class="part" id="site-part">
+    <div class="site" id="site">
+      <span class="fav" id="fav"></span>
+      <span class="host" id="host"></span>
+    </div>
+    <button class="item" id="conn">
+      <span class="ico" id="conn-icon"></span>
+      <span class="grow" id="conn-text"></span>
+      <span class="ico dim" id="conn-more"></span>
+    </button>
+    <div class="note warn" id="insecure-note" hidden>This page isn't encrypted. Don't enter passwords or card details here.</div>
+
+    <!-- Names secure DNS couldn't find (LOAF-412): each with "Use normal DNS
+         for it", which adds it to the names that skip secure DNS. -->
+    <div class="dns-box" id="dns" hidden>
+      <div class="dns-head"><span class="ico" id="dns-icon"></span>Secure DNS couldn't find</div>
+      <div class="dns-line">This page asked for a name that may exist only on your network's DNS:</div>
+      <div id="dns-names"></div>
+      <div class="dns-foot">Added to Settings › Privacy › Names that skip secure DNS. The page reloads.</div>
+    </div>
+
+    <!-- Ads and trackers (LOAF-381, option D): one row with the count, opened
+         for this site's choice and what was blocked. -->
+    <div id="adblock" hidden>
+      <button class="item" id="ab-row" aria-expanded="false" aria-controls="ab-box">
+        <span class="ico" id="ab-icon"></span>
+        <span class="grow two">
+          <span id="ab-title"></span>
+          <span class="sub" id="ab-sub"></span>
+        </span>
+        <span class="ico dim chev" id="ab-more"></span>
+      </button>
+      <div class="ab-box" id="ab-box" hidden>
+        <span class="ab-label">On this site</span>
+        <div class="seg" id="ab-seg" data-key="adblock" role="radiogroup" aria-label="On this site">
+          <button role="radio" data-value="block_both">Block both</button>
+          <button role="radio" data-value="allow_ads">Allow ads</button>
+          <button role="radio" data-value="allow_both">Allow both</button>
+        </div>
+        <span class="ab-note">Allowing ads still blocks trackers.</span>
+        <!-- LOAF-396: this site's own ad boxes, while its ads are blocked. -->
+        <button class="item ab-leave" id="ab-leave" role="switch" aria-checked="false">
+          <span class="grow two">
+            <span>Leave this site's own ad boxes</span>
+            <span class="sub">Try this if the site says you use an ad blocker.</span>
+          </span>
+          <span class="switch" aria-hidden="true"></span>
+        </button>
+        <button class="ab-list-head" id="ab-list-head" aria-expanded="true" aria-controls="ab-list">
+          <span class="grow">What was blocked</span>
+          <span class="ico dim chev" id="ab-list-more"></span>
+        </button>
+        <div class="ab-list" id="ab-list"></div>
+      </div>
+    </div>
+
+    <div class="head">
+      <span class="grow">Permissions</span>
+      <button class="link" id="reset" hidden>Reset</button>
+    </div>
+    <div id="perms"></div>
+    <div class="note" id="no-perms" hidden>This site hasn't asked for or used any permissions.</div>
+    <div class="reload" id="reload" hidden>
+      <span class="grow">Reload to apply</span>
+      <button class="chip" id="reload-btn">Reload</button>
+    </div>
+
+    <div class="sep"></div>
+    <div class="item static" id="cookies">
+      <span class="ico" id="cookie-icon"></span>
+      <span class="grow two">
+        <span>Cookies and site data</span>
+        <span class="sub" id="cookie-count"></span>
+      </span>
+      <button class="chip" id="clear" hidden>Clear</button>
+    </div>
+    <!-- Third-party cookies on this site (LOAF-199), where the block applies. -->
+    <button class="item" id="third-party" role="switch" aria-checked="false" hidden>
+      <span class="ico" id="third-party-icon"></span>
+      <span class="grow two">
+        <span>Third-party cookies</span>
+        <span class="sub" id="third-party-sub"></span>
+      </span>
+      <span class="switch" aria-hidden="true"></span>
+    </button>
+    <!-- Kept through a quit that clears the rest (LOAF-69). -->
+    <button class="item" id="keep" role="switch" aria-checked="false" hidden>
+      <span class="ico" id="keep-icon"></span>
+      <span class="grow two">
+        <span>Keep this site's data</span>
+        <span class="sub">Stay logged in when Loafer clears the rest on quit</span>
+      </span>
+      <span class="switch" aria-hidden="true"></span>
+    </button>
+    <button class="item" id="settings">
+      <span class="ico" id="settings-icon"></span>
+      <span class="grow">All permissions and site settings</span>
+    </button>
+    <div class="sep"></div>
+    </div>
+
+    <!-- The extensions, in place of the hidden toolbar's (LOAF-87). -->
+    <div class="head">
+      <span class="grow">Extensions</span>
+      <button class="link" id="manage">Manage</button>
+    </div>
+    <div id="exts"></div>
+    <div class="note" id="no-exts" hidden>No extensions yet.</div>
+  </div>
+  <!-- loadTimeData first: loafer_motion.js reads the motion switches from it (LOAF-331). -->
+  <script type="module" src="strings.m.js"></script>
+  <script type="module" src="sitecontrols.js"></script>
+</body>
+</html>

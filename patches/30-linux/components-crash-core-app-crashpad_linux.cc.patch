@@ -1,0 +1,12 @@
+--- a/components/crash/core/app/crashpad_linux.cc
++++ b/components/crash/core/app/crashpad_linux.cc
+@@ -175,7 +175,8 @@
+     if (!base::PathService::Get(base::DIR_EXE, &handler_path)) {
+       return false;
+     }
+-    handler_path = handler_path.Append("chrome_crashpad_handler");
++    // Loafer (LOAF-179): components/crash/core/app/BUILD.gn.
++    handler_path = handler_path.Append("loafer_crashpad_handler");
+ 
+     // When --use-cros-crash-reporter is set (below), the handler passes dumps
+     // to ChromeOS's /sbin/crash_reporter which in turn passes the dump to

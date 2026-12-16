@@ -1,0 +1,18 @@
+--- a/ui/ozone/platform/wayland/host/wayland_toplevel_window.h
++++ b/ui/ozone/platform/wayland/host/wayland_toplevel_window.h
+@@ -273,6 +273,15 @@
+ 
+   bool pending_minimize_ = false;
+ 
++  // Loafer (LOAF-116): `proposed_dip`, a size the compositor asks for,
++  // fitted to aspect_ratio(): the side that moved furthest from
++  // `resize_start_size_dip_` leads.
++  gfx::Size FitToAspectRatio(const gfx::Size& proposed_dip) const;
++  // The content size, in the compositor's DIP, as the last interactive
++  // resize began; kept after it ends.
++  std::optional<gfx::Size> resize_start_size_dip_;
++  bool was_resizing_ = false;
++
+   // Set while the compositor has not yet processed the last set_minimized
+   // request. Configures received in the meantime were sent before the
+   // compositor minimized the window, so their activated state must not be

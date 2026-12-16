@@ -1,0 +1,13 @@
+--- a/chrome/browser/ui/extensions/extension_action_view_model.cc
++++ b/chrome/browser/ui/extensions/extension_action_view_model.cc
+@@ -839,7 +839,9 @@
+ 
+   bool was_blocked = extensions::SitePermissionsHelper(profile_).HasBeenBlocked(
+       *extension_, web_contents);
+-  image_source->set_paint_blocked_actions_decoration(was_blocked);
++  // Loafer (LOAF-94): Loafer asks in words, not with a disc.
++  static_cast<void>(was_blocked);
++  image_source->set_paint_blocked_actions_decoration(false);
+ 
+   return image_source;
+ }

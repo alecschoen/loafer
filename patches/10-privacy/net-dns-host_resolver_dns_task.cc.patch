@@ -1,0 +1,72 @@
+--- a/net/dns/host_resolver_dns_task.cc
++++ b/net/dns/host_resolver_dns_task.cc
+@@ -587,9 +587,35 @@
+   std::optional<DnsResponse> fake_response;
+   if (net_error != OK && !(net_error == ERR_NAME_NOT_RESOLVED && response &&
+                            response->IsValid())) {
+-    if (transaction_info->error_behavior ==
+-            TransactionErrorBehavior::kFailTask ||
+-        fatal_error) {
++    // Loafer (LOAF-360): a server failure on A or AAAA, with the other asked
++    // for too and not failed, is held, and this query answered empty: the
++    // other's addresses still count, as glibc keeps them.
++    const DnsQueryType loafer_other =
++        transaction_info->type == DnsQueryType::A ? DnsQueryType::AAAA
++                                                  : DnsQueryType::A;
++    auto loafer_asks = [loafer_other](
++                           const std::unique_ptr<TransactionInfo>& info) {
++      return info->type == loafer_other;
++    };
++    const bool loafer_hold =
++        !fatal_error && net_error == ERR_DNS_SERVER_FAILURE &&
++        loafer_address_failure_ == OK &&
++        (transaction_info->type == DnsQueryType::A ||
++         transaction_info->type == DnsQueryType::AAAA) &&
++        (std::ranges::any_of(transactions_needed_, loafer_asks) ||
++         std::ranges::any_of(transactions_in_progress_, loafer_asks) ||
++         std::ranges::any_of(
++             saved_results_,
++             [loafer_other](
++                 const std::unique_ptr<HostResolverInternalResult>& r) {
++               return r->query_type() == loafer_other;
++             }));
++    if (loafer_hold) {
++      loafer_address_failure_ = net_error;
++    }
++    if (!loafer_hold && (transaction_info->error_behavior ==
++                             TransactionErrorBehavior::kFailTask ||
++                         fatal_error)) {
+       // Fail task (or maybe Job) completely on network failure.
+       OnFailure(net_error, /*allow_fallback=*/!fatal_error,
+                 /*expiration_ttls=*/std::nullopt);
+@@ -601,7 +627,8 @@
+                                           /*expiration_ttls=*/std::nullopt);
+       return;
+     } else {
+-      DCHECK((transaction_info->error_behavior ==
++      DCHECK(loafer_hold ||
++             (transaction_info->error_behavior ==
+                   TransactionErrorBehavior::kFatalOrEmpty &&
+               !fatal_error) ||
+              transaction_info->error_behavior ==
+@@ -1020,6 +1047,20 @@
+ 
+   timeout_timer_.Stop();
+ 
++  // Loafer (LOAF-360): with no address from the other query either, the
++  // held server failure is the lookup's.
++  if (loafer_address_failure_ != OK &&
++      std::ranges::none_of(
++          saved_results_,
++          [](const std::unique_ptr<HostResolverInternalResult>& r) {
++            return r->type() == HostResolverInternalResult::Type::kData &&
++                   !r->AsData().endpoints().empty();
++          })) {
++    OnFailure(loafer_address_failure_, /*allow_fallback=*/true,
++              GetMinExpirations(saved_results_));
++    return;
++  }
++
+   // If using HostResolverCache or individual transaction sort, transactions are
+   // already individually sorted on completion.
+   if (!base::FeatureList::IsEnabled(features::kUseHostResolverCache) &&

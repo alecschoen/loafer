@@ -1,0 +1,28 @@
+From: Loafer <hi@alec.shoes>
+Subject: [PATCH] Never set the `nightly` cfg
+
+Chromium's rustc reports itself as nightly, so flatbuffers turned on the
+unstable `trusted_len` (and `error_in_core`), which Chromium's build
+doesn't allow. Without the cfg it builds as on stable (LOAF-381).
+---
+diff --git a/third_party/rust/chromium_crates_io/vendor/flatbuffers-v25/build.rs b/third_party/rust/chromium_crates_io/vendor/flatbuffers-v25/build.rs
+--- a/third_party/rust/chromium_crates_io/vendor/flatbuffers-v25/build.rs
++++ b/third_party/rust/chromium_crates_io/vendor/flatbuffers-v25/build.rs
+@@ -1,13 +1,7 @@
+-use rustc_version::{Channel, version_meta};
+-
+ fn main() {
+-    let version_meta = version_meta().unwrap();
+-
+     // To use nightly features we declare this and then we can use
+     // #[cfg(nightly)]
+-    // for nightly only features
++    // for nightly only features. Loafer: never set, as Chromium's rustc
++    // calls itself nightly and its build allows no unstable features here.
+     println!("cargo:rustc-check-cfg=cfg(nightly)");
+-    if version_meta.channel == Channel::Nightly {
+-        println!("cargo:rustc-cfg=nightly")
+-    }
+ }
+-- 
+2.0

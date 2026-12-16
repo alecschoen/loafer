@@ -1,0 +1,60 @@
+--- a/chrome/common/chrome_constants.cc
++++ b/chrome/common/chrome_constants.cc
+@@ -7,11 +7,21 @@
+ #include "build/build_config.h"
+ #include "chrome/common/chrome_version.h"
+ 
++#if BUILDFLAG(IS_WIN)
++#include "chrome/common/loafer_install_version.h"  // Loafer (LOAF-495)
++#endif
++
+ #define FPL FILE_PATH_LITERAL
+ 
+ namespace chrome {
+ 
++#if BUILDFLAG(IS_WIN)
++// Loafer (LOAF-495): Windows' version is Loafer's, the installed
++// version folder's name; what sites see stays Chromium's.
++const char kChromeVersion[] = LOAFER_INSTALL_VERSION_STRING;
++#else
+ const char kChromeVersion[] = CHROME_VERSION_STRING;
++#endif
+ 
+ // The following should not be used for UI strings; they are meant
+ // for system strings only. UI changes should be made in the GRD.
+@@ -31,10 +41,11 @@
+ // do so.
+ 
+ #if BUILDFLAG(IS_WIN)
++// Loafer (LOAF-475): chrome/BUILD.gn names the executable so.
+ const base::FilePath::CharType kBrowserProcessExecutableName[] =
+-    FPL("chrome.exe");
++    FPL("loafer.exe");
+ const base::FilePath::CharType kHelperProcessExecutableName[] =
+-    FPL("chrome.exe");
++    FPL("loafer.exe");
+ #elif BUILDFLAG(IS_MAC)
+ const base::FilePath::CharType kBrowserProcessExecutableName[] =
+     FPL(PRODUCT_FULLNAME_STRING);
+@@ -46,7 +57,8 @@
+ const base::FilePath::CharType kHelperProcessExecutableName[] =
+     FPL("sandboxed_process");
+ #elif BUILDFLAG(IS_POSIX)
+-const base::FilePath::CharType kBrowserProcessExecutableName[] = FPL("chrome");
++// Loafer (LOAF-179): chrome/BUILD.gn names the executable so.
++const base::FilePath::CharType kBrowserProcessExecutableName[] = FPL("loafer");
+ // Helper processes end up with a name of "exe" due to execing via
+ // /proc/self/exe.  See bug 22703.
+ const base::FilePath::CharType kHelperProcessExecutableName[] = FPL("exe");
+@@ -54,9 +66,9 @@
+ 
+ #if BUILDFLAG(IS_WIN)
+ const base::FilePath::CharType kBrowserProcessExecutablePath[] =
+-    FPL("chrome.exe");
++    FPL("loafer.exe");  // Loafer (LOAF-475)
+ const base::FilePath::CharType kHelperProcessExecutablePath[] =
+-    FPL("chrome.exe");
++    FPL("loafer.exe");
+ #elif BUILDFLAG(IS_MAC)
+ const base::FilePath::CharType kBrowserProcessExecutablePath[] =
+     FPL(PRODUCT_FULLNAME_STRING ".app/Contents/MacOS/" PRODUCT_FULLNAME_STRING);

@@ -1,0 +1,25 @@
+:root {
+  --loafer-moonlit-navy: #1c314e;
+  --loafer-calm-blue: #93c2de;
+  --loafer-mist: #f2f5f8;
+  --loafer-ink: #101a2a;
+  --loafer-white: #ffffff;
+
+  --loafer-font-display: "Avenir Next Rounded", "Avenir Next", "Manrope", "Segoe UI", sans-serif;
+  /* As the product draws it (docs/design.md, Type; LOAF-326). */
+  --loafer-font-ui: "Open Sans", system-ui, sans-serif;
+  --loafer-font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+
+  /* As the product draws them (docs/design.md, decided 2026-10-19). */
+  --loafer-radius-sm: 7px;   /* small buttons, menu items */
+  --loafer-radius-md: 10px;  /* rows, the page card, menus */
+  --loafer-radius-lg: 12px;  /* the Settings window and its cards */
+  /* As loafer_motion.css has them (LOAF-331). */
+  --loafer-motion-press: 90ms;      /* a button giving under the pointer */
+  --loafer-motion-fast: 150ms;      /* delays, reorders, switches */
+  --loafer-motion-standard: 180ms;  /* the peek */
+  --loafer-motion: 200ms;           /* most: open, close, grow, a space swipe's settle */
+  --loafer-motion-travel: 300ms;    /* across: a pin's flight, a space's circle */
+  --loafer-motion-reduced: 120ms;   /* the fade left under reduced motion */
+  --loafer-ease: cubic-bezier(.33, 1, .68, 1);  /* ease-out cubic */
+}

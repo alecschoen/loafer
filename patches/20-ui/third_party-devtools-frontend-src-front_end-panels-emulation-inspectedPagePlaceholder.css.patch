@@ -1,0 +1,10 @@
+--- a/third_party/devtools-frontend/src/front_end/panels/emulation/inspectedPagePlaceholder.css
++++ b/third_party/devtools-frontend/src/front_end/panels/emulation/inspectedPagePlaceholder.css
+@@ -5,5 +5,6 @@
+  */
+ 
+ :host {
+-  background-color: var(--sys-color-cdt-base-container);
++  /* Loafer (LOAF-292): the page's place, and the gap beside it, clear. */
++  background-color: var(--loafer-dt-root, var(--sys-color-cdt-base-container));
+ }

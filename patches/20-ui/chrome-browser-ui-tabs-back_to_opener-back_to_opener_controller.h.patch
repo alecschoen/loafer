@@ -1,0 +1,17 @@
+--- a/chrome/browser/ui/tabs/back_to_opener/back_to_opener_controller.h
++++ b/chrome/browser/ui/tabs/back_to_opener/back_to_opener_controller.h
+@@ -158,6 +158,14 @@
+   // notifies UI that the back-to-opener availability may have changed.
+   void OnPinnedStateChanged(tabs::TabInterface* tab, bool pinned);
+ 
++  // Loafer (LOAF-184): the tab moved to another space or bound to a
++  // pin is its own from then on (SpacesService).
++  void LoaferForgetOpener() { ClearOpenerRelationship(); }
++  // The tab back returns to, or null (the sidebar's tooltip).
++  content::WebContents* loafer_opener_web_contents() const {
++    return opener_web_contents_.get();
++  }
++
+   // content::WebContentsObserver:
+   void ReadyToCommitNavigation(
+       content::NavigationHandle* navigation_handle) override;

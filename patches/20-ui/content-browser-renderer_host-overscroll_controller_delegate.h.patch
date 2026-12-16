@@ -1,0 +1,18 @@
+--- a/content/browser/renderer_host/overscroll_controller_delegate.h
++++ b/content/browser/renderer_host/overscroll_controller_delegate.h
+@@ -52,6 +52,15 @@
+   // overscroll delta corresponding to the current overscroll mode.
+   virtual std::optional<float> GetMaxOverscrollDelta() const = 0;
+ 
++  // Loafer (LOAF-345): asked as the gesture ends -- the fingers lift (the
++  // fling starts), its momentum ends, a mouse move -- whether the
++  // overscroll completes, from its |distance| in dips (the start
++  // threshold included) and the fling's |speed| along it in dips/s (0
++  // without one). nullopt leaves it to the controller's own rule, a share
++  // of the display's size.
++  virtual std::optional<bool> LoaferShouldComplete(float distance,
++                                                   float speed) const;
++
+   base::WeakPtr<OverscrollControllerDelegate> GetWeakPtr();
+ 
+  private:

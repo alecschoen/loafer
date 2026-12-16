@@ -1,0 +1,32 @@
+--- a/ui/views/widget/widget.cc
++++ b/ui/views/widget/widget.cc
+@@ -83,6 +83,15 @@
+ 
+ namespace views {
+ 
++namespace {
++// Loafer (LOAF-216): see SetLoaferColorKeyAdjuster().
++LoaferColorKeyAdjuster g_loafer_color_key_adjuster = nullptr;
++}  // namespace
++
++void SetLoaferColorKeyAdjuster(LoaferColorKeyAdjuster adjuster) {
++  g_loafer_color_key_adjuster = adjuster;
++}
++
+ class Widget::ParentThemeObserver : public ui::ColorProviderSourceObserver {
+  public:
+   ParentThemeObserver(Widget* widget, ui::ColorProviderSource* parent)
+@@ -2696,6 +2705,13 @@
+     key.user_color = user_color_override_.value();
+   }
+ 
++  // Loafer (LOAF-216): a child of a gradient space's window, its colour
++  // where it is.
++  if (g_loafer_color_key_adjuster && parent_ &&
++      !user_color_override_.has_value()) {
++    g_loafer_color_key_adjuster(*this, key);
++  }
++
+   return key;
+ }
+ 

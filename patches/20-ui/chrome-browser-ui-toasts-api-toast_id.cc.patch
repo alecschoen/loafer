@@ -1,0 +1,13 @@
+--- a/chrome/browser/ui/toasts/api/toast_id.cc
++++ b/chrome/browser/ui/toasts/api/toast_id.cc
+@@ -127,6 +127,10 @@
+       return "EmailVerificationError";
+     case ToastId::kAutofillAiSuggestionRemoved:
+       return "AutofillAiSuggestionRemoved";
++    case ToastId::kLoaferScreenshotSaved:
++      return "LoaferScreenshotSaved";
++    case ToastId::kLoaferScreenshotCopied:
++      return "LoaferScreenshotCopied";
+     case ToastId::kTtcGenericError:
+       return "TtcGenericError";
+     case ToastId::kTtcNoMicrophoneError:

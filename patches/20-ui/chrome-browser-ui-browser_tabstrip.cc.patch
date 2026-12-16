@@ -1,0 +1,26 @@
+--- a/chrome/browser/ui/browser_tabstrip.cc
++++ b/chrome/browser/ui/browser_tabstrip.cc
+@@ -9,6 +9,8 @@
+ #include "base/command_line.h"
+ #include "base/feature_list.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
++#include "chrome/browser/ui/loafer/spaces/spaces_service.h"
++#include "chrome/browser/ui/loafer/spaces/spaces_service_factory.h"
+ #include "chrome/browser/ui/navigator/browser_navigator.h"
+ #include "chrome/browser/ui/navigator/browser_navigator_params.h"
+ #include "chrome/browser/ui/tabs/tab_close_types_data.h"
+@@ -127,6 +129,14 @@
+   ConfigureTabGroupForNavigation(&params);
+ 
+   Navigate(&params);
++  // Loafer (LOAF-268): a popup wears its opener's space.
++  if (disposition == ui::mojom::WindowOpenDisposition::kNewPopup &&
++      params.browser && source_contents) {
++    if (auto* spaces = loafer::SpacesServiceFactory::GetForProfile(
++            params.browser->GetProfile())) {
++      spaces->NotePopupOpened(source_contents, params.browser);
++    }
++  }
+   return params.navigated_or_inserted_contents;
+ }
+ 

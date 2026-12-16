@@ -1,0 +1,26 @@
+--- a/chrome/browser/printing/print_preview_dialog_controller.cc
++++ b/chrome/browser/printing/print_preview_dialog_controller.cc
+@@ -17,6 +17,7 @@
+ #include "chrome/browser/printing/print_view_manager.h"
+ #include "chrome/browser/printing/print_view_manager_base.h"
+ #include "chrome/browser/task_manager/web_contents_tags.h"
++#include "chrome/browser/ui/loafer/shell/shell_prefs.h"  // nogncheck
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+ #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
+ #include "chrome/browser/ui/webui/constrained_web_dialog_ui.h"
+@@ -140,6 +141,15 @@
+   if (browser)
+     host = browser->GetWebContentsModalDialogHostForWindow();
+ 
++  // Loafer (LOAF-255): the page card's full size, 16 px in all round:
++  // the host's room already starts 16 px below the page's top
++  // (gen-shell.py, LOAF-93), so 16 off its height and 32 off its width.
++  if (host && loafer::shell::ToolbarHidden()) {
++    const gfx::Size room = host->GetMaximumDialogSize();
++    *size = gfx::Size(std::max(room.width() - 32, kMinDialogSize.width()),
++                      std::max(room.height() - 16, kMinDialogSize.height()));
++    return;
++  }
+   if (host)
+     size->SetToMax(host->GetMaximumDialogSize());
+   else

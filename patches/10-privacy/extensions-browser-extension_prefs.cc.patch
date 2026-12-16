@@ -1,0 +1,20 @@
+--- a/extensions/browser/extension_prefs.cc
++++ b/extensions/browser/extension_prefs.cc
+@@ -3,6 +3,7 @@
+ // found in the LICENSE file.
+ 
+ #include "extensions/browser/extension_prefs.h"
++#include "extensions/browser/loafer_webstore_mode.h"
+ 
+ #include <stddef.h>
+ #include <stdint.h>
+@@ -2299,6 +2300,9 @@
+ void ExtensionPrefs::RegisterProfilePrefs(
+     user_prefs::PrefRegistrySyncable* registry) {
+   registry->RegisterDictionaryPref(pref_names::kExtensions);
++  // Loafer (LOAF-91): how the Chrome Web Store may be used.
++  registry->RegisterIntegerPref(loafer_webstore::kModePref, 0);
++  registry->RegisterTimePref(loafer_webstore::kLastCheckPref, base::Time());
+   registry->RegisterListPref(pref_names::kPinnedExtensions,
+                              user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
+   registry->RegisterListPref(pref_names::kDeletedComponentExtensions);

@@ -1,0 +1,27 @@
+--- a/ui/gfx/render_text_harfbuzz.cc
++++ b/ui/gfx/render_text_harfbuzz.cc
+@@ -56,6 +56,10 @@
+ #include "ui/gfx/skia_util.h"
+ #include "ui/gfx/switches.h"
+ #include "ui/gfx/text_utils.h"
++
++#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
++#include "ui/gfx/platform_font_skia.h"
++#endif
+ #include "ui/gfx/utf16_indexing.h"
+ 
+ #if BUILDFLAG(IS_APPLE)
+@@ -983,6 +987,13 @@
+   SkFontStyle skia_style(
+       static_cast<int>(weight), SkFontStyle::kNormal_Width,
+       italic ? SkFontStyle::kItalic_Slant : SkFontStyle::kUpright_Slant);
++#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
++  // Loafer (LOAF-330): the interface font, from Loafer's own files.
++  if (sk_sp<SkTypeface> loafer =
++          PlatformFontSkia::LoaferUiTypeface(font.GetFontName(), skia_style)) {
++    return loafer;
++  }
++#endif
+   return skia::MakeTypefaceFromName(font.GetFontName().c_str(), skia_style);
+ #endif
+ }

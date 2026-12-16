@@ -1,0 +1,19 @@
+--- a/components/webui/flags/resources/app.css
++++ b/components/webui/flags/resources/app.css
+@@ -417,3 +417,16 @@
+ .dropdown-item:hover {
+   background-color: var(--cr-hover-background-color);
+ }
++
++/* Loafer (LOAF-303): in the space's colours (colors.css). */
++:host(:not(#z)) {
++  --primary-color: var(--color-sys-on-surface, #202124);
++  --secondary-color: color-mix(in srgb, var(--color-sys-on-surface, #202124) 85%, transparent);
++  --interactive-color: var(--color-sys-on-surface, #202124);
++  --link-color: var(--color-sys-on-surface, #202124);
++  --input-background: var(--color-sys-base, #f1f3f4);
++  --separator-color: var(--color-sys-divider, rgba(0, 0, 0, .12));
++  --toolbar-color: var(--color-sys-surface, #fff);
++  --focus-shadow-color: color-mix(in srgb, var(--color-sys-on-surface, #202124) 85%, transparent);
++  background: none;
++}

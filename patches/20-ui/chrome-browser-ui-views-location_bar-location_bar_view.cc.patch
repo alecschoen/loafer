@@ -1,0 +1,21 @@
+--- a/chrome/browser/ui/views/location_bar/location_bar_view.cc
++++ b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+@@ -79,6 +79,7 @@
+ #include "chrome/browser/ui/views/omnibox/omnibox_popup_view_full_webui.h"
+ #include "chrome/browser/ui/views/omnibox/omnibox_popup_view_views.h"
+ #include "chrome/browser/ui/views/omnibox/omnibox_popup_view_webui.h"
++#include "chrome/browser/ui/webui/loafer_sidebar/loafer_sidebar_ui.h"
+ #include "chrome/browser/ui/views/omnibox/omnibox_popup_webui_base_content.h"
+ #include "chrome/browser/ui/views/omnibox/omnibox_popup_webui_content.h"
+ #include "chrome/browser/ui/views/omnibox/omnibox_view_views.h"
+@@ -195,7 +196,9 @@
+ // Returns whether a location bar hosted by `browser` can show WebUI Omnibox
+ // popups.
+ bool CanHostWebUIOmnibox(BrowserWindowInterface* browser, bool is_popup_mode) {
+-  if (is_popup_mode) {
++  // Loafer (LOAF-230): none in Loafer's windows either; its command bar
++  // has its own, and the optional toolbar gets the native popup.
++  if (is_popup_mode || base::FeatureList::IsEnabled(kLoaferShell)) {
+     return false;
+   }
+   if (!browser) {

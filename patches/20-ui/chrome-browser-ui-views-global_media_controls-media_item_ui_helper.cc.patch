@@ -1,0 +1,15 @@
+--- a/chrome/browser/ui/views/global_media_controls/media_item_ui_helper.cc
++++ b/chrome/browser/ui/views/global_media_controls/media_item_ui_helper.cc
+@@ -256,8 +256,10 @@
+ 
+ media_message_center::MediaColorTheme GetMediaColorTheme() {
+   media_message_center::MediaColorTheme theme;
+-  theme.primary_foreground_color_id = ui::kColorSysOnSurface;
+-  theme.secondary_foreground_color_id = ui::kColorSysOnSurfaceSubtle;
++  // Loafer (LOAF-198): upstream's kColorSysOnSurface(Subtle), by the label
++  // ids a space's colours reach.
++  theme.primary_foreground_color_id = ui::kColorLabelForeground;
++  theme.secondary_foreground_color_id = ui::kColorLabelForegroundSecondary;
+ 
+   // Colors for the play/pause button.
+   theme.play_button_foreground_color_id = ui::kColorSysOnPrimary;

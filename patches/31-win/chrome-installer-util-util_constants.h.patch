@@ -1,0 +1,13 @@
+--- a/chrome/installer/util/util_constants.h
++++ b/chrome/installer/util/util_constants.h
+@@ -393,7 +393,9 @@
+ // Active Setup.
+ inline constexpr wchar_t kActiveSetupExe[] = L"chrmstp.exe";
+ inline constexpr wchar_t kChromeDll[] = L"chrome.dll";
+-inline constexpr wchar_t kChromeExe[] = L"chrome.exe";
++// Loafer (LOAF-475): chrome/BUILD.gn names the executable so; the
++// browser's own restart relaunches it by this name.
++inline constexpr wchar_t kChromeExe[] = L"loafer.exe";
+ inline constexpr wchar_t kChromeNewExe[] = L"new_chrome.exe";
+ inline constexpr wchar_t kChromeOldExe[] = L"old_chrome.exe";
+ inline constexpr wchar_t kChromeProxyExe[] = L"chrome_proxy.exe";

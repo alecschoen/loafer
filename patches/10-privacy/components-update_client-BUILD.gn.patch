@@ -1,0 +1,11 @@
+--- a/components/update_client/BUILD.gn
++++ b/components/update_client/BUILD.gn
+@@ -155,6 +155,8 @@
+     "unpacker.cc",
+     "unpacker.h",
+     "unzipper.h",
++    "loafer_widevine_gate.cc",
++    "loafer_widevine_gate.h",
+     "update_checker.cc",
+     "update_checker.h",
+     "update_client.cc",

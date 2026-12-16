@@ -1,0 +1,37 @@
+--- a/chrome/browser/picture_in_picture/picture_in_picture_occlusion_tracker.cc
++++ b/chrome/browser/picture_in_picture/picture_in_picture_occlusion_tracker.cc
+@@ -9,6 +9,12 @@
+ #include "build/build_config.h"
+ #include "chrome/browser/picture_in_picture/picture_in_picture_occlusion_observer.h"
+ 
++#include "build/build_config.h"
++
++#if BUILDFLAG(IS_OZONE)
++#include "ui/ozone/public/ozone_platform.h"
++#endif
++
+ #if BUILDFLAG(IS_OZONE)
+ #include "ui/ozone/public/ozone_platform.h"
+ #if defined(USE_AURA)
+@@ -393,6 +399,21 @@
+       continue;
+     }
+ 
++#if BUILDFLAG(IS_OZONE)
++    // Loafer (LOAF-297): where the platform can't say where windows are
++    // (Wayland gives every top-level window the origin 0,0), two separate
++    // top-level windows' rectangles say nothing about overlap. Counted,
++    // any open picture-in-picture "covered" the prompts near the top
++    // left -- all of Loafer's -- and their buttons ignored every click.
++    if (!ui::OzonePlatform::GetInstance()
++             ->GetPlatformProperties()
++             .supports_global_screen_coordinates &&
++        widget->GetTopLevelWidget() !=
++            picture_in_picture_widget->GetTopLevelWidget()) {
++      continue;
++    }
++#endif
++
+     // If the relative position of the widgets is unknown, then occlusion can't
+     // be determined. Treat the widget as unoccluded since otherwise it would be
+     // unusable while any picture-in-picture window is open.

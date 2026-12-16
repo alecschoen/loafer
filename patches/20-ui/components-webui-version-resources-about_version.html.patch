@@ -1,0 +1,10 @@
+--- a/components/webui/version/resources/about_version.html
++++ b/components/webui/version/resources/about_version.html
+@@ -8,6 +8,7 @@
+   <head>
+     <meta charset="utf-8">
+     <meta name="color-scheme" content="light dark">
++<link rel="stylesheet" href="chrome://theme/colors.css?sets=ui,chrome">
+     <title>$i18n{title}</title>
+     <base href="chrome://version">
+ <if expr="not is_android and not is_ios">

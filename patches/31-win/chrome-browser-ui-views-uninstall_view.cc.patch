@@ -1,0 +1,22 @@
+--- a/chrome/browser/ui/views/uninstall_view.cc
++++ b/chrome/browser/ui/views/uninstall_view.cc
+@@ -8,6 +8,7 @@
+ #include "base/task/current_thread.h"
+ #include "chrome/browser/ui/uninstall_browser_prompt.h"
+ #include "chrome/browser/ui/views/chrome_layout_provider.h"
++#include "chrome/browser/ui/views/loafer_uninstall_card_win.h"
+ #include "chrome/common/chrome_result_codes.h"
+ #include "chrome/grit/branded_strings.h"
+ #include "ui/base/l10n/l10n_util.h"
+@@ -97,6 +98,11 @@
+ int ShowUninstallBrowserPrompt() {
+   CHECK(base::CurrentUIThread::IsSet(), base::NotFatalUntil::M162);
+   int result = content::RESULT_CODE_NORMAL_EXIT;
++  // Loafer (LOAF-496): its own card; Chromium's dialog only if the
++  // card can't show.
++  if (loafer::ShowUninstallCard(&result)) {
++    return result;
++  }
+ 
+   base::RunLoop run_loop;
+   UninstallView* view = new UninstallView(&result, run_loop.QuitClosure());

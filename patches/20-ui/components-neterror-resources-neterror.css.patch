@@ -1,0 +1,90 @@
+--- a/components/neterror/resources/neterror.css
++++ b/components/neterror/resources/neterror.css
+@@ -97,6 +97,11 @@
+ </if>
+ }
+ 
++/* Loafer (LOAF-9): beside Reload (the row is reversed: its start). */
++#secure-dns-retry-button {
++  margin-inline-start: 8px;
++}
++
+ .secondary-button {
+   background: #d9d9d9;
+   color: #696969;
+@@ -701,3 +706,75 @@
+     display: none;
+   }
+ }
++
++/* Loafer (LOAF-304): the error page's own colours on the space's. */
++html.loafer-space #suggestions-list a,
++html.loafer-space .link-button {
++  color: var(--loafer-text);
++}
++
++html.loafer-space .secondary-button {
++  background: var(--loafer-field);
++  border: none;
++  color: var(--loafer-text);
++}
++
++html.loafer-space .suggestion-body,
++html.loafer-space #sub-frame-error-details {
++  color: var(--loafer-dim-text);
++}
++
++html.loafer-space #sub-frame-error {
++  background-color: var(--loafer-field);
++}
++
++html.loafer-space #sub-frame-error:hover {
++  background-color: var(--loafer-pill);
++}
++
++/* Loafer (LOAF-307): the offline page's game on the space, its sprites
++   recoloured by the browser (TintErrorPage): night mode keeps its moon and
++   stars but doesn't invert the page, and dark mode doesn't invert the
++   canvas -- either would turn the space's colours into their opposites. */
++html.loafer-space.offline.inverted {
++  background: var(--loafer-page-gradient, var(--loafer-page));
++  filter: none;
++}
++
++html.loafer-space.offline.inverted body {
++  background-color: transparent;
++}
++
++/* In dark mode Chromium inverts the game's canvas, its sprites drawn dark
++   for a white page; recoloured for the space, they're right as they are. */
++html.loafer-space .runner-canvas {
++  filter: none;
++}
++
++html.loafer-space .slow-speed-option {
++  background: var(--loafer-field);
++  color: var(--loafer-text);
++}
++
++/* Loafer (LOAF-306): its icons in Lucide's line, in the dim text colour. */
++.icon-generic {
++  background-color: var(--loafer-dim-text, var(--text-color, #5f6368));
++  background-image: none;
++  filter: none;
++  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%220.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z M14 2v4a2 2 0 0 0 2 2h4%22/%3E%3Ccircle cx=%229.5%22 cy=%2213%22 r=%221.15%22 fill=%22%23000%22 stroke=%22none%22/%3E%3Ccircle cx=%2214.5%22 cy=%2213%22 r=%221.15%22 fill=%22%23000%22 stroke=%22none%22/%3E%3Cpath d=%22M9.5 17.5c1.5-1 3.5-1 5 0%22 stroke-width=%220.75%22/%3E%3C/svg%3E") center / contain no-repeat;
++  mask: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%220.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z M14 2v4a2 2 0 0 0 2 2h4%22/%3E%3Ccircle cx=%229.5%22 cy=%2213%22 r=%221.15%22 fill=%22%23000%22 stroke=%22none%22/%3E%3Ccircle cx=%2214.5%22 cy=%2213%22 r=%221.15%22 fill=%22%23000%22 stroke=%22none%22/%3E%3Cpath d=%22M9.5 17.5c1.5-1 3.5-1 5 0%22 stroke-width=%220.75%22/%3E%3C/svg%3E") center / contain no-repeat;
++  content: normal;
++  height: 72px;
++  width: 72px;
++}
++
++.icon-info {
++  background-color: var(--loafer-dim-text, var(--text-color, #5f6368));
++  background-image: none;
++  filter: none;
++  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%220.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%2210%22/%3E%3Cpath d=%22M12 16v-4%22/%3E%3Cpath d=%22M12 8h.01%22/%3E%3C/svg%3E") center / contain no-repeat;
++  mask: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%220.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%2210%22/%3E%3Cpath d=%22M12 16v-4%22/%3E%3Cpath d=%22M12 8h.01%22/%3E%3C/svg%3E") center / contain no-repeat;
++  content: normal;
++  height: 72px;
++  width: 72px;
++}

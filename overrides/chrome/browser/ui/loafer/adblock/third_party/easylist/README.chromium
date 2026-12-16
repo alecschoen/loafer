@@ -1,0 +1,20 @@
+Name: EasyList and EasyPrivacy
+URL: https://easylist.to/
+Version: 202610271620
+Update Mechanism: Manual
+License: CC-BY-SA-3.0
+License Android Compatible: yes
+License File: LICENSE
+Security Critical: no
+Shipped: yes
+
+Description:
+The filter lists Loafer's built-in ad and tracker blocker ships with:
+EasyList (ads, https://easylist.to/easylist/easylist.txt) and EasyPrivacy
+(trackers, https://easylist.to/easylist/easyprivacy.txt), by the EasyList
+authors (https://easylist.to/). They are dual licensed under GPLv3 and
+CC BY-SA 3.0; Loafer uses them under CC BY-SA 3.0. The browser may update
+them from easylist.to between releases (Settings > Privacy).
+
+Local Modifications:
+None: the lists as published, version 202610271620.

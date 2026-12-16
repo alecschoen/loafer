@@ -1,0 +1,331 @@
+diff --git a/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc b/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc
+index 6aab2644ff..15ed4da954 100644
+--- a/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc
++++ b/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc
+@@ -4,6 +4,16 @@
+ 
+ #include "chrome/browser/ui/views/frame/vertical_tab_strip_region_view.h"
+ 
++#include "base/feature_list.h"
++#include "chrome/browser/profiles/profile.h"
++#include "chrome/browser/ui/loafer/shell/shell_prefs.h"
++#include "chrome/browser/ui/views/frame/loafer_sidebar_peek.h"
++#include "chrome/browser/ui/views/frame/loafer_sidebar_slide.h"
++#include "chrome/browser/ui/views/frame/loafer_sidebar_web_view.h"
++#include "chrome/browser/ui/webui/loafer_sidebar/loafer_sidebar_ui.h"
++#include "ui/views/controls/webview/webview.h"
++#include "url/gurl.h"
++
+ #include <algorithm>
+ #include <optional>
+ #include <utility>
+@@ -84,6 +94,12 @@
+ #include "ui/views/view_class_properties.h"
+ #include "ui/views/view_utils.h"
+ 
++// Loafer (LOAF-98): hidden -- the region the peek's hot zone or the peek --
++// with Ctrl+B or ▯, or in F11, which leaves the saved setting alone.
++static bool LoaferSidebarIsHidden(const LoaferSidebarPeek* peek) {
++  return peek ? peek->Hidden() : loafer::shell::SidebarHidden();
++}
++
+ namespace {
+ constexpr int kResizeAreaWidth = 5;
+ constexpr int kCollapsedResizeAreaWidth = 2;
+@@ -92,12 +108,17 @@ constexpr int kSnapDistance = 15;
+ 
+ // Shadow is used in expand-on-hover mode. Shadow radius and opacity are dynamic
+ // and set by the layout.
+-constexpr int kExpandOnHoverShadowElevation = 4;
++// Loafer (LOAF-205): the hidden sidebar's peek wears it, lifted as the
++// Settings window is -- reaching about 20px out beside the card, as its
++// 0 10px 26px / 0 2px 6px does (measured in verify-peek; 10 died out by
++// 12px) -- where Chromium's was a faint key shadow alone. LoaferSidebarPeek
++// leaves it room (kShadowRoom).
++constexpr int kExpandOnHoverShadowElevation = 16;
+ constexpr ShadowFrameView::ShadowAlpha kExpandOnHoverShadowAlpha(
+     {.light_key = 0.3,
+-     .light_ambient = 0.0,
+-     .dark_key = 0.6,
+-     .dark_ambient = 0.0});
++     .light_ambient = 0.2,
++     .dark_key = 0.45,
++     .dark_ambient = 0.25});
+ 
+ // This is the minimum time before EOH can be triggered.
+ constexpr base::TimeDelta kVerticalTabsExpandOnHoverVelocityHeuristicDelay =
+@@ -214,10 +235,38 @@ VerticalTabStripRegionView::VerticalTabStripRegionView(
+ 
+   SetProperty(views::kElementIdentifierKey, kTabStripRegionElementId);
+ 
++  // Loafer: the corner colour is what drew those pale arcs in the margin at
++  // the sidebar's leading corners -- it is the toolbar colour, meant to blend
++  // a content area sitting flush against the strip. With the page floating in
++  // a margin there is nothing to blend, so the corners take the frame colour
++  // and disappear. The background object itself has to stay: UpdateColors()
++  // dereferences it, and clearing it segfaults on startup (tried 2026-09-22).
++  const CustomCornersBackground::ColorChoice corner_color =
++      base::FeatureList::IsEnabled(kLoaferShell)
++          ? CustomCornersBackground::ColorChoice(
++                CustomCornersBackground::FrameTheme())
++          : CustomCornersBackground::ColorChoice(
++                CustomCornersBackground::ToolbarTheme());
+   SetBackground(std::make_unique<CustomCornersBackground>(
+       *this, *browser_view,
+-      /*primary_color=*/CustomCornersBackground::FrameTheme(),
+-      /*corner_color=*/CustomCornersBackground::ToolbarTheme()));
++      /*primary_color=*/
++      CustomCornersBackground::ColorChoice(
++          CustomCornersBackground::FrameTheme()),
++      corner_color));
++  if (base::FeatureList::IsEnabled(kLoaferShell)) {
++    // Loafer: see-through, fill and corners alike. The window's own
++    // background is painted once behind the sidebar and around the page, so
++    // a gradient space's gradient (LOAF-73) runs across both without a seam;
++    // an opaque frame colour here would cut it off at the sidebar. Opacity 0
++    // rather than no background: UpdateColors() needs the object (see above).
++    // BrowserViewTabbedLayoutImpl sets the fill again on every layout pass;
++    // our edit there keeps it see-through (gen-shell.py, 12n).
++    auto* corners = static_cast<CustomCornersBackground*>(background());
++    corners->SetPrimaryColor(CustomCornersBackground::ColorChoiceWithAlpha(
++        CustomCornersBackground::FrameTheme(), 0.0f));
++    corners->SetCornerColor(CustomCornersBackground::ColorChoiceWithAlpha(
++        CustomCornersBackground::FrameTheme(), 0.0f));
++  }
+ 
+   shadow_frame_ = AddChildView(std::make_unique<ShadowFrameView>(
+       kExpandOnHoverShadowElevation, kExpandOnHoverShadowAlpha));
+@@ -229,6 +278,37 @@ VerticalTabStripRegionView::VerticalTabStripRegionView(
+   }
+ 
+   SetNotifyEnterExitOnChild(true);
++
++  if (base::FeatureList::IsEnabled(kLoaferShell)) {
++    // Loafer shell: keep this region's layout integration (width, resize
++    // handle, collapse animation) but host the sidebar WebUI instead of the
++    // native tab strip. Native children are hidden, not destroyed, so
++    // upstream code that reaches for them keeps its invariants.
++    for (views::View* child : children()) {
++      if (child != resize_area_ && child != shadow_frame_) {
++        child->SetVisible(false);
++      }
++    }
++    loafer_webview_ = AddChildView(
++        std::make_unique<LoaferSidebarWebView>(browser_view));
++    loafer_webview_->SetProperty(views::kViewIgnoredByLayoutKey, true);
++    // Hidden, the region is the peek's hot zone and the sidebar page waits
++    // for a peek (LOAF-78).
++    loafer_peek_ = std::make_unique<LoaferSidebarPeek>(
++        browser_view->browser(), this, loafer_webview_);
++    loafer_webview_->SetVisible(!LoaferSidebarIsHidden(loafer_peek_.get()));
++    // The peek's shadow goes under the sidebar page, which paints the card,
++    // and its inner right edge under the card's (Layout()): drawn above it,
++    // edge to edge, the two rounded to different pixels at a fractional scale
++    // and left a column neither painted -- the bare page, a pale sliver
++    // beside the card on a light one (LOAF-313).
++    ReorderChildView(shadow_frame_, *GetIndexOf(loafer_webview_));
++    // Loafer (LOAF-86): a width restored or carried from the last window is
++    // upstream's, 126 to 400; Loafer's range is its own.
++    target_collapse_state_.uncollapsed_width =
++        std::clamp(target_collapse_state_.uncollapsed_width, kLoaferMinWidth,
++                   kLoaferMaxWidth);
++  }
+ }
+ 
+ VerticalTabStripRegionView::~VerticalTabStripRegionView() {
+@@ -308,6 +388,16 @@ void VerticalTabStripRegionView::OnAnimationProgressed(
+ 
+ bool VerticalTabStripRegionView::IsPositionInWindowCaption(
+     const gfx::Point& point) {
++  // Loafer (LOAF-382): the region is the sidebar page, all of it, and only
++  // the page's top bar moves the window -- BrowserView decides that, from
++  // the page's drag area. Upstream's own rows lie hidden under the page but
++  // keep their bounds, and IsHitInView() doesn't look at visibility: on
++  // Chromium 156 the hidden bottom row, laid over the lower sidebar, made it
++  // window caption -- a press there moved the window instead of dragging a
++  // tab or swiping spaces, and a right-click showed the frame's menu.
++  if (loafer_webview_) {
++    return false;
++  }
+   // Check the resize area first, it should always take precedence over other
+   // children regardless of order.
+   if (resize_area_->GetVisible() && IsHitInView(resize_area_, point)) {
+@@ -513,7 +603,67 @@ void VerticalTabStripRegionView::Layout(PassKey) {
+                                         0, resize_area_width_,
+                                         bounds().height()));
+   resize_area_->SetVisible(ShouldShowResizeArea());
+-  shadow_frame_->SetBoundsRect(GetLocalBounds());
++  gfx::Rect shadow_bounds = GetLocalBounds();
++  if (loafer_webview_) {
++    // Loafer (LOAF-313): the shadow's hollow 1 DIP inside the card's right
++    // edge, which covers it; see the constructor. Only there: the others lie
++    // over the margin, the card's colour, and inset on the left the shadow
++    // darkened what the card's rounded corners let through over the page's.
++    shadow_bounds.Inset(gfx::Insets::TLBR(0, 0, 0, 1));
++    // Loafer (LOAF-359): a menu reaching over the page widens the region by
++    // its overhang (LOAF-142), but the card stays the sidebar's width: the
++    // shadow follows the card, not the menu's far edge.
++    if (loafer_menu_overhang_ > 0) {
++      shadow_bounds.set_width(
++          std::min(shadow_bounds.width(), uncollapsed_width() - 1));
++    }
++  }
++  shadow_frame_->SetBoundsRect(shadow_bounds);
++  // F11 comes and goes without the hidden setting changing: noticed here.
++  if (loafer_peek_) {
++    loafer_peek_->Sync();
++  }
++  // Loafer (LOAF-118): the peek is a card beside the page, lifted off it by
++  // upstream's expand-on-hover shadow, rounded as the page and the card are.
++  // Off again when docked or back to the hot zone.
++  shadow_frame_->SetShadowVisible(loafer_peek_ &&
++                                  LoaferSidebarIsHidden(loafer_peek_.get()) &&
++                                  loafer_peek_->IsPeeking());
++  shadow_frame_->SetShadowCornerRadius(loafer::shell::ContentCornerRadius());
++  // Loafer (LOAF-359): the shadow is a layer over the sidebar page, and it
++  // lay across a menu reaching over the page. The open menus are cut out of
++  // it, so they lie on top; the rest of the shadow stays.
++  if (loafer_webview_) {
++    shadow_frame_->LoaferMaskShadow(loafer_menu_shapes_, loafer_menu_radius_);
++  }
++
++  if (loafer_webview_) {
++    // Fills the region -- or, hidden and slid away, parked beside the hot
++    // zone, still drawn for the next peek (LOAF-207). Not while the docked
++    // sidebar slides away (LOAF-342): parked once it's gone.
++    const gfx::Rect parked = loafer_peek_ && !LoaferSidebarSlide::Sliding(this)
++                                 ? loafer_peek_->ParkedBounds()
++                                 : gfx::Rect();
++    loafer_webview_->SetBoundsRect(parked.IsEmpty() ? GetLocalBounds()
++                                                    : parked);
++    // Loafer (LOAF-86): the sidebar page draws its own resize handle.
++    // Upstream's is a views::ResizeArea, under the page's web contents, whose
++    // native window takes the pointer before any view does; and its OnResize()
++    // snaps to 240, stops at 126 and 400, and collapses the strip, which
++    // Loafer never draws.
++    resize_area_->SetVisible(false);
++    // The native tab strip stays hidden under the sidebar. The constructor
++    // hides it, but upstream shows its children again later (the tab strip
++    // came back with the first tab); unseen while the sidebar page was
++    // opaque, it shows through now that the page is see-through (LOAF-73).
++    // Hiding a hidden view is a no-op, so this settles in one pass.
++    for (views::View* child : children()) {
++      if (child != loafer_webview_ && child != resize_area_ &&
++          child != shadow_frame_ && child->GetVisible()) {
++        child->SetVisible(false);
++      }
++    }
++  }
+ 
+   // Ensure that we update the drop arrow position so that it does not render in
+   // the collapsed state when expand on hover is active.
+@@ -523,6 +673,9 @@ void VerticalTabStripRegionView::Layout(PassKey) {
+ }
+ 
+ gfx::Size VerticalTabStripRegionView::GetMinimumSize() const {
++  if (loafer_webview_ && LoaferSidebarIsHidden(loafer_peek_.get())) {
++    return gfx::Size(0, 0);
++  }
+   auto min_size = BaseTabStripRegionView::GetMinimumSize();
+   min_size.set_width((state_controller_->IsCollapsed() || IsAnimatingSize())
+                          ? tabs::kVerticalTabStripCollapsedWidth
+@@ -532,6 +685,12 @@ gfx::Size VerticalTabStripRegionView::GetMinimumSize() const {
+ 
+ gfx::Size VerticalTabStripRegionView::CalculatePreferredSize(
+     const views::SizeBounds& available_size) const {
++  // Loafer: Ctrl+B collapses the sidebar away entirely. Reporting no width is
++  // what actually gives the page the whole window -- BrowserViewLayout sizes
++  // this region from its preferred and minimum width, not its visibility.
++  if (loafer_webview_ && LoaferSidebarIsHidden(loafer_peek_.get())) {
++    return gfx::Size(0, 0);
++  }
+   auto size = BaseTabStripRegionView::CalculatePreferredSize(available_size);
+   const auto* controller =
+       BrowserAnimationController::From(browser_view()->browser());
+@@ -584,6 +743,11 @@ bool VerticalTabStripRegionView::OnKeyPressed(const ui::KeyEvent& event) {
+ }
+ 
+ void VerticalTabStripRegionView::OnMouseEntered(const ui::MouseEvent& event) {
++  // Loafer (LOAF-78): hidden, the pointer on the region is the peek's.
++  if (loafer_peek_ && LoaferSidebarIsHidden(loafer_peek_.get())) {
++    loafer_peek_->OnMouseEntered();
++    return;
++  }
+   if (mouse_exit_timer_.IsRunning()) {
+     mouse_exit_timer_.Stop();
+     return;
+@@ -592,6 +756,10 @@ void VerticalTabStripRegionView::OnMouseEntered(const ui::MouseEvent& event) {
+ }
+ 
+ void VerticalTabStripRegionView::OnMouseMoved(const ui::MouseEvent& event) {
++  if (loafer_peek_ && LoaferSidebarIsHidden(loafer_peek_.get())) {
++    loafer_peek_->OnMouseEntered();
++    return;
++  }
+   if (mouse_exit_timer_.IsRunning()) {
+     mouse_exit_timer_.Stop();
+   }
+@@ -599,6 +767,10 @@ void VerticalTabStripRegionView::OnMouseMoved(const ui::MouseEvent& event) {
+ }
+ 
+ void VerticalTabStripRegionView::OnMouseExited(const ui::MouseEvent& event) {
++  if (loafer_peek_ && LoaferSidebarIsHidden(loafer_peek_.get())) {
++    loafer_peek_->OnMouseExited();
++    return;
++  }
+   HandleMouseExited();
+ }
+ 
+@@ -796,6 +968,40 @@ void VerticalTabStripRegionView::OnResize(int resize_amount,
+   }
+ }
+ 
++void VerticalTabStripRegionView::LoaferSetWidth(int width, bool done) {
++  width = std::clamp(width, kLoaferMinWidth, kLoaferMaxWidth);
++  if (width != target_collapse_state_.uncollapsed_width) {
++    target_collapse_state_.uncollapsed_width = width;
++    // As OnResize() does: the browser view lays the region out again at its
++    // new preferred width, and the page beside it moves with it.
++    InvalidateLayout();
++  }
++  if (done) {
++    // The window's session and the profile's pref; the pref is the width a
++    // new window opens at, and follows whichever window was used last.
++    state_controller_->SetUncollapsedWidth(width);
++  }
++}
++
++void VerticalTabStripRegionView::LoaferSetMenuShapes(
++    std::vector<gfx::Rect> shapes,
++    int radius) {
++  if (shapes == loafer_menu_shapes_ && radius == loafer_menu_radius_) {
++    return;
++  }
++  loafer_menu_shapes_ = std::move(shapes);
++  loafer_menu_radius_ = radius;
++  InvalidateLayout();
++}
++
++void VerticalTabStripRegionView::LoaferSetMenuOverhang(int overhang) {
++  overhang = std::max(0, overhang);
++  if (overhang != loafer_menu_overhang_) {
++    loafer_menu_overhang_ = overhang;
++    InvalidateLayout();
++  }
++}
++
+ void VerticalTabStripRegionView::SetCollapsedStateUpdatedCallback(
+     base::RepeatingCallback<void(bool)> callback) {
+   update_state_controller_collapsed_callback_ = std::move(callback);
+@@ -972,6 +1178,11 @@ gfx::Rect VerticalTabStripRegionView::GetTabStripDraggableBounds() const {
+ bool VerticalTabStripRegionView::ShouldShowResizeArea() const {
+   CHECK(state_controller_);
+   CHECK(resize_area_);
++  // Loafer (LOAF-86): the sidebar page draws its own resize handle; see
++  // Layout(). M159 shows upstream's from more places than Layout().
++  if (loafer_webview_) {
++    return false;
++  }
+   if (organizer_panel_show_percent_ > 0.0) {
+     return false;
+   }

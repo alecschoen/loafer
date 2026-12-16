@@ -1,0 +1,51 @@
+--- a/pdf/pdfium/pdfium_engine.cc
++++ b/pdf/pdfium/pdfium_engine.cc
+@@ -4357,7 +4357,10 @@
+     return nullptr;
+   }
+   int format;
+-  if (has_alpha) {
++  // Loafer (LOAF-262): with a see-through background, keep the alpha:
++  // without it, the separator below each page, filled with transparent
++  // black, came out an opaque black bar between pages.
++  if (has_alpha || SkColorGetA(client_->GetBackgroundColor()) == 0) {
+     format = client_->UseSkiaPremultipliedAlpha() ? FPDFBitmap_BGRA_Premul
+                                                   : FPDFBitmap_BGRA;
+   } else {
+@@ -4724,8 +4727,35 @@
+   gfx::Rect clip_rect(clip_rc);
+   clip_rect.Offset(page_offset_);
+ 
++  // Loafer (LOAF-262): over a see-through well (a gradient space's)
++  // the shadow, blended towards a transparent black background, came
++  // out an opaque dark bar between pages; and left unpainted, its ring
++  // showed stale pixels. The ring round the page is cleared instead.
++  if (SkColorGetA(client_->GetBackgroundColor()) == 0) {
++    const gfx::Rect ring[] = {
++        gfx::Rect(shadow_rect.x(), shadow_rect.y(), shadow_rect.width(),
++                  page_rect.y() - shadow_rect.y()),
++        gfx::Rect(shadow_rect.x(), page_rect.bottom(), shadow_rect.width(),
++                  shadow_rect.bottom() - page_rect.bottom()),
++        gfx::Rect(shadow_rect.x(), page_rect.y(),
++                  page_rect.x() - shadow_rect.x(), page_rect.height()),
++        gfx::Rect(page_rect.right(), page_rect.y(),
++                  shadow_rect.right() - page_rect.right(), page_rect.height()),
++    };
++    for (gfx::Rect strip : ring) {
++      strip.Intersect(clip_rect);
++      if (!strip.IsEmpty()) {
++        image_data.erase(SK_ColorTRANSPARENT, gfx::RectToSkIRect(strip));
++      }
++    }
++    return;
++  }
++
+   // Page drop shadow parameters.
+-  constexpr double factor = 0.5;
++  // Loafer (LOAF-261): a soft shadow. Chromium's 0.5 is made for its
++  // dark grey well; on the space's colour it read as a dark ring round
++  // each page, the gaps between them off from the page around.
++  constexpr double factor = 0.15;
+   uint32_t depth = std::max({page_rect.x() - shadow_rect.x(),
+                              page_rect.y() - shadow_rect.y(),
+                              shadow_rect.right() - page_rect.right(),

@@ -1,0 +1,20 @@
+--- a/chrome/browser/ui/views/overlay/constants.h
++++ b/chrome/browser/ui/views/overlay/constants.h
+@@ -5,8 +5,15 @@
+ #ifndef CHROME_BROWSER_UI_VIEWS_OVERLAY_CONSTANTS_H_
+ #define CHROME_BROWSER_UI_VIEWS_OVERLAY_CONSTANTS_H_
+ 
+-inline constexpr int kPipWindowIconPadding = 4;
++#include "third_party/skia/include/core/SkColor.h"
+ 
+-inline constexpr int kCenterButtonSize = 48;
++// Loafer (LOAF-116): 40 px buttons with 24 px icons, a 56 px center.
++inline constexpr int kPipWindowIconPadding = 8;
++
++inline constexpr int kCenterButtonSize = 56;
++
++// Loafer (LOAF-116): the controls' pills, neutral dark glass over the
++// video.
++inline constexpr SkColor kLoaferPipGlass = SkColorSetARGB(0x8C, 0x1C, 0x1C, 0x1E);
+ 
+ #endif  // CHROME_BROWSER_UI_VIEWS_OVERLAY_CONSTANTS_H_

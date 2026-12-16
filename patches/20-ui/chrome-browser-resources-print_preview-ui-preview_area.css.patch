@@ -1,0 +1,17 @@
+--- a/chrome/browser/resources/print_preview/ui/preview_area.css
++++ b/chrome/browser/resources/print_preview/ui/preview_area.css
+@@ -20,6 +20,14 @@
+   100% { top: 0; }
+ }
+ 
++/* Loafer (LOAF-255): the paper on a rounded field, inset in the dialog. */
++:host(:not([hidden])) {
++  background-color: var(--preview-area-background-color);
++  clip-path: inset(0 round 12px);
++  height: calc(100% - 20px);
++  margin: 10px;
++}
++
+ span.jumping-dots > span {
+   animation: dancing-dots-jump 1800ms infinite;
+   padding: 1px;

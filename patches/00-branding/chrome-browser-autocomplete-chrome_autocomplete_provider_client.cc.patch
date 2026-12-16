@@ -1,0 +1,48 @@
+--- a/chrome/browser/autocomplete/chrome_autocomplete_provider_client.cc
++++ b/chrome/browser/autocomplete/chrome_autocomplete_provider_client.cc
+@@ -61,6 +61,7 @@
+ #include "chrome/common/webui_url_constants.h"
+ #include "components/application_locale_storage/application_locale_storage.h"
+ #include "components/bookmarks/browser/bookmark_model.h"
++#include "components/url_formatter/product_scheme.h"
+ #include "components/contextual_tasks/public/features.h"
+ #include "components/history/core/browser/history_service.h"
+ #include "components/history/core/browser/top_sites.h"
+@@ -424,7 +425,11 @@
+ std::string
+ ChromeAutocompleteProviderClient::GetEmbedderRepresentationOfAboutScheme()
+     const {
+-  return content::kChromeUIScheme;
++  // BuiltinProvider prefixes this scheme onto every builtin host to build
++  // omnibox suggestions, so returning our own scheme is what makes
++  // "loafer://set..." autocomplete to "loafer://settings". chrome:// URLs
++  // still resolve -- they simply stop being suggested.
++  return "loafer";
+ }
+ 
+ std::vector<std::u16string> ChromeAutocompleteProviderClient::GetBuiltinURLs() {
+@@ -455,13 +460,20 @@
+ 
+ std::vector<std::u16string>
+ ChromeAutocompleteProviderClient::GetBuiltinsToProvideAsUserTypes() {
++  // Shown while the user types the bare scheme. The upstream constants are
++  // chrome:// literals; present every one under the product scheme so the
++  // list is uniform (a half-branded list is worse than none).
++  const auto brand = [](std::u16string_view chrome_url) {
++    return base::UTF8ToUTF16(
++        url_formatter::BrandInternalUrl(GURL(chrome_url)).spec());
++  };
+   std::vector<std::u16string> builtins_to_provide;
+-  builtins_to_provide.push_back(chrome::kChromeUIChromeURLsURL16);
+-  builtins_to_provide.push_back(chrome::kChromeUIFlagsURL16);
++  builtins_to_provide.push_back(brand(chrome::kChromeUIChromeURLsURL16));
++  builtins_to_provide.push_back(brand(chrome::kChromeUIFlagsURL16));
+ #if !BUILDFLAG(IS_ANDROID)
+-  builtins_to_provide.push_back(chrome::kChromeUISettingsURL16);
++  builtins_to_provide.push_back(brand(chrome::kChromeUISettingsURL16));
+ #endif
+-  builtins_to_provide.push_back(chrome::kChromeUIVersionURL16);
++  builtins_to_provide.push_back(brand(chrome::kChromeUIVersionURL16));
+   return builtins_to_provide;
+ }
+ 

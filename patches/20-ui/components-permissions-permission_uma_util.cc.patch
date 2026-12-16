@@ -1,0 +1,13 @@
+--- a/components/permissions/permission_uma_util.cc
++++ b/components/permissions/permission_uma_util.cc
+@@ -189,6 +189,10 @@
+       return "GeolocationApproximate";
+     case RequestTypeForUma::PERMISSION_GEOLOCATION_UPGRADE:
+       return "GeolocationUpgrade";
++    case RequestTypeForUma::PERMISSION_LOAFER_WIDEVINE:
++      return "LoaferWidevine";
++    case RequestTypeForUma::PERMISSION_LOAFER_EXTENSION_ACCESS:
++      return "LoaferExtensionAccess";
+     case RequestTypeForUma::PERMISSION_AMBIENT_LOGIN:
+       return "AmbientLogin";
+ 

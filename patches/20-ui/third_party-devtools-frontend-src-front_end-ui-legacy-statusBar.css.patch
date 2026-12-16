@@ -1,0 +1,21 @@
+--- a/third_party/devtools-frontend/src/front_end/ui/legacy/statusBar.css
++++ b/third_party/devtools-frontend/src/front_end/ui/legacy/statusBar.css
+@@ -12,8 +12,16 @@
+     padding: var(--sys-size-4) var(--sys-size-5);
+     justify-content: space-between;
+     align-items: center;
+-    border-top: var(--sys-size-1) solid var(--sys-color-divider);
+-    background: var(--sys-color-cdt-base-container);
++    border-top: var(--sys-size-1) solid var(--loafer-dt-split-line, var(--sys-color-divider));
++    background: var(--loafer-dt-root, var(--sys-color-cdt-base-container));
++  }
++
++  /* Loafer (LOAF-292): docked in Loafer's window, on the window, and gone
++     while empty. */
++  @container style(--loafer-dt-chip: 1) {
++    .status-bar:empty {
++      display: none;
++    }
+   }
+ 
+   /* Hide the bar when no visible item renders anything besides its style tag.

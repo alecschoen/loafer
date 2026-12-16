@@ -1,0 +1,100 @@
+--- a/chrome/browser/resources/certificate_viewer/certificate_viewer.css
++++ b/chrome/browser/resources/certificate_viewer/certificate_viewer.css
+@@ -118,3 +118,97 @@
+   margin-inline-start: 1px;
+ }
+ 
++
++/* Loafer (LOAF-141): the site-controls panel's look, in the window's space
++   colours. The dialog's window is the browser window's, and takes its
++   colours as every Chromium popup in it does (LOAF-131): the sidebar's
++   menu colours, read from chrome://theme/colors.css. Without "Colour the
++   window too", Chromium's own, light or dark with the system. Every rule
++   is under :root, so no selector repeats one above it (the lint forbids
++   it), and each outranks the one it replaces. */
++:root {
++  --loafer-bg: var(--color-dialog-background, #fff);
++  --loafer-text: var(--color-dialog-foreground, #1f1f1f);
++  --loafer-dim: var(--color-label-foreground-secondary, #5e5e5e);
++  --loafer-field: var(--color-textfield-background, rgba(0, 0, 0, .04));
++  --loafer-line: var(--color-textfield-outline, rgba(0, 0, 0, .14));
++  --loafer-hover: var(--color-menu-item-background-highlighted, rgba(0, 0, 0, .06));
++  --loafer-pill: var(--color-menu-item-background-selected, rgba(0, 0, 0, .1));
++  /* The Details tab's boxes: the empty window's lighter shade of the space,
++     25% white over it (EmptyPageLighten). Their trees draw their rows in
++     black, set inside their own shadow DOM where nothing here reaches, so
++     on a dark space the shade is lifted until black reads on it. */
++  --loafer-card: oklch(from color-mix(in srgb, #fff 25%, var(--loafer-bg)) max(l, .78) c h);
++  --cr-tree-row-selected-color: color-mix(in srgb, var(--loafer-bg) 30%, var(--loafer-card));
++  --cr-tree-row-border-radius: 7px;
++  background: var(--loafer-bg);
++  color: var(--loafer-text);
++  font-family: 'Segoe UI', system-ui, sans-serif;
++  font-size: 13px;
++}
++
++:root body {
++  background: var(--loafer-bg);
++  color: var(--loafer-text);
++}
++
++:root #tabbox {
++  --tabs-background-color: transparent;
++  --tabs-border-color: transparent;
++  --tabs-hover-text-color: var(--loafer-text);
++  --tabs-unselected-text-color: var(--loafer-dim);
++}
++
++/* The tabs as the sidebar's pills, not Chromium's underlined tabs. */
++:root #tabbox > [slot='tab'] {
++  border: 0;
++  border-radius: 8px;
++  margin-inline-end: 4px;
++  padding: 6px 12px;
++}
++
++:root #tabbox > [slot='tab']:hover {
++  background: var(--loafer-hover);
++}
++
++:root #tabbox > [slot='tab'][selected] {
++  background: var(--loafer-pill);
++  color: var(--loafer-text);
++  font-weight: 600;
++  margin-bottom: 0;
++}
++
++:root h3 {
++  color: var(--loafer-text);
++  font-weight: 600;
++}
++
++:root .groups > div > div {
++  color: var(--loafer-dim);
++}
++
++:root .groups .value,
++:root .groups .hashvalue {
++  color: var(--loafer-text);
++}
++
++:root .section-contents {
++  background: var(--loafer-card);
++  border: 1px solid var(--loafer-line);
++  border-radius: 10px;
++  color: #1f1f1f;
++}
++
++:root #export {
++  background: var(--loafer-field);
++  border: 0;
++  border-radius: 10px;
++  color: var(--loafer-text);
++  font: inherit;
++  font-weight: 600;
++  padding: 8px 14px;
++}
++
++:root #export:hover {
++  background: var(--loafer-hover);
++}

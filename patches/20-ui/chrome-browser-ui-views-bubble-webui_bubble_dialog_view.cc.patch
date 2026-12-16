@@ -1,0 +1,30 @@
+--- a/chrome/browser/ui/views/bubble/webui_bubble_dialog_view.cc
++++ b/chrome/browser/ui/views/bubble/webui_bubble_dialog_view.cc
+@@ -115,7 +115,13 @@
+   CHECK_EQ(web_view_->web_contents(), contents_wrapper_->web_contents(),
+            base::NotFatalUntil::M162);
+   web_view_->SetWebContents(nullptr);
+-  contents_wrapper_->web_contents()->WasHidden();
++  // Loafer: an off-the-record profile going away resets its wrappers'
++  // pages (OnProfileWillBeDestroyed) before its browsers close, and
++  // a bubble still up there -- the command bar over an empty window --
++  // had no page left to hide: a crash at quit.
++  if (content::WebContents* contents = contents_wrapper_->web_contents()) {
++    contents->WasHidden();
++  }
+   contents_wrapper_->SetHost(nullptr);
+   contents_wrapper_ = nullptr;
+ }
+@@ -196,6 +202,12 @@
+     return;
+   }
+   GetWidget()->Show();
++  // Loafer (LOAF-479): on Windows Show() activates at once, and a
++  // bubble refused the focus closes inside it, its page gone.
++  if (!contents_wrapper_ || !web_view_->web_contents() ||
++      GetWidget()->IsClosed()) {
++    return;
++  }
+   web_view_->GetWebContents()->Focus();
+ }
+ 

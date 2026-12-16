@@ -1,0 +1,38 @@
+--- a/third_party/devtools-frontend/src/front_end/ui/legacy/inspectorCommon.css
++++ b/third_party/devtools-frontend/src/front_end/ui/legacy/inspectorCommon.css
+@@ -31,7 +31,8 @@
+   tab-size: 4;
+   user-select: none;
+   color: var(--sys-color-on-surface);
+-  background: var(--sys-color-cdt-base-container);
++  /* Loafer (LOAF-292): clear, docked in Loafer's window. */
++  background: var(--loafer-dt-root, var(--sys-color-cdt-base-container));
+ }
+ 
+ :focus {
+@@ -1303,3 +1304,25 @@
+     cursor: not-allowed;
+   }
+ }
++
++/* Loafer (LOAF-292): docked in Loafer's window, the open panel is a card
++   under the bar, which sits on the window; the Elements panel's tree and
++   Styles are two. Inert unless Loafer sets these variables. */
++.main-tabbed-pane > .view-container.overflow-auto {
++  background-color: var(--loafer-dt-root, var(--sys-color-cdt-base-container));
++}
++
++.main-tabbed-pane > .view-container > .panel {
++  top: var(--loafer-dt-gap, 0);
++  border-radius: var(--loafer-dt-radius, 0);
++}
++
++.main-tabbed-pane > .view-container > .panel:has(> .loafer-elements-split) {
++  background-color: var(--loafer-dt-root, var(--sys-color-cdt-base-container));
++}
++
++.loafer-elements-split > * {
++  background-color: var(--sys-color-cdt-base-container);
++  border-radius: var(--loafer-dt-radius, 0);
++  overflow: hidden;
++}

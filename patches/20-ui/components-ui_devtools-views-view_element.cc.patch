@@ -1,0 +1,63 @@
+--- a/components/ui_devtools/views/view_element.cc
++++ b/components/ui_devtools/views/view_element.cc
+@@ -5,8 +5,10 @@
+ #include "components/ui_devtools/views/view_element.h"
+ 
+ #include <algorithm>
++#include <optional>
+ 
+ #include "base/strings/strcat.h"
++#include "base/strings/string_number_conversions.h"
+ #include "base/strings/string_split.h"
+ #include "base/strings/string_util.h"
+ #include "base/strings/utf_string_conversions.h"
+@@ -20,7 +22,15 @@
+ #include "ui/gfx/color_utils.h"
+ #include "ui/views/background.h"
+ #include "ui/views/border.h"
++#include "ui/views/controls/label.h"
++#include "ui/views/controls/menu/menu_config.h"
++#include "ui/views/controls/menu/menu_controller.h"
++#include "ui/views/controls/menu/menu_item_view.h"
+ #include "ui/views/controls/textfield/textfield.h"
++#include "third_party/skia/include/core/SkString.h"
++#include "third_party/skia/include/core/SkTypeface.h"
++#include "ui/gfx/font_list.h"
++#include "ui/gfx/platform_font.h"
+ #include "ui/views/interaction/element_tracker_views.h"
+ #include "ui/views/layout/box_layout_view.h"
+ #include "ui/views/layout/flex_layout_view.h"
+@@ -394,6 +404,33 @@
+                             view_.get()));
+   }
+ 
++  // 5. Loafer (LOAF-330): the face a label or a menu item draws its text
++  //    in, read from the typeface itself (its file's family), beside the
++  //    family asked for -- the menu's as MenuItemView::GetFontList() picks
++  //    it, its delegate's own aside. verify-ui-font.mjs reads it.
++  std::optional<gfx::FontList> fonts;
++  if (auto* label = views::AsViewClass<views::Label>(view_)) {
++    fonts = label->font_list();
++  } else if (auto* item = views::AsViewClass<views::MenuItemView>(view_)) {
++    const views::MenuController* controller = item->GetMenuController();
++    fonts = controller && controller->IsContextMenu()
++                ? views::MenuConfig::instance().context_menu_font_list
++                : views::MenuConfig::instance().font_list;
++  }
++  if (fonts) {
++    const gfx::Font& font = fonts->GetPrimaryFont();
++    SkString face;
++    if (sk_sp<SkTypeface> typeface =
++            font.platform_font()->GetNativeSkTypeface()) {
++      typeface->getFamilyName(&face);
++    }
++    std::vector<UIElement::UIProperty> font_props;
++    font_props.emplace_back("face", std::string(face.c_str()));
++    font_props.emplace_back("family", font.GetFontName());
++    font_props.emplace_back("size", base::NumberToString(font.GetFontSize()));
++    groups.emplace_back("Loafer", font_props);
++  }
++
+   return groups;
+ }
+ 

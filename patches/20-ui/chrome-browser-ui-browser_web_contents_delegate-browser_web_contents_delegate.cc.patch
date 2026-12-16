@@ -1,0 +1,80 @@
+--- a/chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.cc
++++ b/chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.cc
+@@ -50,6 +50,9 @@
+ #include "chrome/browser/ui/tab_dialogs.h"
+ #include "chrome/browser/ui/tab_modal_confirm_dialog.h"
+ #include "chrome/browser/ui/tabs/tab_enums.h"
++#include "base/functional/bind.h"
++#include "base/task/sequenced_task_runner.h"
++#include "chrome/browser/ui/tabs/back_to_opener/back_to_opener_controller.h"
+ #include "chrome/browser/ui/tabs/tab_strip_model.h"
+ #include "chrome/browser/ui/tabs/tab_strip_model_delegate.h"
+ #include "chrome/browser/ui/unload_controller.h"
+@@ -466,6 +469,37 @@
+   window_->SetTopControlsGestureScrollInProgress(in_progress);
+ }
+ 
++bool BrowserWebContentsDelegate::CanGoBackToOpener(
++    content::WebContents* source) {
++  return back_to_opener::BackToOpenerController::CanGoBackToOpener(source);
++}
++
++void BrowserWebContentsDelegate::GoBackToOpener(
++    content::WebContents* source) {
++  // Posted: the caller -- the mouse's back button, the swipe -- goes on
++  // using |source| after asking, and this closes it.
++  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
++      FROM_HERE, base::BindOnce(
++                     [](base::WeakPtr<content::WebContents> contents) {
++                       if (contents) {
++                         back_to_opener::BackToOpenerController::
++                             GoBackToOpener(contents.get());
++                       }
++                     },
++                     source->GetWeakPtr()));
++}
++
++content::WebContents* BrowserWebContentsDelegate::GetBackToOpenerContents(
++    content::WebContents* source) {
++  if (!back_to_opener::BackToOpenerController::CanGoBackToOpener(source)) {
++    return nullptr;
++  }
++  const back_to_opener::BackToOpenerController* controller =
++      back_to_opener::BackToOpenerController::From(
++          tabs::TabInterface::MaybeGetFromContents(source));
++  return controller ? controller->loafer_opener_web_contents() : nullptr;
++}
++
+ bool BrowserWebContentsDelegate::CanOverscrollContent() {
+ #if defined(USE_AURA)
+   return OverscrollPrefManager::From(&browser_.get())->CanOverscrollContent();
+@@ -822,6 +856,14 @@
+                                 window_action, user_gesture);
+ }
+ 
++namespace {
++LoaferActivateContentsHook g_loafer_activate_contents_hook = nullptr;
++}  // namespace
++
++void SetLoaferActivateContentsHook(LoaferActivateContentsHook hook) {
++  g_loafer_activate_contents_hook = hook;
++}
++
+ void BrowserWebContentsDelegate::ActivateContents(
+     content::WebContents* contents) {
+   // A WebContents can ask to activate after it's been removed from the
+@@ -830,6 +872,14 @@
+   if (index == TabStripModel::kNoTab) {
+     return;
+   }
++  // Loafer (LOAF-217): its space on screen first.
++  if (g_loafer_activate_contents_hook) {
++    g_loafer_activate_contents_hook(&browser_.get(), contents);
++    index = browser_->GetTabStripModel()->GetIndexOfWebContents(contents);
++    if (index == TabStripModel::kNoTab) {
++      return;
++    }
++  }
+   browser_->GetTabStripModel()->ActivateTabAt(index);
+   window_->Activate();
+ }

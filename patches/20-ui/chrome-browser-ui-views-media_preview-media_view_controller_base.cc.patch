@@ -1,0 +1,24 @@
+--- a/chrome/browser/ui/views/media_preview/media_view_controller_base.cc
++++ b/chrome/browser/ui/views/media_preview/media_view_controller_base.cc
+@@ -112,7 +112,10 @@
+     live_feed_container_->SetVisible(false);
+     no_devices_found_label_->SetVisible(true);
+     device_name_label_->SetText(no_devices_found_combobox_text_);
+-    device_name_label_->SetEnabledColor(ui::ColorIds::kColorSysOnSurfaceSubtle);
++    // Loafer (LOAF-198): upstream's kColorSysOnSurfaceSubtle, by the
++    // label id a space's colours reach.
++    device_name_label_->SetEnabledColor(
++        ui::ColorIds::kColorLabelForegroundSecondary);
+     device_name_label_->SetVisible(true);
+     device_selector_combobox_->SetVisible(false);
+     AnnounceDynamicChangeIfNeeded(no_devices_found_label_->GetText());
+@@ -156,7 +159,8 @@
+   CHECK(index);
+   device_name_label_->SetText(
+       device_selector_combobox_->GetModel()->GetItemAt(index.value()));
+-  device_name_label_->SetEnabledColor(ui::ColorIds::kColorSysOnSurface);
++  // Loafer (LOAF-198): upstream's kColorSysOnSurface, by the label id.
++  device_name_label_->SetEnabledColor(ui::ColorIds::kColorLabelForeground);
+ }
+ 
+ void MediaViewControllerBase::AnnounceDynamicChangeIfNeeded(

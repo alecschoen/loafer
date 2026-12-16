@@ -1,0 +1,114 @@
+--- a/chrome/browser/sessions/session_restore.cc
++++ b/chrome/browser/sessions/session_restore.cc
+@@ -7,6 +7,7 @@
+ #include <stddef.h>
+ 
+ #include <algorithm>
++#include <limits>
+ #include <iterator>
+ #include <list>
+ #include <map>
+@@ -158,6 +159,12 @@
+   }
+   content::WebContents* active_tab =
+       browser->GetTabStripModel()->GetWebContentsAt(0);
++  // Loafer: or the empty-window placeholder, about:blank#loafer-start
++  // (LOAF-480).
++  if (active_tab->GetURL().IsAboutBlank() &&
++      active_tab->GetURL().ref() == "loafer-start") {
++    return true;
++  }
+   return active_tab->GetURL() == chrome::ChromeUINewTabURLAsGURL() ||
+          search::IsInstantNTP(active_tab);
+ }
+@@ -594,7 +601,9 @@
+         // No tab browsers were created and no URLs were supplied on the command
+         // line, or only the What's New page is specified at startup and may or
+         // may not add a tab. Open the new tab page.
+-        startup_tabs_.emplace_back(chrome::ChromeUINewTabURLAsGURL());
++        // Loafer: an empty window instead -- the placeholder URL of
++        // loafer::shell::StartupPlaceholderURL() (LOAF-59, LOAF-65).
++        startup_tabs_.emplace_back(GURL("about:blank#loafer-start"));
+       }
+       AppendURLsToBrowser(browser, startup_tabs_);
+       browser->GetWindow()->Show();
+@@ -799,6 +808,71 @@
+   // one needs to be activated. If there is no tabbed browser (e.g. only PWAs
+   // open in the last session, see b/40275406) returns the last app browser in
+   // `windows`.
++  // Loafer (LOAF-129): see the call in ProcessSessionWindows.
++  static void MergeLoaferWindows(
++      std::vector<std::unique_ptr<sessions::SessionWindow>>* windows,
++      SessionID active_window_id) {
++    sessions::SessionWindow* into = nullptr;
++    for (const auto& window : *windows) {
++      if (window->type == sessions::SessionWindow::TYPE_NORMAL &&
++          (!into || window->window_id == active_window_id)) {
++        into = window.get();
++      }
++    }
++    if (!into) {
++      return;
++    }
++    const sessions::SessionTab* selected =
++        into->selected_tab_index >= 0 &&
++                into->selected_tab_index <
++                    static_cast<int>(into->tabs.size())
++            ? into->tabs[into->selected_tab_index].get()
++            : nullptr;
++    for (auto it = windows->begin(); it != windows->end();) {
++      sessions::SessionWindow* window = it->get();
++      if (window == into ||
++          window->type != sessions::SessionWindow::TYPE_NORMAL) {
++        ++it;
++        continue;
++      }
++      for (auto& tab : window->tabs) {
++        tab->window_id = into->window_id;
++        into->tabs.push_back(std::move(tab));
++      }
++      for (auto& group : window->tab_groups) {
++        into->tab_groups.push_back(std::move(group));
++      }
++      for (auto& split : window->split_tabs) {
++        into->split_tabs.push_back(std::move(split));
++      }
++      it = windows->erase(it);
++    }
++    // Pinned first, as a strip keeps them; then the shared order. A tab
++    // saved without one keeps its place after those that have it.
++    const auto key = [](const sessions::SessionTab& tab) {
++      double order = std::numeric_limits<double>::max();
++      auto found = tab.extra_data.find("loafer.order");
++      if (found != tab.extra_data.end()) {
++        base::StringToDouble(found->second, &order);
++      }
++      return order;
++    };
++    std::stable_sort(into->tabs.begin(), into->tabs.end(),
++                     [&](const auto& a, const auto& b) {
++                       if (a->pinned != b->pinned) {
++                         return a->pinned;
++                       }
++                       return key(*a) < key(*b);
++                     });
++    into->selected_tab_index = 0;
++    for (size_t i = 0; i < into->tabs.size(); ++i) {
++      into->tabs[i]->tab_visual_index = static_cast<int>(i);
++      if (into->tabs[i].get() == selected) {
++        into->selected_tab_index = static_cast<int>(i);
++      }
++    }
++  }
++
+   BrowserWindowInterface* ProcessSessionWindows(
+       std::vector<std::unique_ptr<sessions::SessionWindow>>* windows,
+       SessionID active_window_id,
+@@ -809,6 +883,7 @@
+     DVLOG(1) << "ProcessSessionWindows " << windows->size();
+ 
+     PruneWindows(windows);
++    MergeLoaferWindows(windows, active_window_id);
+ 
+     if (windows->empty()) {
+       // Restore was unsuccessful. The cookie/storage systems can also delete

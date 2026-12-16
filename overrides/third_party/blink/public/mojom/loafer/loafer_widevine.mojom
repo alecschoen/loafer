@@ -1,0 +1,31 @@
+// Copyright 2026 Alec Schoenmaekers
+// SPDX-License-Identifier: MPL-2.0
+module blink.mojom;
+
+// What a page's protected-media session did, as far as the browser needs it
+// to say, when Widevine won't play, that an old module may be why
+// (LOAF-168). Nothing of the licence itself: only that one was asked for,
+// answered, turned down by the module, or made keys usable, or that the
+// session closed.
+enum LoaferEmeEvent {
+  kLicenceRequested,
+  kLicenceAnswered,
+  kLicenceRejected,
+  kKeysUsable,
+  kClosed,
+};
+
+// LOAF-8: a page asked for Widevine (navigator.requestMediaKeySystemAccess
+// with "com.widevine.alpha"). Nothing more is sent -- not the configurations,
+// not whether it is supported -- and the page's own answer doesn't wait on
+// it. The browser decides whether to ask: to download Widevine while it is
+// off, to check it for updates when it is old, or to update one that no
+// longer fits (chrome/browser/ui/loafer/widevine/widevine_prompt.h).
+interface LoaferWidevineHost {
+  WidevineRequested();
+
+  // LOAF-168: an event of the session |session_id| of |key_system| (Widevine,
+  // or Clear Key, which the tests stand in with). The browser keeps the time
+  // -- a licence asked for and not answered -- and decides.
+  EmeEvent(string key_system, string session_id, LoaferEmeEvent event);
+};

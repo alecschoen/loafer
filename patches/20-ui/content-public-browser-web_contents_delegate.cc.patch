@@ -1,0 +1,20 @@
+--- a/content/public/browser/web_contents_delegate.cc
++++ b/content/public/browser/web_contents_delegate.cc
+@@ -66,6 +66,17 @@
+   return false;
+ }
+ 
++bool WebContentsDelegate::CanGoBackToOpener(WebContents* source) {
++  return false;
++}
++
++void WebContentsDelegate::GoBackToOpener(WebContents* source) {}
++
++WebContents* WebContentsDelegate::GetBackToOpenerContents(
++    WebContents* source) {
++  return nullptr;
++}
++
+ bool WebContentsDelegate::ShouldSuppressDialogs(WebContents* source) {
+   return false;
+ }

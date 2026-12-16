@@ -1,0 +1,24 @@
+--- a/chrome/installer/mini_installer/BUILD.gn
++++ b/chrome/installer/mini_installer/BUILD.gn
+@@ -67,7 +67,12 @@
+     "regkey.h",
+     "write_to_disk.cc",
+     "write_to_disk.h",
++
++    # Loafer (LOAF-512): the card that shows what the install does.
++    "loafer_setup_card.cc",
++    "loafer_setup_card.h",
+   ]
++  libs = [ "gdiplus.lib" ]
+ 
+   deps = [
+     "//base:compiler_specific",
+@@ -151,7 +156,7 @@
+   inputs = [
+     "$root_out_dir/chrome.dll",
+     "$root_out_dir/chrome_elf.dll",
+-    "$root_out_dir/chrome.exe",
++    "$root_out_dir/loafer.exe",  # Loafer (LOAF-475)
+     "$root_out_dir/locales/en-US.pak",
+     "$root_out_dir/setup.exe",
+     "//chrome/tools/build/win/makecab.py",

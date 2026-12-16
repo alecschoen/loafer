@@ -1,0 +1,16 @@
+--- a/third_party/devtools-frontend/src/front_end/ui/components/icon_button/iconButton.css
++++ b/third_party/devtools-frontend/src/front_end/ui/components/icon_button/iconButton.css
+@@ -68,3 +68,13 @@
+     color: HighlightText;
+   }
+ }
++
++/* Loafer (LOAF-292): docked in Loafer's window the counter is a pill
++   (tabbedPane.css); its button inside it clear, or the pill's translucent
++   colour, inherited, painted a square of itself on top. */
++@container style(--loafer-dt-chip: 1) {
++  .icon-button,
++  .icon-button.with-click-handler:hover {
++    background-color: transparent;
++  }
++}

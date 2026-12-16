@@ -1,0 +1,75 @@
+# Shared GN args. These fragments are CONCATENATED into out/<dir>/args.gn by
+# scripts/build.sh -- they are not GN imports, so `//` paths are irrelevant.
+#
+# WARNING: GN hard-fails on an arg that doesn't exist in the tree
+# ("Build argument had no effect"). After a Chromium upgrade, run
+# `scripts/verify-args.sh` before assuming this file is still valid.
+
+# --- Build type -----------------------------------------------------------
+# is_official_build=true enables LTO+PGO: ~3x slower build, faster browser.
+# Keep false for development; the release script flips it.
+is_official_build = false
+is_debug = false
+is_component_build = false
+symbol_level = 1
+blink_symbol_level = 0
+
+# --- Toolchain ------------------------------------------------------------
+# use_sysroot pins a Debian sysroot so Arch's rolling glibc/clang cannot
+# break the build. Do not set this false on Arch.
+use_sysroot = true
+use_remoteexec = false
+treat_warnings_as_errors = false
+
+# --- Strip Google integration --------------------------------------------
+use_official_google_api_keys = false
+google_api_key = ""
+google_default_client_id = ""
+google_default_client_secret = ""
+
+# --- Privacy defaults -----------------------------------------------------
+# safe_browsing_mode: 0=off, 1=full, 2=lite. Off means no URL hashes leave
+# the machine, at the cost of no phishing protection. See docs/privacy.md.
+safe_browsing_mode = 0
+enable_reporting = false
+enable_remoting = false
+disable_fieldtrial_testing_config = true
+
+# --- Drop unused subsystems (build time + attack surface) -----------------
+# (enable_nacl was removed here: NaCl no longer exists in M152, and GN only
+# WARNS about unknown args rather than failing, so it sat there doing
+# nothing. This is exactly what scripts/verify-args.sh is for.)
+
+# --- Media ----------------------------------------------------------------
+# proprietary_codecs+ffmpeg_branding="Chrome" gives H.264/AAC, which you need
+# for the web to actually work. This has patent implications for binary
+# redistribution -- fine for personal builds, read up before publishing.
+proprietary_codecs = true
+ffmpeg_branding = "Chrome"
+
+# Widevine = Netflix/Spotify DRM. ON by decision: a browser you can't watch
+# anything in doesn't get used. ungoogled-chromium ships it on too.
+#
+# IMPORTANT: this flag compiles the CDM *host* code only. The CDM binary
+# itself is NOT in the open-source tree -- DEPS pulls it from
+# chrome-internal.googlesource.com behind `checkout_src_internal`, which is
+# Google-employees-only. Normally the component updater fetches it at
+# runtime, but we've disabled the Google services that power that.
+#
+# So Widevine needs one manual step per machine. See docs/widevine.md.
+enable_widevine = true
+
+# --- Verified against ungoogled-chromium 152.0.7977.64-1's flags.gn -------
+# These are confirmed real at our exact pin by a project that ships builds
+# of it. Re-check with scripts/verify-args.sh after any upgrade.
+enable_hangout_services_extension = false
+enable_service_discovery = false
+
+# enable_mdns=false stops multicast DNS. Real privacy win (no local-network
+# broadcast advertising your presence) but it breaks Chromecast and local
+# device discovery. ungoogled ships it off; we follow.
+enable_mdns = false
+
+# chrome_pgo_phase=0 disables profile-guided optimisation. Required anyway
+# while is_official_build=false, and it drops a large profile download.
+chrome_pgo_phase = 0

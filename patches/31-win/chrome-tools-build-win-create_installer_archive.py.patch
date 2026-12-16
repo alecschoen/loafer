@@ -1,0 +1,29 @@
+--- a/chrome/tools/build/win/create_installer_archive.py
++++ b/chrome/tools/build/win/create_installer_archive.py
+@@ -55,7 +55,12 @@
+     version_file_path = os.path.join(
+         os.path.dirname(__file__), '../../..', VERSION_FILE
+     )
+-    for line in open(version_file_path, 'r'):
++    # Loafer (LOAF-495): its own version, read after VERSION, as the
++    # version resources and kChromeVersion read it.
++    lines = open(version_file_path, 'r').readlines()
++    lines += open(os.path.join(os.path.dirname(version_file_path),
++                               'LOAFER_VERSION'), 'r').readlines()
++    for line in lines:
+         line = line.rstrip()
+         if line.startswith('MAJOR='):
+             major = line[6:]
+@@ -259,6 +264,12 @@
+ 
+ 
+ def GetLZMAExec(build_dir):
++    # Loafer (LOAF-495): cross-built off Windows there is no registry to
++    # find 7-Zip in; the tree's own host 7za packs the archive, as
++    # upstream's does.
++    if sys.platform != 'win32':
++        return os.path.join(build_dir, '..', '..', 'third_party',
++                            'lzma_sdk', 'bin', 'host_platform', '7za')
+     # Taken from ungoogled-chromium's _extraction.py file, modified for Python 2
+     import winreg
+     sub_key_7zfm = 'SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\7zFM.exe'

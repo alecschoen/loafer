@@ -1,0 +1,87 @@
+// Loafer (LOAF-279): "What's new" -- the release notes, in plain words, and
+// when to show them. After Loafer starts on a newer version than this user
+// data dir last ran (or a newer Chromium), the first window's sidebar shows a
+// card for a few minutes; clicked, the notes open in the command bar's popup
+// as pages, as the quick start does. ⋯ > What's new and Settings > About
+// open them again.
+//
+// The notes are written here with each feature, as the quick start's steps
+// are: no issue numbers, no internals, a line or two a person would want to
+// know. A feature isn't finished until it has its note (CONTRIBUTING.md,
+// "What's new stays current"). Fixes
+// too small to notice get none -- their issues are listed in no_note.txt.
+//
+// A note is written unreleased (release ""), naming the issues it covers;
+// the Release that ships it stamps it with its version afterwards (LOAF-281:
+// scripts/release-notes.py, run by the Release chain), so no one guesses a
+// build number. An unreleased note counts as this
+// build's: a Dev build shows it.
+#ifndef CHROME_BROWSER_UI_LOAFER_WHATS_NEW_WHATS_NEW_H_
+#define CHROME_BROWSER_UI_LOAFER_WHATS_NEW_WHATS_NEW_H_
+
+#include <string>
+#include <vector>
+
+class PrefRegistrySimple;
+
+namespace loafer::whats_new {
+
+// Local State: the Loafer version ("0.4.68") and the Chromium version
+// ("155.0.8059.79") this user data dir last ran, as far as What's new
+// knows. Set whenever a run takes its update.
+extern const char kLastVersionPref[];
+extern const char kLastChromiumPref[];
+void RegisterLocalStatePrefs(PrefRegistrySimple* registry);
+
+enum class Kind { kNew, kBetter, kFixed };
+
+struct Note {
+  // The Release that shipped it, "0.MINOR.BUILD", or "" until one does.
+  const char* release;
+  Kind kind;
+  // The LOAF issues it covers, "271,276": never shown, for the Release
+  // chain's check that every issue in a release is accounted for.
+  const char* issues;
+  const char* title;
+  const char* text;
+  // A Lucide icon of the command bar's set (space_icons.ts) for its page.
+  const char* icon;
+};
+
+struct Update {
+  Update();
+  Update(const Update&);
+  Update& operator=(const Update&);
+  ~Update();
+
+  // This build's version, "0.4.68".
+  std::string version;
+  // What changed in Chromium, "" when nothing did.
+  std::string chromium_line;
+  // Newest first.
+  std::vector<Note> notes;
+
+  bool empty() const { return notes.empty() && chromium_line.empty(); }
+};
+
+// What this run brings since the versions last run, taken once per run --
+// the first normal window's sidebar asks -- and recorded as seen at once. It
+// is empty on a user data dir's first run (|new_profile|: the quick start is
+// its welcome), when nothing a person would notice changed, and while
+// DevTools drives the browser without --loafer-whats-new, as the verifiers'
+// fresh profiles by the dozen would each get it. Later calls in the run
+// return it again, for the window the card opens.
+const Update& TakeUpdate(bool new_profile);
+// Whether TakeUpdate() has run and found something.
+bool HasUpdate();
+
+// The latest Release's notes, and any not yet released, and the Chromium
+// it's built on: for ⋯ > What's new and Settings > About, any time.
+Update CurrentNotes();
+
+// This build's version, "0.4.68": kLoaferVersion without its commit.
+std::string ShortVersion();
+
+}  // namespace loafer::whats_new
+
+#endif  // CHROME_BROWSER_UI_LOAFER_WHATS_NEW_WHATS_NEW_H_

@@ -1,0 +1,139 @@
+--- a/chrome/browser/ui/views/permissions/permission_prompt_bubble_base_view.cc
++++ b/chrome/browser/ui/views/permissions/permission_prompt_bubble_base_view.cc
+@@ -12,6 +12,7 @@
+ #include "base/notreached.h"
+ #include "chrome/browser/ui/color/chrome_color_id.h"
+ #include "chrome/browser/ui/location_bar/location_bar_override_data.h"
++#include "chrome/browser/ui/loafer/shell/prompt_motion.h"
+ #include "chrome/browser/ui/views/chrome_widget_sublevel.h"
+ #include "chrome/browser/ui/views/frame/browser_view.h"
+ #include "chrome/browser/ui/views/location_bar/location_bar_view.h"
+@@ -62,6 +63,35 @@
+       NOTREACHED();
+   }
+ }
++// Loafer (LOAF-8): a single request's own button texts
++// (PermissionRequest::GetAllowOnceText, GetDismissText; and, for
++// Widevine's requests only, its allow and block texts in the two-button
++// layout, which otherwise always says Allow and Block).
++enum class LoaferText { kAllowOnce, kDismiss, kAllow, kBlock };
++std::optional<std::u16string> LoaferRequestText(
++    permissions::PermissionPrompt::Delegate* delegate,
++    LoaferText which) {
++  if (!delegate || delegate->Requests().size() != 1) {
++    return std::nullopt;
++  }
++  const auto& request = delegate->Requests()[0];
++  // Widevine's, and an extension's asking for the site (LOAF-94).
++  const bool widevine =
++      request->request_type() == permissions::RequestType::kLoaferWidevine ||
++      request->request_type() ==
++          permissions::RequestType::kLoaferExtensionAccess;
++  switch (which) {
++    case LoaferText::kAllowOnce:
++      return request->GetAllowOnceText();
++    case LoaferText::kDismiss:
++      return request->GetDismissText();
++    case LoaferText::kAllow:
++      return widevine ? request->GetAllowAlwaysText() : std::nullopt;
++    case LoaferText::kBlock:
++      return widevine ? request->GetBlockText() : std::nullopt;
++  }
++}
++
+ }  // namespace
+ 
+ PermissionPromptBubbleBaseView::PermissionPromptBubbleBaseView(
+@@ -118,7 +148,9 @@
+ 
+     auto allow_once_button =
+         views::Builder<views::MdTextButton>()
+-            .SetText(l10n_util::GetStringUTF16(IDS_PERMISSION_ALLOW_THIS_TIME))
++            .SetText(LoaferRequestText(delegate_.get(), LoaferText::kAllowOnce)
++                         .value_or(l10n_util::GetStringUTF16(
++                             IDS_PERMISSION_ALLOW_THIS_TIME)))
+             .SetCallback(base::BindRepeating(
+                 &PermissionPromptBubbleBaseView::
+                     FilterUnintenedEventsAndRunCallbacks,
+@@ -154,8 +186,29 @@
+     block_button->SetStyle(ui::ButtonStyle::kTonal);
+ 
+     buttons_container->AddChildView(std::move(allow_always_button));
+-    buttons_container->AddChildView(std::move(allow_once_button));
++    // Loafer (LOAF-94): none for an extension asking for the site.
++    if (delegate_->Requests().size() != 1 ||
++        delegate_->Requests()[0]->request_type() !=
++            permissions::RequestType::kLoaferExtensionAccess) {
++      buttons_container->AddChildView(std::move(allow_once_button));
++    }
+     buttons_container->AddChildView(std::move(block_button));
++    // Loafer (LOAF-8): a request's own "not now", which dismisses.
++    if (std::optional<std::u16string> dismiss_text =
++            LoaferRequestText(delegate_.get(), LoaferText::kDismiss)) {
++      auto dismiss_button = std::make_unique<views::MdTextButton>(
++          base::BindRepeating(
++              [](base::WeakPtr<permissions::PermissionPrompt::Delegate>
++                     delegate) {
++                if (delegate) {
++                  delegate->Dismiss(/*prompt_options=*/std::monostate());
++                }
++              },
++              delegate_),
++          *dismiss_text);
++      dismiss_button->SetStyle(ui::ButtonStyle::kTonal);
++      buttons_container->AddChildView(std::move(dismiss_button));
++    }
+ 
+     views::LayoutProvider* const layout_provider = views::LayoutProvider::Get();
+     buttons_container->SetPreferredSize(gfx::Size(
+@@ -167,13 +220,17 @@
+     SetExtraView(std::move(buttons_container));
+   } else {
+     SetButtonLabel(ui::mojom::DialogButton::kOk,
+-                   l10n_util::GetStringUTF16(IDS_PERMISSION_ALLOW));
++                   LoaferRequestText(delegate_.get(), LoaferText::kAllow)
++                       .value_or(l10n_util::GetStringUTF16(
++                           IDS_PERMISSION_ALLOW)));
+     SetAcceptCallback(base::BindOnce(
+         &PermissionPromptBubbleBaseView::RunButtonCallback,
+         base::Unretained(this), GetViewId(PermissionDialogButton::kAccept)));
+ 
+     SetButtonLabel(ui::mojom::DialogButton::kCancel,
+-                   l10n_util::GetStringUTF16(IDS_PERMISSION_DENY));
++                   LoaferRequestText(delegate_.get(), LoaferText::kBlock)
++                       .value_or(l10n_util::GetStringUTF16(
++                           IDS_PERMISSION_DENY)));
+     SetCancelCallback(base::BindOnce(
+         &PermissionPromptBubbleBaseView::RunButtonCallback,
+         base::Unretained(this), GetViewId(PermissionDialogButton::kDeny)));
+@@ -217,6 +274,8 @@
+   }
+ 
+   widget->SetZOrderSublevel(ChromeWidgetSublevel::kSublevelSecurity);
++  // Loafer (LOAF-343): grows out of its anchor, and fades out closed.
++  loafer::motion::AnimatePrompt(widget);
+ }
+ 
+ void PermissionPromptBubbleBaseView::ShowWidget() {
+@@ -350,6 +409,21 @@
+     permissions::PermissionPrompt::Delegate& delegate) {
+   CHECK_GT(delegate.Requests().size(), 0u);
+   for (const auto& request : delegate.Requests()) {
++    // Loafer (LOAF-94): an extension asking: the stacked buttons, without
++    // an "allow this time" (see below).
++    if (request->request_type() ==
++        permissions::RequestType::kLoaferExtensionAccess) {
++      continue;
++    }
++    // Loafer (LOAF-8): no content setting, but the three-button prompt
++    // when it names an "allow this time" of its own.
++    if (request->request_type() ==
++        permissions::RequestType::kLoaferWidevine) {
++      if (!request->GetAllowOnceText().has_value()) {
++        return false;
++      }
++      continue;
++    }
+     auto content_setting_type =
+         permissions::RequestTypeToContentSettingsType(request->request_type());
+     if (!content_setting_type.has_value() ||

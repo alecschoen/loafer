@@ -1,0 +1,15 @@
+--- a/components/pdf/browser/plugin_response_writer.cc
++++ b/components/pdf/browser/plugin_response_writer.cc
+@@ -48,6 +48,12 @@
+   // LINT.IfChange(CPPScrollbarCSS)
+   static constexpr char kResponseTemplate[] = R"(<!DOCTYPE html>
+ <style>
++/* Loafer (LOAF-262): the viewer's colour scheme, so its backdrop
++   stays see-through. */
++:root {
++  color-scheme: light dark;
++}
++
+ body,
+ embed,
+ html {

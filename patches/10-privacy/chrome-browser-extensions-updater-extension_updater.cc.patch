@@ -1,0 +1,82 @@
+--- a/chrome/browser/extensions/updater/extension_updater.cc
++++ b/chrome/browser/extensions/updater/extension_updater.cc
+@@ -3,6 +3,7 @@
+ // found in the LICENSE file.
+ 
+ #include "chrome/browser/extensions/updater/extension_updater.h"
++#include "extensions/browser/loafer_webstore_mode.h"
+ 
+ #include <stdint.h>
+ 
+@@ -448,6 +449,22 @@
+   CHECK(alive_);
+   CHECK(pending_extension_manager_);
+ 
++  // Loafer (LOAF-91): every check comes through here -- the timer,
++  // the one at startup, the external providers' once they are ready,
++  // an extension's requestUpdateCheck, the Update button. Automatic:
++  // all of them. On request: only one the user started, which Chrome
++  // marks as a foreground fetch. Off: none at all.
++  const loafer_webstore::Mode loafer_mode =
++      loafer_webstore::GetMode(profile_);
++  if (loafer_mode == loafer_webstore::Mode::kOff ||
++      (loafer_mode == loafer_webstore::Mode::kOnRequest &&
++       params.fetch_priority != DownloadFetchPriority::kForeground)) {
++    if (params.callback) {
++      std::move(params.callback).Run();
++    }
++    return;
++  }
++
+   int request_id = next_request_id_++;
+   VLOG(2) << "Starting update check " << request_id;
+ 
+@@ -585,6 +602,8 @@
+ void ExtensionUpdater::OnExtensionUpdateFound(const ExtensionId& id,
+                                               const std::set<int>& request_ids,
+                                               const base::Version& version) {
++  // Loafer (LOAF-91): the update service answered.
++  loafer_webstore::SetLastCheck(profile_, base::Time::Now());
+   for (const int request_id : request_ids) {
+     InProgressCheck& request = requests_in_progress_[request_id];
+     if (request.update_found_callback) {
+@@ -647,6 +666,14 @@
+       break;
+   }
+ 
++  // Loafer (LOAF-91): these come after the update service answered;
++  // a manifest that could not be fetched, or made no sense, is no check.
++  if (error == Error::NO_UPDATE_AVAILABLE ||
++      error == Error::CRX_FETCH_FAILED ||
++      error == Error::CRX_FETCH_URL_EMPTY ||
++      error == Error::CRX_FETCH_URL_INVALID) {
++    loafer_webstore::SetLastCheck(profile_, base::Time::Now());
++  }
+   UpdatePingData(id, ping);
+   bool install_immediately = false;
+   for (const int request_id : request_ids) {
+@@ -709,7 +736,9 @@
+   ping_data->active_days =
+       CalculateActivePingDays(extension_prefs_->LastActivePingDay(id),
+                               extension_prefs_->GetActiveBit(id));
+-  return true;
++  // Loafer (LOAF-91): an update check carries the extension and its
++  // version, not how often or how recently it was used.
++  return false;
+ }
+ 
+ bool ExtensionUpdater::IsExtensionPending(const ExtensionId& id) {
+@@ -802,9 +831,10 @@
+ 
+   // UpdateService can only update extensions from the store. If `update_url`
+   // is empty, we default to checking from the store.
+-  GURL update_url = GetEffectiveUpdateURL(*extension);
+-  return update_url.is_empty() ||
+-         extension_urls::IsWebstoreUpdateUrl(update_url);
++  // Loafer (LOAF-91): never. update_client's check is blocked by
++  // ungoogled for the component updater too, and stays blocked; store
++  // extensions update on ExtensionDownloader's track instead.
++  return false;
+ }
+ 
+ void ExtensionUpdater::InstallCRXFile(FetchedCRXFile crx_file) {

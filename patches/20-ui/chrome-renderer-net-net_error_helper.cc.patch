@@ -1,0 +1,13 @@
+--- a/chrome/renderer/net/net_error_helper.cc
++++ b/chrome/renderer/net/net_error_helper.cc
+@@ -308,6 +308,10 @@
+ #endif
+ }
+ 
++void NetErrorHelper::RetryWithoutSecureDns() {
++  GetRemoteNetErrorPageSupport()->RetryWithoutSecureDns();
++}
++
+ void NetErrorHelper::DownloadPageLater() {
+ #if BUILDFLAG(ENABLE_OFFLINE_PAGES)
+   GetRemoteNetErrorPageSupport()->DownloadPageLater();

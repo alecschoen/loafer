@@ -1,0 +1,224 @@
+--- a/chrome/browser/ui/webui/BUILD.gn
++++ b/chrome/browser/ui/webui/BUILD.gn
+@@ -110,6 +110,12 @@
+ 
+   if (!is_android) {
+     deps += [
++      ":loafer_commandbar_ui",
++      ":loafer_history_ui",
++      ":loafer_settings_ui",
++      ":loafer_sidebar_ui",
++      ":loafer_sitecontrols_ui",
++      ":loafer_sync_ui",
+       "//chrome/browser/actor/ui:actor_overlay_web_view",
+       "//chrome/browser/contextual_cueing/internals",
+       "//chrome/browser/glic/selection",
+@@ -974,6 +980,208 @@
+     ]
+   }
+ }
++
++# Loafer's WebUI pages: desktop only (LMOB-2).
++if (!is_android) {
++  source_set("loafer_commandbar_ui") {
++    sources = [
++      "loafer_commandbar/loafer_commandbar_page_handler.cc",
++      "loafer_commandbar/loafer_commandbar_ui.cc",
++      "loafer_commandbar/loafer_moving_in.cc",
++      "loafer_commandbar/loafer_moving_in.h",
++    ]
++    public = [
++      "loafer_commandbar/loafer_commandbar_page_handler.h",
++      "loafer_commandbar/loafer_commandbar_ui.h",
++    ]
++
++    public_deps = [
++      "//chrome/browser/ui/webui/loafer_commandbar:mojo_bindings",
++      "//components/omnibox/browser",
++      "//content/public/browser",
++    ]
++
++    deps = [
++      ":loafer_history_ui",
++      ":loafer_settings_ui",
++      "//chrome/browser/profiles:profile",
++      "//chrome/browser/resources/loafer_commandbar:resources",
++      "//chrome/browser/ui/webui/top_chrome",
++      "//components/url_formatter",
++      "//ui/webui",
++
++      # The quick start's "Moving in" (LOAF-527): the default browser, the
++      # importer, passwords from a file, the file picker.
++      "//chrome/browser/affiliations",
++      "//chrome/browser/default_browser",
++      "//chrome/browser/importer",
++      "//chrome/browser/password_manager/factories",
++      "//chrome/browser/ui/select_file_policy",
++      "//components/password_manager/core/browser/import:importer",
++      "//components/password_manager/core/browser/ui",
++      "//ui/shell_dialogs",
++    ]
++  }
++
++  source_set("loafer_sitecontrols_ui") {
++    sources = [
++      "loafer_sitecontrols/loafer_sitecontrols_page_handler.cc",
++      "loafer_sitecontrols/loafer_sitecontrols_ui.cc",
++    ]
++    public = [
++      "loafer_sitecontrols/loafer_sitecontrols_page_handler.h",
++      "loafer_sitecontrols/loafer_sitecontrols_ui.h",
++    ]
++
++    public_deps = [
++      "//chrome/browser/ui/webui/loafer_sitecontrols:mojo_bindings",
++      "//components/page_info",
++      "//content/public/browser",
++    ]
++
++    deps = [
++      "//chrome/browser/profiles:profile",
++      "//chrome/browser/resources/loafer_sitecontrols:resources",
++      "//chrome/browser/ui/webui/top_chrome",
++      "//components/browsing_data/content",
++      "//components/content_settings/browser",
++      "//ui/webui",
++    ]
++  }
++
++  # Loafer's own Settings (LOAF-190): the page in the Settings window.
++  source_set("loafer_settings_ui") {
++    sources = [
++      "loafer_settings/loafer_settings_index.cc",
++      "loafer_settings/loafer_settings_page_handler.cc",
++      "loafer_settings/loafer_settings_ui.cc",
++    ]
++    public = [
++      "loafer_settings/loafer_settings_index.h",
++      "loafer_settings/loafer_settings_page_handler.h",
++      "loafer_settings/loafer_settings_ui.h",
++    ]
++
++    public_deps = [
++      "//chrome/browser/ui/webui/loafer_settings:mojo_bindings",
++      "//content/public/browser",
++    ]
++
++    deps = [
++      "//chrome/browser/profile_resetter",
++      "//chrome/browser/profiles:profile",
++      "//chrome/browser/resources/loafer_settings:resources",
++      "//chrome/browser/ui/webui/top_chrome",
++      "//components/url_matcher",
++      "//components/version_info",
++      "//ui/shell_dialogs",
++      "//ui/webui",
++    ]
++  }
++
++  # Loafer's history page (LOAF-283), and the history it reads
++  # (loafer_history_bridge).
++  source_set("loafer_history_ui") {
++    sources = [
++      "loafer_history/loafer_history_bridge.cc",
++      "loafer_history/loafer_history_page_handler.cc",
++      "loafer_history/loafer_history_ui.cc",
++    ]
++    public = [
++      "loafer_history/loafer_history_bridge.h",
++      "loafer_history/loafer_history_page_handler.h",
++      "loafer_history/loafer_history_ui.h",
++    ]
++
++    public_deps = [
++      "//chrome/browser/ui/webui/loafer_history:mojo_bindings",
++      "//components/history/core/browser",
++      "//content/public/browser",
++    ]
++
++    deps = [
++      ":favicon_source",
++      "//chrome/browser:browser_process",
++      "//chrome/browser/history",
++      "//chrome/browser/profiles:profile",
++      "//chrome/browser/resources/loafer_history:resources",
++      "//components/favicon_base",
++      "//components/prefs",
++      "//ui/webui",
++    ]
++  }
++
++  # Loafer's sync page (LOAF-428): chrome://loafer-sync, loaded hidden by
++  # loafer::sync::SyncService (chrome/browser/ui/loafer/sync).
++  source_set("loafer_sync_ui") {
++    sources = [
++      "loafer_sync/loafer_sync_page_handler.cc",
++      "loafer_sync/loafer_sync_ui.cc",
++    ]
++    public = [
++      "loafer_sync/loafer_sync_page_handler.h",
++      "loafer_sync/loafer_sync_ui.h",
++    ]
++
++    public_deps = [
++      "//chrome/browser/ui/webui/loafer_sync:mojo_bindings",
++      "//content/public/browser",
++    ]
++
++    deps = [
++      "//chrome/browser/profiles:profile",
++      "//chrome/browser/resources/loafer_sync:resources",
++      "//services/network/public/mojom",
++      "//ui/webui",
++    ]
++  }
++
++  source_set("loafer_sidebar_ui") {
++    sources = [
++      "loafer_sidebar/loafer_downloads_bridge.cc",
++      "loafer_sidebar/loafer_media_bridge.cc",
++      "loafer_sidebar/loafer_sidebar_page_handler.cc",
++      "loafer_sidebar/loafer_sidebar_ui.cc",
++    ]
++    public = [
++      "loafer_sidebar/loafer_downloads_bridge.h",
++      "loafer_sidebar/loafer_media_bridge.h",
++      "loafer_sidebar/loafer_sidebar_page_handler.h",
++      "loafer_sidebar/loafer_sidebar_ui.h",
++    ]
++
++    public_deps = [
++      "//chrome/browser/ui/webui/loafer_sidebar:mojo_bindings",
++      "//components/download/content/public",
++      "//content/public/browser",
++      "//services/media_session/public/cpp",
++      "//services/media_session/public/mojom",
++    ]
++
++    deps = [
++      ":loafer_history_ui",
++      "//chrome/browser:browser_process",
++      "//chrome/browser:icon_manager",
++      "//chrome/browser:primitives",
++      "//chrome/browser/download",
++      "//chrome/browser/profiles:profile",
++      "//chrome/browser/resources/loafer_sidebar:resources",
++      "//chrome/browser/ui/webui:fileicon_source",
++      "//chrome/browser/ui/webui/top_chrome",
++      "//components/download/public/common:public",
++      "//components/prefs",
++      "//components/url_formatter",
++      "//net/traffic_annotation",
++      "//ui/aura",
++      "//ui/base",
++      "//ui/base/dragdrop/mojom",
++      "//ui/display",
++      "//ui/gfx",
++      "//ui/views",
++      "//ui/webui",
++    ]
++  }
++}
+ 
+ source_set("net_export_ui") {
+   sources = [ "net_export_ui.cc" ]

@@ -1,0 +1,45 @@
+--- a/content/browser/web_contents/web_contents_view_aura.cc
++++ b/content/browser/web_contents/web_contents_view_aura.cc
+@@ -40,6 +40,7 @@
+ #include "content/browser/renderer_host/render_widget_host_impl.h"
+ #include "content/browser/renderer_host/render_widget_host_view_aura.h"
+ #include "content/browser/web_contents/aura/gesture_nav_simple.h"
++#include "content/browser/web_contents/aura/loafer_swipe_nav.h"
+ #include "content/browser/web_contents/web_contents_impl.h"
+ #include "content/common/features.h"
+ #include "content/public/browser/browser_context.h"
+@@ -908,6 +909,19 @@
+   if (!base::FeatureList::IsEnabled(features::kOverscrollHistoryNavigation))
+     return;
+ 
++  // Loafer (LOAF-345): with Loafer's shell on, the page slides with the
++  // fingers instead of the arrow bubble.
++  if (LoaferSwipeNav::Wanted()) {
++    if (!loafer_swipe_nav_) {
++      loafer_swipe_nav_ = std::make_unique<LoaferSwipeNav>(web_contents_);
++    }
++    if (view) {
++      view->overscroll_controller()->set_delegate(
++          loafer_swipe_nav_->GetWeakPtr());
++    }
++    return;
++  }
++
+   if (!gesture_nav_simple_)
+     gesture_nav_simple_ = std::make_unique<GestureNavSimple>(web_contents_);
+   if (view) {
+@@ -1142,10 +1156,12 @@
+       ToRenderWidgetHostViewAura(web_contents_->GetRenderWidgetHostView());
+   if (view)
+     view->SetOverscrollControllerEnabled(enabled);
+-  if (enabled)
++  if (enabled) {
+     InstallOverscrollControllerDelegate(view);
+-  else
++  } else {
+     gesture_nav_simple_.reset();
++    loafer_swipe_nav_.reset();  // Loafer (LOAF-345)
++  }
+ }
+ 
+ void WebContentsViewAura::OnCapturerCountChanged() {

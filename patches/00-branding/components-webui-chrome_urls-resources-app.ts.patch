@@ -1,0 +1,11 @@
+--- a/components/webui/chrome_urls/resources/app.ts
++++ b/components/webui/chrome_urls/resources/app.ts
+@@ -176,7 +176,7 @@
+   }
+ 
+   protected isChromeUrlsUrl_(info: WebuiUrlInfo): boolean {
+-    return info.url === 'chrome://chrome-urls';
++    return info.url === 'loafer://chrome-urls';
+   }
+ }
+ 

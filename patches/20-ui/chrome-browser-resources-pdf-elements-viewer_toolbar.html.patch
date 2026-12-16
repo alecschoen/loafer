@@ -1,0 +1,23 @@
+--- a/chrome/browser/resources/pdf/elements/viewer_toolbar.html
++++ b/chrome/browser/resources/pdf/elements/viewer_toolbar.html
+@@ -6,14 +6,17 @@
+ 
+ <div id="toolbar">
+   <div id="start">
++    <span id="loafer-badge" aria-hidden="true">PDF</span>
++    <span id="title">${this.docTitle}</span>
++  </div>
++  <div id="center">
++    <!-- Loafer (LOAF-261): the thumbnails' button, first in the dock. -->
+     <cr-icon-button id="sidenavToggle" iron-icon="pdf:menu"
+         title="$i18n{sidebarLabel}" aria-label="$i18n{sidebarLabel}"
+         aria-expanded="${this.getAriaExpanded_()}"
+         @click="${this.onSidenavToggleClick_}">
+     </cr-icon-button>
+-    <span id="title">${this.docTitle}</span>
+-  </div>
+-  <div id="center">
++    <span class="vertical-separator"></span>
+     <viewer-page-selector .docLength="${this.docLength}"
+         .pageNo="${this.pageNo}">
+     </viewer-page-selector>

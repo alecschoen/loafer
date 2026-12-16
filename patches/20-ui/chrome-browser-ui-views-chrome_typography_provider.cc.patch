@@ -1,0 +1,57 @@
+--- a/chrome/browser/ui/views/chrome_typography_provider.cc
++++ b/chrome/browser/ui/views/chrome_typography_provider.cc
+@@ -14,6 +14,10 @@
+ #include "ui/gfx/color_palette.h"
+ #include "ui/gfx/color_utils.h"
+ #include "ui/gfx/platform_font.h"
++
++#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
++#include "ui/gfx/platform_font_skia.h"
++#endif
+ #include "ui/views/style/typography.h"
+ 
+ #if BUILDFLAG(IS_WIN)
+@@ -223,19 +227,30 @@
+   // TODO(tapted): These statics should be cleared out when something invokes
+   // ui::ResourceBundle::ReloadFonts(). Currently that only happens on ChromeOS.
+   // See http://crbug.com/41311615.
+-  static const int title_height =
+-      GetFont(views::style::CONTEXT_DIALOG_TITLE, kTemplateStyle).GetHeight() -
+-      kTitlePlatformHeight + kTitleHeight;
+-  static const int body_large_height =
+-      GetFont(views::style::CONTEXT_DIALOG_BODY_TEXT, kTemplateStyle)
+-          .GetHeight() -
+-      kBodyTextLargePlatformHeight + kBodyHeight;
+-  static const int control_height =
+-      GetFont(CONTEXT_DIALOG_BODY_TEXT_SMALL, kTemplateStyle).GetHeight() -
+-      kBodyTextSmallPlatformHeight + kControlHeight;
+-  static const int default_height =
+-      GetFont(CONTEXT_DIALOG_BODY_TEXT_SMALL, kTemplateStyle).GetHeight() -
+-      kBodyTextSmallPlatformHeight + kBodyHeight;
++  // Loafer (LOAF-330): measured again when the interface font changes.
++  static int measured_for = -1;
++  static int title_height, body_large_height, control_height, default_height;
++#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
++  const int generation = gfx::PlatformFontSkia::LoaferUiFontGeneration();
++#else
++  const int generation = 0;
++#endif
++  if (measured_for != generation) {
++    measured_for = generation;
++    title_height =
++        GetFont(views::style::CONTEXT_DIALOG_TITLE, kTemplateStyle).GetHeight() -
++        kTitlePlatformHeight + kTitleHeight;
++    body_large_height =
++        GetFont(views::style::CONTEXT_DIALOG_BODY_TEXT, kTemplateStyle)
++            .GetHeight() -
++        kBodyTextLargePlatformHeight + kBodyHeight;
++    control_height =
++        GetFont(CONTEXT_DIALOG_BODY_TEXT_SMALL, kTemplateStyle).GetHeight() -
++        kBodyTextSmallPlatformHeight + kControlHeight;
++    default_height =
++        GetFont(CONTEXT_DIALOG_BODY_TEXT_SMALL, kTemplateStyle).GetHeight() -
++        kBodyTextSmallPlatformHeight + kBodyHeight;
++  }
+ 
+   switch (context) {
+     case views::style::CONTEXT_BUTTON:

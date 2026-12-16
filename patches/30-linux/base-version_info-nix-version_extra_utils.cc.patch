@@ -1,0 +1,35 @@
+--- a/base/version_info/nix/version_extra_utils.cc
++++ b/base/version_info/nix/version_extra_utils.cc
+@@ -40,7 +40,9 @@
+ #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+   static constexpr std::string_view kAppName = "com.google.Chrome";
+ #else
+-  static constexpr std::string_view kAppName = "org.chromium.Chromium";
++  // Loafer (LOAF-179): the app id systemd's scope and the portals see;
++  // packaging installs a hidden shoes.alec.Loafer.desktop to match.
++  static constexpr std::string_view kAppName = "shoes.alec.Loafer";
+ #endif
+ 
+   std::string_view suffix;
+@@ -65,7 +67,7 @@
+ #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+   static constexpr std::string_view kSessionNamePrefix = "chrome";
+ #else
+-  static constexpr std::string_view kSessionNamePrefix = "chromium";
++  static constexpr std::string_view kSessionNamePrefix = "loafer";  // Loafer
+ #endif
+ 
+   std::string_view suffix;
+@@ -116,7 +118,11 @@
+   if (!name.empty()) {
+     return name;
+   }
+-  return "chromium-browser.desktop";
++  // GetProgramClassName() strips the .desktop suffix and the result becomes
++  // WM_CLASS, which is the name Linux taskbars and alt-tab display. Leaving
++  // the upstream value here is why a fully branded build still says
++  // "Chromium" in the task switcher.
++  return "loafer.desktop";
+ #endif
+ }
+ 

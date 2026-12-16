@@ -1,0 +1,12 @@
+--- a/chrome/browser/resources/print_preview/ui/app.css
++++ b/chrome/browser/resources/print_preview/ui/app.css
+@@ -27,6 +27,8 @@
+ 
+ #preview-area-container {
+   align-items: center;
+-  background-color: var(--preview-area-background-color);
++  /* Loafer (LOAF-255): the dialog's page around the rounded field. */
++  background-color: var(--color-sys-surface,
++      var(--preview-area-background-color));
+   flex: 1;
+ }

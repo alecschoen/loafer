@@ -1,0 +1,83 @@
+diff --git a/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.h b/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.h
+index 52ee4b9479..426756b4ed 100644
+--- a/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.h
++++ b/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.h
+@@ -7,6 +7,7 @@
+ 
+ #include <memory>
+ #include <optional>
++#include <vector>
+ 
+ #include "base/callback_list.h"
+ #include "base/containers/flat_set.h"
+@@ -29,6 +30,7 @@
+ #include "ui/base/metadata/metadata_header_macros.h"
+ #include "ui/events/event_handler.h"
+ #include "ui/gfx/geometry/point.h"
++#include "ui/gfx/geometry/rect.h"
+ #include "ui/views/accessible_pane_view.h"
+ #include "ui/views/controls/resize_area_delegate.h"
+ #include "ui/views/focus/focus_manager.h"
+@@ -38,6 +40,7 @@ class BrowserView;
+ class VerticalTabStripTopContainer;
+ class VerticalTabStripBottomContainer;
+ class VerticalTabStripFocusSwipeController;
++class LoaferSidebarPeek;
+ class ShadowFrameView;
+ 
+ namespace tabs {
+@@ -52,6 +55,10 @@ class View;
+ 
+ // Container for the vertical tabstrip and the other views sharing space with
+ // it, excluding the caption buttons.
++namespace views {
++class WebView;
++}  // namespace views
++
+ class VerticalTabStripRegionView final
+     : public BaseTabStripRegionView,
+       public views::ResizeAreaDelegate,
+@@ -151,9 +158,27 @@ class VerticalTabStripRegionView final
+ 
+   bool is_expanded_on_hover() const { return is_expanded_on_hover_; }
+   ShadowFrameView* shadow_frame() { return shadow_frame_; }
++  // Loafer (LOAF-78): the hidden sidebar's peek; null without the shell.
++  LoaferSidebarPeek* loafer_peek() { return loafer_peek_.get(); }
+   int uncollapsed_width() const {
+     return target_collapse_state_.uncollapsed_width;
+   }
++  // Loafer (LOAF-86): the width from the sidebar page's resize handle,
++  // clamped to Zen's range and never collapsing. |done| (the drag ended)
++  // saves it: this window's session, and the width the next new window
++  // opens at.
++  static constexpr int kLoaferMinWidth = 150;
++  static constexpr int kLoaferMaxWidth = 500;
++  void LoaferSetWidth(int width, bool done);
++  // Loafer (LOAF-142): how far a menu open in the sidebar page reaches past
++  // the region's right edge, over the page; 0 for none. The browser view's
++  // layout makes the region that much wider without moving the page.
++  void LoaferSetMenuOverhang(int overhang);
++  int loafer_menu_overhang() const { return loafer_menu_overhang_; }
++  // Loafer (LOAF-359): the open menus' boxes in the sidebar page, in the
++  // region's coordinates, and their corners' radius: cut out of the peek's
++  // shadow, which lies over the page, so the menus lie on top of it.
++  void LoaferSetMenuShapes(std::vector<gfx::Rect> shapes, int radius);
+ 
+   views::ResizeArea* resize_area_for_testing() { return resize_area_; }
+   tabs::VerticalTabStripState target_collapse_state_for_testing() {
+@@ -263,6 +288,15 @@ class VerticalTabStripRegionView final
+   raw_ptr<views::View> gemini_button_ = nullptr;
+   raw_ptr<views::ResizeArea> resize_area_ = nullptr;
+   raw_ptr<ShadowFrameView> shadow_frame_ = nullptr;
++  // Loafer shell: when kLoaferShell is enabled, the region hosts the sidebar
++  // WebUI instead of the native tab strip children (which stay constructed
++  // but hidden, so upstream code paths keep their invariants).
++  raw_ptr<views::WebView> loafer_webview_ = nullptr;
++  // Declared after the WebView it shows and hides, so it goes first.
++  std::unique_ptr<LoaferSidebarPeek> loafer_peek_;
++  int loafer_menu_overhang_ = 0;
++  std::vector<gfx::Rect> loafer_menu_shapes_;
++  int loafer_menu_radius_ = 0;
+   int resize_area_width_;
+ 
+   const raw_ptr<tabs::VerticalTabStripStateController> state_controller_;

@@ -1,0 +1,90 @@
+--- a/chrome/browser/ui/views/frame/layout/browser_view_popup_layout_impl.cc
++++ b/chrome/browser/ui/views/frame/layout/browser_view_popup_layout_impl.cc
+@@ -4,7 +4,10 @@
+ 
+ #include "chrome/browser/ui/views/frame/layout/browser_view_popup_layout_impl.h"
+ 
++#include "chrome/browser/ui/loafer/shell/shell_prefs.h"
++#include "chrome/browser/ui/views/frame/loafer_popup_bar.h"
+ #include "chrome/browser/ui/views/frame/multi_contents_view.h"
++#include "ui/compositor/layer.h"
+ #include "chrome/browser/ui/views/frame/tab_strip_region_view.h"
+ #include "chrome/browser/ui/views/infobars/infobar_container_view.h"
+ #include "ui/views/controls/separator.h"
+@@ -43,11 +46,18 @@
+           : 0;
+ 
+   constexpr gfx::Size kMinContentsSize(1, 1);
++  // Loafer (LOAF-268): the bar and the margin round the card.
++  int loafer_height = 0;
++  if (LoaferPopupBar* bar = LoaferPopupBar::FindIn(views().browser_view);
++      bar && bar->ShowsCard()) {
++    loafer_height = bar->GetBarHeight() + LoaferPopupBar::Margin();
++  }
+ 
+   return gfx::Size(std::max({kMinContentsSize.width(), caption_size.width(),
+                              toolbar_size.width()}),
+                    kMinContentsSize.height() + caption_size.height() +
+-                       toolbar_size.height() + separator_height);
++                       toolbar_size.height() + separator_height +
++                       loafer_height);
+ }
+ 
+ BrowserViewPopupLayoutImpl::ProposedLayout
+@@ -79,6 +89,25 @@
+                            top_container_layout.bounds.bottom()));
+   }
+ 
++  // Loafer (LOAF-268): a website's popup in Loafer's look -- its bar on
++  // top, the page below it a rounded card in the margin, as a tab's page
++  // is in the main window. In fullscreen the page has the whole window.
++  LoaferPopupBar* loafer_bar = LoaferPopupBar::FindIn(views().browser_view);
++  const bool loafer_card = loafer_bar && loafer_bar->ShowsCard();
++  if (loafer_bar) {
++    gfx::Rect bar_bounds;
++    if (loafer_card) {
++      bar_bounds = gfx::Rect(params.visual_client_area.x(),
++                             params.visual_client_area.y(),
++                             params.visual_client_area.width(),
++                             loafer_bar->GetBarHeight());
++      params.SetTop(bar_bounds.bottom());
++      const int m = LoaferPopupBar::Margin();
++      params.visual_client_area.Inset(gfx::Insets::TLBR(0, m, m, m));
++    }
++    layout.AddChild(loafer_bar, bar_bounds, loafer_card);
++  }
++
+   // Lay out infobar container if present.
+   if (IsParentedTo(views().infobar_container, views().browser_view)) {
+     gfx::Rect infobar_bounds;
+@@ -104,6 +133,30 @@
+   contents_bounds.set_height(std::max(contents_bounds.height(), 1));
+   layout.AddChild(views().multi_contents_view, contents_bounds);
+ 
++  // ...with the main window's rounded corners: one card with an infobar
++  // on top, whose top corners round and the page's square while it shows
++  // (as the tabbed layout does, LOAF-62). Decided on every pass, so a
++  // fullscreen video gets square ones.
++  if (loafer_bar) {
++    const int radius =
++        loafer_card ? loafer::shell::ContentCornerRadius() : 0;
++    const bool infobar = delegate().IsInfobarVisible();
++    const float page_top = infobar ? 0 : radius;
++    views().multi_contents_view->SetBackgroundRadii(
++        radius > 0 ? gfx::RoundedCornersF(page_top, page_top, radius, radius)
++                   : gfx::RoundedCornersF());
++    views::View* bar_infobar = views().infobar_container;
++    if (bar_infobar && !bar_infobar->layer()) {
++      bar_infobar->SetPaintToLayer();
++      bar_infobar->layer()->SetFillsBoundsOpaquely(false);
++    }
++    if (bar_infobar) {
++      bar_infobar->layer()->SetRoundedCornerRadius(
++          radius > 0 ? gfx::RoundedCornersF(radius, radius, 0, 0)
++                     : gfx::RoundedCornersF());
++    }
++  }
++
+   return layout;
+ }
+ 

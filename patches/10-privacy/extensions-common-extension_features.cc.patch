@@ -1,0 +1,13 @@
+--- a/extensions/common/extension_features.cc
++++ b/extensions/common/extension_features.cc
+@@ -110,8 +110,9 @@
+ BASE_FEATURE(kAvoidCloneMutableExtensionFunctionArgs,
+              base::FEATURE_DISABLED_BY_DEFAULT);
+ 
++// Loafer (LOAF-94): on; the install prompt offers the choice.
+ BASE_FEATURE(kExtensionInstallSiteAccessOptions,
+-             base::FEATURE_DISABLED_BY_DEFAULT);
++             base::FEATURE_ENABLED_BY_DEFAULT);
+ 
+ BASE_FEATURE(kBackForwardCacheForComponentExtensionFrames,
+              base::FEATURE_DISABLED_BY_DEFAULT);

@@ -1,0 +1,70 @@
+--- a/chrome/browser/ui/startup/startup_browser_creator_impl.cc
++++ b/chrome/browser/ui/startup/startup_browser_creator_impl.cc
+@@ -70,6 +70,9 @@
+ #include "ui/base/mojom/window_open_disposition.mojom.h"
+ #include "ui/base/page_transition_types.h"
+ #include "url/gurl.h"
++#include "chrome/browser/ui/loafer/shell/link_window.h"
++#include "chrome/browser/ui/loafer/shell/placeholder_tab.h"
++#include "chrome/browser/ui/loafer/shell/shell_prefs.h"
+ #include "url/origin.h"
+ 
+ #if BUILDFLAG(IS_LINUX)
+@@ -467,6 +470,11 @@
+ #endif  // BUILDFLAG(ENABLE_RLZ)
+ 
+     Navigate(&params);
++    // Loafer: startup's own blank tab is the empty-window placeholder.
++    if (loafer::shell::IsStartupPlaceholderURL(tab.url)) {
++      loafer::shell::MarkPlaceholderTab(
++          params.navigated_or_inserted_contents);
++    }
+     first_tab = false;
+   }
+   if (!browser->GetTabStripModel()->GetActiveWebContents() &&
+@@ -549,6 +557,20 @@
+       is_post_crash_launch, promotions_enabled, whats_new_enabled);
+   StartupTabs tabs = std::move(result.tabs);
+ 
++  // Loafer (LOAF-504): a link from another app, in a small window.
++  if (process_startup == chrome::startup::IsProcessStartup::kNo &&
++      result.launch_result == LaunchResult::kWithGivenUrls &&
++      !is_incognito_or_guest && !tabs.empty() &&
++      loafer::shell::WantsLinkWindows(*command_line_)) {
++    std::vector<GURL> urls;
++    for (const StartupTab& tab : tabs) {
++      urls.push_back(tab.url);
++    }
++    if (loafer::shell::OpenLinkWindows(profile_, urls, *command_line_)) {
++      return;
++    }
++  }
++
+   // Return immediately if we start an async restore, since the remainder of
+   // that process is self-contained.
+   if (MaybeAsyncRestore(tabs, process_startup, is_post_crash_launch)) {
+@@ -651,7 +673,11 @@
+       return {std::move(tabs), launch_result};
+     }
+ 
+-    return {StartupTabs({StartupTab(chrome::ChromeUINewTabURLAsGURL())}),
++    // Loafer: the empty window, not the new tab page (LOAF-480).
++    return {StartupTabs({StartupTab(
++                loafer::shell::KeepWindowOnLastTabClose()
++                    ? loafer::shell::StartupPlaceholderURL()
++                    : chrome::ChromeUINewTabURLAsGURL())}),
+             launch_result};
+   }
+ 
+@@ -791,7 +817,10 @@
+   browser = OpenTabsInBrowser(
+       browser, process_startup,
+       (tabs.empty()
+-           ? StartupTabs({StartupTab(chrome::ChromeUINewTabURLAsGURL())})
++           ? StartupTabs({StartupTab(
++                 loafer::shell::KeepWindowOnLastTabClose()
++                     ? loafer::shell::StartupPlaceholderURL()
++                     : chrome::ChromeUINewTabURLAsGURL())})
+            : tabs),
+       (behavior == BrowserOpenBehavior::USE_EXISTING_AND_OVERWRITE_ACTIVE_TAB
+            ? (TabOverWrite::kYes)

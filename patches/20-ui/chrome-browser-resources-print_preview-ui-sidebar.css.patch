@@ -1,0 +1,24 @@
+--- a/chrome/browser/resources/print_preview/ui/sidebar.css
++++ b/chrome/browser/resources/print_preview/ui/sidebar.css
+@@ -12,15 +12,18 @@
+  * #css_wrapper_metadata_end */
+ 
+ :host {
+-  background-color: white;
+-  border-inline-start: var(--print-preview-settings-border);
++  background-color: var(--color-sys-surface, white);
++  /* Loafer (LOAF-255): no line beside the settings -- the paper's
++     field is inset on its own; over a gradient the line read as a
++     thin light stripe. */
++  border-inline-start: none;
+   display: flex;
+   flex-direction: column;
+ }
+ 
+ @media (prefers-color-scheme: dark) {
+   :host {
+-    background-color: rgba(255, 255, 255, .04);
++    background-color: var(--color-sys-surface, rgba(255, 255, 255, .04));
+   }
+ }
+ 

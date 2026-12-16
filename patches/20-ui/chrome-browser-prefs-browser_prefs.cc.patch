@@ -1,0 +1,60 @@
+--- a/chrome/browser/prefs/browser_prefs.cc
++++ b/chrome/browser/prefs/browser_prefs.cc
+@@ -4,6 +4,8 @@
+ 
+ #include "chrome/browser/prefs/browser_prefs.h"
+ 
++#include "chrome/browser/ui/loafer/adblock/adblock_service.h"
++
+ #include <array>
+ #include <optional>
+ #include <string>
+@@ -329,6 +331,13 @@
+ #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_prefs.h"
+ #include "chrome/browser/ui/read_anything/read_anything_prefs.h"
+ #include "chrome/browser/ui/startup/startup_browser_creator.h"
++#include "chrome/browser/ui/loafer/shell/shell_prefs.h"
++#include "chrome/browser/ui/loafer/shortcuts/shortcuts.h"
++#include "chrome/browser/ui/loafer/shell/shell_prefs.h"
++#include "chrome/browser/ui/loafer/spaces/spaces_service.h"
++#if !BUILDFLAG(IS_ANDROID)  // desktop for now (LOAF-428)
++#include "chrome/browser/ui/loafer/sync/sync_service.h"
++#endif
+ #include "chrome/browser/ui/tabs/pinned_tab_codec.h"
+ #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_pref_names.h"
+ #include "chrome/browser/ui/tabs/tab_strip_prefs.h"
+@@ -1796,6 +1805,12 @@
+ #endif
+   chrome_labs_prefs::RegisterLocalStatePrefs(registry);
+   chrome_urls::RegisterPrefs(registry);
++#if !BUILDFLAG(IS_ANDROID)  // the desktop shell's (LOAF-426)
++  loafer::shortcuts::RegisterLocalStatePrefs(registry);
++  loafer::shell::RegisterLocalStatePrefs(registry);
++#else  // the ad blocker's alone; the shell registers it on desktop
++  loafer::adblock::RegisterLocalStatePrefs(registry);
++#endif
+   ChromeMetricsServiceClient::RegisterPrefs(registry);
+   enterprise_connectors::RegisterLocalStatePrefs(registry);
+   enterprise_groups::RegisterLocalStatePrefs(registry);
+@@ -2151,6 +2166,9 @@
+   permissions::PermissionHatsTriggerHelper::RegisterProfilePrefs(registry);
+   history_clusters::prefs::RegisterProfilePrefs(registry);
+   HostContentSettingsMap::RegisterProfilePrefs(registry);
++#if BUILDFLAG(IS_ANDROID)  // the shell registers it on desktop
++  loafer::adblock::RegisterProfilePrefs(registry);
++#endif
+   image_fetcher::ImageCache::RegisterProfilePrefs(registry);
+   site_engagement::ImportantSitesUtil::RegisterProfilePrefs(registry);
+   IncognitoModePrefs::RegisterProfilePrefs(registry);
+@@ -2369,6 +2387,11 @@
+   MicrosoftFilesPageHandler::RegisterProfilePrefs(registry);
+   OutlookCalendarPageHandler::RegisterProfilePrefs(registry);
+   PinnedTabCodec::RegisterProfilePrefs(registry);
++  loafer::SpacesService::RegisterProfilePrefs(registry);
++  loafer::shell::RegisterProfilePrefs(registry);
++#if !BUILDFLAG(IS_ANDROID)  // desktop for now (LOAF-428)
++  loafer::sync::SyncService::RegisterProfilePrefs(registry);
++#endif
+   promos_utils::RegisterProfilePrefs(registry);
+   RegisterReadAnythingProfilePrefs(registry);
+   settings::SettingsUI::RegisterProfilePrefs(registry);

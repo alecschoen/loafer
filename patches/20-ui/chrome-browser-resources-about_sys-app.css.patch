@@ -1,0 +1,17 @@
+--- a/chrome/browser/resources/about_sys/app.css
++++ b/chrome/browser/resources/about_sys/app.css
+@@ -52,3 +52,14 @@
+   font-style: italic;
+   padding-inline-start: 6px;
+ }
++
++/* Loafer (LOAF-303): in the space's colours (colors.css). */
++:host(:not(#z)) #header {
++  background: var(--color-sys-tonal-container, #e8eaed);
++  border-color: transparent;
++  color: var(--color-sys-on-surface, #202124);
++}
++
++:host(:not(#z)) #header * {
++  color: inherit;
++}

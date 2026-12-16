@@ -1,0 +1,29 @@
+--- a/chrome/browser/ui/views/frame/BUILD.gn
++++ b/chrome/browser/ui/views/frame/BUILD.gn
+@@ -1779,7 +1779,17 @@
+   }
+ 
+   source_set("browser_frame_view_win_impl") {
+-    sources = [ "browser_frame_view_win.cc" ]
++    sources = [
++      "browser_frame_view_win.cc",
++
++      # Loafer (LOAF-471): the caption buttons' strip.
++      "loafer_caption_strip_win.cc",
++      "loafer_caption_strip_win.h",
++
++      # Loafer (LOAF-481): Windows' buttons for the Settings window.
++      "loafer_window_buttons_win.cc",
++      "loafer_window_buttons_win.h",
++    ]
+     public_deps = [ ":browser_frame_view_win" ]
+ 
+     deps = [
+@@ -1788,6 +1798,7 @@
+       ":frame",
+       ":minimize_button_metrics_win",
+       ":safe_invoke",
++      ":windows_icon_painter",  # Loafer (LOAF-481)
+       "//chrome/app:chrome_dll_resources",
+       "//chrome/app:command_ids",
+       "//chrome/browser/themes",

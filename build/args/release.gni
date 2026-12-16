@@ -1,0 +1,21 @@
+# Release overrides. Appended AFTER common.gni, so these win.
+#
+# Use when you want the browser to be FAST, not when you want to iterate.
+# Build time roughly 2-3x the dev config (8-11h on an 8-core Ryzen 3700X).
+#
+#   OUT_DIR=Release ./scripts/build.sh --release
+
+# LTO + PGO. This is the single biggest runtime performance lever in
+# Chromium and it is off in the dev config. A non-official build is
+# noticeably slower at rendering and script execution -- it is NOT a
+# packaging artefact, it is missing optimisation.
+is_official_build = true
+
+# chrome_pgo_phase=2 consumes the downloaded PGO profile. Overrides the
+# dev config's 0. The profile is fetched by a gclient hook.
+chrome_pgo_phase = 2
+
+# Official builds default symbol_level=0; keep a little for crash triage
+# without paying the full dev symbol cost.
+symbol_level = 1
+blink_symbol_level = 0

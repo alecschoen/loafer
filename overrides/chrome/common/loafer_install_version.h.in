@@ -1,0 +1,15 @@
+// Loafer's version as Windows sees it (LOAF-495), from chrome/VERSION and,
+// read after it, chrome/LOAFER_VERSION (written by scripts/build.sh): 0.8.68
+// is "0.8.68.0". It is kChromeVersion on Windows -- the folder an installed
+// loafer.exe loads chrome.dll from, and the version Chromium's installer
+// installs, upgrades or repairs by. chrome_version.h, and what sites see,
+// keep Chromium's: its major version is read by flag expiry and others. A
+// header of its own, so only chrome_constants.cc recompiles when Loafer's
+// version moves.
+
+#ifndef CHROME_COMMON_LOAFER_INSTALL_VERSION_H_
+#define CHROME_COMMON_LOAFER_INSTALL_VERSION_H_
+
+#define LOAFER_INSTALL_VERSION_STRING "@MAJOR@.@MINOR@.@BUILD@.@PATCH@"
+
+#endif  // CHROME_COMMON_LOAFER_INSTALL_VERSION_H_

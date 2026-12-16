@@ -1,0 +1,11 @@
+# Vendored from ungoogled-chromium-windows 159.0.8154.58-1.1: the patches Loafer takes.
+# Regenerate with scripts/vendor-ungoogled-win.sh -- do not hand-edit.
+
+ungoogled-chromium/windows/windows-disable-encryption.patch
+ungoogled-chromium/windows/windows-disable-machine-id.patch
+ungoogled-chromium/windows/windows-compile-mini-installer.patch
+ungoogled-chromium/windows/windows-disable-event-log.patch
+ungoogled-chromium/windows/windows-disable-rlz.patch
+ungoogled-chromium/windows/windows-fix-building-without-safebrowsing.patch
+ungoogled-chromium/windows/windows-fix-remove-unused-preferences-fields.patch
+ungoogled-chromium/windows/windows-fix-missing-includes.patch

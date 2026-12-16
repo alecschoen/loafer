@@ -1,0 +1,14 @@
+--- a/chrome/browser/ui/views/download/bubble/download_toolbar_ui_controller.cc
++++ b/chrome/browser/ui/views/download/bubble/download_toolbar_ui_controller.cc
+@@ -595,6 +595,11 @@
+ void DownloadToolbarUIController::ShowBubble(
+     DownloadBubbleMode mode,
+     std::optional<ContentId> content_id) {
++  // Loafer (LOAF-83): a window with the sidebar has its downloads
++  // sheet instead.
++  if (browser_view_->HasLoaferSidebar()) {
++    return;
++  }
+   // Requests for a complete (i.e. non-partial) window override requests for a
+   // partial window.
+   if (!pending_bubble_ || mode == DownloadBubbleMode::kComplete) {

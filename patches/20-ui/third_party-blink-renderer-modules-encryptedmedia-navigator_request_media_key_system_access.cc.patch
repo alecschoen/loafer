@@ -1,0 +1,34 @@
+--- a/third_party/blink/renderer/modules/encryptedmedia/navigator_request_media_key_system_access.cc
++++ b/third_party/blink/renderer/modules/encryptedmedia/navigator_request_media_key_system_access.cc
+@@ -8,7 +8,11 @@
+ #include <vector>
+ 
+ #include "base/memory/ptr_util.h"
++#include "mojo/public/cpp/bindings/remote.h"
+ #include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom-blink.h"
++#include "build/build_config.h"
++#include "third_party/blink/public/mojom/loafer/loafer_widevine.mojom-blink.h"
++#include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
+ #include "third_party/blink/public/platform/web_encrypted_media_client.h"
+ #include "third_party/blink/public/platform/web_encrypted_media_request.h"
+ #include "third_party/blink/public/platform/web_media_key_system_configuration.h"
+@@ -174,6 +178,19 @@
+   }
+ 
+   UseCounter::Count(*window, WebFeature::kEncryptedMediaSecureOrigin);
++
++  // Loafer (LOAF-8): the browser hears that a page asked for Widevine,
++  // and may offer to download it, or to check it for updates. Nothing
++  // else is sent, and the answer below doesn't wait on it.
++#if !BUILDFLAG(IS_ANDROID)  // desktop for now (LOAF-426)
++  if (key_system.starts_with("com.widevine.alpha") &&
++      !window->document()->IsPrerendering()) {
++    mojo::Remote<mojom::blink::LoaferWidevineHost> loafer_widevine;
++    window->GetBrowserInterfaceBroker().GetInterface(
++        loafer_widevine.BindNewPipeAndPassReceiver());
++    loafer_widevine->WidevineRequested();
++  }
++#endif
+   window->CountUseOnlyInCrossOriginIframe(
+       WebFeature::kEncryptedMediaCrossOriginIframe);
+ 

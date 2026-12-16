@@ -1,0 +1,17 @@
+--- a/components/permissions/request_type.h
++++ b/components/permissions/request_type.h
+@@ -74,7 +74,13 @@
+   kWebPrinting,
+ #endif
+   kWindowManagement,
+-  kMaxValue = kWindowManagement
++  // Loafer (LOAF-8): a site asks for Widevine
++  // (chrome/browser/ui/loafer/widevine/widevine_prompt.h).
++  kLoaferWidevine,
++  // Loafer (LOAF-94): an extension asks for the page's site
++  // (chrome/browser/ui/loafer/extensions/extension_access_prompt.h).
++  kLoaferExtensionAccess,
++  kMaxValue = kLoaferExtensionAccess
+ };
+ 
+ #if BUILDFLAG(IS_ANDROID)

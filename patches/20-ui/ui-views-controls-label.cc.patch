@@ -1,0 +1,36 @@
+--- a/ui/views/controls/label.cc
++++ b/ui/views/controls/label.cc
+@@ -32,6 +32,9 @@
+ #include "ui/gfx/canvas.h"
+ #include "ui/gfx/color_palette.h"
+ #include "ui/gfx/color_utils.h"
++#include "ui/views/bubble/bubble_dialog_delegate_view.h"
++#include "ui/views/widget/widget.h"
++#include "ui/views/widget/widget_delegate.h"
+ #include "ui/gfx/geometry/insets.h"
+ #include "ui/gfx/text_elider.h"
+ #include "ui/gfx/text_utils.h"
+@@ -1500,6 +1503,23 @@
+ 
+ SkColor Label::GetForegroundColor(SkColor foreground,
+                                   SkColor background) const {
++  // Loafer (LOAF-166): the space's text, as the sidebar has it, in a
++  // window with a space colour -- the user colour SpacesService sets
++  // on it, reached from a dialog through its parent and from a bubble
++  // through its anchor.
++  for (const Widget* widget = GetWidget(); widget;) {
++    if (widget->user_color_override()) {
++      return foreground;
++    }
++    const WidgetDelegate* delegate = widget->widget_delegate();
++    const BubbleDialogDelegate* bubble =
++        delegate ? const_cast<WidgetDelegate*>(delegate)
++                       ->AsBubbleDialogDelegate()
++                 : nullptr;
++    widget = widget->parent() ? widget->parent()
++             : bubble         ? bubble->anchor_widget()
++                              : nullptr;
++  }
+   return (auto_color_readability_enabled_ && IsOpaque(background))
+              ? color_utils::BlendForMinContrast(foreground, background).color
+              : foreground;

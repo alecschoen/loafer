@@ -1,0 +1,552 @@
+/* Loafer's history page (LOAF-283), in a tab. The colours are the tab's
+   space's, as the sidebar paints them (space_colors.ts, set by history.ts);
+   the page a shade darker than the window, as Chromium's pages in a space
+   are (LOAF-253); its cards, rows and pill switches are Settings'. */
+
+:root {
+  /* First paint only, until the space's colours arrive. */
+  --window: #1C314E;
+  --text: #E9EFF6;
+  --text-dim: #8FA3BD;
+  --pill: rgba(255, 255, 255, .16);
+  --field: rgba(255, 255, 255, .08);
+  --hover: rgba(255, 255, 255, .07);
+  --line: rgba(255, 255, 255, .14);
+  --lift: 0 1px 2px rgba(0, 0, 0, .4);
+  --warn: #ffd8a8;
+  --radius: 12px;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+}
+
+html {
+  min-height: 100%;
+  /* The page's shade: the window's paint, 7% towards black. */
+  background: linear-gradient(rgba(0, 0, 0, .07), rgba(0, 0, 0, .07)) fixed,
+              var(--window) fixed;
+  color: var(--text);
+  /* The interface font (LOAF-326): Settings' choice, Open Sans by default,
+     the system font for any character it lacks; --loafer-ui-font comes
+     with the page's look. Text sizes are as set; the adjust draws every
+     face at the x-height Open Sans has at 13.5 px for 13 (the knockout's
+     pick), so the sizes hold whichever face is chosen. */
+  font-family: var(--loafer-ui-font, 'Open Sans', system-ui, sans-serif);
+  font-size-adjust: 0.556;
+  font-size: 13px;
+}
+
+/* Until the colours arrive: nothing in the first paint's navy. */
+html:not(.ready) body {
+  visibility: hidden;
+}
+
+button {
+  cursor: default;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+a {
+  text-decoration: none;
+}
+
+.ic {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Lucide draws on a 24px grid with a 2px line. Shown at 16px (or 12px) and
+   with the line a fixed 1.5px whatever the size, they stay crisp; scaled,
+   17px and a 1.8 stroke gave 1.3px lines between pixels (LOAF-294). */
+.ic * {
+  vector-effect: non-scaling-stroke;
+}
+
+.gap {
+  flex: 1;
+}
+
+.page {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 36px 28px 48px;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+h1 {
+  font-size: 26px;
+  font-weight: 700;
+  margin-left: 4px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--field);
+}
+
+.btn:hover {
+  background: var(--pill);
+}
+
+.btn .ic {
+  width: 16px;
+  height: 16px;
+}
+
+.btn.strong {
+  background: var(--pill);
+  box-shadow: var(--lift);
+}
+
+/* --- search and the switches -------------------------------------------- */
+.search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 42px;
+  margin-top: 18px;
+  padding: 0 14px;
+  border-radius: var(--radius);
+  background: var(--field);
+  color: var(--text-dim);
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  color: var(--text);
+  outline: none;
+}
+
+.search input::placeholder {
+  color: var(--text-dim);
+}
+
+.search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.search .key {
+  font-size: 11.5px;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.seg {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--field);
+}
+
+.seg button {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.seg button:hover {
+  color: var(--text);
+}
+
+.seg button.on {
+  background: var(--pill);
+  color: var(--text);
+  box-shadow: var(--lift);
+}
+
+.selbar {
+  position: sticky;
+  top: 10px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 6px 6px 6px 16px;
+  border-radius: var(--radius);
+  background: var(--window);
+  box-shadow: 0 0 0 1px var(--line), 0 6px 18px rgba(0, 0, 0, .18);
+}
+
+.note {
+  margin: 28px 4px;
+  color: var(--text-dim);
+  font-size: 14px;
+}
+
+#more {
+  height: 1px;
+}
+
+/* --- by day --------------------------------------------------------------- */
+.day-head {
+  margin: 28px 4px 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.day-head .sub {
+  font-weight: 500;
+  letter-spacing: .04em;
+  color: var(--text-dim);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius);
+  background: var(--field);
+  overflow: hidden;
+}
+
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 0 12px 0 14px;
+}
+
+.row + .row {
+  border-top: 1px solid var(--line);
+}
+
+.row:hover,
+.row:focus-within {
+  background: var(--hover);
+}
+
+.row.sub {
+  padding-left: 42px;
+}
+
+.row.selected {
+  background: var(--pill);
+}
+
+/* The page's icon, a letter tile without one; pressed, it picks the row. */
+.tile {
+  position: relative;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+}
+
+.tile:hover {
+  background: var(--pill);
+}
+
+.fi {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+  font-size: 9.5px;
+  font-weight: 800;
+  background: var(--pill);
+  color: var(--text);
+  background-size: 16px 16px;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.fi.has-icon {
+  background-color: transparent;
+  color: transparent;
+}
+
+/* Picked: a tick over the icon. */
+.tile .check {
+  position: absolute;
+  inset: 0;
+  display: none;
+  place-items: center;
+  border-radius: 6px;
+  background: var(--text);
+  color: var(--window);
+}
+
+.row.selected .tile .check {
+  display: grid;
+}
+
+.tile .check .ic {
+  width: 12px;
+  height: 12px;
+  stroke-width: 2px;
+}
+
+.link {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 13px 0;
+  outline: none;
+}
+
+.link .t {
+  font-size: 13.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.link .host {
+  flex: none;
+  max-width: 40%;
+  font-size: 12.5px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.link:focus-visible .t {
+  text-decoration: underline;
+}
+
+.fold {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 24px;
+  padding: 0 7px 0 9px;
+  border-radius: 12px;
+  background: var(--field);
+  font-size: 12px;
+  color: var(--text);
+}
+
+.fold:hover {
+  background: var(--pill);
+}
+
+.fold .ic {
+  width: 12px;
+  height: 12px;
+  stroke-width: 1.75px;
+}
+
+.when {
+  flex: none;
+  min-width: 44px;
+  text-align: right;
+  font-size: 12.5px;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The row's buttons in place of its time, on hover or focus. */
+.acts {
+  display: none;
+  gap: 2px;
+}
+
+.row:hover > .acts,
+.row:focus-within > .acts {
+  display: flex;
+}
+
+.row:hover > .when,
+.row:focus-within > .when {
+  display: none;
+}
+
+.x {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--text-dim);
+}
+
+.x:hover {
+  background: var(--pill);
+  color: var(--text);
+}
+
+.x .ic {
+  width: 16px;
+  height: 16px;
+}
+
+/* --- by site ------------------------------------------------------------- */
+.sites {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.site {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 14px 10px;
+  border-radius: var(--radius);
+  background: var(--field);
+}
+
+.site-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.site-head .fi {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  font-size: 13px;
+  background-size: 20px 20px;
+}
+
+.site-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.site-name b {
+  font-size: 14.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.site-name span {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.site-head .x {
+  visibility: hidden;
+}
+
+.site:hover .site-head .x,
+.site:focus-within .site-head .x {
+  visibility: visible;
+}
+
+.site-pages {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+  padding-top: 4px;
+}
+
+.site-page {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 28px;
+  padding: 0 6px;
+  margin: 0 -6px;
+  border-radius: 7px;
+}
+
+.site-page:hover {
+  background: var(--hover);
+}
+
+.site-page .t {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.site-page .when {
+  min-width: 0;
+  font-size: 11.5px;
+}
+
+.site-all {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin: 0 -6px;
+  padding: 3px 6px;
+  border-radius: 7px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.site-all:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.site-all .ic {
+  width: 12px;
+  height: 12px;
+}
+
+/* Removing a whole site asks once, in place. */
+.site-ask {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+  font-size: 12.5px;
+}
+
+.site-ask .btn {
+  height: 28px;
+}

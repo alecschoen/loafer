@@ -1,0 +1,28 @@
+--- a/chrome/app/version_assembly/BUILD.gn
++++ b/chrome/app/version_assembly/BUILD.gn
+@@ -13,7 +13,11 @@
+   process_only = true
+   visibility = [ ":*" ]
+   template_file = "chrome_exe_manifest.template"
+-  sources = [ "//chrome/VERSION" ]
++  # Loafer (LOAF-495): its own version, read after VERSION.
++  sources = [
++    "//chrome/VERSION",
++    "//chrome/LOAFER_VERSION",
++  ]
+   output = version_assembly_output_file
+ }
+ 
+@@ -39,7 +43,11 @@
+ # directory where Chrome finds chrome.dll.
+ process_version("version_assembly_manifest") {
+   template_file = "version_assembly_manifest.template"
+-  sources = [ "//chrome/VERSION" ]
++  # Loafer (LOAF-495): its own version, read after VERSION.
++  sources = [
++    "//chrome/VERSION",
++    "//chrome/LOAFER_VERSION",
++  ]
+   output = "$root_build_dir/$chrome_version_full.manifest"
+   process_only = true
+ }

@@ -1,0 +1,15 @@
+--- a/third_party/blink/public/common/web_preferences/web_preferences_mojom_traits.h
++++ b/third_party/blink/public/common/web_preferences/web_preferences_mojom_traits.h
+@@ -417,6 +417,12 @@
+     return r.smooth_scroll_for_find_enabled;
+   }
+ 
++  // Loafer (LOAF-103).
++  static bool middle_click_autoscroll_enabled(
++      const blink::web_pref::WebPreferences& r) {
++    return r.middle_click_autoscroll_enabled;
++  }
++
+   static bool main_frame_resizes_are_orientation_changes(
+       const blink::web_pref::WebPreferences& r) {
+     return r.main_frame_resizes_are_orientation_changes;

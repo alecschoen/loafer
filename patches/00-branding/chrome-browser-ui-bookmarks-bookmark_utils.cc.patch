@@ -1,0 +1,21 @@
+--- a/chrome/browser/ui/bookmarks/bookmark_utils.cc
++++ b/chrome/browser/ui/bookmarks/bookmark_utils.cc
+@@ -18,6 +18,7 @@
+ #include "chrome/browser/ui/ui_features.h"
+ #include "chrome/common/url_constants.h"
+ #include "components/bookmarks/browser/bookmark_model.h"
++#include "components/url_formatter/product_scheme.h"
+ #include "components/bookmarks/browser/bookmark_node_data.h"
+ #include "components/bookmarks/common/bookmark_pref_names.h"
+ #include "components/bookmarks/managed/managed_bookmark_service.h"
+@@ -155,7 +156,9 @@
+     return web_distiller::url_utils::GetOriginalUrlFromDistillerUrl(
+         web_contents->GetVisibleURL());
+   }
+-  return web_contents->GetVisibleURL();
++  // Internal pages are bookmarked under the product scheme, matching
++  // what the omnibox shows for them.
++  return url_formatter::BrandInternalUrl(web_contents->GetVisibleURL());
+ }
+ 
+ bool GetURLAndTitleToBookmark(content::WebContents* web_contents,

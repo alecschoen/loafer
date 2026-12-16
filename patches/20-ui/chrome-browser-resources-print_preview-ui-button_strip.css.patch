@@ -1,0 +1,26 @@
+--- a/chrome/browser/resources/print_preview/ui/button_strip.css
++++ b/chrome/browser/resources/print_preview/ui/button_strip.css
+@@ -17,7 +17,7 @@
+ 
+ @media (prefers-color-scheme: light) {
+   :host {
+-    background-color: white;
++    background-color: var(--color-sys-surface, white);
+   }
+ }
+ 
+@@ -28,3 +28,14 @@
+ :host cr-button:last-child {
+   margin-inline-end: 0;
+ }
++
++/* Loafer (LOAF-255): Cancel and Print side by side, full width. */
++:host(:not([hidden])) {
++  padding-inline-start: var(--print-preview-sidebar-margin);
++}
++
++:host cr-button {
++  border-radius: 16px;
++  flex: 1;
++  height: 36px;
++}

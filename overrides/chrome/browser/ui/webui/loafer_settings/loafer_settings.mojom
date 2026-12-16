@@ -1,0 +1,421 @@
+// Loafer's own Settings (LOAF-92, LOAF-190): the page in the Settings window
+// <-> the browser. Prefs go through settingsPrivate and Chromium's own
+// settings handlers, as Chromium's page does; this pipe is for what is
+// Loafer's: the window, its look, and where things open.
+module loafer_settings.mojom;
+
+// The space whose colours the window wears: the one on screen in the window
+// Settings was opened from, as the sidebar paints it (LOAF-73).
+struct Look {
+  string color;   // "#rrggbb"
+  string color2;  // a gradient's other end, "" for a solid colour
+  string text;    // "auto", "light" or "dark"
+};
+
+// Loafer's own settings (LOAF-191), read and set through Loafer's own code
+// -- the same the keys and the space sheet use -- not settingsPrivate, which
+// is for Chromium's prefs.
+struct LoaferPrefs {
+  // Local state: every window's.
+  bool sidebar_hidden;
+  bool new_tab_opens_command_bar;
+  bool keep_window_on_last_tab_close;
+  // Links from other apps in a small window (LOAF-504).
+  bool link_window;
+  // The profile's.
+  bool middle_click_autoscroll;
+  bool pip_on_tab_switch;
+  bool pip_when_covered;
+  int32 archive_hours;
+  // Memory (LOAF-233): a space's tabs unloaded after this many minutes no
+  // window has shown it (0 = never), and after a restart, tabs loading only
+  // when opened. Memory Saver's own prefs are Chromium's, set through
+  // settingsPrivate.
+  int32 space_unload_minutes;
+  // The coloured margin around the page, in DIPs (LOAF-250); Local State.
+  int32 content_margin;
+  // The interface font (LOAF-326); Local State. |ui_font| one of
+  // loafer::shell::kUiFonts' ids, |ui_font_stack| its CSS font-family stack,
+  // which the page draws its own text in.
+  string ui_font;
+  string ui_font_stack;
+  bool load_tabs_when_opened;
+  // Moving a playing tab to a space on another profile asks first (LOAF-301).
+  bool ask_before_moving_live;
+  // What a window dragged out of the sidebar starts in (LOAF-127).
+  Look breakout_look;
+  // Pages' light or dark mode (LOAF-269): ThemeService's colour scheme,
+  // 0 follow the desktop, 1 light, 2 dark -- what sites see as
+  // prefers-color-scheme.
+  int32 page_color_scheme;
+  // Hardware acceleration as it was when Loafer started (LOAF-269): its
+  // switch offers a relaunch while the setting differs.
+  bool hardware_acceleration_at_startup;
+  // The built-in ad and tracker blocker (LOAF-381): Privacy's one switch.
+  bool adblock_enabled;
+  // Sites' own ad boxes left in place (LOAF-396): Privacy's Hide / Leave,
+  // Hide (false) the default.
+  bool adblock_leave_own_boxes;
+  // Opening a tracker's site warns first (LOAF-421), and the sites opened
+  // without a warning since, newest first.
+  bool adblock_warn_trackers;
+  array<TrackerSkip> tracker_skips;
+  // Names that skip secure DNS (LOAF-412), the browser's: exact, or
+  // "*.domain".
+  array<string> dns_skips;
+};
+
+// A site opened without the tracker warning (LOAF-421): its host, and when it
+// was added (ms since the epoch).
+struct TrackerSkip {
+  string host;
+  double added;
+};
+
+// A profile spaces can be given (LOAF-301), for the Profiles group: the
+// default is id 0. |spaces| the names of the spaces on it; |favorites| how
+// many favourites its spaces show (LOAF-380): the shared list's count while
+// favourites are shared.
+struct SpaceProfile {
+  int32 id;
+  string name;
+  string color;
+  array<string> spaces;
+  int32 favorites;
+};
+
+// A profile export about to be imported (LOAF-157): what's in it.
+struct ImportPreview {
+  // "ok"; "needs_password" (a locked file, UnlockImport next);
+  // "wrong_password" (or a changed file: the two can't be told apart);
+  // "not_an_export"; "too_new" (made by a newer Loafer); "unreadable";
+  // "cancelled".
+  string status;
+  string file_name;
+  int32 spaces;
+  int32 folders;
+  int32 pins;
+  int32 favorites;
+  int32 engines;
+  int32 sites;
+  int32 extensions;
+  int32 history;
+  bool settings;
+  // The Loafer version that made it, and when (JavaScript time).
+  string made_by;
+  double created;
+};
+
+// An extension of an imported profile, to install from the Web Store.
+struct PendingExtension {
+  string id;
+  string name;
+};
+
+// The command bar's @settings (LOAF-315): a group of the window, and a row
+// in one, as the window shows them.
+struct SettingGroup {
+  string id;
+  string label;
+  string icon;                 // a Lucide icon's name
+};
+
+struct SettingRow {
+  // Stable between the window and the hidden page that answers the bar:
+  // the row's id, or its group and label.
+  string key;
+  string label;
+  string sub;
+  string search;               // what the window's own search matches
+  string group;                // its group's id
+  string heading;              // the heading above it in its group, or ""
+  // "toggle", "choice" (one of a few, with a radio), "link" or "row".
+  string kind;
+  bool on;                     // a toggle on, or a choice chosen
+  // A toggle the bar may flip in place: not one that asks first or needs a
+  // relaunch, nor one an administrator locked.
+  bool flip;
+};
+
+// The blocker's list updates (LOAF-385), for Settings > Privacy.
+struct AdblockList {
+  // "EasyList"; what it blocks, "ads" or "trackers".
+  string name;
+  string kind;
+  // Its "! Version:", the list's own timestamp: 202610271620.
+  string version;
+  // An update, rather than the list that came with Loafer.
+  bool downloaded;
+};
+
+// Loafer's own updates (LOAF-498), for Settings > About.
+struct UpdateStatus {
+  // Whether this build updates itself: Windows (or a check's stand-in
+  // server). Without it About shows no Updates block.
+  bool available;
+  // 0 off, 1 on request, 2 automatic.
+  int32 mode;
+  // "idle", "checking", "downloading", "installing", "ready",
+  // "unreachable", "refused" or "failed".
+  string state;
+  // The version found, downloading or ready: "1.0.2"; "" when none.
+  string version;
+  // Downloading: bytes so far, and in all.
+  double received;
+  double total;
+  // When GitHub was last asked, in ms since the epoch; 0 never.
+  double last_check;
+  // Refused: "signature", "manifest" or "download"; failed: the
+  // installer's exit code.
+  string reason;
+};
+
+struct AdblockLists {
+  // 0 off, 1 on request, 2 automatic.
+  int32 mode;
+  // When the lists were last checked, in ms since the epoch; 0 never.
+  double last_check;
+  bool checking;
+  // The last check's outcome: "updated", "current", "unreachable" or "".
+  string result;
+  array<AdblockList> lists;
+};
+
+// Sync between your devices (LOAF-209, LOAF-428), for Settings > Your data.
+struct SyncDevice {
+  string key;
+  string name;
+  // When it last synced, in ms since the epoch; 0 never.
+  double last_sync;
+  bool online;
+  // What its last sync changed here (LOAF-436): each "+…", "-…" or "~…",
+  // and when; empty with a time: nothing new.
+  array<string> got;
+  double got_time;
+};
+
+// Pairing's last step (LOAF-433): whose setup to keep, and what each
+// choice changes.
+struct SyncSetupItem {
+  string sign;  // "+", "-", "~" or "="
+  string text;
+};
+struct SyncSetupGroup {
+  string title;
+  array<SyncSetupItem> items;
+};
+struct SyncSetupChoice {
+  string id;  // "theirs", "mine", "both"
+  string title;
+  string sub;
+  array<SyncSetupGroup> groups;
+};
+
+// A site another device keeps from "Clear on quit", offered here
+// (LOAF-434).
+struct SyncKept {
+  string pattern;
+  string device;
+};
+
+struct SyncPart {
+  // "spaces", "favorites", "settings", "sites", "tabs", "extensions",
+  // "history".
+  string name;
+  bool on;
+};
+
+struct SyncState {
+  // A meeting point is set: its address as entered.
+  bool configured;
+  string server;
+  bool enabled;
+  bool connected;
+  string error;
+  string device_name;
+  array<SyncDevice> devices;
+  array<SyncPart> parts;
+  // Pairing: "" none, "code" showing |pairing_code|, "joining", "compare"
+  // showing |pairing_digits|, "waiting" for the other device, "done",
+  // "failed" with |pairing_error|.
+  string pairing_stage;
+  string pairing_code;
+  string pairing_digits;
+  string pairing_peer;
+  string pairing_error;
+  // Sync on this network without a meeting point (LOAF-431): the switch,
+  // whether it's listening, and why not when it couldn't.
+  bool lan;
+  bool lan_running;
+  string lan_error;
+  // Pairing's last step, once the other device's state is here.
+  array<SyncSetupChoice> setup_choices;
+  // Undo for a setup taken from |undo_device|, within a day.
+  bool undo_available;
+  string undo_device;
+};
+
+interface PageHandlerFactory {
+  CreatePageHandler(pending_remote<Page> page,
+                    pending_receiver<PageHandler> handler);
+};
+
+interface PageHandler {
+  // The window's own buttons, drawn by the page: it has no frame.
+  Close();
+  Minimize();
+  ToggleMaximize();
+  // Windows draws its own buttons over the page (LOAF-481): their glyphs
+  // in the page's text colour on its space, "#rrggbb". Elsewhere nothing.
+  SetButtonsColor(string color);
+  // The page has its space's colours (the first OnLook): a window opening
+  // shows now, drawn as it should be, never in the page's defaults
+  // (LOAF-407).
+  ShowUI();
+  // The open-source licences, as a tab in the main window.
+  OpenCredits();
+  // What's new (LOAF-279): this minor version's notes, as pages in the
+  // opener window's command bar popup.
+  OpenWhatsNew();
+  // A page that stays Chromium's own, as a tab in the main window
+  // (LOAF-272): "passwords" (the Password Manager) or "certificates" (the
+  // certificate manager), or "releases" (Loafer's releases on GitHub, LOAF-498).
+  // Anything else is ignored.
+  OpenPage(string page);
+  // An extension's options page, as a tab in the main window (LOAF-202):
+  // developerPrivate.showOptions wants the caller in a browser window, and
+  // this one isn't.
+  OpenExtensionOptions(string extension_id);
+  // "Loafer 0.3.1 (abc1234) · Chromium 154.0.8037.57", as About shows it.
+  GetVersion() => (string version);
+  GetLoaferPrefs() => (LoaferPrefs prefs);
+  // |name| is one of LoaferPrefs' bools, by its field name.
+  SetLoaferBool(string name, bool value);
+  SetArchiveHours(int32 hours);
+  SetSpaceUnloadMinutes(int32 minutes);
+  // Clamped by the browser to the slider's range (4-24).
+  SetContentMargin(int32 margin);
+  // One of loafer::shell::kUiFonts' ids (LOAF-326); anything else is ignored.
+  SetUiFont(string id);
+  // 0 follow the desktop, 1 light, 2 dark (LOAF-269).
+  SetPageColorScheme(int32 scheme);
+  // The look a tab dragged out of the sidebar opens in (LOAF-276), from
+  // Settings' colour editor, as the space sheet's Save keeps it.
+  SetBreakoutLook(Look look);
+  // Loafer's reset (LOAF-269): Loafer's own settings and Chromium's to
+  // their defaults; spaces, pins, tabs, extensions and history kept.
+  ResetSettings() => (bool done);
+  // Sites always kept loaded (LOAF-248): Chromium's list, which Memory
+  // Saver and idle spaces both honour; shown through settingsPrivate. A
+  // typed rule is checked as Chromium's own page checks it; |ok| false and
+  // nothing added when it isn't a valid site or URL pattern.
+  AddKeepLoadedSite(string rule) => (bool ok);
+  RemoveKeepLoadedSite(string rule);
+  // The sites of the tabs open now, as suggestions: hosts, sorted, once each.
+  GetOpenSites() => (array<string> sites);
+  // The sites an extension was told "Never on this site" on (LOAF-94):
+  // extension id -> origins; and undoing one.
+  GetExtensionNeverSites() => (map<string, array<string>> sites);
+  SetExtensionNeverSite(string extension_id, string origin, bool never);
+
+  // Your data (LOAF-157). Export: a save dialog, then the file, locked with
+  // |password| unless it's empty (history needs one); |status| "saved",
+  // "cancelled", or "error". Import: an open dialog and the file read, then
+  // a password if it's locked, then applied -- merged, or |replace|d.
+  ExportProfile(bool include_history, string password)
+      => (string status, string path);
+  ChooseImport() => (ImportPreview preview);
+  UnlockImport(string password) => (ImportPreview preview);
+  ApplyImport(bool replace) => (string message);
+  // An import's Web Store extensions not installed here.
+  GetPendingExtensions() => (array<PendingExtension> extensions);
+  // Its Web Store page, in the main window; or off the list.
+  InstallPendingExtension(string id);
+  DismissPendingExtension(string id);
+
+  // Profiles (LOAF-301): the default first, then the rest in the order made.
+  // |separate_favorites|: each profile has its own favourites (LOAF-380).
+  GetSpaceProfiles() => (array<SpaceProfile> profiles, bool separate_favorites);
+  CreateSpaceProfile(string name) => (int32 profile_id);
+  RenameSpaceProfile(int32 profile_id, string name);
+  SetSpaceProfileColor(int32 profile_id, string color);
+  // Its logins, cookies and site data; 0 the default's.
+  ClearSpaceProfileData(int32 profile_id);
+  // Its spaces go back to the default; its data is deleted, and with
+  // separate favourites its favourites.
+  DeleteSpaceProfile(int32 profile_id);
+  // Favourites shared, or each profile's own (LOAF-380): turned on, every
+  // profile starts with a copy of today's list, or, without |copy|, empty;
+  // off, the lists are merged into one without doubles.
+  SetSeparateFavorites(bool on, bool copy);
+
+  // The blocker's list updates (LOAF-385).
+  GetAdblockLists() => (AdblockLists lists);
+  SetAdblockUpdateMode(int32 mode);
+  CheckAdblockLists();
+  // Loafer's own updates (LOAF-498).
+  GetUpdateStatus() => (UpdateStatus status);
+  SetUpdateMode(int32 mode);
+  CheckForUpdates();
+  // Ready: restart into the new version, windows and tabs kept.
+  RestartToUpdate();
+  // "Warn again" (LOAF-421).
+  RemoveTrackerSkip(string host);
+  // Names that skip secure DNS (LOAF-412): false for one that isn't a name.
+  AddDnsSkip(string name) => (bool ok);
+  RemoveDnsSkip(string name);
+
+  // Sync between your devices (LOAF-428).
+  GetSyncState() => (SyncState state);
+  // An error for the page, or "".
+  SetSyncServer(string server, string password) => (string error);
+  SetSyncEnabled(bool on);
+  SetSyncPart(string part, bool on);
+  SetSyncDeviceName(string name);
+  SetSyncLan(bool on);
+  StartSyncPairing();
+  EnterSyncPairingCode(string code);
+  ConfirmSyncPairing(bool match);
+  CancelSyncPairing();
+  RemoveSyncDevice(string key);
+  SyncNow();
+  ChooseSyncSetup(string choice);
+  UndoSyncSetup();
+  GetSyncKept() => (array<SyncKept> sites);
+  AnswerSyncKept(string pattern, bool keep);
+};
+
+interface Page {
+  // Sent on connect and whenever the space, or its colours, change.
+  OnLook(Look look);
+  // The window was maximised or restored: its corners go square or round,
+  // and the card sits |shadow| DIPs in from the window's edges, its shadow
+  // drawn round it (LOAF-204) -- 0 maximised.
+  OnFrame(bool maximized, int32 shadow);
+  // Show a group, or a place in one: "extensions/<id>" (LOAF-193).
+  OnRoute(string route);
+  // Any of them changed, from here or anywhere else (a key, the sheet).
+  OnLoaferPrefsChanged(LoaferPrefs prefs);
+  // The "never" sites changed: a prompt's Never, or an Undo (LOAF-94).
+  OnExtensionNeverSitesChanged();
+  // The extensions left to install from an import changed (LOAF-157).
+  OnPendingExtensionsChanged();
+  // A profile was made, renamed, recoloured or deleted, or a space given
+  // another (LOAF-301); or favourites changed, or their switch (LOAF-380).
+  OnSpaceProfilesChanged();
+  // A list check started or ended, the mode changed, or the lists were
+  // loaded again (LOAF-385).
+  OnAdblockListsChanged(AdblockLists lists);
+  // An update check, download or install moved on, or the mode changed
+  // (LOAF-498).
+  OnUpdateStatusChanged(UpdateStatus status);
+  // Sync's state changed: connected, a device, pairing (LOAF-428).
+  OnSyncStateChanged(SyncState state);
+  // The command bar's @settings, asked of the page loaded hidden for it
+  // (LOAF-315): every group and every row the window shows, as they are now,
+  // once all the groups are built...
+  GetIndex() => (array<SettingGroup> groups, array<SettingRow> rows);
+  // ...and a toggle flipped, as a click on it would: |ok| false for a row
+  // that isn't one the bar may flip.
+  FlipRow(string key) => (bool ok, bool on);
+};

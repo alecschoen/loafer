@@ -1,0 +1,32 @@
+<!doctype html>
+<!-- Loafer command bar (phase D): floating omnibox replacement. No inline
+     script/style: WebUI CSP. -->
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Loafer</title>
+  <link rel="stylesheet" href="chrome://resources/css/loafer_fonts.css">
+  <link rel="stylesheet" href="chrome://resources/css/loafer_motion.css">
+  <link rel="stylesheet" href="commandbar.css">
+</head>
+<body>
+  <div class="bar">
+    <span class="mark">&#10022;</span>
+    <!-- A site or @ shortcut being searched (LOAF-16): Tab puts it here,
+         Backspace on an empty field takes it away. -->
+    <span class="pill" id="pill" hidden><span class="pill-ic" id="pill-ic"></span><span class="pill-name" id="pill-name"></span></span>
+    <div class="field">
+      <input id="input" type="text" autocomplete="off" spellcheck="false"
+          placeholder="Search or enter address" aria-label="Search or enter address">
+      <span id="ghost" class="ghost"></span>
+    </div>
+    <span class="hint">esc</span>
+  </div>
+  <div id="results" class="results" role="listbox"></div>
+  <!-- The quick start's card (LOAF-181), shown instead of the bar. -->
+  <div id="guide" class="qs-card" role="dialog" aria-label="Quick start"></div>
+  <!-- loadTimeData first: loafer_motion.js reads the motion switches from it (LOAF-331). -->
+  <script type="module" src="strings.m.js"></script>
+  <script type="module" src="commandbar.js"></script>
+</body>
+</html>

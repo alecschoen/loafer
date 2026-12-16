@@ -1,0 +1,44 @@
+# Loafer as an Arch package (LOAF-156). Not run directly: scripts/package-arch.sh
+# fills in @PKGVER@ (Loafer's version, LOAF-220), @PKGREL@, @CHROMIUM@ and
+# @COMMIT@, stages the built browser next to this file as stage/, and runs
+# makepkg. Nothing is compiled here; it repackages a
+# Release build, like an AUR -bin package.
+pkgname=loafer
+pkgver=@PKGVER@
+pkgrel=@PKGREL@
+pkgdesc="A privacy-first, Arc-style browser (Chromium @CHROMIUM@, commit @COMMIT@)"
+arch=('x86_64')
+url="https://github.com/alecschoen/loafer"
+# Loafer's own code and adblock-rust (MPL-2.0); Chromium and ungoogled-chromium
+# (BSD-3-Clause; Chromium's bundled libraries are listed at loafer://credits);
+# the interface fonts (OFL-1.1); Lucide's icons (ISC) and Feather's among them
+# (MIT); uBlock Origin's lists and scriptlets (GPL-3.0-or-later); EasyList and
+# EasyPrivacy, used under CC-BY-SA-3.0. The texts are in
+# /usr/share/licenses/loafer. The name and logo are not licensed (CREDITS.md).
+license=('MPL-2.0' 'BSD-3-Clause' 'OFL-1.1' 'ISC' 'MIT' 'GPL-3.0-or-later' 'CC-BY-SA-3.0')
+# From the libraries the binaries link (readelf -d, mapped with pacman -Qo).
+depends=('alsa-lib' 'at-spi2-core' 'cairo' 'dbus' 'expat' 'glib2' 'gtk3'
+         'libcups' 'libpulse' 'libx11' 'libxcb' 'libxcomposite' 'libxdamage'
+         'libxext' 'libxfixes' 'libxkbcommon' 'libxrandr' 'mesa' 'nspr' 'nss'
+         'pango' 'systemd-libs' 'hicolor-icon-theme' 'xdg-utils')
+# Spell checking (LOAF-270), as Arch's Firefox asks for it: American English
+# is in the package, every other language is a hunspell-* dictionary.
+optdepends=('hunspell-dictionary: spell checking in more languages than American English')
+# Strip the binaries (loafer carries 1.4 GB of symbols); no separate -debug
+# package, and no LTO flags (nothing is compiled).
+options=('strip' '!debug' '!lto')
+
+package() {
+  local s="$startdir/stage"
+  install -d "$pkgdir/opt/loafer"
+  cp -a --no-preserve=ownership "$s/opt/." "$pkgdir/opt/loafer/"
+  install -Dm755 "$s/loafer.sh" "$pkgdir/usr/bin/loafer"
+  # The menu entry, and a hidden one named after the app id the browser
+  # gives systemd and the desktop portals (LOAF-179).
+  install -d "$pkgdir/usr/share/applications"
+  install -m644 "$s"/applications/*.desktop "$pkgdir/usr/share/applications/"
+  cp -a --no-preserve=ownership "$s/icons" "$pkgdir/usr/share/"
+  # Licences where Arch looks for them: Loafer's, the credits, and its bases'.
+  install -d "$pkgdir/usr/share/licenses/loafer"
+  cp -a --no-preserve=ownership "$s/licenses/." "$pkgdir/usr/share/licenses/loafer/"
+}

@@ -1,0 +1,376 @@
+#!/usr/bin/env node
+// Taking a profile to another device (LOAF-157): Settings > Your data.
+// Profile A -- two spaces, a folder, a renamed pin, a favourite, a camera
+// permission, a changed setting, two pages in its history -- exports:
+// once plain (readable JSON: its spaces and sites, no history, nothing of
+// cookies or passwords), once locked with a password and history. The
+// locked file is opened here with Node's own scrypt and AES-256-GCM, from
+// its header alone: the format is what it says, and the history is in it.
+// Profile B -- a space of its own -- imports: a changed byte fails, a wrong
+// password fails, the right one shows what's in the file; merged, B keeps
+// its space and gains A's; replaced, it has A's alone. A file from a newer
+// Loafer is refused. An imported Web Store extension waits under Settings >
+// Extensions > From your other device: pressed as a person presses -- a
+// 120 ms press, not one synthetic click -- Install opens its store page and
+// the x takes it off, the two side by side; the list holds still while
+// nothing changes (LOAF-210: it rebuilt itself hundreds of times a second,
+// and no press could land). What B ends up with is read back by exporting B.
+//
+//   node scripts/verify-profile-transfer.mjs <chrome binary> <port>
+//
+// Uses <port> and <port>+1 for the two browsers' DevTools and <port>+2 for
+// the test pages. Headless has no file dialog: --loafer-transfer-file names
+// the file both directions use.
+import {spawn} from 'node:child_process';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import {quitCleanly} from './lib/browser-exit.mjs';
+import {openSettingsWindow, closeSettingsWindow} from './lib/settings-window.mjs';
+
+const [BIN, portArg] = process.argv.slice(2);
+if (!BIN || !portArg) { console.error('usage: see the header'); process.exit(2); }
+const PORT = +portArg, SITE = `http://127.0.0.1:${PORT + 2}`;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'loafer-transfer-'));
+const PASSWORD = 'correct-horse-battery-7';
+
+let failures = 0;
+const check = (ok, what) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures++; };
+async function until(fn, ms = 10000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) { try { const v = await fn(); if (v) return v; } catch {} await sleep(200); }
+  return false;
+}
+
+http.createServer((req, res) => {
+  res.writeHead(200, {'content-type': 'text/html'});
+  res.end(`<!doctype html><title>Page ${req.url.slice(1)}</title><p>${req.url}`);
+}).listen(PORT + 2, '127.0.0.1');
+
+function cdp(wsUrl) {
+  const ws = new WebSocket(wsUrl);
+  let id = 0; const pending = new Map();
+  ws.addEventListener('message', ev => {
+    const m = JSON.parse(ev.data);
+    if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); }
+  });
+  ws.addEventListener('close', () => { for (const r of pending.values()) r({}); pending.clear(); });
+  const ready = new Promise(r => ws.addEventListener('open', r));
+  const c = {ready, close: () => ws.close(),
+             send: (method, params = {}) => new Promise(res => { const i = ++id; pending.set(i, res); setTimeout(() => pending.delete(i) && res({timedOut: true}), 60000); ws.send(JSON.stringify({id: i, method, params})); })};
+  c.eval = async expression =>
+    (await c.send('Runtime.evaluate', {expression, awaitPromise: true, returnByValue: true}))?.result?.result?.value;
+  return c;
+}
+
+// A browser of its own: seeded prefs, the file it exports to and imports from.
+async function launch(name, port, prefs, localState, url) {
+  const profile = path.join(TMP, name);
+  fs.mkdirSync(path.join(profile, 'Default'), {recursive: true});
+  fs.writeFileSync(path.join(profile, 'Default', 'Preferences'), JSON.stringify(prefs));
+  fs.writeFileSync(path.join(profile, 'Local State'), JSON.stringify(localState));
+  const file = path.join(TMP, `${name}.loafer`);
+  const logPath = path.join(profile, 'chrome.log');
+  const child = spawn(BIN, [
+    '--ozone-platform=headless', '--no-sandbox', '--disable-gpu', '--test-type',
+    '--enable-features=LoaferShell', '--disable-features=OptimizationHints,MediaRouter',
+    '--password-store=basic', '--loafer-no-animations', `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`,
+    '--no-first-run', '--no-default-browser-check', '--window-size=1600,1000',
+    `--loafer-transfer-file=${file}`,
+    // Install opens the Web Store's page: it goes nowhere.
+    '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1', url,
+  ], {stdio: ['ignore', fs.openSync(logPath, 'w'), fs.openSync(logPath, 'a')]});
+  process.on('exit', () => child.kill('SIGKILL'));
+  if (!await until(() => fetch(`http://127.0.0.1:${port}/json/version`).then(r => r.ok), 30000)) {
+    console.log(`  FAIL ${name}'s browser never came up`); process.exit(1);
+  }
+  await sleep(2000);
+  return {child, logPath, file, port};
+}
+
+// Settings > Your data, driven as a person would.
+const input = (s, sel, value) => s.eval(`(() => { const i = document.querySelector('${sel}'); i.value = ${JSON.stringify(value)};
+    i.dispatchEvent(new Event('input', {bubbles: true})); return 1; })()`);
+const shown = (s, sel) => s.eval(`(() => { const e = document.querySelector('${sel}'); return !!e && !e.closest('[hidden]'); })()`);
+const text = (s, sel) => s.eval(`document.querySelector('${sel}')?.textContent || ''`);
+async function exportFrom(s, {password = '', history = false}) {
+  const locked = await s.eval(`document.querySelector('#data-lock').classList.contains('on')`);
+  if (locked !== !!password) await s.eval(`document.querySelector('#data-lock-row').click(), 1`);
+  if (password) {
+    await input(s, '#data-pw', password);
+    await input(s, '#data-pw2', password);
+    const on = await s.eval(`document.querySelector('#data-history').classList.contains('on')`);
+    if (on !== history) await s.eval(`document.querySelector('#data-history-row').click(), 1`);
+  }
+  await s.eval(`document.querySelector('#data-export').click(), 1`);
+  return until(async () => { const t = await text(s, '#data-export-result'); return /^(Saved|Couldn)/.test(t) && t; }, 60000);
+}
+// The import's state once it settles: the unlock card, the preview, or a message.
+async function importState(s) {
+  return until(async () => {
+    const unlock = await shown(s, '#data-unlock');
+    const preview = await shown(s, '#data-preview-what');
+    const message = await text(s, '#data-import-result');
+    const busy = /Decrypting/.test(message);
+    return !busy && (unlock || preview || message) ? {unlock, preview, message, list: await text(s, '#data-preview-list')} : null;
+  }, 60000) || {};
+}
+async function chooseImport(s) {
+  await s.eval(`document.querySelector('#data-import').click(), 1`);
+  return importState(s);
+}
+async function unlock(s, password) {
+  await input(s, '#data-unlock-pw', password);
+  await s.eval(`document.querySelector('#data-unlock-go').click(), 1`);
+  await sleep(300);
+  return importState(s);
+}
+async function apply(s, mode) {
+  await s.eval(`document.querySelector('#data-mode-${mode}').click(), 1`);
+  await s.eval(`document.querySelector('#data-apply').click(), 1`);
+  return until(async () => { const t = await text(s, '#data-import-result'); return /^(Imported|Nothing)/.test(t) && t; }, 20000);
+}
+
+// Opens a locked file the way its header says: Node's scrypt and GCM.
+function openSealed(bytes, password) {
+  const [headerLine, body] = bytes.split('\n');
+  const header = JSON.parse(headerLine);
+  const {n, r, p, salt} = header.kdf;
+  const key = crypto.scryptSync(password, Buffer.from(salt, 'base64'), 32,
+                                {N: n, r, p, maxmem: 256 * n * r + (64 << 20)});
+  const sealed = Buffer.from(body.trim(), 'base64');
+  const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(header.cipher.nonce, 'base64'));
+  decipher.setAAD(Buffer.from(headerLine));
+  decipher.setAuthTag(sealed.subarray(sealed.length - 16));
+  const plain = Buffer.concat([decipher.update(sealed.subarray(0, sealed.length - 16)), decipher.final()]);
+  return {header, data: JSON.parse(plain.toString('utf8'))};
+}
+
+// --- Profile A ---------------------------------------------------------------------
+const A = await launch('a', PORT, {
+  // Favourites of each profile's own (LOAF-380): Work's list beside the
+  // default's.
+  loafer: {spaces: {folders_v2: true, next_id: 20, favorites: [{url: `${SITE}/fav`, title: 'Fav'}],
+    separate_favorites: true, favorites_by_profile: {1: [{url: `${SITE}/workfav`, title: 'Work fav'}]},
+    next_profile_id: 2, profiles: [{id: 1, name: 'Work', color: '#4ea6dc'}], spaces: [
+    {id: 1, name: 'Home', emoji: '', color: '#2fda85', color2: '', text: 'auto',
+     folders: [{id: 5, name: 'Reading', parent: 0, color: '', collapsed: false, pos: 0}],
+     pins: [{id: 6, url: `${SITE}/pinned`, title: 'Pinned', folder: 5, pos: 0, name: 'My renamed pin'}]},
+    {id: 2, name: 'Work', emoji: '', color: '#1e2b4a', color2: '', text: 'auto', profile: 1, folders: [], pins: []}]},
+    pip_when_covered: true},
+  profile: {content_settings: {exceptions: {media_stream_camera: {'https://camera.test:443,*': {setting: 1}}}}},
+}, {}, `${SITE}/one`);
+{
+  // Two pages in A's history.
+  const page = cdp((await (await fetch(`http://127.0.0.1:${A.port}/json/list`)).json())
+      .find(t => t.type === 'page' && t.url.startsWith(SITE)).webSocketDebuggerUrl);
+  await page.ready;
+  await page.send('Page.navigate', {url: `${SITE}/two`});
+  await sleep(1500);
+  page.close();
+  // The command bar, once: Loafer's site searches are added then (LOAF-16),
+  // search engines of A's own to carry over.
+  const sb = cdp((await (await fetch(`http://127.0.0.1:${A.port}/json/list`)).json())
+      .find(t => (t.url || '').startsWith('chrome://loafer-sidebar')).webSocketDebuggerUrl);
+  await sb.ready;
+  await sb.eval(`document.querySelector('#urlopen').click(), 1`);
+  await sleep(2500);
+  sb.close();
+}
+let s = await openSettingsWindow(A.port, {group: 'data'});
+check(await shown(s, '#data-export-row') && await shown(s, '#data-import-row'),
+      'Settings has Your data, with Export and Import');
+check(await s.eval(`document.querySelector('#data-lock').classList.contains('on') && document.querySelector('#data-export').disabled`),
+      'locked by default, and Export waits for a password');
+await input(s, '#data-pw', 'short');
+check(/Too short/.test(await text(s, '#data-strength')) && await s.eval(`document.querySelector('#data-export').disabled`),
+      `a short password isn't taken (${await text(s, '#data-strength')})`);
+await s.eval(`document.querySelector('#data-suggest').click(), 1`);
+const suggested = await s.eval(`document.querySelector('#data-pw').value`);
+check(/^([a-km-np-z2-9]{4}-){4}[a-km-np-z2-9]{4}$/.test(suggested) && !(await s.eval(`document.querySelector('#data-export').disabled`)),
+      `"Suggest one" fills in a strong one (${suggested.replace(/./g, '•')})`);
+
+// Plain.
+let result = await exportFrom(s, {});
+const plainText = fs.readFileSync(A.file, 'utf8');
+const plain = JSON.parse(plainText);
+const home = plain.spaces?.spaces?.find(x => x.name === 'Home');
+check(/^Saved to/.test(result) && plain.format === 'loafer-profile' && plain.version === 1,
+      `unlocked, the export is readable JSON (${result})`);
+check(home?.pins?.some(p => p.name === 'My renamed pin') && home?.folders?.some(f => f.name === 'Reading') &&
+      plain.spaces.favorites?.length === 1 && plain.settings?.profile?.pip_when_covered === true,
+      'with the spaces, the folder, the renamed pin, the favourite and the settings');
+check(plain.sites?.some(x => x.type === 'media-stream-camera' && x.primary.includes('camera.test')),
+      'and the camera permission');
+check(plain.spaces.separate_favorites === true &&
+      plain.spaces.favorites_by_profile?.['1']?.some(f => f.url === `${SITE}/workfav`),
+      'and separate favourites, with Work\'s own list (LOAF-380)');
+check(plain.search?.engines?.some(e => e.name === 'YouTube') && plain.search.default,
+      `and the search engines -- Loafer's site searches -- and the default (${plain.search?.engines?.length} engines, default ${plain.search?.default})`);
+check(!('history' in plain) && !/"(cookies|passwords|password_value|encrypted_value)"/.test(plainText),
+      'no history (not asked for, and not unlocked), nothing of cookies or passwords');
+
+// Locked, with history.
+result = await exportFrom(s, {password: PASSWORD, history: true});
+const sealedText = fs.readFileSync(A.file, 'utf8');
+let opened = null;
+try { opened = openSealed(sealedText, PASSWORD); } catch (e) { opened = {error: String(e)}; }
+check(/^Saved to/.test(result) && opened?.header?.format === 'loafer-profile-encrypted' &&
+      opened.header.kdf.name === 'scrypt' && opened.header.kdf.n === 2 ** 20 && opened.header.kdf.r === 8 &&
+      opened.header.cipher.name === 'aes-256-gcm',
+      `locked: scrypt (N 2^20, r 8) and AES-256-GCM, as its header says (${result})`);
+check(!sealedText.includes('camera.test') && !sealedText.includes('Home'), 'none of it readable in the file');
+check(opened?.data?.format === 'loafer-profile' &&
+      ['/one', '/two'].every(p => opened.data.history?.some(h => h.url === `${SITE}${p}`)),
+      `opened independently (Node's scrypt and GCM), the history is in it (${opened?.error || opened?.data?.history?.length + ' entries'})`);
+let wrongOpens = true;
+try { openSealed(sealedText, 'not-the-password'); } catch { wrongOpens = false; }
+check(!wrongOpens, 'a wrong password doesn\'t open it');
+fs.copyFileSync(A.file, path.join(TMP, 'sealed.loafer'));
+fs.writeFileSync(path.join(TMP, 'plain.loafer'), plainText);
+await closeSettingsWindow(s);
+{
+  const br = cdp((await (await fetch(`http://127.0.0.1:${A.port}/json/version`)).json()).webSocketDebuggerUrl); await br.ready;
+  await quitCleanly(A.child, A.logPath, check, 'A', () => br.send('Browser.close'));
+}
+
+// --- Profile B -----------------------------------------------------------------------
+const B = await launch('b', PORT + 1, {
+  loafer: {spaces: {folders_v2: true, next_id: 10, favorites: [], spaces: [
+    {id: 1, name: 'Mine', emoji: '', color: '#f2d479', color2: '', text: 'auto', folders: [],
+     pins: [{id: 3, url: `${SITE}/mine`, title: 'Mine', folder: 0, pos: 0}]}]}},
+}, {}, `${SITE}/b`);
+s = await openSettingsWindow(B.port, {group: 'data'});
+const readBack = async () => {  // B's state: its own plain export
+  await exportFrom(s, {});
+  return JSON.parse(fs.readFileSync(B.file, 'utf8'));
+};
+
+// A changed byte.
+const tampered = sealedText.split('\n');
+const body = Buffer.from(tampered[1], 'base64'); body[20] ^= 1; tampered[1] = body.toString('base64');
+fs.writeFileSync(B.file, tampered.join('\n'));
+let st = await chooseImport(s);
+check(st.unlock, 'a locked file asks for its password');
+st = await unlock(s, PASSWORD);
+check(/doesn't open it|was changed/.test(st.message) && !st.preview,
+      `one changed byte and it won't open, even with the right password (${st.message})`);
+
+// Wrong, then right.
+fs.copyFileSync(path.join(TMP, 'sealed.loafer'), B.file);
+st = await chooseImport(s);
+st = await unlock(s, 'not-the-password');
+check(/doesn't open it/.test(st.message) && !st.preview, 'a wrong password doesn\'t open it');
+st = await unlock(s, PASSWORD);
+check(st.preview && /2 spaces/.test(st.list) && /1 pin\b/.test(st.list) && /history entr/.test(st.list),
+      `the right one shows what's in it (${st.list})`);
+result = await apply(s, 'merge');
+let b = await readBack();
+let names = (b.spaces?.spaces || []).map(x => x.name);
+check(/^Imported/.test(result) && names.includes('Mine') && names.includes('Home') && names.includes('Work'),
+      `merged: B keeps Mine and gains Home and Work (${names.join(', ')}; ${result})`);
+const bHome = b.spaces.spaces.find(x => x.name === 'Home');
+check(bHome?.pins?.some(p => p.name === 'My renamed pin' && p.url === `${SITE}/pinned`) &&
+      bHome?.folders?.some(f => f.name === 'Reading') && b.spaces.favorites?.some(f => f.url === `${SITE}/fav`),
+      'with the folder, the renamed pin in it, and the favourite');
+check(b.sites?.some(x => x.type === 'media-stream-camera' && x.primary.includes('camera.test')) &&
+      b.settings?.profile?.pip_when_covered === true,
+      'the camera permission and the setting');
+check(b.search?.engines?.some(e => e.name === 'YouTube'), `and A's search engines (${b.search?.engines?.length})`);
+// B's favourites are shared: Work's list merges into the one (LOAF-380).
+const favPaths = l => (l || []).map(f => new URL(f.url).pathname).join();
+check(!b.spaces.separate_favorites && favPaths(b.spaces.favorites) === '/fav,/workfav',
+      `into shared favourites, Work's merge into the one list (${favPaths(b.spaces.favorites)})`);
+st = await chooseImport(s);
+if (st.unlock) st = await unlock(s, PASSWORD);
+await apply(s, 'merge');
+b = await readBack();
+check((b.spaces?.spaces || []).filter(x => x.name === 'Home').length === 1 &&
+      b.spaces.spaces.find(x => x.name === 'Home').pins.length === 1 &&
+      favPaths(b.spaces.favorites) === '/fav,/workfav',
+      'imported again, nothing doubles: spaces by name, pins and favourites by address');
+
+// Replace, from the plain file.
+fs.copyFileSync(path.join(TMP, 'plain.loafer'), B.file);
+st = await chooseImport(s);
+check(st.preview && !st.unlock, 'an unlocked file goes straight to what\'s in it');
+await apply(s, 'replace');
+b = await readBack();
+names = (b.spaces?.spaces || []).map(x => x.name);
+check(names.join() === 'Home,Work', `replaced: A's spaces alone (${names.join(', ')})`);
+{
+  const work = (b.spaces?.profiles || []).find(p => p.name === 'Work');
+  const own = work && b.spaces.favorites_by_profile?.[String(work.id)];
+  check(b.spaces?.separate_favorites === true && favPaths(b.spaces.favorites) === '/fav' && favPaths(own) === '/workfav',
+        `replaced: A's separate favourites, the default's and Work's each its own (${favPaths(b.spaces?.favorites)} / ${favPaths(own)})`);
+}
+
+// Too new, and not an export.
+fs.writeFileSync(B.file, JSON.stringify({...plain, version: 99}));
+st = await chooseImport(s);
+check(/newer Loafer/.test(st.message) && !st.preview, `a file from a newer Loafer is refused (${st.message})`);
+fs.writeFileSync(B.file, '{"hello": "world"}');
+st = await chooseImport(s);
+check(/isn't a Loafer export/.test(st.message), `and a file that isn't an export (${st.message})`);
+
+// Web Store extensions of A's, waiting in B's Extensions.
+const FARAWAY = 'abcdefghijklmnopabcdefghijklmnop', SECOND = 'bcdefghijklmnopabcdefghijklmnopa';
+fs.writeFileSync(B.file, JSON.stringify({...plain, extensions: [
+  {id: FARAWAY, name: 'Faraway Extension', enabled: true, store: true},
+  {id: SECOND, name: 'Second Extension', enabled: true, store: true},
+  {id: 'ponmlkjihgfedcbaponmlkjihgfedcba', name: 'Unpacked One', enabled: true, store: false}]}));
+st = await chooseImport(s);
+result = await apply(s, 'merge');
+check(/2 extensions to install/.test(result), `two Web Store extensions to install (${result})`);
+await s.eval(`document.querySelector('.group[data-group="extensions"]').click(), 1`);
+const labels = () => s.eval(`(() => { const w = document.querySelector('#ext-pending');
+    return w && !w.hidden ? [...w.querySelectorAll('.pending-row .row-label')].map(r => r.textContent) : null; })()`);
+const pending = await until(labels);
+check(pending && pending.join() === 'Faraway Extension,Second Extension',
+      `Settings > Extensions lists them under "From your other device", not the unpacked one (${JSON.stringify(pending)})`);
+const rebuilds = await s.eval(`new Promise(r => { let n = 0; const o = new MutationObserver(() => n++);
+    o.observe(document.querySelector('#ext-pending'), {childList: true, subtree: true});
+    setTimeout(() => { o.disconnect(); r(n); }, 2000); })`);
+check(rebuilds === 0, `the list holds still while nothing changes (${rebuilds} rebuilds in 2 s)`);
+// Headless gives the Settings window's page no size of its own: a viewport
+// for the presses to land in.
+await s.send('Emulation.setDeviceMetricsOverride', {width: 1000, height: 700, deviceScaleFactor: 1, mobile: false});
+await sleep(300);
+const buttons = id => until(async () => JSON.parse(await s.eval(`(() => {
+    const row = document.querySelector('#ext-pending .pending-row[data-id="${id}"]');
+    if (!row) return 'null';
+    row.scrollIntoView({block: 'center'});
+    const at = e => { const q = e.getBoundingClientRect(); return {x: q.x + q.width / 2, y: q.y + q.height / 2, left: q.left, right: q.right}; };
+    return JSON.stringify({install: at(row.querySelector('.btn')), dismiss: at(row.querySelector('.icon-btn'))}); })()`) || 'null'));
+async function press({x, y}) {
+  await s.send('Input.dispatchMouseEvent', {type: 'mouseMoved', x, y, button: 'none'});
+  await s.send('Input.dispatchMouseEvent', {type: 'mousePressed', x, y, button: 'left', clickCount: 1});
+  await sleep(120);  // a person's press
+  await s.send('Input.dispatchMouseEvent', {type: 'mouseReleased', x, y, button: 'left', clickCount: 1});
+}
+let at = await buttons(FARAWAY);
+check(Math.abs(at.install.y - at.dismiss.y) <= 2 && at.dismiss.left >= at.install.right,
+      `Install and the x side by side (Install at ${Math.round(at.install.x)},${Math.round(at.install.y)}, ` +
+      `x at ${Math.round(at.dismiss.x)},${Math.round(at.dismiss.y)})`);
+const storeTab = id => fetch(`http://127.0.0.1:${B.port}/json/list`).then(r => r.json())
+    .then(l => l.some(t => t.type === 'page' && t.url.startsWith(`https://chromewebstore.google.com/detail/${id}`)));
+await press(at.install);
+check(!!await until(() => storeTab(FARAWAY)), 'Install, pressed, opens its Chrome Web Store page');
+at = await buttons(FARAWAY);
+await press(at.dismiss);
+check((await until(async () => { const l = await labels(); return l && l.join() === 'Second Extension' && l; })) !== false,
+      `the x, pressed, takes it off the list (${JSON.stringify(await labels())})`);
+await s.eval(`document.querySelector('#ext-pending .pending-row .icon-btn').click(), 1`);
+check(!!await until(() => s.eval(`document.querySelector('#ext-pending').hidden`)), 'the last dismissed, the section goes');
+
+await closeSettingsWindow(s);
+{
+  const br = cdp((await (await fetch(`http://127.0.0.1:${B.port}/json/version`)).json()).webSocketDebuggerUrl); await br.ready;
+  await quitCleanly(B.child, B.logPath, check, 'B', () => br.send('Browser.close'));
+}
+if (failures) console.log(`  (profiles and files kept in ${TMP})`);
+else fs.rmSync(TMP, {recursive: true, force: true});
+process.exit(failures ? 1 : 0);

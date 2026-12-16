@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Loafer settings</title>
+  <link rel="stylesheet" href="chrome://resources/css/loafer_fonts.css">
+  <link rel="stylesheet" href="chrome://resources/css/loafer_motion.css">
+  <link rel="stylesheet" href="settings.css">
+</head>
+<body>
+  <!-- The whole window (LOAF-190): no frame, so the page is it -- rounded,
+       in the space's colours, its buttons and drag strip its own. -->
+  <div class="win" id="win">
+    <nav class="side">
+      <!-- The top strip moves the window, as the sidebar's does (LOAF-61). -->
+      <div class="drag">
+        <div class="wincontrols">
+          <button class="wc close" id="wc-close" aria-label="Close" title="Close"></button>
+          <button class="wc min" id="wc-min" aria-label="Minimise" title="Minimise"></button>
+          <button class="wc max" id="wc-max" aria-label="Maximise" title="Maximise"></button>
+        </div>
+        <h1 class="title">Settings</h1>
+      </div>
+      <label class="search">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" data-lucide="search"></svg>
+        <input id="search" type="search" placeholder="Search settings" autocomplete="off" spellcheck="false">
+      </label>
+      <div class="groups" id="groups" role="tablist"></div>
+    </nav>
+    <main class="content" id="content">
+      <div class="drag content-drag"></div>
+      <div class="scroll" id="scroll">
+        <h2 class="group-title" id="group-title"></h2>
+        <div id="pages"></div>
+        <p class="no-match" id="no-match" hidden>No settings match</p>
+      </div>
+    </main>
+  </div>
+  <!-- loadTimeData first: loafer_motion.js reads the motion switches from it (LOAF-331). -->
+  <script type="module" src="strings.m.js"></script>
+  <script type="module" src="settings.js"></script>
+</body>
+</html>

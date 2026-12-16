@@ -1,0 +1,14 @@
+Name: Inter
+URL: https://github.com/rsms/inter
+Version: N/A
+Update Mechanism: Manual
+License: OFL-1.1
+License File: //ui/webui/resources/fonts/loafer/inter/OFL.txt
+Security Critical: no
+Shipped: yes
+
+Description:
+One of the interface fonts Settings > Look and feel > Font offers (LOAF-326),
+bundled in chrome://resources: the variable release from Google Fonts, split
+by alphabet. This directory holds only this credit; the font is in
+ui/webui/resources/fonts/loafer/inter/.

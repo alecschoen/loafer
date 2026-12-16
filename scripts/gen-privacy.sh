@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+# Generate our own privacy patches (patches/10-privacy) from config.sh.
+#
+# These apply AFTER patches/05-ungoogled, so they can build on -- or correct --
+# what that set does. The DoH default is a correction: ungoogled turns DoH off
+# entirely, which is weaker than stock Chromium. The Settings edits remove the
+# Google-services surface ungoogled leaves behind.
+#
+# Baseline reconstruction and tree sync come from scripts/lib/gen-layer.sh:
+# the tree is only written where content changes (no regeneration tax), and
+# never while a build is running.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source ./config.sh
+source ./scripts/lib/gen-layer.sh
+layer_init "$@"
+
+DOH_FILE=chrome/browser/net/default_dns_over_https_config_source.cc
+SETTINGS=chrome/browser/resources/settings
+layer_target patches/10-privacy \
+  "$DOH_FILE" \
+  "$SETTINGS/people_page/people_page.html.ts" \
+  "$SETTINGS/people_page/people_page_index.html.ts" \
+  "$SETTINGS/people_page/people_page_index.ts" \
+  "$SETTINGS/people_page/people_page.ts" \
+  "$SETTINGS/route.ts" \
+  "$SETTINGS/autofill_page/autofill_page.html.ts" \
+  "$SETTINGS/autofill_page/autofill_page.ts" \
+  chrome/app/settings_strings.grdp \
+  extensions/browser/extension_prefs.cc \
+  extensions/browser/webstore_installer.cc \
+  extensions/browser/unpacked_installer.cc \
+  extensions/browser/updater/extension_downloader.cc \
+  chrome/browser/extensions/updater/extension_updater.cc \
+  extensions/browser/api/webstore_private/webstore_private_api_delegate.h \
+  extensions/browser/api/webstore_private/webstore_private_api.h \
+  extensions/browser/api/webstore_private/webstore_private_api.cc \
+  chrome/browser/extensions/api/webstore_private/chrome_webstore_private_api_delegate.h \
+  chrome/browser/extensions/api/webstore_private/chrome_webstore_private_api_delegate.cc \
+  chrome/browser/ui/extensions/BUILD.gn \
+  extensions/browser/install_prompt_data.h \
+  chrome/browser/download/download_crx_util.cc \
+  chrome/browser/download/chrome_download_manager_delegate.cc \
+  chrome/browser/ui/views/extensions/extension_install_dialog_view.cc \
+  chrome/browser/ui/views/extensions/extension_permissions_view.cc \
+  extensions/common/extension_features.cc \
+  components/update_client/update_checker.cc \
+  components/update_client/BUILD.gn \
+  components/component_updater/component_updater_service.h \
+  chrome/browser/component_updater/widevine_cdm_component_installer.h \
+  chrome/browser/component_updater/widevine_cdm_component_installer.cc \
+  chrome/browser/component_updater/registration.cc \
+  chrome/browser/enterprise/signin/profile_management_disclaimer_service.cc \
+  pdf/pdf_features.cc \
+  net/dns/host_resolver_dns_task.h \
+  net/dns/host_resolver_dns_task.cc \
+  net/dns/host_resolver_manager.h \
+  net/dns/host_resolver_manager.cc \
+  services/network/public/mojom/network_service.mojom \
+  services/network/network_service.h \
+  services/network/network_service.cc \
+  chrome/browser/net/stub_resolver_config_reader.cc
+
+# Chromium's general strings that name "Google Chrome" in English -- the
+# Settings search's "Go to Google Chrome help", the password and payment
+# re-authentication prompts -- and their translations (LOAF-6). Here, not in
+# the branding layer: settings_strings.grdp is this layer's already, and a
+# file has one generator. Their translations' patches aren't kept in git:
+# they're regenerated here, exactly, whenever this runs (.gitignore).
+GC_STRINGS=(
+  chrome/app/generated_resources.grd
+  components/autofill_payments_strings.grdp
+  components/autofill_strings.grdp
+  components/facilitated_payments_strings.grdp
+  components/password_manager_strings.grdp
+)
+mapfile -t GC_XTB < <(git -C "$CHROMIUM_SRC" ls-files \
+  'chrome/app/resources/generated_resources_*.xtb' \
+  'components/strings/components_strings_*.xtb')
+layer_target patches/10-privacy "${GC_STRINGS[@]}" "${GC_XTB[@]}"
+
+# gen-doh.py anchors on ungoogled's kOff, which the baseline already carries.
+grep -q "net::SecureDnsMode::kOff" "$WORK/$DOH_FILE" || {
+  echo "error: ungoogled's DoH patch is not in the baseline for $DOH_FILE" >&2; exit 1; }
+
+echo ">> DNS over HTTPS"
+python3 ./scripts/lib/gen-doh.py "$WORK/$DOH_FILE" "$DOH_MODE" "$DOH_TEMPLATE"
+
+echo ">> Settings: remove the Google services surface"
+python3 ./scripts/lib/gen-degoogle-settings.py "$WORK"
+
+# ungoogled cuts the Chrome Web Store at build time; Loafer puts the extension
+# pieces back behind a per-profile choice, off until asked (LOAF-91).
+echo ">> Chrome Web Store, behind a choice"
+python3 ./scripts/lib/gen-webstore.py "$WORK"
+
+echo ">> Widevine behind a choice: the component updater's one opening (LOAF-8)"
+python3 ./scripts/lib/gen-widevine.py "$WORK"
+
+echo ">> Private windows: \"New private window\" (LOAF-140)"
+python3 ./scripts/lib/gen-private-window.py "$WORK"
+
+# Where an ungoogled patch removes something upstream still calls, and Google
+# services newer than its patches (the PDF viewer's Save to Drive, LOAF-259).
+echo ">> Gaps in ungoogled's own patches"
+python3 ./scripts/lib/gen-ungoogled-fixes.py "$WORK"
+
+# Secure DNS keeps an address when the other address query gets a server
+# failure, as glibc does: Quad9 SERVFAILs *.plex.direct's AAAA (LOAF-360).
+echo ">> DNS: one address query's server failure"
+python3 ./scripts/lib/gen-dns-address-failure.py "$WORK"
+
+# Names only the local network's DNS knows skip secure DNS (LOAF-412): a list
+# in Local State, handed to the network service's host resolver.
+echo ">> DNS: names that skip secure DNS"
+python3 ./scripts/lib/gen-dns-exceptions.py "$WORK"
+
+# After every other edit to these files: only a message whose English changes
+# by exactly "Google Chrome" -> the product keeps its translations.
+echo ">> \"Google Chrome\" in Chromium's general strings: $PRODUCT_NAME (LOAF-6)"
+python3 ./scripts/lib/gen-translations.py --word "Google Chrome" \
+  --rewrite chrome/app/settings_strings.grdp "${GC_STRINGS[@]}" -- \
+  "$BASE" "$WORK" "$CHROMIUM_SRC" "$PRODUCT_NAME" \
+  chrome/app/generated_resources.grd components/components_strings.grd
+
+layer_save
+layer_sync

@@ -1,0 +1,245 @@
+--- a/chrome/browser/ui/browser_command_controller.cc
++++ b/chrome/browser/ui/browser_command_controller.cc
+@@ -63,6 +63,17 @@
+ #include "chrome/browser/ui/actions/command_action_updater.h"
+ #include "chrome/browser/ui/browser_actions.h"
+ #include "chrome/browser/ui/browser_commands.h"
++#include "chrome/browser/ui/loafer/shell/link_window.h"
++#include "chrome/browser/ui/loafer/shell/pip_toggle.h"
++#include "chrome/browser/ui/loafer/shell/placeholder_tab.h"
++#include "chrome/browser/ui/loafer/shell/screenshot.h"
++#include "chrome/browser/ui/loafer/shell/shell_prefs.h"
++#include "chrome/browser/ui/loafer/spaces/spaces_service.h"
++#include "chrome/browser/ui/loafer/spaces/spaces_service_factory.h"
++#include "chrome/browser/ui/loafer/update/update_service.h"
++#include "chrome/browser/ui/views/frame/loafer_commandbar_host.h"
++#include "chrome/browser/ui/views/frame/loafer_settings_window.h"
++#include "chrome/browser/ui/views/frame/loafer_sidebar_peek.h"
+ #include "chrome/browser/ui/browser_element_identifiers.h"
+ #include "chrome/browser/ui/browser_select_file_dialog_controller.h"
+ #include "chrome/browser/ui/browser_window.h"
+@@ -698,6 +709,18 @@
+   //    E(kActionFoo, IDC_FOO)
+   // 2. Wire callback in BrowserActions::Initialize...() (browser_actions.cc).
+   // ===========================================================================
++  // Loafer (LOAF-70): the tab-switching keys stay within the active
++  // space, in the sidebar's order.
++  if (auto* spaces = loafer::SpacesServiceFactory::GetForProfile(
++          browser_->GetProfile());
++      spaces && spaces->HandleTabSelectionCommand(
++                    browser_, id, IsCtrlTabMruEnabled(browser_),
++                    TabStripUserGestureDetails(
++                        TabStripUserGestureDetails::GestureType::kKeyboard,
++                        time_stamp))) {
++    return;
++  }
++
+   // The order of commands in this switch statement must match the function
+   // declaration order in browser.h!
+   switch (id) {
+@@ -784,6 +807,17 @@
+       CloseWindow(browser_);
+       break;
+     case IDC_NEW_TAB: {
++      if (BrowserView* view =
++              BrowserView::GetBrowserViewForBrowser(browser_)) {
++        if (loafer::shell::NewTabOpensCommandBar() &&
++            browser_->GetTabStripModel() &&
++            !browser_->GetTabStripModel()->empty()) {
++          // The bar remembers it was opened this way; whatever the user
++          // picks lands in a new tab rather than replacing this one.
++          view->ShowLoaferCommandBar(/*for_new_tab=*/true);
++          break;
++        }
++      }
+       NewTab(browser_, NewTabTypes::kNewTabCommand);
+       break;
+     }
+@@ -795,6 +829,72 @@
+       base::RecordAction(base::UserMetricsAction("CloseTabByKey"));
+       CloseTab(browser_);
+       break;
++    case IDC_LOAFER_COMMAND_BAR:
++      if (BrowserView* view = BrowserView::GetBrowserViewForBrowser(browser_)) {
++        view->ShowLoaferCommandBar();
++      }
++      break;
++    case IDC_LOAFER_TOGGLE_TOOLBAR:
++      loafer::shell::ToggleToolbar();
++      break;
++    case IDC_LOAFER_TOGGLE_SIDEBAR:
++      // This window's own (LOAF-378).
++      LoaferSidebarPeek::Toggle(browser_);
++      break;
++    case IDC_LOAFER_NEXT_SPACE:
++    case IDC_LOAFER_PREVIOUS_SPACE:
++      if (auto* spaces = loafer::SpacesServiceFactory::GetForProfile(
++              browser_->GetProfile())) {
++        spaces->CycleSpace(browser_, id == IDC_LOAFER_NEXT_SPACE ? 1 : -1);
++      }
++      break;
++    // Loafer's Arc keys (LOAF-186).
++    case IDC_LOAFER_SELECT_SPACE_1:
++    case IDC_LOAFER_SELECT_SPACE_2:
++    case IDC_LOAFER_SELECT_SPACE_3:
++    case IDC_LOAFER_SELECT_SPACE_4:
++    case IDC_LOAFER_SELECT_SPACE_5:
++    case IDC_LOAFER_SELECT_SPACE_6:
++    case IDC_LOAFER_SELECT_SPACE_7:
++    case IDC_LOAFER_SELECT_SPACE_8:
++    case IDC_LOAFER_SELECT_SPACE_9:
++    case IDC_LOAFER_TOGGLE_PIN:
++    case IDC_LOAFER_CLEAR_SPACE:
++    case IDC_LOAFER_CLOSE_SPLIT:
++    case IDC_LOAFER_FOCUS_SPLIT_1:
++    case IDC_LOAFER_FOCUS_SPLIT_2:
++    case IDC_LOAFER_UNLOAD_OTHER_TABS:  // LOAF-401
++    case IDC_LOAFER_UNLOAD_SPACE:
++      if (auto* spaces = loafer::SpacesServiceFactory::GetForProfile(
++              browser_->GetProfile())) {
++        spaces->RunKeyCommand(browser_, id);
++      }
++      break;
++    case IDC_LOAFER_PICTURE_IN_PICTURE:  // LOAF-390
++      loafer::TogglePictureInPicture(browser_);
++      break;
++    case IDC_LOAFER_SCREENSHOT:  // LOAF-395
++    case IDC_LOAFER_SCREENSHOT_FULL_PAGE:
++      loafer::TakeScreenshot(browser_,
++                             id == IDC_LOAFER_SCREENSHOT_FULL_PAGE);
++      break;
++    case IDC_LOAFER_NEW_LINK_WINDOW:  // LOAF-504
++      loafer::shell::OpenEmptyLinkWindow(browser_->GetProfile());
++      break;
++    case IDC_LOAFER_CHECK_FOR_UPDATES:  // LOAF-498
++      loafer::update::UpdateService::Get().CheckNow();
++      break;
++    case IDC_LOAFER_RESTART_TO_UPDATE:
++      loafer::update::UpdateService::Get().Restart();
++      break;
++    case IDC_LOAFER_OPEN_IN_MAIN_WINDOW:
++      // A link window's page into its space, as its chip does.
++      if (auto* spaces = loafer::SpacesServiceFactory::GetForProfile(
++              browser_->GetProfile());
++          spaces && spaces->IsLinkWindow(browser_->GetSessionID().id())) {
++        spaces->OpenPopupAsTab(browser_);
++      }
++      break;
+     case IDC_SELECT_NEXT_TAB:
+       base::RecordAction(base::UserMetricsAction("Accel_SelectNextTab"));
+       SelectNextTab(
+@@ -886,6 +986,18 @@
+       MoveActiveTabToNewWindow(browser_);
+       break;
+     case IDC_NEW_SPLIT_TAB:
++      if (BrowserView* view = BrowserView::GetBrowserViewForBrowser(browser_);
++          view && loafer::shell::AlwaysCustomFrame()) {
++        tabs::TabInterface* active =
++            browser_->tab_strip_model()->GetActiveTab();
++        if (!active || loafer::shell::IsPlaceholderTab(active->GetContents())) {
++          view->ShowLoaferCommandBar(/*for_new_tab=*/true);
++        } else if (!active->IsSplit()) {
++          view->ShowLoaferCommandBar(/*for_new_tab=*/false,
++                                     /*for_split=*/true);
++        }
++        break;
++      }
+       if (!browser_->tab_strip_model()->GetActiveTab()->IsSplit()) {
+         NewSplitTab(browser_, split_tabs::SplitTabLayout::kSideBySide,
+                     split_tabs::SplitTabCreatedSource::kKeyboardShortcut);
+@@ -1181,6 +1293,13 @@
+ 
+     // Show various bits of UI
+     case IDC_OPEN_FILE:
++      // Loafer (LOAF-504): a small window's Ctrl+O is its chip's.
++      if (auto* spaces = loafer::SpacesServiceFactory::GetForProfile(
++              browser_->GetProfile());
++          spaces && spaces->IsLinkWindow(browser_->GetSessionID().id())) {
++        spaces->OpenPopupAsTab(browser_);
++        break;
++      }
+       BrowserSelectFileDialogController::From(browser_)->OpenFile();
+       break;
+     case IDC_CREATE_SHORTCUT:
+@@ -1315,7 +1434,14 @@
+       ShowAvatarMenu(browser_);
+       break;
+     case IDC_SHOW_HISTORY:
+-      ShowHistory(webui::GetBrowserForOpeningWebUi(browser_));
++      // Loafer (LOAF-312): the command bar, searching history.
++      if (BrowserView* view = BrowserView::GetBrowserViewForBrowser(browser_);
++          view && view->HasLoaferSidebar()) {
++        LoaferCommandBarHost::ToggleHistory(browser_);
++        break;
++      }
++      ShowSingletonTab(webui::GetBrowserForOpeningWebUi(browser_),
++                       GURL("loafer://history/"));
+       break;
+     case IDC_SHOW_HISTORY_CLUSTERS_SIDE_PANEL:
+       SidePanelUI::From(browser_)->Show(SidePanelEntryId::kHistoryClusters,
+@@ -1326,6 +1452,11 @@
+                                         SidePanelOpenTrigger::kAppMenu);
+       break;
+     case IDC_SHOW_DOWNLOADS:
++      // Loafer (LOAF-83): the sidebar's downloads sheet.
++      if (BrowserView* view = BrowserView::GetBrowserViewForBrowser(browser_);
++          view && view->ToggleLoaferDownloads()) {
++        break;
++      }
+       ShowDownloads(webui::GetBrowserForOpeningWebUi(browser_));
+       break;
+     case IDC_SHOW_COMMENTS_SIDE_PANEL:
+@@ -1334,6 +1465,12 @@
+       break;
+     case IDC_MANAGE_EXTENSIONS:
+     case IDC_SAFETY_HUB_MANAGE_EXTENSIONS:
++      // Loafer (LOAF-193): the Settings window's Extensions.
++      if (BrowserView* view = BrowserView::GetBrowserViewForBrowser(browser_);
++          view && view->HasLoaferSidebar()) {
++        LoaferSettingsWindow::Show(browser_, "extensions");
++        break;
++      }
+       ShowExtensions(webui::GetBrowserForOpeningWebUi(browser_));
+       break;
+     case IDC_EXTENSIONS_SUBMENU_MANAGE_EXTENSIONS:
+@@ -1348,6 +1485,12 @@
+                           chrome::kPerformanceSubPage);
+       break;
+     case IDC_OPTIONS:
++      // Loafer (LOAF-190): the Settings window.
++      if (BrowserView* view = BrowserView::GetBrowserViewForBrowser(browser_);
++          view && view->HasLoaferSidebar()) {
++        LoaferSettingsWindow::Show(browser_);
++        break;
++      }
+       ShowSettings(webui::GetBrowserForOpeningWebUi(browser_));
+       break;
+     case IDC_EDIT_SEARCH_ENGINES:
+@@ -2046,6 +2189,27 @@
+       WindowFeatureController::From(browser_)->SupportsWindowFeature(
+           WindowFeatureController::WindowFeature::kFeatureTabStrip);
+   command_updater_->UpdateCommandEnabled(IDC_SELECT_NEXT_TAB, supports_tabs);
++  command_updater_->UpdateCommandEnabled(IDC_LOAFER_NEXT_SPACE, supports_tabs);
++  command_updater_->UpdateCommandEnabled(IDC_LOAFER_PREVIOUS_SPACE,
++                                         supports_tabs);
++  command_updater_->UpdateCommandEnabled(IDC_LOAFER_COMMAND_BAR, supports_tabs);
++  command_updater_->UpdateCommandEnabled(IDC_LOAFER_TOGGLE_TOOLBAR, supports_tabs);
++  command_updater_->UpdateCommandEnabled(IDC_LOAFER_TOGGLE_SIDEBAR, supports_tabs);
++  for (int loafer_id = IDC_LOAFER_SELECT_SPACE_1;
++       loafer_id <= IDC_LOAFER_UNLOAD_SPACE; ++loafer_id) {
++    command_updater_->UpdateCommandEnabled(loafer_id, supports_tabs);
++  }
++  // A small window's keys (LOAF-504) work in every window, a popup's
++  // too; the second does nothing outside a link window.
++  command_updater_->UpdateCommandEnabled(IDC_LOAFER_NEW_LINK_WINDOW, true);
++  command_updater_->UpdateCommandEnabled(IDC_LOAFER_OPEN_IN_MAIN_WINDOW,
++                                         true);
++  // Loafer's own updates (LOAF-498): each does nothing where it
++  // has nothing to do.
++  command_updater_->UpdateCommandEnabled(IDC_LOAFER_CHECK_FOR_UPDATES,
++                                         true);
++  command_updater_->UpdateCommandEnabled(IDC_LOAFER_RESTART_TO_UPDATE,
++                                         true);
+   command_updater_->UpdateCommandEnabled(IDC_SELECT_PREVIOUS_TAB,
+                                          supports_tabs);
+   command_updater_->UpdateCommandEnabled(IDC_CYCLE_TO_NEXT_TAB, supports_tabs);

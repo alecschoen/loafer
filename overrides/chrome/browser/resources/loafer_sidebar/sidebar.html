@@ -1,0 +1,247 @@
+<!doctype html>
+<!-- Loafer sidebar, phase A: static mock. Phase B replaces the hardcoded
+     rows with data from the TabsService Mojo pipe. No inline script/style:
+     WebUI CSP. -->
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Loafer</title>
+  <link rel="stylesheet" href="chrome://resources/css/loafer_fonts.css">
+  <link rel="stylesheet" href="chrome://resources/css/loafer_motion.css">
+  <link rel="stylesheet" href="sidebar.css">
+</head>
+<body>
+  <!-- The top bar moves the window (LOAF-61): the whole strip, padding and
+       gaps included, is app-region: drag; its buttons opt out. -->
+  <header class="topbar" id="topbar">
+  <div class="wincontrols" id="wincontrols">
+    <button class="wc close" id="wc-close" aria-label="Close" title="Close"></button>
+    <button class="wc min" id="wc-min" aria-label="Minimise" title="Minimise"></button>
+    <button class="wc max" id="wc-max" aria-label="Maximise" title="Maximise"></button>
+  </div>
+
+  <!-- Zen's order (LOAF-76): the menu and the sidebar toggle on the left,
+       page navigation on the right, then the address as a full-width bar. -->
+  <div class="navrow">
+    <button class="nb" id="menu" aria-label="Menu" title="Menu"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" data-lucide="ellipsis"></svg></button>
+    <button class="nb" id="toggle-sidebar" aria-label="Hide the sidebar" title="Hide the sidebar (Ctrl+S)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" data-lucide="panel-left"></svg></button>
+    <span class="gap"></span>
+    <button class="nb dim" id="back" aria-label="Back" title="Back" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" data-lucide="arrow-left"></svg></button>
+    <button class="nb dim" id="fwd" aria-label="Forward" title="Forward" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" data-lucide="arrow-right"></svg></button>
+    <button class="nb" id="reload" aria-label="Reload" title="Reload"><svg class="ic re" viewBox="0 0 24 24" aria-hidden="true" data-lucide="rotate-cw"></svg><svg class="ic stop" viewBox="0 0 24 24" aria-hidden="true" data-lucide="x"></svg></button>
+  </div>
+
+  <!-- The search bar: a click opens the command bar; the sliders button at
+       its end opens the site-controls panel (LOAF-13); pinned extensions sit
+       before it (LOAF-87). -->
+  <div class="urlchip empty" id="urlchip" data-security="none">
+    <button class="urlopen" id="urlopen" aria-label="Search or enter address">
+      <span class="secmark" id="urlsec"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" data-lucide="search"></svg></span><span class="lock"></span><span class="host">Search…</span>
+    </button>
+    <!-- Pinned extensions, up to three, then "+N" (LOAF-87). -->
+    <span class="bar-exts" id="bar-exts"></span>
+    <button class="sc-btn" id="site-controls" aria-label="Site controls" title="Site controls" aria-expanded="false"></button>
+  </div>
+  </header>
+
+  <div class="favs" id="favs"></div>
+
+  <!-- Clicking the space's icon or name opens the space sheet (LOAF-73). -->
+  <div class="space-head" id="space-head" title="Edit this space">
+    <span class="space-dot"></span><span class="space-name">Home</span><span class="space-profile" id="space-profile" hidden></span>
+  </div>
+
+  <!-- The space sheet (LOAF-73): creating a space ("+") and editing one (its
+       name or icon) in one place. It takes the sidebar below the top bar while
+       it is open, and nothing is saved until Create or Save. -->
+  <section class="sheet" id="space-sheet" hidden>
+    <div class="sheet-body">
+      <h2 class="sheet-title" id="sheet-title">New space</h2>
+
+      <label class="sheet-label" for="sheet-name">Name</label>
+      <input class="sheet-name" id="sheet-name" placeholder="New space" autocomplete="off">
+
+      <div class="sheet-label">Icon</div>
+      <!-- Icons first, emoji on the second tab (LOAF-74). -->
+      <div class="icon-picker" id="icon-picker"></div>
+
+      <div class="sheet-label">Colour</div>
+      <div class="cfield" id="cfield" title="Colour across, light to dark down">
+        <span class="cdot" id="cdot"></span>
+        <span class="cdot" id="cdot2" hidden></span>
+      </div>
+      <!-- Lightness, dark to light through the colour (LOAF-73). -->
+      <div class="lslider" id="lslider" title="Dark to light"><span class="lknob" id="lknob"></span></div>
+      <div class="presets">
+        <button class="pg" id="preset-prev" aria-label="Previous colours" title="Previous colours">&#8249;</button>
+        <div class="swatches" id="swatches"></div>
+        <button class="pg" id="preset-next" aria-label="More colours" title="More colours">&#8250;</button>
+      </div>
+      <!-- A gradient runs across the whole window: sidebar, frame and an
+           empty window alike (LOAF-73). -->
+      <div class="fill-row">
+        <div class="seg" id="fill-mode">
+          <button data-fill="solid">Solid</button>
+          <button data-fill="gradient">Gradient</button>
+        </div>
+        <!-- Which end of a gradient the field, slider and presets change. -->
+        <div class="ends" id="ends" hidden>
+          <button class="end" data-stop="1" aria-label="First colour" title="First colour">1</button>
+          <button class="end" data-stop="2" aria-label="Second colour" title="Second colour">2</button>
+        </div>
+      </div>
+      <!-- A gradient whose text cannot read at one end says so (LOAF-73). -->
+      <div class="contrast-hint" id="contrast-hint" hidden>
+        <span class="msg"></span>
+        <button id="contrast-fix" title="Change that end's lightness just enough to read">Fix</button>
+      </div>
+
+      <div class="sheet-label">Sidebar text</div>
+      <div class="seg" id="text-mode">
+        <button data-mode="auto">Auto</button>
+        <button data-mode="light">Light</button>
+        <button data-mode="dark">Dark</button>
+      </div>
+
+      <!-- Its profile (LOAF-301): whose cookies, site data and logins its
+           tabs have. Not for a breakout window's space or a private one. -->
+      <div class="sheet-profile" id="sheet-profile">
+        <div class="sheet-label">Profile</div>
+        <div class="pchips" id="profile-list" role="radiogroup" aria-label="Profile"></div>
+        <p class="sheet-note">Its own logins, cookies and site data. <button class="sheet-link" id="profile-manage" type="button">Manage profiles</button></p>
+        <div class="sheet-ask" id="profile-ask" hidden></div>
+      </div>
+
+      <!-- A breakout window's space (LOAF-127). -->
+      <p class="sheet-note" id="sheet-window-note" hidden>New windows made by dragging a tab out will start with this colour and text too.</p>
+
+      <!-- Window-wide settings, not per space: shown when creating or editing
+           a space, not for a breakout window's. -->
+      <div class="sheet-all" id="sheet-all">
+        <div class="sheet-label">All spaces</div>
+        <!-- The sidebar's own menu, not a native <select>: that popup is
+             Chromium's white list, and with the sidebar's white text on a
+             dark space its options were white on white. -->
+        <div class="sheet-row">Auto-archive tabs after
+          <button class="pop-select" id="archive-hours" type="button"><span class="val">never</span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" data-lucide="chevron-down"></svg></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="sheet-actions">
+      <button class="sheet-delete" id="sheet-delete" title="Delete this space (click twice)">Delete</button>
+      <span class="gap"></span>
+      <button class="sheet-cancel" id="sheet-cancel">Cancel</button>
+      <button class="sheet-save" id="sheet-save">Create</button>
+    </div>
+  </section>
+
+  <!-- One scroller for the pins and Today (LOAF-355): they scroll together,
+       and the divider and New Tab stick at its top once scrolled past. -->
+  <div class="lists" id="lists">
+    <!-- No "Pinned" heading: the pins sit above the divider (LOAF-76). -->
+    <div class="tabs pinned-list"></div>
+
+    <div class="divider"><span class="rule"></span><button class="clear" title="Close this space's tabs, except the one on screen"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" data-lucide="arrow-down"></svg>Clear</button></div>
+    <div class="tabs today-list">
+      <button class="newtab" data-key="newtab"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" data-lucide="plus"></svg>New Tab</button>
+    </div>
+  </div>
+
+  <!-- Downloads (LOAF-83): a sheet like one more space, left of the first,
+       in the colours of the space it came from. Swiped to, or opened by the
+       footer's button; placed over the space's own area by sidebar.ts. -->
+  <section class="dl-sheet" id="dl-sheet" hidden aria-label="Downloads">
+    <div class="dl-head">
+      <span class="space-dot"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" data-lucide="arrow-down-to-line"></svg></span>
+      <span class="space-name">Downloads</span>
+      <span class="gap"></span>
+      <button class="dl-back" id="dl-back" title="Back"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" data-lucide="chevron-right"></svg></button>
+    </div>
+    <div class="divider dl-divider"><span class="rule"></span><button class="clear" id="dl-clear" title="Take every finished download off the list; the files stay">Clear</button></div>
+    <div class="dl-list" id="dl-list"></div>
+    <div class="dl-empty" id="dl-empty" hidden>No downloads yet</div>
+  </section>
+
+  <!-- The last pin or folder removed, for a few seconds (LOAF-120). Outside
+       the lists render() rebuilds. -->
+  <div class="undo" id="undo" hidden><span class="undo-what"></span><button class="undo-btn" id="undo-btn">Undo</button></div>
+  <!-- A move to a space on another profile that would lose something
+       (LOAF-301): asked here, as the undo bar, never in a dialog. -->
+  <div class="move-ask" id="move-ask" role="alertdialog" aria-labelledby="move-ask-q" hidden>
+    <div class="ma-head"><span class="fi ma-fi"></span><span class="ma-q" id="move-ask-q"></span></div>
+    <p class="ma-text"></p>
+    <div class="ma-btns"><button class="ma-btn" id="move-no">Cancel</button><button class="ma-btn go" id="move-go">Move it</button></div>
+  </div>
+
+  <!-- What's new (LOAF-279): after an update, a card like the players' for
+       a few minutes, a thin bar along its foot running down the time left;
+       clicked, the notes open in the command bar's popup as pages. -->
+  <div class="wn-card" id="wn-card" role="button" tabindex="0" hidden>
+    <span class="wn-ic" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" data-lucide="sparkles"></svg></span>
+    <span class="wn-text"><span class="wn-title"></span><span class="wn-sub"></span></span>
+    <button class="pl-btn wn-x" aria-label="Dismiss" title="Dismiss"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" data-lucide="x"></svg></button>
+    <span class="wn-time"></span>
+  </div>
+
+  <!-- Loafer's own update (LOAF-498): installed beside the running copy, a
+       card like What's new's, staying until the restart it asks for or its
+       x; no time bar. -->
+  <div class="wn-card up-card" id="up-card" role="button" tabindex="0" hidden>
+    <span class="wn-ic" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" data-lucide="circle-arrow-up"></svg></span>
+    <span class="wn-text"><span class="wn-title">Update ready</span><span class="wn-sub"></span></span>
+    <button class="pl-btn wn-x" aria-label="Dismiss" title="Dismiss"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" data-lucide="x"></svg></button>
+  </div>
+
+  <!-- What is playing (LOAF-206): at rest a strip of sound bars and the
+       title -- a video's picture-in-picture button beside it -- and, on
+       hover, the site, a scrub bar and the controls. A click on it (not on a
+       button) opens the tab. -->
+  <!-- One strip per tab with a media session, newest at the bottom, up to
+       three, "+N more" above for the rest (LOAF-223). -->
+  <div class="players" id="players" hidden>
+    <button class="pl-more-row" id="pl-more-row" hidden></button>
+    <template id="player-tpl">
+      <div class="player">
+        <div class="pl-row">
+          <span class="pl-eq" aria-hidden="true"><span></span><span></span><span></span></span>
+          <span class="pl-title"></span>
+          <button class="pl-btn pl-pip" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" data-lucide="picture-in-picture-2"></svg></button>
+        </div>
+        <div class="pl-more"><div class="pl-inner">
+          <div class="pl-src"><span class="fi pl-fav"></span><span class="pl-sub"></span></div>
+          <div class="pl-scrub">
+            <span class="pl-time pl-at">0:00</span>
+            <div class="pl-bar"><i class="pl-fill"></i><span class="pl-knob"></span></div>
+            <span class="pl-time pl-len">0:00</span>
+          </div>
+          <div class="pl-controls">
+            <button class="pl-btn pl-prev" aria-label="Previous" title="Previous"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" data-lucide="skip-back"></svg></button>
+            <button class="pl-btn pl-play"><svg class="ic pl-i-pause" viewBox="0 0 24 24" aria-hidden="true" data-lucide="pause"></svg><svg class="ic pl-i-play" viewBox="0 0 24 24" aria-hidden="true" data-lucide="play"></svg></button>
+            <button class="pl-btn pl-next" aria-label="Next" title="Next"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" data-lucide="skip-forward"></svg></button>
+          </div>
+        </div></div>
+      </div>
+    </template>
+    <!-- Short of room, two or more fold into one strip (LOAF-357): their
+         icons and "3 playing"; hovered, the strips show above it. -->
+    <button class="pl-fold" id="pl-fold" hidden>
+      <span class="pl-eq" aria-hidden="true"><span></span><span></span><span></span></span>
+      <span class="pl-icons"></span>
+      <span class="pl-fold-t"></span>
+    </button>
+  </div>
+
+  <!-- Downloads, the spaces centred, a new space (LOAF-75). Settings and the
+       profile moved into the menu. -->
+  <footer>
+    <button class="nb" id="downloads" aria-label="Downloads" title="Downloads"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" data-lucide="arrow-down-to-line"></svg><svg class="dl-ring" viewBox="0 0 30 30" aria-hidden="true"><circle class="track" cx="15" cy="15" r="13"/><circle class="bar" cx="15" cy="15" r="13" pathLength="100"/></svg><span class="dl-dot"></span></button>
+    <span class="spaces" id="spaces"></span>
+    <button class="nb" id="newspace" aria-label="New space" title="New space (Ctrl+Alt+← / → switch spaces)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" data-lucide="plus"></svg></button>
+  </footer>
+
+  <!-- loadTimeData first: loafer_motion.js reads the motion switches from it (LOAF-331). -->
+  <script type="module" src="strings.m.js"></script>
+  <script type="module" src="sidebar.js"></script>
+</body>
+</html>

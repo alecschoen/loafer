@@ -1,0 +1,30 @@
+--- a/chrome/browser/extensions/browser_extension_window_controller.cc
++++ b/chrome/browser/extensions/browser_extension_window_controller.cc
+@@ -45,6 +45,8 @@
+ #include "chrome/browser/ui/exclusive_access/fullscreen_controller.h"  // nogncheck
+ #include "chrome/browser/ui/scoped_tabbed_browser_displayer.h"
+ #include "chrome/browser/ui/singleton_tabs.h"
++#include "chrome/browser/ui/views/frame/browser_view.h"  // nogncheck
++#include "chrome/browser/ui/views/frame/loafer_settings_window.h"  // nogncheck
+ #endif
+ 
+ #if BUILDFLAG(IS_CHROMEOS)
+@@ -327,6 +329,18 @@
+     browser_to_use = displayer->browser_window_interface();
+   }
+ 
++  // Loafer (LOAF-203): embedded options in the Settings window's
++  // Extensions, not on chrome://extensions.
++  if (!open_in_tab) {
++    if (BrowserView* view =
++            BrowserView::GetBrowserViewForBrowser(browser_to_use);
++        view && view->HasLoaferSidebar()) {
++      LoaferSettingsWindow::Show(
++          browser_to_use, "extensions/" + extension->id() + "/options");
++      return true;
++    }
++  }
++
+   // We need to respect path differences because we don't want opening the
+   // options page to close a page that might be open to extension content.
+   // However, if the options page opens inside the chrome://extensions page, we

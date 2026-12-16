@@ -1,0 +1,10 @@
+--- a/chrome/browser/autocomplete/BUILD.gn
++++ b/chrome/browser/autocomplete/BUILD.gn
+@@ -24,6 +24,7 @@
+     "//base",
+     "//chrome/browser/profiles:profile",
+     "//components/omnibox/browser",
++    "//components/url_formatter",
+     "//components/omnibox/browser:location_bar",
+     "//components/saved_tab_groups/public",
+   ]

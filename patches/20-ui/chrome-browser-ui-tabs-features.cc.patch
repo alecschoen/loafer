@@ -1,0 +1,13 @@
+--- a/chrome/browser/ui/tabs/features.cc
++++ b/chrome/browser/ui/tabs/features.cc
+@@ -26,7 +26,9 @@
+ 
+ // Enables Back-to-Opener behavior, allowing users to press the back button in a
+ // newly opened tab to close that tab and return focus to the opener tab.
+-BASE_FEATURE(kBackToOpener, base::FEATURE_DISABLED_BY_DEFAULT);
++// Loafer (LOAF-184): back on a tab opened from a link returns to its
++// opener.
++BASE_FEATURE(kBackToOpener, base::FEATURE_ENABLED_BY_DEFAULT);
+ 
+ bool IsNewHorizontalPinnedTabStylingEnabled() {
+   return base::FeatureList::IsEnabled(kTabStripUnification) &&

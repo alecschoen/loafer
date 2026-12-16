@@ -1,0 +1,17 @@
+--- a/chrome/browser/ui/views/frame/tab_modal_dialog_host.cc
++++ b/chrome/browser/ui/views/frame/tab_modal_dialog_host.cc
+@@ -128,6 +128,14 @@
+ }
+ 
+ int TabModalDialogHost::GetToolbarOverlappingYCoordinate() {
++  // Loafer (LOAF-93): no toolbar; below the page's top edge.
++  if (!browser_view_->toolbar()->GetVisible()) {
++    return contents_container_view_
++               ->ConvertRectToWidget(
++                   contents_container_view_->GetLocalBounds())
++               .y() +
++           16;
++  }
+   gfx::Rect toolbar_coordinates_in_browser =
+       browser_view_->toolbar()->ConvertRectToWidget(
+           browser_view_->toolbar()->GetLocalBounds());

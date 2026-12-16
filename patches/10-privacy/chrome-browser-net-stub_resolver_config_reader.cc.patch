@@ -1,0 +1,36 @@
+--- a/chrome/browser/net/stub_resolver_config_reader.cc
++++ b/chrome/browser/net/stub_resolver_config_reader.cc
+@@ -203,6 +203,7 @@
+   pref_change_registrar_.Add(prefs::kAdditionalDnsQueryTypesEnabled,
+                              pref_callback);
+   pref_change_registrar_.Add(prefs::kHappyEyeballsV3Enabled, pref_callback);
++  pref_change_registrar_.Add("loafer.dns.insecure_names", pref_callback);
+ 
+   parental_controls_delay_timer_.Start(
+       FROM_HERE, kParentalControlsCheckDelay,
+@@ -230,6 +231,8 @@
+   registry->RegisterBooleanPref(prefs::kBuiltInDnsClientEnabled, false);
+   registry->RegisterBooleanPref(prefs::kAdditionalDnsQueryTypesEnabled, true);
+   registry->RegisterBooleanPref(prefs::kHappyEyeballsV3Enabled, false);
++  // Loafer (LOAF-412): names that skip secure DNS.
++  registry->RegisterListPref("loafer.dns.insecure_names");
+ }
+ 
+ SecureDnsConfig StubResolverConfigReader::GetSecureDnsConfiguration(
+@@ -469,6 +472,16 @@
+         insecure_dns_mode, GetHappyEyeballsV3Enabled(), secure_dns_mode,
+         doh_config, additional_dns_query_types_enabled,
+         fallback_doh_nameservers);
++    // Loafer (LOAF-412): with the rest, so a restarted network service
++    // has it too.
++    std::vector<std::string> loafer_names;
++    for (const base::Value& v :
++         local_state_->GetList("loafer.dns.insecure_names")) {
++      if (v.is_string()) {
++        loafer_names.push_back(v.GetString());
++      }
++    }
++    content::GetNetworkService()->LoaferSetInsecureDnsNames(loafer_names);
+   }
+ 
+   return SecureDnsConfig(secure_dns_mode, std::move(doh_config),

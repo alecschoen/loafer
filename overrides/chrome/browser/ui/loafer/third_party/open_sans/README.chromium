@@ -1,0 +1,13 @@
+Name: Open Sans
+URL: https://github.com/googlefonts/opensans
+Version: N/A
+Update Mechanism: Manual
+License: OFL-1.1
+License File: //ui/webui/resources/fonts/loafer/open-sans/OFL.txt
+Security Critical: no
+Shipped: yes
+
+Description:
+Loafer's interface font by default (LOAF-326), bundled in chrome://resources:
+the variable release from Google Fonts, split by alphabet. This directory
+holds only this credit; the font is in ui/webui/resources/fonts/loafer/open-sans/.

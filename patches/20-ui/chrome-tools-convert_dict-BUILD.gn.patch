@@ -1,0 +1,13 @@
+--- a/chrome/tools/convert_dict/BUILD.gn
++++ b/chrome/tools/convert_dict/BUILD.gn
+@@ -8,8 +8,8 @@
+ assert(!is_mac)
+ 
+ source_set("lib") {
+-  # Production code shouldn't be depending on this.
+-  testonly = true
++  # Loafer (LOAF-270): the browser converts the system's Hunspell
++  # dictionaries with it (spellchecker/loafer_system_dictionaries.cc).
+ 
+   sources = [
+     "aff_reader.cc",

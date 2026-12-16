@@ -1,0 +1,24 @@
+--- a/chrome/browser/resources/pdf/elements/viewer_thumbnail_bar.css
++++ b/chrome/browser/resources/pdf/elements/viewer_thumbnail_bar.css
+@@ -14,6 +14,12 @@
+ :host {
+   display: block;
+   height: 100%;
++  /* Loafer (LOAF-261): the pages run to the rail's bottom edge and
++     fade out there as they scroll; a thin bar shows where. */
++  mask-image: linear-gradient(180deg, black calc(100% - 44px), transparent);
++  padding-inline-end: 0;
++  scrollbar-color: color-mix(in srgb, currentColor 30%, transparent) transparent;
++  scrollbar-width: thin;
+ }
+ 
+ :host(:focus) {
+@@ -32,3 +38,8 @@
+ viewer-thumbnail {
+   padding-top: 24px;
+ }
++
++/* Loafer (LOAF-261): the pages closer together. */
++:host viewer-thumbnail {
++  padding-top: 16px;
++}

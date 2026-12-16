@@ -1,0 +1,10 @@
+--- a/chrome/browser/ui/views/toolbar/browser_app_menu_button.h
++++ b/chrome/browser/ui/views/toolbar/browser_app_menu_button.h
+@@ -48,6 +48,7 @@
+   void UpdateInkdrop();
+ 
+   // AppMenuButton:
++  views::BubbleAnchor GetAnchor() override;
+   void SetTypeAndSeverity(
+       AppMenuIconController::TypeAndSeverity type_and_severity) override;
+   void OnMenuClosed() override;

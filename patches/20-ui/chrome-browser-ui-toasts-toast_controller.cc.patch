@@ -1,0 +1,25 @@
+--- a/chrome/browser/ui/toasts/toast_controller.cc
++++ b/chrome/browser/ui/toasts/toast_controller.cc
+@@ -367,6 +367,10 @@
+     toast_view->AddThrobber();
+   }
+ 
++  // Loafer: the window's space colours (LOAF-108).
++  toast_view->SetLoaferColors(
++      toasts::ToastView::LoaferColorsFor(browser_window_interface_));
++
+   if (spec->has_close_button()) {
+     toast_view->AddCloseButton(
+         base::BindRepeating(&RecordToastCloseButtonClicked, params.toast_id));
+@@ -462,7 +466,10 @@
+                                    ->IsFullscreenForBrowser();
+     BrowserElementsViews* browser_elements_views =
+         BrowserElementsViews::From(browser_window_interface_);
+-    if (global_scope || browser_full_screen) {
++    // Loafer: in F11 a page's toast stays on the page, bottom left, as
++    // it is windowed; the top container it used is hidden there.
++    (void)browser_full_screen;
++    if (global_scope) {
+       return browser_elements_views->GetView(kTopContainerElementId);
+     } else {
+       MultiContentsView* multi_contents_view = AsViewClass<MultiContentsView>(

@@ -1,0 +1,1898 @@
+/* Loafer's Settings window (LOAF-190). The page is the window: see-through
+   outside its rounded corners, the space's colour -- or gradient -- inside,
+   with the sidebar's surfaces and text colours (space_colors.ts), which
+   settings.ts sets from the space the window was opened from. */
+
+:root {
+  /* Fallbacks: the page shows nothing until the space's colours arrive
+     (.ready, below), so these are seen only if they never do. */
+  --window: #1C314E;
+  --navy: #1C314E;
+  --on: #FFF;
+  --text: #E9EFF6;
+  --text-dim: #8FA3BD;
+  --pill: rgba(255, 255, 255, .16);
+  --field: rgba(255, 255, 255, .08);
+  --hover: rgba(255, 255, 255, .07);
+  --line: rgba(255, 255, 255, .14);
+  --lift: 0 1px 2px rgba(0, 0, 0, .4);
+  --warn: #ffd8a8;
+  --radius: 12px;
+  --side-w: 230px;
+  /* The see-through room round the card for its shadow (LOAF-204), as the
+     window says (LoaferSettingsWindow::kShadow); 0 maximised. The shadow
+     below stays inside it: 10px down + 26px blur. */
+  --shadow-room: 36px;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  color: var(--text);
+  /* The interface font (LOAF-326): Settings' choice, Open Sans by default,
+     the system font for any character it lacks; --loafer-ui-font comes
+     with the page's look. Text sizes are as set; the adjust draws every
+     face at the x-height Open Sans has at 13.5 px for 13 (the knockout's
+     pick), so the sizes hold whichever face is chosen. */
+  font-family: var(--loafer-ui-font, 'Open Sans', system-ui, sans-serif);
+  font-size-adjust: 0.556;
+  font-size: 13px;
+  overflow: hidden;
+  /* An app's window, not a page: a click and drag doesn't select its text
+     (LOAF-284), as in the sidebar and the command bar. Fields stay
+     selectable as fields are, and shown values opt back in (.value). */
+  user-select: none;
+}
+
+button {
+  cursor: default;
+}
+
+[hidden],
+.search-miss {
+  display: none !important;
+}
+
+/* The window itself: one rounded card of the space's colour, lifted off
+   whatever is behind it (LOAF-204) -- a soft two-layer shadow in the
+   see-through room round it, a dark hairline outside and a light one
+   inside, so its edge holds on a page of the same colour. */
+.win {
+  position: fixed;
+  inset: var(--shadow-room);
+  display: flex;
+  background: var(--window);
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, .3), 0 2px 6px rgba(0, 0, 0, .2),
+              0 0 0 1px rgba(0, 0, 0, .14);
+}
+
+/* Until the space's colours arrive, nothing (LOAF-407): the page paints
+   before settings.js has run, and so before they reach it, and these
+   defaults were a dark blue card for a moment as the window opened. The
+   window waits for them too (LoaferSettingsWindow::PageReady); if they never
+   come, the card shows anyway after a second. The hidden copy the command
+   bar searches (.index, LOAF-315) is never shown. */
+html:not(.ready):not(.index) .win {
+  visibility: hidden;
+  animation: win-fallback 0s 1s forwards;
+}
+
+@keyframes win-fallback {
+  to {
+    visibility: visible;
+  }
+}
+
+.win::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2);
+  pointer-events: none;
+  z-index: 10;
+}
+
+html.maximized .win {
+  border-radius: 0;
+}
+
+/* Maximised, or where windows can't be see-through: no room, no shadow. */
+html.flat .win {
+  box-shadow: none;
+}
+
+html.flat .win::after {
+  display: none;
+}
+
+.ic {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Lucide draws on a 24px grid with a 2px line. Shown at 16px (or 12px) and
+   with the line a fixed 1.5px whatever the size, they stay crisp; scaled,
+   17px and a 1.8 stroke gave 1.3px lines between pixels (LOAF-294). */
+.ic * {
+  vector-effect: non-scaling-stroke;
+}
+
+/* --- the column of groups ------------------------------------------------- */
+.side {
+  width: var(--side-w);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 12px 12px;
+}
+
+/* The top strip moves the window; its buttons opt out (LOAF-61). */
+.drag {
+  app-region: drag;
+}
+
+.drag button {
+  app-region: no-drag;
+}
+
+.side > .drag {
+  margin: -12px -12px 0;
+  padding: 12px 12px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.wincontrols {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 2px 2px 0;
+}
+
+.wincontrols .wc {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex: none;
+  background: color-mix(in srgb, var(--on) 28%, transparent);
+  transition: background .12s;
+}
+
+.wincontrols:hover .wc.close {
+  background: #ed6a5e;
+}
+
+.wincontrols:hover .wc.min {
+  background: #f4bf4f;
+}
+
+.wincontrols:hover .wc.max {
+  background: #61c554;
+}
+
+.title {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: .01em;
+  margin-left: 4px;
+}
+
+/* Windows draws its own buttons over the card's top right (LOAF-481): no
+   dots, the title up in their row, 32 px as the buttons are. */
+html.frame-buttons .wincontrols {
+  display: none;
+}
+
+html.frame-buttons .side > .drag {
+  padding-top: 0;
+}
+
+html.frame-buttons .title {
+  line-height: 32px;
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 10px;
+  margin-bottom: 8px;
+  border-radius: 10px;
+  background: var(--field);
+  color: var(--text-dim);
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  color: var(--text);
+  outline: none;
+}
+
+.search input::placeholder {
+  color: var(--text-dim);
+}
+
+.search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+}
+
+.group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 10px;
+  text-align: left;
+  color: var(--text);
+}
+
+.group .ic {
+  color: var(--text-dim);
+}
+
+.group:hover {
+  background: var(--hover);
+}
+
+.group.on {
+  background: var(--pill);
+  box-shadow: var(--lift);
+}
+
+.group.on .ic {
+  color: var(--text);
+}
+
+/* Searching: groups with nothing that matches step back. */
+body.searching .group.on {
+  background: none;
+  box-shadow: none;
+}
+
+body.searching .group.dim {
+  opacity: .45;
+}
+
+/* --- a group's page ------------------------------------------------------- */
+.content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+/* A strip along the top of the content moves the window too. */
+.content-drag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 28px;
+}
+
+.scroll {
+  /* Its top padding, read by what sticks to its top edge (.sc-chips). */
+  --scroll-top: 44px;
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--scroll-top) 40px 40px 28px;
+}
+
+/* The drag strip the buttons' height, and the page scrolling below them,
+   never under them (LOAF-481): its first line where it was, 44 px down. */
+html.frame-buttons .content-drag {
+  height: 32px;
+}
+
+html.frame-buttons .scroll {
+  --scroll-top: 12px;
+  margin-top: 32px;
+}
+
+.group-title {
+  font-size: 22px;
+  font-weight: 700;
+  margin: 0 0 16px 4px;
+}
+
+.group-page {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 720px;
+}
+
+/* Searching: every group with a match, one after the other, each titled. */
+body.searching .group-page::before {
+  content: attr(data-title);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  margin: 12px 0 0 4px;
+}
+
+.sub-heading {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  margin: 14px 0 0 4px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius);
+  background: var(--field);
+  overflow: hidden;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 52px;
+  padding: 10px 16px;
+  text-align: left;
+  width: 100%;
+}
+
+.row + .row {
+  border-top: 1px solid var(--line);
+}
+
+.row.link:hover {
+  background: var(--hover);
+}
+
+.row-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.row-label {
+  font-size: 13.5px;
+}
+
+.row-sub {
+  font-size: 12px;
+  color: var(--text-dim);
+  line-height: 1.4;
+}
+
+.row .ic {
+  color: var(--text-dim);
+}
+
+.value {
+  color: var(--text-dim);
+  user-select: text;
+}
+
+.note {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-dim);
+  margin: 0 4px;
+}
+
+/* An empty list's "None.", inside its card: a row's room, not a strip. */
+.card > .note {
+  margin: 0;
+  padding: 16px;
+  font-size: 13px;
+}
+
+.no-match {
+  color: var(--text-dim);
+  margin: 8px 4px;
+}
+
+/* Keyboard focus: the sidebar's ring (LOAF-79). */
+:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--text) 60%, transparent);
+  outline-offset: -2px;
+  border-radius: 10px;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 4px;
+  background: var(--field) padding-box;
+}
+
+/* --- controls (LOAF-191) ---------------------------------------------------- */
+.row.clickable:hover {
+  background: var(--hover);
+}
+
+/* A switch, in the sidebar's surfaces: a field-coloured track, a knob in the
+   text colour that fills the track when on. The knob slides and the track's
+   colour fades as site controls' switches do (LOAF-340), on the shared
+   timings (loafer_motion.css); under reduced motion the knob moves at once
+   and only the colours fade. */
+.toggle {
+  flex: none;
+  position: relative;
+  width: 38px;
+  height: 22px;
+  border-radius: 11px;
+  background: var(--pill);
+  transition: background var(--loafer-motion-fast) var(--loafer-ease);
+}
+
+.toggle .knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--text) 70%, transparent);
+  transition: transform var(--loafer-motion-fast) var(--loafer-ease),
+              background var(--loafer-motion-fast) var(--loafer-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toggle {
+    transition-duration: var(--loafer-motion-reduced);
+  }
+
+  .toggle .knob {
+    transition: background var(--loafer-motion-reduced) var(--loafer-ease);
+  }
+}
+
+.toggle.on {
+  background: var(--text);
+}
+
+.toggle.on .knob {
+  transform: translateX(16px);
+  background: var(--navy);
+}
+
+/* A few choices side by side. */
+.seg {
+  flex: none;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--field);
+}
+
+.seg button {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.seg button:hover {
+  color: var(--text);
+}
+
+.seg button.on {
+  background: var(--pill);
+  color: var(--text);
+  box-shadow: var(--lift);
+}
+
+/* A row whose control is wide: it goes under the text on a narrow window. */
+.row.wide {
+  flex-wrap: wrap;
+}
+
+/* A radio: the dot on the left, the option and its line beside it. */
+.radio-row {
+  align-items: flex-start;
+}
+
+.radio {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border-radius: 50%;
+  border: 2px solid var(--text-dim);
+  position: relative;
+}
+
+.radio.on {
+  border-color: var(--text);
+}
+
+.radio.on::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: var(--text);
+}
+
+.btn {
+  flex: none;
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 9px;
+  background: var(--pill);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.btn:hover {
+  box-shadow: inset 0 0 0 100px var(--hover);
+}
+
+.btn:disabled {
+  opacity: .55;
+}
+
+.icon-btn {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  color: var(--text-dim);
+}
+
+.icon-btn:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.controls {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* A shortcut's keys. */
+.chord {
+  min-width: 128px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 9px;
+  background: var(--field);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chord:hover {
+  box-shadow: inset 0 0 0 1px var(--text-dim);
+}
+
+.chord.disabled {
+  color: var(--text-dim);
+  font-style: italic;
+}
+
+.chord.recording {
+  box-shadow: inset 0 0 0 2px var(--text);
+}
+
+/* A colour sample: a breakout window's look. */
+.swatch {
+  flex: none;
+  width: 44px;
+  height: 28px;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+/* A line of text with a button at its end, over a card. */
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.bar .note {
+  flex: 1;
+}
+
+/* A warning under a card: the Web Store unchecked for a month. */
+.warn-row {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--warn);
+  margin: 0 4px;
+}
+
+/* The row the command bar's @settings sent the window to (LOAF-315): ringed
+   in the text colour, pulsing twice, until the next click. */
+.row.found {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+  border-radius: 10px;
+  animation: found-pulse 1.4s ease-out 2;
+}
+
+@keyframes found-pulse {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--text) 40%, transparent);
+  }
+
+  to {
+    box-shadow: 0 0 0 10px color-mix(in srgb, var(--text) 0%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row.found {
+    animation: none;
+  }
+}
+
+/* An administrator's choice: shown, not changed. */
+.card.locked {
+  pointer-events: none;
+  opacity: .6;
+}
+
+/* A list to choose from, on a row. Chromium's customisable select
+   (base-select) so its open list is the page's own, in the window's
+   colours like the menus and dialogs, not the white system popup
+   (LOAF-293). */
+.select,
+.select::picker(select) {
+  appearance: base-select;
+}
+
+.select {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 220px;
+  height: 30px;
+  padding: 0 8px 0 10px;
+  border-radius: 9px;
+  background: var(--field);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.select:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+}
+
+.select:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--text) 60%, transparent);
+  outline-offset: 1px;
+}
+
+.select:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+.select::picker-icon {
+  color: var(--text-dim);
+  transition: rotate .15s;
+}
+
+/* Reduce motion (LOAF-328): it turns at once. */
+@media (prefers-reduced-motion: reduce) {
+  .select::picker-icon {
+    transition: none;
+  }
+}
+
+.select:open::picker-icon {
+  rotate: 180deg;
+}
+
+.select::picker(select) {
+  min-width: anchor-size(width);
+  max-height: min(320px, 60vh);
+  overflow-y: auto;
+  margin: 4px 0;
+  padding: 4px;
+  border: none;
+  border-radius: 10px;
+  background: var(--window);
+  color: var(--text);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, .3), inset 0 0 0 1px var(--line);
+}
+
+.select option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px 6px 6px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  color: var(--text);
+  background: none;
+  cursor: pointer;
+}
+
+.select option:hover,
+.select option:focus-visible {
+  outline: none;
+  background: var(--hover);
+}
+
+.select option:checked {
+  font-weight: 600;
+}
+
+/* The chosen option is bold; no tick beside it (Alec, LOAF-293). */
+.select option::checkmark {
+  display: none;
+}
+
+.select option:disabled {
+  color: var(--text-dim);
+  cursor: default;
+}
+
+/* --- Extensions (LOAF-193) ---------------------------------------------- */
+.view {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ext-icon {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+}
+
+.back {
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px 0 6px;
+  border-radius: 9px;
+  color: var(--text-dim);
+}
+
+.back:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.field {
+  flex: none;
+  width: 240px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 9px;
+  background: var(--field);
+  box-shadow: inset 0 0 0 1px var(--line);
+  outline: none;
+  color: var(--text);
+}
+
+.field::placeholder {
+  color: var(--text-dim);
+}
+
+/* A passing message: a pack's result. */
+.note.flash {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--field);
+  color: var(--text);
+}
+
+/* A site typed in to keep through a quit that clears the rest (LOAF-69). */
+.add-site {
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.site-input {
+  flex: 1;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  border: 1px solid var(--line);
+  outline: none;
+}
+
+.site-input:focus {
+  border-color: var(--text-dim);
+}
+
+/* The margin slider (LOAF-250): a track in the space's text colour. */
+.range-control {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+
+.range {
+  width: 180px;
+  accent-color: var(--text);
+  cursor: pointer;
+}
+
+.range-value {
+  min-width: 42px;
+  text-align: right;
+  font-size: 13px;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Sites kept loaded (LOAF-248): the open tabs' sites, one click each. */
+.keep-suggest {
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+#keep-loaded-suggest-head {
+  margin-top: 14px;
+}
+
+#keep-loaded-error {
+  color: var(--text);
+}
+
+/* Extensions > Sites (LOAF-94): a search field over the site cards. */
+#ext-sites-search {
+  width: 100%;
+  margin: 4px 0 14px;
+}
+
+.site-ext .ext-img,
+.site-ext img {
+  flex: none;
+  margin-right: 10px;
+}
+
+/* An extension's embedded options (LOAF-203): over the window, which dims
+   behind them; the box in the window's own colour, lifted off it. */
+.options-layer {
+  position: fixed;
+  inset: var(--shadow-room);
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius);
+  background: rgba(0, 0, 0, .38);
+}
+
+.options-box {
+  display: flex;
+  flex-direction: column;
+  max-width: 90vw;
+  border-radius: var(--radius);
+  background: var(--window);
+  border: 1px solid var(--line);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, .45);
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity .12s;
+  outline: none;
+}
+
+.options-box.sized {
+  opacity: 1;
+}
+
+.options-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 10px 10px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--field);
+}
+
+.options-head .ext-icon {
+  width: 24px;
+  height: 24px;
+}
+
+.options-name {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.options-body {
+  display: flex;
+  background: var(--field);
+}
+
+.options-body > * {
+  display: block;
+}
+
+/* Your data (LOAF-157): the export's two password fields, side by side. */
+.data-inputs {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.data-inputs .field {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+
+#data-unlock .field {
+  width: 100%;
+  margin-top: 8px;
+}
+
+/* A question over the whole window (LOAF-269): the window dimmed, a card
+   in its colours in the middle. */
+.dialog-shade {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, .32);
+}
+
+.dialog {
+  width: min(420px, calc(100% - 48px));
+  padding: 20px 20px 16px;
+  border-radius: var(--radius);
+  background: var(--window);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, .3), inset 0 0 0 1px var(--line);
+}
+
+.dialog-title {
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.dialog-body {
+  color: var(--text-dim);
+  line-height: 1.45;
+}
+
+.dialog-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+/* The text's colour filled, its text the space's own colour: --accent, the
+   base colour -- --window is a gradient on a gradient space, and as a text
+   colour drew nothing (LOAF-301). */
+.btn.primary {
+  background: var(--text);
+  color: var(--accent);
+}
+
+/* Add languages (LOAF-270): a searchable list in the dialog. */
+.dialog.dialog-wide {
+  width: min(480px, calc(100% - 48px));
+}
+
+.dialog-search {
+  width: 100%;
+  margin-bottom: 10px;
+}
+
+.dialog-list {
+  max-height: 320px;
+  overflow-y: auto;
+  border-radius: 9px;
+  background: var(--field);
+}
+
+.dialog-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+}
+
+.dialog-item:hover {
+  background: var(--hover);
+}
+
+.dialog-item-sub {
+  margin-left: auto;
+  color: var(--text-dim);
+}
+
+.icon-btn:disabled {
+  opacity: .35;
+}
+
+/* Its checkboxes (LOAF-270): in the window's colours, rounded -- a ring of
+   the dim text colour, filled with the text colour and ticked in the
+   space's colour when checked. */
+.dialog-item input[type='checkbox'] {
+  appearance: none;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  box-shadow: inset 0 0 0 1.5px var(--text-dim);
+  transition: background .12s, box-shadow .12s;
+}
+
+.dialog-item input[type='checkbox']:checked {
+  background: var(--text);
+  box-shadow: none;
+}
+
+.dialog-item input[type='checkbox']:checked::after {
+  content: '';
+  width: 4px;
+  height: 9px;
+  margin-top: -2px;
+  border: solid var(--navy);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.dialog-item input[type='checkbox']:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* Clear browsing data (LOAF-272): the time range above the list, each
+   kind with its hint under it and Chromium's count at its end. */
+.cbd-period {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.cbd-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cbd-hint {
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
+.cbd-status {
+  margin: 10px 0 0;
+}
+
+/* Search engines and site searches (LOAF-272 part B): the add/edit
+   dialog's fields, each with its hint -- an error in its place when
+   Chromium turns the value down -- and a switched-off site search dimmed. */
+.se-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.se-field .field {
+  width: 100%;
+}
+
+.se-label {
+  font-weight: 600;
+}
+
+.se-hint {
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
+.se-field.invalid .se-hint {
+  color: var(--text);
+}
+
+.se-field.invalid .field {
+  box-shadow: inset 0 0 0 1.5px var(--text);
+}
+
+.site-search.off .row-text {
+  opacity: .55;
+}
+
+/* An address's fields (LOAF-272 part C): in the rows and order its
+   country's addresses use, long fields wider. */
+.address-row {
+  display: flex;
+  gap: 10px;
+}
+
+.address-row .se-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.address-row .se-field.long {
+  flex: 2;
+}
+
+/* The colour of a new window (LOAF-276): the sidebar's space sheet's colour
+   editor, as a popup -- the same field, slider, presets and controls. */
+.wl {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wl .dialog-title {
+  margin-bottom: 0;
+}
+
+.wl-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  margin-top: 4px;
+}
+
+.wl-preview {
+  height: 56px;
+  border-radius: 12px;
+  background: var(--window);
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 16px;
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-weight: 600;
+}
+
+.wl-field {
+  position: relative;
+  height: 120px;
+  border-radius: 12px;
+  cursor: crosshair;
+  touch-action: none;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .1);
+  flex: none;
+}
+
+.wl-field canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 12px;
+}
+
+.wl-dot,
+.wl-knob {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .45);
+  pointer-events: none;
+}
+
+.wl-dot.active {
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  z-index: 1;
+}
+
+.wl-knob {
+  top: 50%;
+}
+
+.wl-slider {
+  position: relative;
+  height: 14px;
+  flex: none;
+  border-radius: 7px;
+  cursor: pointer;
+  touch-action: none;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12);
+}
+
+.wl-presets {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.wl-pg {
+  width: 20px;
+  height: 24px;
+  flex: none;
+  border-radius: 6px;
+  font-size: 17px;
+  line-height: 1;
+  color: var(--text-dim);
+}
+
+.wl-pg:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.wl-swatches {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 6px;
+}
+
+.wl-swatch {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--line);
+  transition: transform .1s;
+}
+
+.wl-swatch:hover {
+  transform: scale(1.15);
+}
+
+.wl-swatch.on {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.wl-fill-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wl-fill-row .seg {
+  flex: 1;
+}
+
+.wl-ends {
+  display: flex;
+  gap: 6px;
+  padding-right: 3px;
+}
+
+.wl-end {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}
+
+.wl-end.on {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* In the preview, on its right: a dark pill of its own, since it shows
+   exactly when the preview's colours read badly. */
+.wl-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 10px;
+  border-radius: 9px;
+  background: rgba(14, 22, 33, .82);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.wl-hint button {
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 6px;
+  background: #fff;
+  color: #0e1621;
+  font-weight: 600;
+  flex: none;
+}
+
+/* The row that opens it: the colour itself is the button. */
+#breakout-look-row {
+  cursor: default;
+}
+
+#breakout-look-row:hover {
+  background: var(--hover);
+}
+
+/* What was just done, with Undo (LOAF-290): Site settings' lists of
+   permissions taken back and noisy notification sites. */
+.undo-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* Security keys (LOAF-287): a dialog's steps -- the wait for a touch as a
+   turning ring, a fingerprint's enrolment as a ring filling. */
+.sk-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sk-touch,
+.sk-ring {
+  align-self: center;
+  width: 56px;
+  height: 56px;
+  margin: 8px 0;
+  border-radius: 50%;
+}
+
+.sk-touch {
+  border: 4px solid var(--hover);
+  border-top-color: var(--text);
+  animation: sk-turn 1s linear infinite;
+}
+
+.sk-ring {
+  --sk-progress: 0%;
+  background: conic-gradient(var(--text) var(--sk-progress), var(--hover) 0);
+  mask: radial-gradient(circle, transparent 20px, #000 21px);
+}
+
+@keyframes sk-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Profiles (LOAF-301, Alec's V3): each profile a card, the chosen one's
+   details in a panel beside them. */
+.profile-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 300px);
+  gap: 14px;
+  align-items: start;
+  margin-bottom: 8px;
+}
+
+@media (max-width: 720px) {
+  .profile-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.profile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.profile-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 104px;
+  padding: 14px;
+  border-radius: var(--radius);
+  background: var(--field);
+  border: 2px solid transparent;
+  text-align: left;
+  color: var(--text);
+}
+
+.profile-card:hover {
+  box-shadow: inset 0 0 0 100px var(--hover);
+}
+
+.profile-card.on {
+  border-color: var(--text);
+}
+
+.profile-card.add {
+  align-items: center;
+  justify-content: center;
+  color: var(--text-dim);
+  font-weight: 600;
+  background: transparent;
+  border: 1.5px dashed var(--line);
+}
+
+.profile-card.add.on {
+  border: 2px solid var(--text);
+  color: var(--text);
+}
+
+.profile-card-name {
+  font-weight: 700;
+  font-size: 14px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.profile-card-spaces {
+  color: var(--text-dim);
+  font-size: 12.5px;
+}
+
+.profile-av {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.profile-av.plain {
+  background: var(--pill);
+  color: var(--text);
+}
+
+.profile-av.big {
+  width: 46px;
+  height: 46px;
+  font-size: 18px;
+}
+
+.profile-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--radius);
+  background: var(--field);
+}
+
+.profile-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.profile-name {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 9px;
+  background: var(--pill);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  border: 0;
+  outline: none;
+}
+
+.profile-name:focus {
+  box-shadow: inset 0 0 0 1.5px var(--text);
+}
+
+.profile-k {
+  color: var(--text-dim);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.profile-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.profile-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+}
+
+.profile-swatch.on {
+  box-shadow: 0 0 0 2px var(--field), 0 0 0 4px var(--text);
+}
+
+.profile-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.btn.danger {
+  color: #c0392b;
+}
+
+.btn.dark {
+  background: var(--text);
+  color: var(--accent);
+}
+
+.btn.danger-solid {
+  background: #c4372d;
+  color: #fff;
+}
+
+.profile-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--pill);
+}
+
+.profile-ask p {
+  margin: 0;
+  flex: 1 1 100%;
+  color: var(--text-dim);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.profile-ask p b {
+  color: var(--text);
+}
+
+/* Shortcuts in groups (LOAF-405, Alec's pick B). The chips jump to a group
+   and stay on top while the page scrolls, over the window's own paint: on
+   a gradient space --window is the gradient, so it's laid over the
+   window's box, as .win lays it, wherever the chips are. They stick at
+   the scrolling page's top edge, above its padding, so no row shows over
+   them: 44px, or 12px below Windows' own buttons, where -44px stuck them
+   32px above the edge, cut off (LOAF-487). */
+.sc-chips {
+  position: sticky;
+  top: calc(-1 * var(--scroll-top));
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px -4px 0;
+  padding: 12px 4px 8px;
+  background: var(--window);
+  background-attachment: fixed;
+  background-position: var(--shadow-room) var(--shadow-room);
+  background-size: calc(100vw - 2 * var(--shadow-room)) calc(100vh - 2 * var(--shadow-room));
+}
+
+.sc-chip {
+  app-region: no-drag;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--field);
+  color: var(--text);
+  font-size: 12.5px;
+}
+
+.sc-chip:hover {
+  background: var(--hover);
+}
+
+.sc-chip.on {
+  background: var(--pill);
+}
+
+body.searching .sc-chips {
+  display: none;
+}
+
+.sc-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* While searching a group keeps its heading over what matches in it, and
+   one with nothing that matches goes whole. */
+body.searching .sc-group:not(:has(> .card:not(.search-miss))) {
+  display: none;
+}
+
+body.searching .sc-group:has(> .card:not(.search-miss)) > .sub-heading {
+  display: block !important;
+}
+
+/* Space 1 to 9: one row, opened in place. */
+.sc-fold > .ic {
+  transition: transform calc(150ms * var(--loafer-motion-scale, 1)) ease-out;
+}
+
+.sc-fold.open > .ic {
+  transform: rotate(90deg);
+}
+
+.sc-fold-rows.closed {
+  display: none;
+}
+
+/* Searching, or a row the command bar rings, opens it. */
+body.searching .sc-fold-rows.closed,
+.sc-fold-rows.closed:has(.row.found) {
+  display: block;
+}
+
+.sc-fold-rows > .row,
+.sc-fold-rows + .row {
+  border-top: 1px solid var(--line);
+}
+
+.sc-fold-rows > .row {
+  padding-left: 32px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-fold > .ic {
+    transition: none;
+  }
+}
+
+/* Sync between your devices (LOAF-428): pairing's code and six digits, big
+   enough to read across a desk; the row of buttons beside "Your devices". */
+.sync-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.sync-pairing {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 4px 16px 14px;
+  padding: 16px;
+  border-radius: 10px;
+  background: var(--field);
+}
+
+.sync-big {
+  padding: 14px;
+  border-radius: 10px;
+  background: var(--field);
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-align: center;
+}
+
+#sync-code-input {
+  font-size: 18px;
+}
+
+/* LOAF-436: the card's buttons under the devices, Sync now at the end; the
+   rest of Your data out of the way while one of sync's pages shows. */
+.sync-buttons {
+  justify-content: flex-start;
+  padding: 10px 16px 12px;
+}
+
+.sync-spacer {
+  flex: 1;
+}
+
+.sync-aside {
+  display: none !important;
+}
+
+/* A device's row, and what its last sync brought, opened under it. */
+.sync-more {
+  padding: 0;
+  color: var(--text);
+  font-size: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.sync-got {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 16px 12px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--field);
+  font-size: 12.5px;
+}
+
+.sync-got-head {
+  color: var(--text-dim);
+  font-weight: 600;
+}
+
+.sync-got-line,
+.sync-preview-line {
+  display: flex;
+  gap: 8px;
+  line-height: 1.4;
+}
+
+.sync-sign {
+  flex: none;
+  width: 12px;
+  font-weight: 700;
+}
+
+/* LOAF-433: whose setup to keep, three choices side by side, and what the
+   chosen one changes. */
+.sync-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.sync-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  background: var(--field);
+  text-align: left;
+}
+
+.sync-choice.on {
+  border-color: var(--text);
+  background: var(--pill);
+}
+
+.sync-choice-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.sync-choice-sub {
+  color: var(--text-dim);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.sync-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--field);
+  font-size: 13px;
+}
+
+.sync-preview-head {
+  padding-bottom: 6px;
+  color: var(--text-dim);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.sync-preview-group {
+  display: flex;
+  gap: 14px;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+}
+
+.sync-preview-title {
+  flex: none;
+  width: 150px;
+  font-weight: 600;
+}
+
+.sync-preview-items {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+/* A part that rides on the one above it (LOAF-437). */
+.row.sync-part-under {
+  padding-left: 36px;
+}
+
+/* Settings > About's updates (LOAF-498): a download's progress under its
+   status, and the releases link in "Updates are off". */
+.update-bar {
+  height: 4px;
+  margin-top: 8px;
+  border-radius: 2px;
+  background: var(--hover);
+  overflow: hidden;
+}
+
+.update-bar-fill {
+  width: 0;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--text);
+}
+
+.row-link {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

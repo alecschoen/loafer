@@ -1,0 +1,13 @@
+--- a/components/crash/core/app/BUILD.gn
++++ b/components/crash/core/app/BUILD.gn
+@@ -281,6 +281,10 @@
+   # define custom UserStreamDataSources.
+   executable("chrome_crashpad_handler") {
+     sources = [ "chrome_crashpad_handler.cc" ]
++    if (is_linux) {
++      # Loafer (LOAF-179), as crashpad_linux.cc looks for it.
++      output_name = "loafer_crashpad_handler"
++    }
+ 
+     deps = [
+       ":crashpad_handler_main",

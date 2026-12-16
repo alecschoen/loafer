@@ -1,0 +1,71 @@
+--- a/chrome/browser/component_updater/widevine_cdm_component_installer.h
++++ b/chrome/browser/component_updater/widevine_cdm_component_installer.h
+@@ -5,6 +5,14 @@
+ #ifndef CHROME_BROWSER_COMPONENT_UPDATER_WIDEVINE_CDM_COMPONENT_INSTALLER_H_
+ #define CHROME_BROWSER_COMPONENT_UPDATER_WIDEVINE_CDM_COMPONENT_INSTALLER_H_
+ 
++#include <string>
++
++#include "base/callback_list.h"
++#include "base/functional/callback.h"
++#include "base/time/time.h"
++
++class PrefRegistrySimple;
++
+ namespace component_updater {
+ 
+ class ComponentUpdateService;
+@@ -18,6 +26,53 @@
+ // The first part is IO intensive so we do it asynchronously in the file thread.
+ void RegisterWidevineCdmComponent(ComponentUpdateService* cus);
+ 
++// Loafer (LOAF-8): Widevine behind a choice (Settings > Privacy and
++// security). The CDM is registered, checked for and kept only as the user
++// chooses; nothing is fetched before that. The update check itself is gated
++// in components/update_client/loafer_widevine_gate.h.
++inline constexpr char kLoaferWidevineModePref[] = "loafer.widevine.mode";
++inline constexpr char kLoaferWidevineLastCheckPref[] =
++    "loafer.widevine.last_check";
++
++// Local State: the mode (update_client::loafer::WidevineUpdates) and when a
++// check last reached Google's update server.
++void RegisterLoaferWidevinePrefs(PrefRegistrySimple* registry);
++
++// At startup, in place of RegisterWidevineCdmComponent (registration.cc):
++// applies the saved mode.
++void StartLoaferWidevine(ComponentUpdateService* cus);
++
++// The user's choice (Settings): saves the mode and applies it. The one way
++// the mode changes -- nothing watches the pref, which would outlive Local
++// State (the state below lives until exit).
++void SetLoaferWidevineMode(int mode);
++
++struct LoaferWidevineState {
++  int mode = 0;
++  std::string version;  // installed; empty when none
++  base::Time last_check;
++  bool checking = false;
++  bool restart_needed = false;  // installed, updated or removed since start
++  // LOAF-168. The module's registration is done and Chromium's hint file,
++  // which names the last module installed, is read.
++  bool settled = false;
++  // The version the hint file names when none registered: a module that no
++  // longer fits this Chromium (rejected and deleted at start-up).
++  std::string lost_version;
++  // On, but no module in use, nothing running to fix it: the module no
++  // longer fits (lost_version), or never finished downloading.
++  bool unusable = false;
++};
++LoaferWidevineState GetLoaferWidevineState();
++
++// A check the user asked for (or the download on choosing a mode); |done|
++// gets "updated", "current", "unreachable" or "off".
++void CheckLoaferWidevineNow(base::OnceCallback<void(const std::string&)> done);
++
++// Any change in GetLoaferWidevineState().
++base::CallbackListSubscription AddLoaferWidevineObserver(
++    base::RepeatingClosure changed);
++
+ }  // namespace component_updater
+ 
+ #endif  // CHROME_BROWSER_COMPONENT_UPDATER_WIDEVINE_CDM_COMPONENT_INSTALLER_H_

@@ -1,0 +1,23 @@
+--- a/build/win/reorder-imports.py
++++ b/build/win/reorder-imports.py
+@@ -27,8 +27,9 @@
+     # correct executable in the first place, so that this script
+     # only needs to verify that and not write a whole new exe.
+ 
+-    input_image = os.path.join(input_dir, 'chrome.exe')
+-    output_image = os.path.join(output_dir, 'chrome.exe')
++    # Loafer (LOAF-475): chrome/BUILD.gn names the executable so.
++    input_image = os.path.join(input_dir, 'loafer.exe')
++    output_image = os.path.join(output_dir, 'loafer.exe')
+ 
+     # pefile mmap()s the whole executable, and then parses parts of
+     # it into python data structures for ease of processing.
+@@ -90,7 +91,7 @@
+ 
+     pe.write(filename=output_image)
+ 
+-    for fname in glob.iglob(os.path.join(input_dir, 'chrome.exe.*')):
++    for fname in glob.iglob(os.path.join(input_dir, 'loafer.exe.*')):
+         shutil.copy(fname, os.path.join(output_dir, os.path.basename(fname)))
+     return 0
+ 

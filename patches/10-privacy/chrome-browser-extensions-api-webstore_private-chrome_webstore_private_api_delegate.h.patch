@@ -1,0 +1,12 @@
+--- a/chrome/browser/extensions/api/webstore_private/chrome_webstore_private_api_delegate.h
++++ b/chrome/browser/extensions/api/webstore_private/chrome_webstore_private_api_delegate.h
+@@ -31,6 +31,9 @@
+   void ShowExtensionInstallFrictionDialog(
+       content::WebContents* web_contents,
+       base::OnceCallback<void(bool)> callback) override;
++  void EnsureLoaferWebstoreAllowed(
++      content::WebContents* web_contents,
++      base::OnceCallback<void(bool)> callback) override;
+ #if BUILDFLAG(IS_ANDROID)
+   void ShowExtensionInstallAskParentDialog(
+       content::WebContents* web_contents,

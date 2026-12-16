@@ -1,0 +1,28 @@
+--- a/content/browser/renderer_host/overscroll_controller.cc
++++ b/content/browser/renderer_host/overscroll_controller.cc
+@@ -316,6 +316,25 @@
+     }
+   }
+ 
++  // Loafer (LOAF-345): the delegate may judge by the page's own width and
++  // the fling's speed rather than by the display's width alone.
++  {
++    const bool horizontal = overscroll_mode_ == OVERSCROLL_WEST ||
++                            overscroll_mode_ == OVERSCROLL_EAST;
++    float speed = 0.f;
++    if (event.GetType() == blink::WebInputEvent::Type::kGestureFlingStart) {
++      const blink::WebGestureEvent& fling =
++          static_cast<const blink::WebGestureEvent&>(event);
++      speed = fabs(horizontal ? fling.data.fling_start.velocity_x
++                              : fling.data.fling_start.velocity_y);
++    }
++    const std::optional<bool> complete = delegate_->LoaferShouldComplete(
++        fabs(horizontal ? overscroll_delta_x_ : overscroll_delta_y_), speed);
++    if (complete) {
++      return *complete;
++    }
++  }
++
+   const gfx::Size size = delegate_->GetDisplaySize();
+   if (size.IsEmpty()) {
+     return false;

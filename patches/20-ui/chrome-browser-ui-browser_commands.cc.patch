@@ -1,0 +1,41 @@
+--- a/chrome/browser/ui/browser_commands.cc
++++ b/chrome/browser/ui/browser_commands.cc
+@@ -280,6 +280,9 @@
+ #include "chrome/browser/ui/toasts/api/toast_id.h"
+ #include "chrome/browser/ui/toasts/toast_controller.h"
+ #include "chrome/browser/ui/toasts/toast_features.h"
++#include "chrome/browser/ui/loafer/shell/placeholder_tab.h"
++#include "chrome/browser/ui/loafer/shell/shell_prefs.h"
++#include "components/url_formatter/product_scheme.h"
+ #include "chrome/browser/ui/views/contextual_tasks/contextual_tasks_close_button_controller.h"
+ #endif
+ 
+@@ -982,7 +985,11 @@
+   // Startup tabs could be created during browser creation. Add an empty tab
+   // only if no tabs are created.
+   if (browser->GetTabStripModel()->empty()) {
+-    AddTabAt(browser, GURL(), -1, true);
++    AddTabAt(browser,
++             loafer::shell::KeepWindowOnLastTabClose()
++                 ? loafer::shell::StartupPlaceholderURL()
++                 : GURL(),
++             -1, true);
+   }
+ 
+   browser->GetWindow()->Show();
+@@ -2947,8 +2954,14 @@
+ 
+ void CopyURL(BrowserWindowInterface* browser,
+              content::WebContents* web_contents) {
++  if (loafer::shell::IsPlaceholderTab(web_contents)) {
++    return;  // Loafer: the empty window has no link to copy
++  }
+   ui::ScopedClipboardWriter scw(ui::ClipboardBuffer::kCopyPaste);
+-  scw.WriteText(base::UTF8ToUTF16(web_contents->GetVisibleURL().spec()));
++  // Loafer: loafer://, as the address shows it (LOAF-108).
++  scw.WriteText(base::UTF8ToUTF16(
++      url_formatter::BrandInternalUrl(web_contents->GetVisibleURL())
++          .spec()));
+ 
+ #if !BUILDFLAG(IS_ANDROID)
+   if (toast_features::IsEnabled(toast_features::kLinkCopiedToast)) {

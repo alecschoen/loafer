@@ -1,0 +1,11 @@
+--- a/components/facilitated_payments_strings.grdp
++++ b/components/facilitated_payments_strings.grdp
+@@ -167,7 +167,7 @@
+     Your Pix account is successfully linked to Google Pay
+   </message>
+   <message name="IDS_PIX_ACCOUNT_LINKING_SUCCESS_SCREEN_VALUE_PROP_MESSAGE_1" desc="First value prop message in the Pix account linking success screen." formatter_data="android_java">
+-    Pay with Pix without switching apps in Google Chrome
++    Pay with Pix without switching apps in Loafer
+   </message>
+   <message name="IDS_PIX_ACCOUNT_LINKING_SUCCESS_SCREEN_VALUE_PROP_MESSAGE_2" desc="Second value prop message in the Pix account linking success screen." formatter_data="android_java">
+     Send Pix to friends and businesses using Google Wallet

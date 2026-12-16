@@ -1,0 +1,137 @@
+--- a/third_party/devtools-frontend/src/front_end/panels/emulation/deviceModeView.css
++++ b/third_party/devtools-frontend/src/front_end/panels/emulation/deviceModeView.css
+@@ -8,7 +8,8 @@
+   overflow: hidden;
+   align-items: stretch;
+   flex: auto;
+-  background-color: var(--app-color-toolbar-background);
++  /* Loafer (LOAF-292): clear around the page's place. */
++  background-color: var(--loafer-dt-root, var(--app-color-toolbar-background));
+ }
+ 
+ .device-mode-toolbar {
+@@ -376,3 +377,124 @@
+   top: calc(-1 * var(--sys-size-8));
+   transform: rotate(270deg);
+ }
++
++/* Loafer (LOAF-295, Alec's D1): device mode docked in Loafer's window. Its
++   toolbar and the size presets one card, the presets chips rather than a
++   ruler of bars; the emulated screen a card with a shadow on the window, its
++   resize handles split view's pill, shown on hover. The window's margin on
++   DevTools' side kept free (--loafer-dt-page-inset, AdvancedApp.ts). Inert
++   unless Loafer sets its variables. */
++@container style(--loafer-dt-chip: 1) {
++  :host {
++    box-sizing: border-box;
++    padding: var(--loafer-dt-page-inset, 0);
++  }
++
++  .device-mode-toolbar {
++    min-height: 40px;
++    align-items: center;
++    border-bottom: 0;
++    border-radius: var(--loafer-dt-radius) var(--loafer-dt-radius) 0 0;
++    background-color: var(--sys-color-cdt-base-container);
++  }
++
++  .device-mode-size-input {
++    height: 24px;
++    max-height: none;
++    border: 0;
++    border-radius: 7px;
++    background-color: var(--loafer-dt-pill);
++    color: var(--sys-color-on-surface);
++  }
++
++  .device-mode-presets-container {
++    flex: none;
++    margin-bottom: var(--loafer-dt-gap);
++  }
++
++  /* Small to large on one row (the bars come largest first), scrolling
++     when DevTools leaves too little room. */
++  .device-mode-presets-container-inner {
++    display: flex;
++    flex-flow: row-reverse nowrap;
++    justify-content: safe center;
++    gap: 4px;
++    overflow-x: auto;
++    scrollbar-width: none;
++    padding: 0 8px 8px;
++    border-bottom: 0;
++    border-radius: 0 0 var(--loafer-dt-radius) var(--loafer-dt-radius);
++    background-color: var(--sys-color-cdt-base-container);
++  }
++
++  .device-mode-preset-bar-outer {
++    position: static;
++    pointer-events: auto;
++  }
++
++  .device-mode-preset-bar {
++    width: auto !important;
++    margin: 0;
++    padding: 3px 8px;
++    border: 0;
++    border-radius: 8px;
++    background-color: var(--loafer-dt-pill);
++    font-size: 11px;
++  }
++
++  .device-mode-preset-bar:hover {
++    background-color: var(--loafer-dt-chip-bg);
++  }
++
++  .device-mode-preset-bar > span {
++    visibility: visible;
++  }
++
++  .device-mode-content-clip .device-mode-screen-area {
++    border-radius: var(--loafer-dt-radius);
++    background-color: transparent;
++    box-shadow: 0 10px 30px rgb(0 0 0 / 18%);
++  }
++
++  .device-mode-page-area {
++    border-radius: var(--loafer-dt-radius);
++    background-color: transparent;
++  }
++
++  .device-mode-resizer,
++  .device-mode-resizer:hover,
++  .device-mode-bottom-right-resizer {
++    background-color: transparent;
++  }
++
++  .device-mode-right-resizer > div,
++  .device-mode-left-resizer > div,
++  .device-mode-bottom-resizer > div {
++    content: normal;
++    margin: 0;
++    border-radius: 2px;
++    background-color: var(--loafer-dt-chip-bg);
++    opacity: 0%;
++    transition: opacity 120ms;
++  }
++
++  .device-mode-right-resizer > div,
++  .device-mode-left-resizer > div {
++    width: 4px;
++    height: 48px;
++  }
++
++  .device-mode-bottom-resizer > div {
++    width: 48px;
++    height: 4px;
++  }
++
++  .device-mode-resizer:is(:hover, :active) > div {
++    opacity: 100%;
++  }
++
++  .device-mode-bottom-right-resizer > div,
++  .device-mode-bottom-left-resizer > div {
++    display: none;
++  }
++}

@@ -1,0 +1,32 @@
+--- a/chrome/browser/devtools/devtools_ui_controller.cc
++++ b/chrome/browser/devtools/devtools_ui_controller.cc
+@@ -11,6 +11,9 @@
+ #include "chrome/browser/ui/views/frame/contents_container_view.h"
+ #include "chrome/browser/ui/views/frame/contents_web_view.h"
+ #include "chrome/browser/ui/views/frame/scrim_view.h"
++#include "content/public/browser/render_widget_host_view.h"
++#include "content/public/browser/web_contents.h"
++#include "ui/views/controls/webview/web_contents_set_background_color.h"
+ #include "ui/views/focus/external_focus_tracker.h"
+ 
+ DEFINE_USER_DATA(DevtoolsUIController);
+@@ -139,6 +142,19 @@
+         devtools_focus_tracker_.get()) {
+       devtools_focus_tracker_.reset();
+     }
++    // Loafer (LOAF-292): DevTools' page see-through, so the window shows
++    // where its own surfaces are clear -- which they are only docked in a
++    // Loafer window (page_colors.cc's DevToolsCss). Before attaching: the
++    // web view reads it then.
++    if (devtools) {
++      views::WebContentsSetBackgroundColor::CreateForWebContentsWithColor(
++          devtools, SK_ColorTRANSPARENT);
++      devtools->SetPageBaseBackgroundColor(SK_ColorTRANSPARENT);
++      if (content::RenderWidgetHostView* view =
++              devtools->GetRenderWidgetHostView()) {
++        view->SetBackgroundColor(SK_ColorTRANSPARENT);
++      }
++    }
+     devtools_web_view->SetWebContents(devtools);
+   }
+ 

@@ -1,0 +1,12 @@
+# uBlock Origin's filter lists and scriptlets for Loafer's ad and tracker
+# blocker (LOAF-384), copied beside the binary with EasyList's, where
+# adblock_lists.cc's ShippedDir() reads them. GPLv3, as uBO is: shipped as
+# data, never compiled into Loafer's own code.
+copy("ublock") {
+  sources = [
+    "resources.json",
+    "ublock-filters.txt",
+    "ublock-quick-fixes.txt",
+  ]
+  outputs = [ "$root_out_dir/loafer_adblock/{{source_file_part}}" ]
+}

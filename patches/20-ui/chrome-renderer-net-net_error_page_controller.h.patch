@@ -1,0 +1,12 @@
+--- a/chrome/renderer/net/net_error_page_controller.h
++++ b/chrome/renderer/net/net_error_page_controller.h
+@@ -93,6 +93,9 @@
+   // Execute a "Sign in to network" button click.
+   bool PortalSigninButtonClick();
+ 
++  // Execute a "Retry without private DNS" button click (Loafer, LOAF-9).
++  bool SecureDnsRetryButtonClick();
++
+   // Used internally by other button click methods.
+   bool ButtonClick(NetErrorHelperCore::Button button);
+ 

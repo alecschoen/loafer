@@ -1,0 +1,11 @@
+--- a/base/files/file_util_posix.cc
++++ b/base/files/file_util_posix.cc
+@@ -1168,7 +1168,7 @@
+ #elif BUILDFLAG(GOOGLE_CHROME_BRANDING)
+   std::string_view prefix = "com.google.Chrome";
+ #else
+-  std::string_view prefix = "org.chromium.Chromium";
++  std::string_view prefix = "shoes.alec.Loafer";  // Loafer (LOAF-179)
+ #endif
+   return FilePath(StrCat({hidden ? "." : "", prefix, ".", identifier}));
+ }

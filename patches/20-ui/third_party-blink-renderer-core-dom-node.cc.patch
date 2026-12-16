@@ -1,0 +1,22 @@
+--- a/third_party/blink/renderer/core/dom/node.cc
++++ b/third_party/blink/renderer/core/dom/node.cc
+@@ -80,6 +80,7 @@
+ #include "third_party/blink/renderer/core/dom/user_action_element_set.h"
+ #include "third_party/blink/renderer/core/editing/editing_behavior.h"
+ #include "third_party/blink/renderer/core/editing/editing_utilities.h"
++#include "third_party/blink/renderer/core/html/forms/text_control_element.h"
+ #include "third_party/blink/renderer/core/editing/editor.h"
+ #include "third_party/blink/renderer/core/editing/markers/document_marker_controller.h"
+ #include "third_party/blink/renderer/core/editing/serializers/serialization.h"
+@@ -3606,6 +3607,11 @@
+       // remove this synchronous layout if we avoid synchronous layout in
+       // LayoutTextControlSingleLine::scrollHeight
+       GetDocument().UpdateStyleAndLayout(DocumentUpdateReason::kInput);
++      // Loafer (LOAF-103): not in editable text either, where a middle
++      // click pastes the primary selection (Linux) -- as Firefox does.
++      if (IsEditable(*this) || EnclosingTextControl(this)) {
++        return;
++      }
+ 
+       // Avoid starting middle-click autoscroll on editable elements when
+       // middle-click paste of the global selection is supported and enabled

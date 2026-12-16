@@ -1,0 +1,64 @@
+--- a/chrome/browser/resources/pdf/elements/viewer_thumbnail.css
++++ b/chrome/browser/resources/pdf/elements/viewer_thumbnail.css
+@@ -8,7 +8,7 @@
+  * #css_wrapper_metadata_end */
+ 
+ :host {
+-  --focus-border-color: var(--google-blue-300);
++  --focus-border-color: var(--loafer-pdf-select, var(--google-blue-300));
+   display: block;
+ }
+ 
+@@ -58,3 +58,52 @@
+ #pageNumber {
+   line-height: 1;
+ }
++
++/* Loafer (LOAF-261): rounded pages; the chosen one ringed and its
++   number on a pill, both the accent, fixed so a gradient space gives
++   each its own colour as the rail scrolls. */
++:host #thumbnail {
++  border-radius: 4px;
++  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
++  position: relative;
++}
++
++#thumbnail canvas {
++  border-radius: 4px;
++}
++
++:host(:not([is-active])) canvas:not(:hover) {
++  opacity: 0.8;
++}
++
++:host([is-active]) #thumbnail,
++:host([is-active]:focus-visible) #thumbnail {
++  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.7);
++}
++
++:host([is-active]) #thumbnail::before {
++  background: var(--loafer-pdf-accent, var(--google-blue-300)) fixed;
++  border-radius: 7px;
++  content: '';
++  inset: -4px;
++  mask: linear-gradient(black 0 0) content-box, linear-gradient(black 0 0);
++  mask-composite: exclude;
++  padding: 3px;
++  pointer-events: none;
++  position: absolute;
++}
++
++:host #pageNumber {
++  border-radius: 7px;
++  display: block;
++  margin-inline: auto;
++  width: fit-content;
++  font-size: 11px;
++  font-weight: 600;
++  padding: 2px 7px;
++}
++
++:host([is-active]) #pageNumber {
++  background: var(--loafer-pdf-accent, transparent) fixed;
++  color: var(--loafer-pdf-on-accent, inherit);
++}

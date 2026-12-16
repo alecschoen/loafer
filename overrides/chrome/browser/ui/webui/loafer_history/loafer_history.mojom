@@ -1,0 +1,53 @@
+// Loafer's history page (LOAF-283) <-> the browser.
+module loafer_history.mojom;
+
+import "url/mojom/url.mojom";
+
+// A page in the history: once a day, at its latest visit that day.
+struct Entry {
+  url.mojom.Url url;
+  string title;
+  // JavaScript milliseconds.
+  double time;
+};
+
+// The colours of the tab's space, as the sidebar paints them (space_colors.ts).
+struct Look {
+  string color;
+  string color2;
+  string text;
+  // The interface font's CSS stack (LOAF-326), loafer::shell::UiFontStack().
+  string font;
+};
+
+interface PageHandlerFactory {
+  CreatePageHandler(pending_remote<Page> page,
+                    pending_receiver<PageHandler> handler);
+};
+
+// Browser-side.
+interface PageHandler {
+  // Newest first, matching |text| (all when empty), from |begin| up to |end|
+  // (JavaScript milliseconds, 0: unbounded), at most |max| (0: all).
+  // |reached_beginning|: nothing older is left.
+  Query(string text, double begin, double end, uint32 max)
+      => (array<Entry> entries, bool reached_beginning);
+  // Each entry as listed: every visit to its page on that day.
+  Remove(array<Entry> entries);
+  // Every visit to |host|'s pages from |begin| up to |end| (0: unbounded).
+  RemoveSite(string host, double begin, double end);
+  // A page in a new tab beside this one.
+  OpenInNewTab(url.mojom.Url url);
+  // Clear browsing data, wherever the browser keeps it.
+  ClearBrowsingData();
+};
+
+// Renderer-side (the page).
+interface Page {
+  // On connect, and when the tab's space or its colours change.
+  OnLook(Look look);
+  // A page was visited or history removed: the list is to be read again.
+  OnHistoryChanged();
+  // A private window keeps no history: the page says so.
+  OnPrivate();
+};

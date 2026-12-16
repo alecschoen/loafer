@@ -1,0 +1,35 @@
+--- a/components/permissions/permission_request.cc
++++ b/components/permissions/permission_request.cc
+@@ -490,6 +490,11 @@
+     case RequestType::kIdentityProvider:
+       message_id = IDS_IDENTITY_PROVIDER_PERMISSION_FRAGMENT;
+       break;
++    case RequestType::kLoaferWidevine:
++    case RequestType::kLoaferExtensionAccess:
++      // Handled by overrides in widevine_prompt.cc and
++      // extension_access_prompt.cc.
++      NOTREACHED();
+   }
+   DCHECK_NE(0, message_id);
+   return l10n_util::GetStringUTF16(message_id);
+@@ -508,6 +513,20 @@
+   return std::nullopt;
+ }
+ 
++std::optional<std::u16string> PermissionRequest::GetAllowOnceText()
++    const {
++  return std::nullopt;
++}
++
++std::optional<std::u16string> PermissionRequest::GetDismissText() const {
++  return std::nullopt;
++}
++
++std::optional<std::pair<std::u16string, size_t>>
++PermissionRequest::GetLoaferTitle() const {
++  return std::nullopt;
++}
++
+ bool PermissionRequest::ShouldUseTwoOriginPrompt() const {
+   return request_type() == RequestType::kStorageAccess;
+ }

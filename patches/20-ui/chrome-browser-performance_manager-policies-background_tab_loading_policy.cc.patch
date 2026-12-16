@@ -1,0 +1,32 @@
+--- a/chrome/browser/performance_manager/policies/background_tab_loading_policy.cc
++++ b/chrome/browser/performance_manager/policies/background_tab_loading_policy.cc
+@@ -24,6 +24,9 @@
+ #include "chrome/browser/performance_manager/policies/background_tab_loading_policy_helpers.h"
+ #include "chrome/browser/performance_manager/public/background_tab_loading_policy.h"
+ #include "components/favicon/content/content_favicon_driver.h"
++#include "components/prefs/pref_service.h"
++#include "components/user_prefs/user_prefs.h"
++#include "content/public/browser/web_contents.h"
+ #include "components/performance_manager/graph/page_node_impl.h"
+ #include "components/performance_manager/public/decorators/site_data_recorder.h"
+ #include "components/performance_manager/public/features.h"
+@@ -408,6 +411,19 @@
+ 
+ bool BackgroundTabLoadingPolicy::ShouldLoad(
+     const PageNodeToLoadData& page_node_data) {
++  // Loafer (LOAF-233): "After a restart, load tabs only when you open
++  // them" -- the profile's loafer.tabs.load_when_opened, read by name.
++  // No background load at all, not even the minimum: a tab loads when
++  // it's shown, as any unloaded tab does.
++  if (base::WeakPtr<content::WebContents> contents =
++          page_node_data.page_node->GetWebContents()) {
++    PrefService* prefs =
++        user_prefs::UserPrefs::Get(contents->GetBrowserContext());
++    if (prefs && prefs->FindPreference("loafer.tabs.load_when_opened") &&
++        prefs->GetBoolean("loafer.tabs.load_when_opened")) {
++      return false;
++    }
++  }
+   if (tab_loads_started_ < min_tabs_to_load_) {
+     return true;
+   }

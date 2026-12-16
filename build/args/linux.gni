@@ -1,0 +1,8 @@
+target_os = "linux"
+target_cpu = "x64"
+
+use_pulseaudio = true
+use_alsa = true
+# Ozone/Wayland. use_ozone is on by default; both backends get built.
+ozone_platform_wayland = true
+ozone_platform_x11 = true

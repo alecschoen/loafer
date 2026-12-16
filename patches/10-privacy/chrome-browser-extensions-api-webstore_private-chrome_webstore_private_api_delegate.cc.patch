@@ -1,0 +1,49 @@
+--- a/chrome/browser/extensions/api/webstore_private/chrome_webstore_private_api_delegate.cc
++++ b/chrome/browser/extensions/api/webstore_private/chrome_webstore_private_api_delegate.cc
+@@ -16,6 +16,9 @@
+ #include "chrome/browser/ui/extensions/extension_install_ask_parent_dialog.h"
+ #include "chrome/browser/ui/extensions/extension_install_blocked_dialog.h"
+ #include "chrome/browser/ui/extensions/extension_install_friction_dialog.h"
++#include "chrome/browser/ui/extensions/loafer_webstore_consent_dialog.h"
++#include "content/public/browser/web_contents.h"
++#include "extensions/browser/loafer_webstore_mode.h"
+ #include "components/policy/core/common/cloud/cloud_policy_manager.h"
+ #include "components/policy/core/common/management/management_service.h"
+ #include "components/signin/public/identity_manager/identity_manager.h"
+@@ -73,6 +76,36 @@
+       web_contents, std::move(done_callback));
+ }
+ 
++void ChromeWebstorePrivateAPIDelegate::EnsureLoaferWebstoreAllowed(
++    content::WebContents* web_contents,
++    base::OnceCallback<void(bool)> callback) {
++  content::BrowserContext* context =
++      web_contents ? web_contents->GetBrowserContext() : nullptr;
++  if (!context) {
++    std::move(callback).Run(false);
++    return;
++  }
++  if (loafer_webstore::GetMode(context) != loafer_webstore::Mode::kOff) {
++    std::move(callback).Run(true);
++    return;
++  }
++  // Off: ask. The choice is saved before the install goes on.
++  ShowLoaferWebstoreConsentDialog(
++      web_contents,
++      base::BindOnce(
++          [](base::WeakPtr<content::BrowserContext> context,
++             base::OnceCallback<void(bool)> callback,
++             loafer_webstore::Mode mode) {
++            if (!context || mode == loafer_webstore::Mode::kOff) {
++              std::move(callback).Run(false);
++              return;
++            }
++            loafer_webstore::SetMode(context.get(), mode);
++            std::move(callback).Run(true);
++          },
++          context->GetWeakPtr(), std::move(callback)));
++}
++
+ void ChromeWebstorePrivateAPIDelegate::ShowExtensionInstallFrictionDialog(
+     content::WebContents* web_contents,
+     base::OnceCallback<void(bool)> callback) {

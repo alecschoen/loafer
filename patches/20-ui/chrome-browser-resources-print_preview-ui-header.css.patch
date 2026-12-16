@@ -1,0 +1,30 @@
+--- a/chrome/browser/resources/print_preview/ui/header.css
++++ b/chrome/browser/resources/print_preview/ui/header.css
+@@ -18,7 +18,7 @@
+ 
+ @media (prefers-color-scheme: light) {
+   :host {
+-    background-color: white;
++    background-color: var(--color-sys-surface, white);
+   }
+ }
+ 
+@@ -43,6 +43,18 @@
+   font-weight: 500;
+ }
+ 
++/* Loafer (LOAF-255): the title firmer, the page count a pill. */
++:host .title {
++  font-weight: 600;
++}
++
++:host .summary {
++  background-color: var(--color-sys-state-header-hover, transparent);
++  border-radius: 10px;
++  font-size: 12px;
++  padding: 2px 10px;
++}
++
+ cr-icon {
+   align-self: center;
+   fill: var(--cr-secondary-text-color);

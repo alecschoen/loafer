@@ -1,0 +1,120 @@
+--- a/third_party/devtools-frontend/src/front_end/ui/legacy/splitWidget.css
++++ b/third_party/devtools-frontend/src/front_end/ui/legacy/splitWidget.css
+@@ -72,3 +72,117 @@
+ :host {
+   display: flex;
+ }
++
++/* Loafer (LOAF-292): docked in Loafer's window, no line where DevTools
++   meets the page -- the window's margin is between them -- and the
++   Elements panel's tree and Styles a gap apart, each a card, as the
++   drawer (the Console under the panels) is from them. */
++:host(.loafer-root-split) .shadow-split-widget > .shadow-split-widget-sidebar:not(.maximized) {
++  border-color: var(--loafer-dt-split-line, var(--sys-color-divider));
++}
++
++:host(.loafer-elements-split) .shadow-split-widget > .shadow-split-widget-sidebar:not(.maximized),
++:host(.loafer-drawer-split) .shadow-split-widget > .shadow-split-widget-sidebar:not(.maximized) {
++  border-color: var(--loafer-dt-split-line, var(--sys-color-divider));
++}
++
++:host(.loafer-elements-split) .shadow-split-widget.vbox > .shadow-split-widget-sidebar:not(.maximized),
++:host(.loafer-drawer-split) .shadow-split-widget.vbox > .shadow-split-widget-sidebar:not(.maximized) {
++  margin-top: var(--loafer-dt-gap, 0);
++}
++
++:host(.loafer-elements-split) .shadow-split-widget.hbox > .shadow-split-widget-sidebar:not(.maximized),
++:host(.loafer-drawer-split) .shadow-split-widget.hbox > .shadow-split-widget-sidebar:not(.maximized) {
++  margin-left: var(--loafer-dt-gap, 0);
++}
++
++:host(.loafer-drawer-split) .shadow-split-widget > .shadow-split-widget-sidebar:not(.maximized) {
++  border-radius: var(--loafer-dt-radius, 0);
++  overflow: hidden;
++}
++
++/* Loafer (LOAF-292): the gap between two cards is the handle that resizes
++   them, all of it (Alec, 2026-10-17: only its bottom line could be dragged).
++   SplitWidget centres its 6 px handle on the sidebar's edge, which the gap's
++   margin sits above; here the handle is the gap, its edge on the sidebar's.
++   Hovered or held, a pill in the middle, as split view's grip. */
++@container style(--loafer-dt-chip: 1) {
++  :host(.loafer-elements-split) .shadow-split-widget > .shadow-split-widget-resizer,
++  :host(.loafer-drawer-split) .shadow-split-widget > .shadow-split-widget-resizer {
++    display: flex;
++    align-items: center;
++    justify-content: center;
++    margin: 0 !important;
++  }
++
++  :host(.loafer-elements-split) .shadow-split-widget.vbox > .shadow-split-widget-resizer,
++  :host(.loafer-drawer-split) .shadow-split-widget.vbox > .shadow-split-widget-resizer {
++    height: var(--loafer-dt-gap);
++  }
++
++  :host(.loafer-elements-split) .shadow-split-widget.hbox > .shadow-split-widget-resizer,
++  :host(.loafer-drawer-split) .shadow-split-widget.hbox > .shadow-split-widget-resizer {
++    width: var(--loafer-dt-gap);
++  }
++
++  :host(.loafer-elements-split) .shadow-split-widget > .shadow-split-widget-resizer::after,
++  :host(.loafer-drawer-split) .shadow-split-widget > .shadow-split-widget-resizer::after {
++    content: '';
++    width: 48px;
++    height: 4px;
++    border-radius: 2px;
++    background-color: var(--loafer-dt-chip-bg);
++    opacity: 0%;
++    transition: opacity 120ms;
++  }
++
++  :host(.loafer-elements-split) .shadow-split-widget.hbox > .shadow-split-widget-resizer::after,
++  :host(.loafer-drawer-split) .shadow-split-widget.hbox > .shadow-split-widget-resizer::after {
++    width: 4px;
++    height: 48px;
++  }
++
++  :host(.loafer-elements-split) .shadow-split-widget > .shadow-split-widget-resizer:is(:hover, :active)::after,
++  :host(.loafer-drawer-split) .shadow-split-widget > .shadow-split-widget-resizer:is(:hover, :active)::after {
++    opacity: 100%;
++  }
++
++  /* And the window's margin between the page and DevTools, which is DevTools'
++     own (the page's card gives it up, contents_container_view.cc): the same
++     handle and pill, the margin's width (Alec, 2026-10-18). */
++  :host(.loafer-root-split) .shadow-split-widget > .shadow-split-widget-resizer {
++    display: flex;
++    align-items: center;
++    justify-content: center;
++    margin: 0 !important;
++    /* DevTools nudges this one 2 px into itself, inline. */
++    transform: none !important;
++  }
++
++  :host(.loafer-root-split) .shadow-split-widget.hbox > .shadow-split-widget-resizer {
++    width: var(--loafer-dt-margin);
++  }
++
++  :host(.loafer-root-split) .shadow-split-widget.vbox > .shadow-split-widget-resizer {
++    height: var(--loafer-dt-margin);
++  }
++
++  :host(.loafer-root-split) .shadow-split-widget > .shadow-split-widget-resizer::after {
++    content: '';
++    width: 48px;
++    height: 4px;
++    border-radius: 2px;
++    background-color: var(--loafer-dt-chip-bg);
++    opacity: 0%;
++    transition: opacity 120ms;
++  }
++
++  :host(.loafer-root-split) .shadow-split-widget.hbox > .shadow-split-widget-resizer::after {
++    width: 4px;
++    height: 48px;
++  }
++
++  :host(.loafer-root-split) .shadow-split-widget > .shadow-split-widget-resizer:is(:hover, :active)::after {
++    opacity: 100%;
++  }
++}

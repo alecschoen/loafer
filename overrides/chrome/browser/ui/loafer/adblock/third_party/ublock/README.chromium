@@ -1,0 +1,32 @@
+Name: uBlock Origin filters and scriptlets
+URL: https://github.com/gorhill/uBlock
+Version: 1.75.0
+Update Mechanism: Manual
+License: GPL-3.0
+License File: LICENSE
+Security Critical: yes
+Shipped: yes
+
+Description:
+For Loafer's built-in ad and tracker blocker (LOAF-384), by Raymond Hill and
+the uBlock Origin contributors:
+- ublock-filters.txt and ublock-quick-fixes.txt: the "uBlock filters" and
+  "uBlock filters - Quick fixes" lists, from
+  https://ublockorigin.github.io/uAssets/filters/, as of 2026-10-27. The
+  browser may update them from there between releases (Settings > Privacy).
+- resources.json: uBO 1.75.0's scriptlets (src/js/resources/) and
+  redirect resources (src/web_accessible_resources/), in adblock-rust's
+  resource format. Scriptlets run in web pages when a list rule names them.
+  This file only changes with a Loafer release, never downloaded.
+  Two of the redirect resources are not uBO's own code, as their headers
+  say: google-ima.js is based on Mozilla's webcompat shim
+  (browser/extensions/webcompat/shims/google-ima.js, Mozilla Public
+  License 2.0), and google-ima-dai.js comes from AdGuard Scriptlets
+  (https://github.com/AdguardTeam/Scriptlets, GPLv3).
+
+Local Modifications:
+resources.json is generated, not copied: scripts/gen-ubo-scriptlets.mjs
+writes each scriptlet's function source (uBO's own code, unchanged) with its
+dependencies' names and, for uBO's "trusted" scriptlets, permission bit 1;
+scripts/gen-ubo-resources.py adds the redirect resources as base64. The
+lists are unmodified.

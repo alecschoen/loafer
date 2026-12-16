@@ -1,0 +1,13 @@
+--- a/ui/ozone/platform/wayland/host/wayland_window.cc
++++ b/ui/ozone/platform/wayland/host/wayland_window.cc
+@@ -811,7 +811,9 @@
+ }
+ 
+ void WaylandWindow::SetAspectRatio(const gfx::SizeF& aspect_ratio) {
+-  NOTIMPLEMENTED_LOG_ONCE();
++  // Loafer (LOAF-116): kept by WaylandToplevelWindow's interactive
++  // resizes; xdg-shell itself has no aspect ratio.
++  aspect_ratio_ = aspect_ratio;
+ }
+ 
+ void WaylandWindow::SetWindowIcons(const gfx::ImageSkia& window_icon,

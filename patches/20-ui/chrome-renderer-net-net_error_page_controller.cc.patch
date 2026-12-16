@@ -1,0 +1,22 @@
+--- a/chrome/renderer/net/net_error_page_controller.cc
++++ b/chrome/renderer/net/net_error_page_controller.cc
+@@ -80,6 +80,10 @@
+   return ButtonClick(NetErrorHelperCore::PORTAL_SIGNIN);
+ }
+ 
++bool NetErrorPageController::SecureDnsRetryButtonClick() {
++  return ButtonClick(NetErrorHelperCore::SECURE_DNS_RETRY);
++}
++
+ bool NetErrorPageController::ButtonClick(NetErrorHelperCore::Button button) {
+   if (delegate_)
+     delegate_->ButtonPressed(button);
+@@ -117,6 +121,8 @@
+           "diagnoseErrorsButtonClick")
+       .SetMethod<&NetErrorPageController::PortalSigninButtonClick>(
+           "portalSigninButtonClick")
++      .SetMethod<&NetErrorPageController::SecureDnsRetryButtonClick>(
++          "secureDnsRetryButtonClick")
+       .SetMethod<&NetErrorPageController::TrackEasterEgg>("trackEasterEgg")
+       .SetMethod<&NetErrorPageController::UpdateEasterEggHighScore>(
+           "updateEasterEggHighScore")

@@ -1,0 +1,15 @@
+--- a/chrome/browser/net/BUILD.gn
++++ b/chrome/browser/net/BUILD.gn
+@@ -246,6 +246,12 @@
+     sources += [ "disk_cache_dir_policy_handler.cc" ]
+   }
+ 
++  # Loafer (LOAF-439): on Android, the error and warning pages in the
++  # colours of the tab's space, which Loafer Mobile supplies.
++  if (is_android) {
++    deps += [ "//chrome/browser/ui/loafer/tint" ]
++  }
++
+   if (is_chromeos) {
+     sources += [ "network_annotation_monitor.cc" ]
+     deps += [

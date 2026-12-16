@@ -1,0 +1,12 @@
+--- a/third_party/blink/renderer/platform/runtime_enabled_features.json5
++++ b/third_party/blink/renderer/platform/runtime_enabled_features.json5
+@@ -1045,7 +1045,8 @@
+     {
+       name: "BrowserInitiatedAutomaticPictureInPicture",
+       public: true,
+-      status: "experimental",
++      // Loafer (LOAF-116): any playing video pops out on a switch.
++      status: "stable",
+     },
+     {
+       name: "BufferedBytesConsumerLimitSize",

@@ -1,0 +1,23 @@
+--- a/chrome/common/chrome_content_client.cc
++++ b/chrome/common/chrome_content_client.cc
+@@ -186,6 +186,12 @@
+ // non-special scheme URLs are now supported (see http://crbug.com/40063064 for
+ // details). If you add a new scheme, please also add WPT tests for it like
+ // https://crrev.com/c/5790445.
++// Loafer's alias for the chrome:// WebUI scheme. Registered as a
++// standard scheme so the omnibox treats "loafer://settings" as a URL
++// rather than a search query; ChromeContentBrowserClient rewrites it to
++// chrome:// before navigation, so no WebUI page needs to know it exists.
++inline constexpr char kProductUIScheme[] = "loafer";
++
+ static const char* const kChromeStandardURLSchemes[] = {
+ #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+     extensions::kExtensionScheme,
+@@ -197,6 +203,7 @@
+         // BUILDFLAG(IS_CHROMEOS)
+     chrome::kChromeNativeScheme,        chrome::kChromeSearchScheme,
+     web_distiller::kWebDistillerScheme,
++    kProductUIScheme,
+ #if BUILDFLAG(IS_ANDROID)
+     content::kAndroidAppScheme,
+ #endif

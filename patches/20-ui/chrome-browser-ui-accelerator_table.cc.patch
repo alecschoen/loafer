@@ -1,0 +1,189 @@
+--- a/chrome/browser/ui/accelerator_table.cc
++++ b/chrome/browser/ui/accelerator_table.cc
+@@ -17,6 +17,7 @@
+ #include "build/build_config.h"
+ #include "chrome/app/chrome_command_ids.h"
+ #include "chrome/browser/ui/actions/command_id_to_action_id.h"
++#include "chrome/browser/ui/loafer/shortcuts/shortcuts.h"
+ #include "printing/buildflags/buildflags.h"
+ #include "ui/base/accelerators/accelerator.h"
+ #include "ui/base/ui_base_features.h"
+@@ -53,7 +54,7 @@
+     {ui::VKEY_ESCAPE, ui::EF_NONE, IDC_CLOSE_FIND_OR_STOP},
+ 
+ #if !BUILDFLAG(IS_MAC)
+-    {ui::VKEY_D, ui::EF_PLATFORM_ACCELERATOR, IDC_BOOKMARK_THIS_TAB},
++    // Loafer (LOAF-186): Ctrl+D pins; bookmarking has no default key.
+     {ui::VKEY_D, ui::EF_SHIFT_DOWN | ui::EF_PLATFORM_ACCELERATOR,
+      IDC_BOOKMARK_ALL_TABS},
+     {ui::VKEY_W, ui::EF_PLATFORM_ACCELERATOR, IDC_CLOSE_TAB},
+@@ -65,14 +66,80 @@
+     {ui::VKEY_G, ui::EF_PLATFORM_ACCELERATOR, IDC_FIND_NEXT},
+     {ui::VKEY_G, ui::EF_SHIFT_DOWN | ui::EF_PLATFORM_ACCELERATOR,
+      IDC_FIND_PREVIOUS},
+-    {ui::VKEY_L, ui::EF_PLATFORM_ACCELERATOR, IDC_FOCUS_LOCATION},
++    // Loafer: Ctrl+L opens the floating command bar (phase D). The native
++    // omnibox keeps Alt+D / F6 until the toolbar goes away.
++    {ui::VKEY_L, ui::EF_PLATFORM_ACCELERATOR, IDC_LOAFER_COMMAND_BAR},
++    // Loafer: Chromium's toolbar stays hidden -- the sidebar and the
++    // command bar do its work -- so it has no key of its own (LOAF-191,
++    // Alec 2026-09-29; it was Alt+T). Its command can still be given
++    // one in Settings > Shortcuts.
+     {ui::VKEY_T, ui::EF_PLATFORM_ACCELERATOR, IDC_NEW_TAB},
+     {ui::VKEY_O, ui::EF_PLATFORM_ACCELERATOR, IDC_OPEN_FILE},
+     {ui::VKEY_P, ui::EF_PLATFORM_ACCELERATOR, IDC_PRINT},
+     {ui::VKEY_R, ui::EF_PLATFORM_ACCELERATOR, IDC_RELOAD},
+     {ui::VKEY_R, ui::EF_SHIFT_DOWN | ui::EF_PLATFORM_ACCELERATOR,
+      IDC_RELOAD_BYPASSING_CACHE},
+-    {ui::VKEY_S, ui::EF_PLATFORM_ACCELERATOR, IDC_SAVE_PAGE},
++    // Loafer's defaults are Arc for Windows' keys (LOAF-186, Alec
++    // 2026-09-29): Ctrl+S shows and hides the sidebar; Save Page stays on
++    // Ctrl+Alt+S, where it went when Ctrl+S cycled spaces (2026-09-02).
++    // Every one is rebindable (Settings > Shortcuts).
++    {ui::VKEY_S, ui::EF_PLATFORM_ACCELERATOR, IDC_LOAFER_TOGGLE_SIDEBAR},
++    // Ctrl+, Settings, as Arc's (LOAF-190).
++    {ui::VKEY_OEM_COMMA, ui::EF_PLATFORM_ACCELERATOR, IDC_OPTIONS},
++#if BUILDFLAG(IS_WIN)
++    // Windows: Ctrl+Alt is AltGr, so Alt+Shift+S (LOAF-478).
++    {ui::VKEY_S, ui::EF_SHIFT_DOWN | ui::EF_ALT_DOWN, IDC_SAVE_PAGE},
++#else
++    {ui::VKEY_S, ui::EF_ALT_DOWN | ui::EF_PLATFORM_ACCELERATOR, IDC_SAVE_PAGE},
++#endif
++    // Spaces: Ctrl+Alt+Right / Left the next and previous, Alt+1..9 one
++    // by its place (Chromium's Linux-only Alt+digit tab keys give way;
++    // Ctrl+1..9 still pick tabs).
++    {ui::VKEY_RIGHT, ui::EF_CONTROL_DOWN | ui::EF_ALT_DOWN,
++     IDC_LOAFER_NEXT_SPACE},
++    {ui::VKEY_LEFT, ui::EF_CONTROL_DOWN | ui::EF_ALT_DOWN,
++     IDC_LOAFER_PREVIOUS_SPACE},
++    {ui::VKEY_1, ui::EF_ALT_DOWN, IDC_LOAFER_SELECT_SPACE_1},
++    {ui::VKEY_2, ui::EF_ALT_DOWN, IDC_LOAFER_SELECT_SPACE_2},
++    {ui::VKEY_3, ui::EF_ALT_DOWN, IDC_LOAFER_SELECT_SPACE_3},
++    {ui::VKEY_4, ui::EF_ALT_DOWN, IDC_LOAFER_SELECT_SPACE_4},
++    {ui::VKEY_5, ui::EF_ALT_DOWN, IDC_LOAFER_SELECT_SPACE_5},
++    {ui::VKEY_6, ui::EF_ALT_DOWN, IDC_LOAFER_SELECT_SPACE_6},
++    {ui::VKEY_7, ui::EF_ALT_DOWN, IDC_LOAFER_SELECT_SPACE_7},
++    {ui::VKEY_8, ui::EF_ALT_DOWN, IDC_LOAFER_SELECT_SPACE_8},
++    {ui::VKEY_9, ui::EF_ALT_DOWN, IDC_LOAFER_SELECT_SPACE_9},
++    // Down and up the space's tabs, beside Ctrl+PgDn / PgUp.
++    {ui::VKEY_DOWN, ui::EF_CONTROL_DOWN | ui::EF_ALT_DOWN,
++     IDC_SELECT_NEXT_TAB},
++    {ui::VKEY_UP, ui::EF_CONTROL_DOWN | ui::EF_ALT_DOWN,
++     IDC_SELECT_PREVIOUS_TAB},
++    // Pin / unpin (Chromium's bookmark key: Loafer keeps pages as pins),
++    // clear the space's unpinned tabs, and split view's close and halves.
++    {ui::VKEY_D, ui::EF_PLATFORM_ACCELERATOR, IDC_LOAFER_TOGGLE_PIN},
++    {ui::VKEY_K, ui::EF_SHIFT_DOWN | ui::EF_CONTROL_DOWN,
++     IDC_LOAFER_CLEAR_SPACE},
++    {ui::VKEY_W, ui::EF_SHIFT_DOWN | ui::EF_ALT_DOWN, IDC_LOAFER_CLOSE_SPLIT},
++    {ui::VKEY_1, ui::EF_SHIFT_DOWN | ui::EF_CONTROL_DOWN,
++     IDC_LOAFER_FOCUS_SPLIT_1},
++    {ui::VKEY_2, ui::EF_SHIFT_DOWN | ui::EF_CONTROL_DOWN,
++     IDC_LOAFER_FOCUS_SPLIT_2},
++    // The video on screen out into picture in picture, and back
++    // (LOAF-390). Alt+P was free.
++    {ui::VKEY_P, ui::EF_ALT_DOWN, IDC_LOAFER_PICTURE_IN_PICTURE},
++    // A screenshot of the page as shown (LOAF-395); the full page's
++    // has no default key. Ctrl+Shift+S was free.
++    {ui::VKEY_S, ui::EF_SHIFT_DOWN | ui::EF_CONTROL_DOWN,
++     IDC_LOAFER_SCREENSHOT},
++    // An empty small window (LOAF-504). Ctrl+Alt+N is ChromeOS's
++    // alone upstream; on Windows Ctrl+Alt is AltGr and Alt+Shift+N
++    // split view, so Alt+Shift+L there.
++#if BUILDFLAG(IS_WIN)
++    {ui::VKEY_L, ui::EF_SHIFT_DOWN | ui::EF_ALT_DOWN,
++     IDC_LOAFER_NEW_LINK_WINDOW},
++#else
++    {ui::VKEY_N, ui::EF_CONTROL_DOWN | ui::EF_ALT_DOWN,
++     IDC_LOAFER_NEW_LINK_WINDOW},
++#endif
+     {ui::VKEY_9, ui::EF_PLATFORM_ACCELERATOR, IDC_SELECT_LAST_TAB},
+     {ui::VKEY_NUMPAD9, ui::EF_PLATFORM_ACCELERATOR, IDC_SELECT_LAST_TAB},
+     // Control modifier is rarely used on Mac, so we allow it only in several
+@@ -158,8 +225,17 @@
+     {ui::VKEY_I, ui::EF_SHIFT_DOWN | ui::EF_CONTROL_DOWN, IDC_DEV_TOOLS},
+     {ui::VKEY_J, ui::EF_SHIFT_DOWN | ui::EF_CONTROL_DOWN,
+      IDC_DEV_TOOLS_CONSOLE},
+-    {ui::VKEY_C, ui::EF_SHIFT_DOWN | ui::EF_CONTROL_DOWN,
++    // Loafer (LOAF-108): Ctrl+Shift+C copies the link; inspect moves.
++    {ui::VKEY_C, ui::EF_SHIFT_DOWN | ui::EF_CONTROL_DOWN, IDC_COPY_URL},
++#if BUILDFLAG(IS_WIN)
++    // Windows: Ctrl+Alt is AltGr, and AltGr+C types characters (©
++    // on US-International), so inspect is Ctrl+Shift+X (LOAF-478).
++    {ui::VKEY_X, ui::EF_SHIFT_DOWN | ui::EF_CONTROL_DOWN,
++     IDC_DEV_TOOLS_INSPECT},
++#else
++    {ui::VKEY_C, ui::EF_ALT_DOWN | ui::EF_CONTROL_DOWN,
+      IDC_DEV_TOOLS_INSPECT},
++#endif
+     {ui::VKEY_U, ui::EF_CONTROL_DOWN, IDC_VIEW_SOURCE},
+ #endif  // !BUILDFLAG(IS_MAC)
+ };
+@@ -253,7 +329,8 @@
+ };
+ #endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
+ 
+-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_ANDROID)
++// Loafer (LOAF-186): on Linux, Alt+1..9 pick spaces, not tabs.
++#if BUILDFLAG(IS_ANDROID)
+ constexpr AcceleratorMapping kAltTabSelectAcceleratorMap[] = {
+     {ui::VKEY_1, ui::EF_ALT_DOWN, IDC_SELECT_TAB_0},
+     {ui::VKEY_NUMPAD1, ui::EF_ALT_DOWN, IDC_SELECT_TAB_0},
+@@ -317,7 +394,7 @@
+     {ui::VKEY_P, ui::EF_SHIFT_DOWN | ui::EF_ALT_DOWN, IDC_CREATE_NEW_TAB_GROUP},
+     {ui::VKEY_X, ui::EF_SHIFT_DOWN | ui::EF_ALT_DOWN, IDC_FOCUS_NEXT_TAB_GROUP},
+     {ui::VKEY_Z, ui::EF_SHIFT_DOWN | ui::EF_ALT_DOWN, IDC_FOCUS_PREV_TAB_GROUP},
+-    {ui::VKEY_W, ui::EF_SHIFT_DOWN | ui::EF_ALT_DOWN, IDC_CLOSE_TAB_GROUP},
++    // Loafer (LOAF-186): Alt+Shift+W closes a split, not a tab group.
+ };
+ #endif  // !BUILDFLAG(IS_MAC) && !BUILDFLAG(IS_CHROMEOS) &&
+         // !BUILDFLAG(IS_ANDROID)
+@@ -365,7 +442,7 @@
+ 
+ }  // namespace
+ 
+-std::vector<AcceleratorMapping> GetAcceleratorList() {
++std::vector<AcceleratorMapping> GetDefaultAcceleratorList() {
+   std::vector<AcceleratorMapping>* accelerators = GetAcceleratorsPointer();
+ 
+   if (accelerators->empty()) {
+@@ -390,7 +467,7 @@
+ #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
+         kLinuxAndWinAcceleratorMap,
+ #endif
+-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_ANDROID)
++#if BUILDFLAG(IS_ANDROID)  // Loafer (LOAF-186): not on Linux
+         kAltTabSelectAcceleratorMap,
+ #endif
+ #if BUILDFLAG(IS_LINUX)
+@@ -412,6 +489,13 @@
+ #if DCHECK_IS_ON() && BUILDFLAG(IS_WIN)
+     constexpr int kCtrlAlt = ui::EF_CONTROL_DOWN | ui::EF_ALT_DOWN;
+     for (auto& mapping : *accelerators) {
++      // Loafer (LOAF-478): Ctrl+Alt+arrows type nothing with AltGr.
++      if (mapping.keycode == ui::VKEY_LEFT ||
++          mapping.keycode == ui::VKEY_RIGHT ||
++          mapping.keycode == ui::VKEY_UP ||
++          mapping.keycode == ui::VKEY_DOWN) {
++        continue;
++      }
+       DCHECK((mapping.modifiers & kCtrlAlt) != kCtrlAlt)
+           << "Accelerators with Ctrl+Alt are reserved by Windows.";
+     }
+@@ -433,6 +517,16 @@
+   return *accelerators;
+ }
+ 
++// Loafer: the table every window registers and every menu reads, with the
++// user's rebinds from Local State applied (docs/milestone-3.md, C1b).
++std::vector<AcceleratorMapping> GetAcceleratorList() {
++  std::vector<AcceleratorMapping> list = GetDefaultAcceleratorList();
++#if !BUILDFLAG(IS_ANDROID)
++  loafer::shortcuts::ApplyOverrides(&list);
++#endif
++  return list;
++}
++
+ void ClearAcceleratorListForTesting() {
+   std::vector<AcceleratorMapping>* accelerators = GetAcceleratorsPointer();
+   accelerators->clear();

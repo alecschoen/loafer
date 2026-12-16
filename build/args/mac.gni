@@ -1,0 +1,9 @@
+target_os = "mac"
+target_cpu = "arm64"   # "x64" for Intel; build both + lipo for universal
+
+# use_sysroot is Linux-only; the mac build uses the Xcode SDK.
+use_sysroot = false
+
+# Unsigned local dev builds. Release signing is handled separately --
+# see docs/macos.md.
+is_chrome_branded = false

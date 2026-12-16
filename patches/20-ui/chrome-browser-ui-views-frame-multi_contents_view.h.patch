@@ -1,0 +1,27 @@
+--- a/chrome/browser/ui/views/frame/multi_contents_view.h
++++ b/chrome/browser/ui/views/frame/multi_contents_view.h
+@@ -181,6 +181,11 @@
+   }
+ 
+   MultiContentsViewDropTargetController& drop_target_controller() const;
++  // Loafer: the drop target, shown for the sidebar's tab drags
++  // (LOAF-112), which never pass through the controller.
++  MultiContentsDropTargetView* loafer_drop_target_view() const {
++    return drop_target_view_;
++  }
+ 
+   bool IsDragAndDropEnabled() const;
+   void OnDragAndDropPrefStateChange();
+@@ -335,6 +340,12 @@
+   // Initial size of `start_contents_.contents_view_` along the resize axis when
+   // a resize action began. Nullopt if not currently resizing.
+   std::optional<int> initial_start_size_on_resize_;
++  // Loafer (LOAF-187): the half a drag of the divider past the edge would
++  // let go, -1 for none -- its scrim shown as the hint -- and the one
++  // the current step found, shown once the resize is done.
++  void LoaferShowReleaseHint(int half);
++  int loafer_release_hint_ = -1;
++  int loafer_going_ = -1;
+ 
+   // Insets of the start and end contents view when in split view.
+   gfx::Insets split_view_insets_;

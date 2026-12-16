@@ -1,0 +1,89 @@
+--- a/third_party/devtools-frontend/src/front_end/ui/legacy/tabbedPane.css
++++ b/third_party/devtools-frontend/src/front_end/ui/legacy/tabbedPane.css
+@@ -443,3 +443,86 @@
+     --tabbed-pane-close-icon-color: HighlightText;
+   }
+ }
++
++/* Loafer (LOAF-292): docked in Loafer's window, the main panels' bar on
++   the window, and their tabs one chip naming the open panel; pressed, it
++   lists them all (TabbedPane.ts). Inert unless Loafer sets these. */
++:host(.main-tabbed-pane) .tabbed-pane-header {
++  background-color: var(--loafer-dt-bar, var(--app-color-toolbar-background));
++  border-bottom-color: var(--loafer-dt-bar-line, var(--sys-color-divider));
++}
++
++@container style(--loafer-dt-chip: 1) {
++  :host(.main-tabbed-pane) .tabbed-pane-header {
++    flex-basis: 34px;
++    align-items: center;
++  }
++
++  :host(.main-tabbed-pane) .tabbed-pane-header-tab:not(.selected),
++  :host(.main-tabbed-pane) .tabbed-pane-header-tabs-drop-down-container,
++  :host(.main-tabbed-pane) .tabbed-pane-tab-slider,
++  :host(.main-tabbed-pane) .tabbed-pane-left-toolbar > .toolbar-divider,
++  :host(.main-tabbed-pane) .tabbed-pane-right-toolbar > .toolbar-divider {
++    display: none;
++  }
++
++  /* The chip first, the left toolbar's buttons after it, the right one at
++     the end. */
++  :host(.main-tabbed-pane) .tabbed-pane-header-contents {
++    order: -1;
++    flex: none;
++  }
++
++  :host(.main-tabbed-pane) .tabbed-pane-header > .tabbed-pane-right-toolbar {
++    margin-left: auto;
++  }
++
++  /* TabbedPane sizes its tabs inline from their measured widths, and with
++     the others hidden it gives the chip none. */
++  :host(.main-tabbed-pane) .tabbed-pane-header-tab.selected {
++    width: auto !important;
++    flex: none;
++    height: 30px;
++    margin: 0 4px 0 0;
++    padding: 0 10px 0 12px;
++    border-radius: 9px;
++    background-color: var(--loafer-dt-chip-bg);
++    box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
++    color: var(--sys-color-on-surface);
++    font-size: 12.5px;
++    font-weight: 600;
++  }
++
++  :host(.main-tabbed-pane) .tabbed-pane-header-tab.selected .tabbed-pane-header-tab-title {
++    font: inherit;
++  }
++
++  /* The chip names the panel; closing one isn't its job (Security and
++     Recorder, which can be closed, showed their x in it). */
++  :host(.main-tabbed-pane) .tabbed-pane-header-tab.selected .tabbed-pane-close-button {
++    display: none;
++  }
++
++  /* A chevron, as the sidebar's menus have. */
++  :host(.main-tabbed-pane) .tabbed-pane-header-tab.selected::after {
++    content: '';
++    width: 5px;
++    height: 5px;
++    margin: 0 1px 3px 8px;
++    border-right: 1.8px solid currentcolor;
++    border-bottom: 1.8px solid currentcolor;
++    transform: rotate(45deg);
++  }
++
++  /* The error and issue counters, pills. */
++  :host(.main-tabbed-pane) .status-buttons > icon-button,
++  :host(.main-tabbed-pane) .status-buttons > devtools-issue-counter {
++    display: inline-flex;
++    align-items: center;
++    height: 24px;
++    margin-right: 4px;
++    padding: 0 6px;
++    border-radius: 12px;
++    background-color: var(--loafer-dt-pill);
++  }
++}

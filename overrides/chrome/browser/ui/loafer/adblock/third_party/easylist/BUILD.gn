@@ -1,0 +1,10 @@
+# EasyList and EasyPrivacy for Loafer's ad and tracker blocker (LOAF-381),
+# copied beside the binary, where adblock_lists.cc's ShippedDir() reads them.
+# Updates between releases (LOAF-385) are kept elsewhere, never over these.
+copy("lists") {
+  sources = [
+    "easylist.txt",
+    "easyprivacy.txt",
+  ]
+  outputs = [ "$root_out_dir/loafer_adblock/{{source_file_part}}" ]
+}

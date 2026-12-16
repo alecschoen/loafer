@@ -1,0 +1,33 @@
+/* Loafer's motion timings (LOAF-331), one set for every page: the sidebar,
+ * the command bar, site controls, Settings and history. docs/design.md's
+ * Motion section lists what uses each; brand/kit/tokens.css repeats them.
+ *
+ * Every length is multiplied by --loafer-motion-scale, which
+ * chrome://resources/js/loafer_motion.js sets from the browser's switches:
+ * 0 under --loafer-no-animations (the test suite), N under
+ * --loafer-motion-scale=N (a check that has to catch frames), 1 otherwise.
+ *
+ * When the system asks for less motion (prefers-reduced-motion), an
+ * animation keeps only a short fade of --loafer-motion-reduced: reduced, not
+ * off (Alec, LOAF-176). Each page's CSS says what its fade is, under the same
+ * media query. */
+:root {
+  --loafer-motion-press: calc(90ms * var(--loafer-motion-scale, 1));    /* a button giving under the pointer */
+  --loafer-motion-fast: calc(150ms * var(--loafer-motion-scale, 1));    /* small things: a reorder, a switch */
+  --loafer-motion: calc(200ms * var(--loafer-motion-scale, 1));         /* most: open, close, grow */
+  --loafer-motion-travel: calc(300ms * var(--loafer-motion-scale, 1));  /* across the window: a pin's flight */
+  --loafer-motion-reduced: calc(120ms * var(--loafer-motion-scale, 1)); /* the fade left under reduced motion */
+  --loafer-ease: cubic-bezier(.33, 1, .68, 1);                          /* ease-out cubic */
+}
+
+/* No movement at all, not even the reduced fade: none of a page's own
+ * transitions, and the tokens above at 0 for its animations, so the suite's
+ * checks never wait on, or race with, one. A looping indicator -- the
+ * players' sound bars -- isn't a transition and keeps going: checks look for
+ * it moving (verify-media-player). */
+html.no-motion *,
+html.no-motion *::before,
+html.no-motion *::after {
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
+}

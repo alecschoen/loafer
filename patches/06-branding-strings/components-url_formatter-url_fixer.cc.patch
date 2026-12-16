@@ -1,0 +1,28 @@
+--- a/components/url_formatter/url_fixer.cc
++++ b/components/url_formatter/url_fixer.cc
+@@ -3,6 +3,7 @@
+ // found in the LICENSE file.
+ 
+ #include "components/url_formatter/url_fixer.h"
++#include "components/url_formatter/product_scheme.h"
+ 
+ #include <stddef.h>
+ 
+@@ -619,8 +620,15 @@
+   }
+ 
+   // For some schemes whose layouts we understand, we rebuild the URL.
+-  bool chrome_url =
+-      (scheme == url::kAboutScheme) || (scheme == kChromeUIScheme);
++  // The product scheme gets the same treatment as chrome:// here, most
++  // importantly the default host: a bare "loafer://" becomes
++  // loafer://version/ (valid), so the omnibox classifies it as a URL and
++  // BuiltinProvider lists the builtin pages, as a bare "chrome://" does
++  // upstream. Without it FixupURL yields an invalid GURL and the input is
++  // treated as a search query -- nothing offered at all.
++  bool chrome_url = (scheme == url::kAboutScheme) ||
++                    (scheme == kChromeUIScheme) ||
++                    (scheme == url_formatter::kProductInternalScheme);
+   bool devtools_url = (scheme == kDevToolsScheme);
+   if (chrome_url || devtools_url || url::IsStandard(scheme)) {
+     // Replace the about: scheme with the chrome: scheme.

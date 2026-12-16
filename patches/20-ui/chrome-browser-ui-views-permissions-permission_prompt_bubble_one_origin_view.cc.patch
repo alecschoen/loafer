@@ -1,0 +1,25 @@
+--- a/chrome/browser/ui/views/permissions/permission_prompt_bubble_one_origin_view.cc
++++ b/chrome/browser/ui/views/permissions/permission_prompt_bubble_one_origin_view.cc
+@@ -128,6 +128,14 @@
+   SetAccessibleTitle(GetAccessibleWindowTitleInternal(
+       GetUrlIdentityObject().name, visible_requests));
+ 
++  // Loafer (LOAF-94): a request's own title, "<extension> wants to run
++  // on this site", its name bold.
++  if (auto own = visible_requests.size() == 1
++                     ? visible_requests[0]->GetLoaferTitle()
++                     : std::nullopt) {
++    SetTitle(own->first);
++    SetTitleBoldedRanges({{0, own->second}});
++  } else {
+   size_t title_offset;
+   SetTitle(l10n_util::GetStringFUTF16(IDS_PERMISSIONS_BUBBLE_PROMPT,
+                                       GetUrlIdentityObject().name,
+@@ -136,6 +144,7 @@
+   // creating title label via `CreateTitleOriginLabel()`.
+   SetTitleBoldedRanges(
+       {{title_offset, title_offset + GetUrlIdentityObject().name.length()}});
++  }
+ 
+   auto extra_text = GetExtraText(*delegate.get());
+   if (extra_text.has_value()) {

@@ -1,0 +1,23 @@
+--- a/chrome/browser/resources/pdf/elements/viewer_pdf_sidenav.css
++++ b/chrome/browser/resources/pdf/elements/viewer_pdf_sidenav.css
+@@ -23,6 +23,20 @@
+   width: var(--viewer-pdf-sidenav-width);
+ }
+ 
++/* Loafer (LOAF-261): the rail is its container's glass; as wide as
++   its thumbnails, and the outline's and attachments' icons. */
++:host(:not([hidden])) {
++  background-color: transparent;
++  min-width: 0;
++  width: auto;
++}
++
++:host #content {
++  color: var(--loafer-pdf-on, white);
++  flex: none;
++  width: 140px;
++}
++
+ #icons {
+   display: flex;
+   flex-direction: column;

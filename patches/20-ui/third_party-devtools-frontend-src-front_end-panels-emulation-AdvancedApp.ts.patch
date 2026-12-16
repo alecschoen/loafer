@@ -1,0 +1,28 @@
+--- a/third_party/devtools-frontend/src/front_end/panels/emulation/AdvancedApp.ts
++++ b/third_party/devtools-frontend/src/front_end/panels/emulation/AdvancedApp.ts
+@@ -52,6 +52,9 @@
+     this.rootSplitWidget =
+         new UI.SplitWidget.SplitWidget(false, true, 'inspector-view.split-view-state', 555, 300, true);
+     this.rootSplitWidget.show(rootView.element);
++    // Loafer (LOAF-292): its line where DevTools meets the page goes,
++    // docked in Loafer's window (splitWidget.css).
++    this.rootSplitWidget.element.classList.add('loafer-root-split');
+     this.rootSplitWidget.setSidebarWidget(UI.InspectorView.InspectorView.instance());
+     this.rootSplitWidget.setDefaultFocusedChild(UI.InspectorView.InspectorView.instance());
+     UI.InspectorView.InspectorView.instance().setOwnerSplit(this.rootSplitWidget);
+@@ -152,6 +155,15 @@
+     resizerElement.style.transform = dockSide === UI.DockController.DockState.RIGHT ? 'translateX(2px)' :
+         dockSide === UI.DockController.DockState.LEFT                               ? 'translateX(-2px)' :
+                                                                                       '';
++    // Loafer (LOAF-295): the side the window's margin between the page and
++    // DevTools is on, for device mode's frame (deviceModeView.css).
++    const loaferMargin = 'var(--loafer-dt-margin, 0px)';
++    document.documentElement.style.setProperty(
++        '--loafer-dt-page-inset',
++        dockSide === UI.DockController.DockState.RIGHT  ? `0 ${loaferMargin} 0 0` :
++            dockSide === UI.DockController.DockState.LEFT ? `0 0 0 ${loaferMargin}` :
++            dockSide === UI.DockController.DockState.BOTTOM ? `0 0 ${loaferMargin} 0` :
++                                                              '0');
+     this.rootSplitWidget.setVertical(
+         dockSide === UI.DockController.DockState.RIGHT || dockSide === UI.DockController.DockState.LEFT);
+     this.rootSplitWidget.setSecondIsSidebar(

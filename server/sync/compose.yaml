@@ -1,0 +1,44 @@
+# Loafer's sync meeting point and relay. Copy .env.example to .env, fill it
+# in (docs/sync-server.md says how), then: docker compose up -d --build
+#
+# Both use the host's network: coturn needs its UDP relay range, and the
+# meeting point listens on 127.0.0.1 for the reverse proxy in front of it.
+services:
+  sync:
+    build: .
+    image: loafer-sync:local
+    network_mode: host
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      SYNC_HOST: ${SYNC_HOST:?set SYNC_HOST in .env}
+      SYNC_PASSWORD: ${SYNC_PASSWORD:?set SYNC_PASSWORD in .env}
+      SYNC_TURN_SECRET: ${SYNC_TURN_SECRET:?set SYNC_TURN_SECRET in .env}
+      SYNC_TURN_URLS: turn:${SYNC_HOST}:3478?transport=udp,turn:${SYNC_HOST}:3478?transport=tcp,turns:${SYNC_HOST}:5349?transport=tcp
+      SYNC_LISTEN: ${SYNC_LISTEN:-127.0.0.1:8085}
+      SYNC_TRUSTED_PROXY: ${SYNC_TRUSTED_PROXY:-127.0.0.1}
+
+  coturn:
+    image: coturn/coturn:4.19.1
+    network_mode: host
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/var/lib/coturn, /var/tmp]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - ./turnserver.conf:/etc/coturn/turnserver.conf:ro
+      - ${SYNC_TLS_CERT:-/dev/null}:/etc/coturn/cert.pem:ro
+      - ${SYNC_TLS_KEY:-/dev/null}:/etc/coturn/key.pem:ro
+    command:
+      - -c
+      - /etc/coturn/turnserver.conf
+      - --static-auth-secret=${SYNC_TURN_SECRET}
+      - --realm=${SYNC_HOST}
+      - --cert=/etc/coturn/cert.pem
+      - --pkey=/etc/coturn/key.pem
+      # Behind a router: the public address the relay announces, mapped to
+      # the machine's own (SYNC_EXTERNAL_IP=public/private). Unset, an
+      # argument the config already has, as compose can't leave one out.
+      - ${SYNC_EXTERNAL_IP:+--external-ip=}${SYNC_EXTERNAL_IP:---no-rfc5780}

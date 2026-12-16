@@ -1,0 +1,21 @@
+--- a/ui/events/base_event_utils.cc
++++ b/ui/events/base_event_utils.cc
+@@ -69,6 +69,18 @@
+   return delta >= 0 && delta <= 60 * 1000;
+ }
+ 
++namespace {
++std::optional<bool> g_loafer_horizontal_scroll_inverted;
++}  // namespace
++
++void SetLoaferHorizontalScrollInverted(bool inverted) {
++  g_loafer_horizontal_scroll_inverted = inverted;
++}
++
++std::optional<bool> LoaferHorizontalScrollInverted() {
++  return g_loafer_horizontal_scroll_inverted;
++}
++
+ void ValidateEventTimeClock(base::TimeTicks* timestamp) {
+   // Some fraction of devices, across all platforms provide bogus event
+   // timestamps. See https://crbug.com/650338#c1. Correct timestamps which are

@@ -1,0 +1,17 @@
+--- a/chrome/browser/resources/print_preview/ui/settings_section.css
++++ b/chrome/browser/resources/print_preview/ui/settings_section.css
+@@ -28,6 +28,14 @@
+   overflow: hidden;
+ }
+ 
++/* Loafer (LOAF-255): each setting a row on a card. */
++:host(:not([hidden])) {
++  background-color: var(--color-sys-state-header-hover, transparent);
++  border-radius: 10px;
++  margin: 0 var(--print-preview-sidebar-margin) 6px;
++  padding: 2px 12px;
++}
++
+ ::slotted([slot=title]) {
+   color: var(--cr-primary-text-color);
+   flex: none;

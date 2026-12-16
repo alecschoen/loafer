@@ -1,0 +1,25 @@
+--- a/chrome/renderer/net/net_error_helper_core.cc
++++ b/chrome/renderer/net/net_error_helper_core.cc
+@@ -249,6 +249,12 @@
+   // If a probe didn't run or wasn't conclusive, restore the original error.
+   const bool dns_probe_used =
+       error_info.needs_dns_updates || error_info.dns_probe_complete;
++  // Loafer (LOAF-9): a secure-DNS failure keeps its own page, and its
++  // "Retry without private DNS"; the probe's error wouldn't know secure
++  // DNS gave it.
++  if (error_info.error.resolve_error_info().is_secure_network_error) {
++    return error_info.error;
++  }
+   if (!dns_probe_used || last_probe_status_ == error_page::DNS_PROBE_NOT_RUN ||
+       last_probe_status_ == error_page::DNS_PROBE_FINISHED_INCONCLUSIVE) {
+     return error_info.error;
+@@ -302,6 +308,9 @@
+       RecordEvent(error_page::NETWORK_ERROR_PAGE_DOWNLOAD_BUTTON_CLICKED);
+       delegate_->DownloadPageLater();
+       return;
++    case SECURE_DNS_RETRY:
++      delegate_->RetryWithoutSecureDns();
++      return;
+     case NO_BUTTON:
+       NOTREACHED();
+   }

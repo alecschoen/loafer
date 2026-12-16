@@ -1,0 +1,11 @@
+--- a/third_party/blink/common/web_preferences/web_preferences_mojom_traits.cc
++++ b/third_party/blink/common/web_preferences/web_preferences_mojom_traits.cc
+@@ -142,6 +142,8 @@
+   out->shrinks_viewport_contents_to_fit =
+       data.shrinks_viewport_contents_to_fit();
+   out->smooth_scroll_for_find_enabled = data.smooth_scroll_for_find_enabled();
++  out->middle_click_autoscroll_enabled =
++      data.middle_click_autoscroll_enabled();  // Loafer (LOAF-103)
+   out->main_frame_resizes_are_orientation_changes =
+       data.main_frame_resizes_are_orientation_changes();
+   out->initialize_at_minimum_page_scale =

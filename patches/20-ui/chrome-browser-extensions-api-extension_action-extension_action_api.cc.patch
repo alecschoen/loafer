@@ -1,0 +1,26 @@
+--- a/chrome/browser/extensions/api/extension_action/extension_action_api.cc
++++ b/chrome/browser/extensions/api/extension_action/extension_action_api.cc
+@@ -24,6 +24,7 @@
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/tab_list/tab_list_interface.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
++#include "chrome/browser/ui/views/frame/loafer_extensions_bridge.h"
+ #include "chrome/browser/ui/extensions/extension_popup_types.h"
+ #include "chrome/browser/ui/extensions/extensions_container.h"
+ #include "chrome/browser/ui/toolbar/toolbar_actions_model.h"
+@@ -145,9 +146,12 @@
+   // exists, so the check below is sufficient.
+   // On other platforms, ExtensionsContainer is always constructed except for
+   // guest sessions, so we need more detailed checks.
+-  if (!WindowFeatureController::From(&browser)->SupportsWindowFeature(
+-          WindowFeatureController::WindowFeature::kFeatureToolbar) ||
+-      !BrowserWindow::FromBrowser(&browser)->IsToolbarVisible()) {
++  // Loafer (LOAF-87): the toolbar is hidden, and the popup opens below
++  // the sidebar's search bar instead.
++  if (!LoaferExtensionsBridge::AnchorFor(&browser) &&
++      (!WindowFeatureController::From(&browser)->SupportsWindowFeature(
++           WindowFeatureController::WindowFeature::kFeatureToolbar) ||
++       !BrowserWindow::FromBrowser(&browser)->IsToolbarVisible())) {
+     *error = "Browser window has no toolbar.";
+     return false;
+   }

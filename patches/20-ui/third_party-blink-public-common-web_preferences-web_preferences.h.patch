@@ -1,0 +1,13 @@
+--- a/third_party/blink/public/common/web_preferences/web_preferences.h
++++ b/third_party/blink/public/common/web_preferences/web_preferences.h
+@@ -187,6 +187,10 @@
+   bool always_show_context_menu_on_touch = !BUILDFLAG(IS_IOS);
+   bool smooth_scroll_for_find_enabled =
+       BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS);
++  // Loafer (LOAF-103): pressing the mouse wheel scrolls the page as the
++  // pointer moves. Windows' upstream default; the browser fills in
++  // the profile's setting.
++  bool middle_click_autoscroll_enabled = BUILDFLAG(IS_WIN);
+   bool main_frame_resizes_are_orientation_changes =
+       BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS);
+   bool initialize_at_minimum_page_scale = true;

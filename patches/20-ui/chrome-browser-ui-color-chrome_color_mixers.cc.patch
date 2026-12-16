@@ -1,0 +1,22 @@
+--- a/chrome/browser/ui/color/chrome_color_mixers.cc
++++ b/chrome/browser/ui/color/chrome_color_mixers.cc
+@@ -4,6 +4,9 @@
+ 
+ #include "chrome/browser/ui/color/chrome_color_mixers.h"
+ 
++#include "chrome/browser/ui/color/loafer_scrollbar_color_mixer.h"
++#include "chrome/browser/ui/color/loafer_space_color_mixer.h"
++
+ #include <memory>
+ #include <string_view>
+ 
+@@ -73,4 +76,9 @@
+   if (key.app_controller) {
+     key.app_controller->AddColorMixers(provider, key);
+   }
++
++  // Loafer (LOAF-104, LOAF-14): last of all, after the theme's own
++  // mixers.
++  AddLoaferScrollbarColorMixer(provider, key);
++  AddLoaferSpaceColorMixer(provider, key);
+ }

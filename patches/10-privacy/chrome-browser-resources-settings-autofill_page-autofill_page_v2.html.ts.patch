@@ -1,0 +1,19 @@
+diff --git a/chrome/browser/resources/settings/autofill_page/autofill_page_v2.html.ts b/chrome/browser/resources/settings/autofill_page/autofill_page_v2.html.ts
+index 4a904493a8..3567df948b 100644
+--- a/chrome/browser/resources/settings/autofill_page/autofill_page_v2.html.ts
++++ b/chrome/browser/resources/settings/autofill_page/autofill_page_v2.html.ts
+@@ -61,14 +61,6 @@ export function getHtml(this: SettingsAutofillPageV2Element) {
+       @click="${this.onPasswordManagerRelatedServiceClick_}"
+       start-icon="cr20:password-manager" external>
+   </cr-link-row>
+-  <cr-link-row id="googleWalletButton" label="$i18n{googleWalletTitle}"
+-      @click="${this.onGoogleWalletRelatedServiceClick_}"
+-      start-icon="settings20:wallet" external>
+-  </cr-link-row>
+-  <cr-link-row id="googleAccountButton" label="$i18n{googleAccount}"
+-      @click="${this.onGoogleAccountRelatedServiceClick_}"
+-      start-icon="settings20:google" external>
+-  </cr-link-row>
+ </settings-section>
+ <!--_html_template_end_-->`;
+ }

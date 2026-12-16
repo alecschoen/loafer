@@ -1,0 +1,28 @@
+--- a/content/browser/web_contents/web_contents_impl.cc
++++ b/content/browser/web_contents/web_contents_impl.cc
+@@ -4914,6 +4914,13 @@
+         outermost->GetController().CanGoBack()) {
+       outermost->GetController().GoBack();
+       return true;
++    } else if (event.button ==
++                   blink::WebPointerProperties::Button::kBack &&
++               outermost->GetDelegate() &&
++               outermost->GetDelegate()->CanGoBackToOpener(outermost)) {
++      // Loafer (LOAF-184): back to the tab this one came from.
++      outermost->GetDelegate()->GoBackToOpener(outermost);
++      return true;
+     } else if (event.button == blink::WebPointerProperties::Button::kForward &&
+                outermost->GetController().CanGoForward()) {
+       outermost->GetController().GoForward();
+@@ -5829,6 +5836,11 @@
+       // as long as they preserve the guest's StoragePartition.
+       site_instance =
+           SiteInstance::CreateForGuest(GetBrowserContext(), partition_config);
++    } else if (!partition_config.is_default()) {
++      // Loafer (LOAF-301): a page in a space's profile's storage opens
++      // its noopener windows in the same storage.
++      site_instance = SiteInstance::CreateForFixedStoragePartition(
++          GetBrowserContext(), params.target_url, partition_config);
+     } else {
+       site_instance = SiteInstance::Create(GetBrowserContext());
+     }

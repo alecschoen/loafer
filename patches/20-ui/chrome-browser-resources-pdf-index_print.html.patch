@@ -1,0 +1,22 @@
+--- a/chrome/browser/resources/pdf/index_print.html
++++ b/chrome/browser/resources/pdf/index_print.html
+@@ -6,8 +6,19 @@
+ 
+   <link rel="stylesheet" href="chrome://resources/css/text_defaults_md.css">
+   <link rel="stylesheet" href="index.css">
++  <!-- Loafer (LOAF-247): the space's colours, around the paper. -->
++  <link rel="stylesheet" href="chrome://theme/colors.css?sets=ui,chrome">
+ 
+   <style>
++    /* LOAF-255/262: see-through, the plugin too (getBackgroundColor
++       reads this), so print preview's own rounded field shows round
++       the paper -- solid, or over a gradient space's gradient, which
++       colors.css would otherwise paint here again, misaligned. */
++    html:not(#z):not(#loafer),
++    html:not(#z):not(#loafer) body {
++      background: transparent !important;
++    }
++
+     html,
+     body {
+       height: 100%;

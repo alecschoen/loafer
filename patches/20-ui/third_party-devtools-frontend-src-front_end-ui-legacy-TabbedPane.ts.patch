@@ -1,0 +1,227 @@
+--- a/third_party/devtools-frontend/src/front_end/ui/legacy/TabbedPane.ts
++++ b/third_party/devtools-frontend/src/front_end/ui/legacy/TabbedPane.ts
+@@ -8,13 +8,14 @@
+ import * as i18n from '../../core/i18n/i18n.js';
+ import * as Platform from '../../core/platform/platform.js';
+ import * as Buttons from '../../ui/components/buttons/buttons.js';
+-import {type LitTemplate, nothing, render} from '../../ui/lit/lit.js';
++import {html, type LitTemplate, nothing, render, svg} from '../../ui/lit/lit.js';
+ import * as VisualLogging from '../../ui/visual_logging/visual_logging.js';
+ import * as Geometry from '../geometry/geometry.js';
+ import {createIcon, Icon} from '../kit/kit.js';
+ 
+ import * as ARIAUtils from './ARIAUtils.js';
+ import {ContextMenu} from './ContextMenu.js';
++import {GlassPane, MarginBehavior, SizeBehavior} from './GlassPane.js';
+ import tabbedPaneStyles from './tabbedPane.css.js';
+ import type {Toolbar} from './Toolbar.js';
+ import {Tooltip} from './Tooltip.js';
+@@ -84,6 +85,99 @@
+     VBox,
+ );
+ 
++// Loafer (LOAF-292): the chip's menu, each panel with its icon, and the open
++// one a pill. Its colours are Loafer's (page_colors.cc's DevToolsCss()): the
++// space, its text, the chip's pill.
++// Lucide's icons (https://lucide.dev), generated scripts/gen-space-icons.py from lucide-static 1.47.0; do not edit by hand.
++// Copyright (c) 2026 Lucide Icons and Contributors; ISC licence, as LICENSE.lucide beside Loafer's sidebar.
++// '' is any panel not named.
++type LoaferShape = [string, Record<string, string>];
++const LOAFER_PANEL_ICONS: Record<string, LoaferShape[]> = {
++  "elements": [["path",{"d": "m16 18 6-6-6-6"}],["path",{"d": "m8 6-6 6 6 6"}]],  // code
++  "console": [["path",{"d": "M12 19h8"}],["path",{"d": "m4 17 6-6-6-6"}]],  // terminal
++  "sources": [["path",{"d": "M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"}],["path",{"d": "M14 2v5a1 1 0 0 0 1 1h5"}],["path",{"d": "M10 12.5 8 15l2 2.5"}],["path",{"d": "m14 12.5 2 2.5-2 2.5"}]],  // file-code
++  "network": [["circle",{"cx": "12","cy": "12","r": "10"}],["path",{"d": "M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"}],["path",{"d": "M2 12h20"}]],  // globe
++  "timeline": [["path",{"d": "M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"}]],  // activity
++  "heap-profiler": [["path",{"d": "M12 12v-2"}],["path",{"d": "M12 18v-2"}],["path",{"d": "M16 12v-2"}],["path",{"d": "M16 18v-2"}],["path",{"d": "M2 11h1.5"}],["path",{"d": "M20 18v-2"}],["path",{"d": "M20.5 11H22"}],["path",{"d": "M4 18v-2"}],["path",{"d": "M8 12v-2"}],["path",{"d": "M8 18v-2"}],["rect",{"x": "2","y": "6","width": "20","height": "10","rx": "2"}]],  // memory-stick
++  "resources": [["rect",{"x": "2","y": "4","width": "20","height": "16","rx": "2"}],["path",{"d": "M10 4v4"}],["path",{"d": "M2 8h20"}],["path",{"d": "M6 4v4"}]],  // app-window
++  "security": [["path",{"d": "M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"}]],  // shield
++  "lighthouse": [["path",{"d": "M12 3V2"}],["path",{"d": "M16.066 16.865 7 22l2-11V6a3 3 0 016 0v5l2 11"}],["path",{"d": "m19.792 4.5.866-.5"}],["path",{"d": "m19.797 13.5.866.5"}],["path",{"d": "M21 9h1"}],["path",{"d": "M3 9H2"}],["path",{"d": "m4.203 13.5-.866.5"}],["path",{"d": "M4.208 4.5 3.342 4"}],["path",{"d": "M5.5 22h13"}],["path",{"d": "m7.932 16.875 7.377-4.178"}],["path",{"d": "M8 11h8"}],["path",{"d": "M8 7h8"}]],  // lighthouse
++  "chrome-recorder": [["circle",{"cx": "12","cy": "12","r": "1"}],["circle",{"cx": "12","cy": "12","r": "10"}]],  // circle-dot
++  "": [["rect",{"width": "18","height": "18","x": "3","y": "3","rx": "2"}],["path",{"d": "M3 9h18"}],["path",{"d": "M9 21V9"}]],  // panels-top-left
++};
++const loaferShape = ([tag, a]: LoaferShape) => {
++  switch (tag) {
++    case 'circle':
++      return svg`<circle cx=${a.cx} cy=${a.cy} r=${a.r}></circle>`;
++    case 'ellipse':
++      return svg`<ellipse cx=${a.cx} cy=${a.cy} rx=${a.rx} ry=${a.ry}></ellipse>`;
++    case 'rect':
++      return svg`<rect x=${a.x ?? '0'} y=${a.y ?? '0'} width=${a.width} height=${a.height}
++          rx=${a.rx ?? '0'} ry=${a.ry ?? a.rx ?? '0'}></rect>`;
++    case 'line':
++      return svg`<line x1=${a.x1} y1=${a.y1} x2=${a.x2} y2=${a.y2}></line>`;
++    default:
++      return svg`<path d=${a.d}></path>`;
++  }
++};
++const LOAFER_PANELS_CSS = `
++  .loafer-panels {
++    display: flex;
++    flex-direction: column;
++    min-width: 170px;
++    padding: 5px;
++    border-radius: 12px;
++    background-color: var(--loafer-dt-menu);
++    /* A gradient space: the gradient DevTools' page lies on, fixed to its
++       view as that is, so the menu is the colour beside it wherever it opens
++       -- one solid midpoint was wrong near the top (LOAF-300). None on a
++       solid space. */
++    background-image: var(--loafer-page-gradient, none);
++    background-attachment: fixed;
++    color: var(--sys-color-on-surface);
++    box-shadow: 0 8px 24px rgb(0 0 0 / 22%),
++        0 0 0 1px color-mix(in srgb, var(--sys-color-on-surface) 14%, transparent);
++    font-size: 12.5px;
++  }
++  .loafer-panels button {
++    display: flex;
++    align-items: center;
++    gap: 9px;
++    height: 30px;
++    padding: 0 12px 0 9px;
++    border: 0;
++    border-radius: 8px;
++    background: transparent;
++    color: inherit;
++    font: inherit;
++    text-align: start;
++    outline: none;
++  }
++  .loafer-panels button:hover,
++  .loafer-panels button:focus-visible {
++    background-color: var(--loafer-dt-pill);
++  }
++  .loafer-panels button.selected {
++    background-color: var(--loafer-dt-chip-bg);
++    box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
++    font-weight: 600;
++  }
++  .loafer-panels svg {
++    flex: none;
++    width: 16px;
++    height: 16px;
++    fill: none;
++    stroke: currentcolor;
++    stroke-width: 1.5px;
++    stroke-linecap: round;
++    stroke-linejoin: round;
++  }
++  /* A fixed 1.5px line, as Loafer's own pages draw Lucide (LOAF-294). */
++  .loafer-panels svg * {
++    vector-effect: non-scaling-stroke;
++  }
++`;
++
+ export class TabbedPane extends TabbedPaneBase {
+   readonly #headerElement: HTMLElement;
+   protected readonly headerContentsElement: HTMLElement;
+@@ -219,6 +313,81 @@
+     return tab ? tab.view : null;
+   }
+ 
++  /**
++   * Loafer (LOAF-292): docked in Loafer's window, the main panels' tabs are
++   * one chip naming the open panel (tabbedPane.css); pressed, it lists them
++   * all, in a menu of the window's colours. Its own, not a context menu: a
++   * native one has no icons, and Alec's mockup has them, the open panel a
++   * pill rather than a check mark.
++   */
++  loaferChip(): boolean {
++    return this.element.classList.contains('main-tabbed-pane') &&
++        getComputedStyle(this.element).getPropertyValue('--loafer-dt-chip').trim() === '1';
++  }
++
++  #loaferPanels: GlassPane|null = null;
++  #loaferChipPressedAt = 0;
++
++  loaferShowPanels(anchor: HTMLElement): void {
++    // A press on the chip while it's open shuts it: that press, outside the
++    // menu, hid it a moment before this click.
++    if (this.#loaferPanels || performance.now() - this.#loaferChipPressedAt < 500) {
++      this.#loaferPanels?.hide();
++      return;
++    }
++    const pane = new GlassPane();
++    this.#loaferPanels = pane;
++    pane.setSizeBehavior(SizeBehavior.MEASURE_CONTENT);
++    pane.setMarginBehavior(MarginBehavior.NO_MARGIN);
++    pane.setOutsideClickCallback(event => {
++      if (event.composedPath().includes(anchor)) {
++        this.#loaferChipPressedAt = performance.now();
++      }
++      pane.hide();
++    });
++    pane.setOnHideCallback(() => {
++      this.#loaferPanels = null;
++    });
++    const pick = (id: string): void => {
++      pane.hide();
++      this.selectTab(id, true);
++    };
++    // clang-format off
++    render(html`<style>${LOAFER_PANELS_CSS}</style>
++      <div class="loafer-panels" role="menu">
++        ${this.#tabs.map(tab => html`
++          <button role="menuitem" class=${tab.id === this.selectedTabId ? 'selected' : ''}
++              @click=${() => pick(tab.id)}>
++            <svg viewBox="0 0 24 24" aria-hidden="true">${
++              (LOAFER_PANEL_ICONS[tab.id] ?? LOAFER_PANEL_ICONS['']!).map(loaferShape)}</svg>
++            <span>${tab.title}</span>
++          </button>`)}
++      </div>`, pane.contentElement);
++    // clang-format on
++    pane.contentElement.addEventListener('keydown', (event: KeyboardEvent) => {
++      const items = [...pane.contentElement.querySelectorAll('button')];
++      const root = pane.contentElement.getRootNode() as Document | ShadowRoot;
++      const at = items.indexOf(root.activeElement as HTMLButtonElement);
++      if (event.key === 'Escape') {
++        pane.hide();
++        anchor.focus();
++      } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
++        const step = event.key === 'ArrowDown' ? 1 : -1;
++        items[(at + step + items.length) % items.length]?.focus();
++      } else if ((event.key === 'Enter' || event.key === ' ') && at >= 0) {
++        items[at].click();
++      } else {
++        return;
++      }
++      event.consume(true);
++    });
++    const container = GlassPane.container(anchor.ownerDocument).getBoundingClientRect();
++    const box = anchor.getBoundingClientRect();
++    pane.setContentPosition(box.left - container.left, box.bottom - container.top + 6);
++    pane.show(anchor.ownerDocument);
++    (pane.contentElement.querySelector('button.selected') as HTMLElement | null)?.focus();
++  }
++
+   get selectedTabId(): string|null {
+     return this.currentTab ? this.currentTab.id : null;
+   }
+@@ -786,6 +955,12 @@
+   }
+ 
+   private totalWidth(): number {
++    // Loafer (LOAF-292): as the chip, the tabs sit in no more room than the
++    // chip takes (tabbedPane.css), which fits none of them: once another
++    // panel opened, the chip went. All fit; the others are hidden anyway.
++    if (this.loaferChip()) {
++      return Number.MAX_SAFE_INTEGER;
++    }
+     return this.headerContentsElement.getBoundingClientRect().width;
+   }
+ 
+@@ -1618,6 +1793,13 @@
+   }
+ 
+   private tabClicked(event: MouseEvent): void {
++    // Loafer (LOAF-292): the chip, pressed, lists the panels.
++    if (event.button === 0 && this.tabbedPane.loaferChip() &&
++        this.tabbedPane.selectedTabId === this.id) {
++      this.tabbedPane.loaferShowPanels(this.tabElement);
++      event.consume(true);
++      return;
++    }
+     const middleButton = event.button === 1;
+     const shouldClose = this.closeable && (middleButton || this.isCloseIconClicked(event.target as HTMLElement));
+     if (!shouldClose) {

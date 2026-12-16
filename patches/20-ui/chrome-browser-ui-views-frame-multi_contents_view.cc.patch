@@ -1,0 +1,183 @@
+--- a/chrome/browser/ui/views/frame/multi_contents_view.cc
++++ b/chrome/browser/ui/views/frame/multi_contents_view.cc
+@@ -14,6 +14,12 @@
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/ui/browser_element_identifiers.h"
+ #include "chrome/browser/ui/color/chrome_color_id.h"
++#include "chrome/browser/ui/loafer/shell/placeholder_tab.h"
++#include "chrome/browser/ui/loafer/shell/shell_prefs.h"
++#include "base/functional/bind.h"
++#include "base/task/sequenced_task_runner.h"
++#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
++#include "chrome/browser/ui/tabs/tab_strip_model.h"
+ #include "chrome/browser/ui/read_anything/read_anything_immersive_overlay_view.h"
+ #include "chrome/browser/ui/sad_tab_helper.h"
+ #include "chrome/browser/ui/tabs/tab_strip_model.h"
+@@ -231,6 +237,9 @@
+     GetActiveContentsContainerView()->SetRoundedCorners(radii);
+     GetInactiveContentsContainerView()->SetRoundedCorners(
+         gfx::RoundedCornersF());
++  } else if (loafer::shell::AlwaysCustomFrame()) {
++    // Loafer: the halves follow too, into fullscreen and out.
++    UpdateContentsBorderAndOverlay();
+   }
+ }
+ 
+@@ -414,16 +423,80 @@
+       GetResizeAxisComponent(contents_container_views_[1]->size());
+   double new_start_size = initial_start_size_on_resize_.value() + resize_amount;
+ 
++  // Loafer (LOAF-187): dragged well past a half's minimum, the divider
++  // lets that half go.
++  if (loafer::shell::AlwaysCustomFrame() && IsInSplitView()) {
++    constexpr int kLoaferReleaseMargin = 80;
++    const int min_size = GetMinViewSize(GetLocalBounds());
++    int going = -1;
++    if (new_start_size < min_size - kLoaferReleaseMargin) {
++      going = 0;
++    } else if (total_size - new_start_size < min_size - kLoaferReleaseMargin) {
++      going = 1;
++    }
++    loafer_going_ = going;
++    if (done_resizing && going >= 0) {
++      LoaferShowReleaseHint(-1);
++      initial_start_size_on_resize_ = std::nullopt;
++      content::WebContents* keep =
++          contents_container_views_[1 - going]->contents_view()->web_contents();
++      if (keep) {
++        base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
++            FROM_HERE,
++            base::BindOnce(
++                [](base::WeakPtr<content::WebContents> keep) {
++                  tabs::TabInterface* tab =
++                      keep ? tabs::TabInterface::MaybeGetFromContents(keep.get())
++                           : nullptr;
++                  BrowserWindowInterface* window =
++                      tab ? tab->GetBrowserWindowInterface() : nullptr;
++                  if (!window || !tab->GetSplit()) {
++                    return;
++                  }
++                  TabStripModel* model = window->GetTabStripModel();
++                  model->RemoveSplit(*tab->GetSplit());
++                  const int index = model->GetIndexOfTab(tab);
++                  if (index != TabStripModel::kNoTab) {
++                    model->ActivateTabAt(index);
++                  }
++                },
++                keep->GetWeakPtr()));
++      }
++      return;
++    }
++  }
++
+   // If new_start_size is within the snap point sizes, update to the snap
+   // point.
+   delegate_->ResizeWebContents(
+       CalculateRatioWithSnapPoints(new_start_size, total_size), done_resizing);
++  // Loafer (LOAF-187): after the resize, which sets the scrims again.
++  LoaferShowReleaseHint(done_resizing ? -1 : loafer_going_);
++  loafer_going_ = -1;
+ 
+   if (done_resizing) {
+     initial_start_size_on_resize_ = std::nullopt;
+   }
+ }
+ 
++void MultiContentsView::LoaferShowReleaseHint(int half) {
++  for (int i = 0; i < 2; ++i) {
++    ScrimView* scrim = contents_container_views_[i]->contents_scrim_view();
++    if (i == half) {
++      scrim->SetVisible(true);
++    } else if (i == loafer_release_hint_) {
++      // Back to what ScrimViewController shows: a blocked tab's scrim.
++      content::WebContents* contents =
++          contents_container_views_[i]->contents_view()->web_contents();
++      const tabs::TabInterface* tab =
++          contents ? tabs::TabInterface::MaybeGetFromContents(contents)
++                   : nullptr;
++      scrim->SetVisible(tab && tab->IsBlocked());
++    }
++  }
++  loafer_release_hint_ = half;
++}
++
+ double MultiContentsView::CalculateRatioWithSnapPoints(
+     double start_size,
+     double total_size) const {
+@@ -507,8 +580,11 @@
+ 
+   gfx::Rect available_space = gfx::Rect(width, height);
+ 
++  // Loafer: nothing behind the halves, or a drop target -- the window's
++  // space colour shows between them, as in the margin (LOAF-112).
+   const bool show_background =
+-      drop_target_view_->GetVisible() || IsInSplitView();
++      !loafer::shell::AlwaysCustomFrame() &&
++      (drop_target_view_->GetVisible() || IsInSplitView());
+   layouts.child_layouts.emplace_back(background_view_.get(), show_background,
+                                      available_space);
+ 
+@@ -580,9 +656,14 @@
+   views::ProposedLayout target_layout;
+   {
+     // Need to temporarily override the split view insets.
++    // Loafer: none, as the layout sets them (gen-shell.py, 12f').
+     const auto split_view_insets =
+-        gfx::Insets::TLBR(split_view_insets_.top(), kSplitViewContentInset,
+-                          kSplitViewContentInset, kSplitViewContentInset);
++        loafer::shell::AlwaysCustomFrame()
++            ? gfx::Insets()
++            : gfx::Insets::TLBR(split_view_insets_.top(),
++                                kSplitViewContentInset,
++                                kSplitViewContentInset,
++                                kSplitViewContentInset);
+     base::AutoReset inset_override(&split_view_insets_, split_view_insets);
+     target_layout = CalculateProposedLayout(
+         views::SizeBounds(target_content_bounds_->actual_size));
+@@ -683,6 +764,7 @@
+       gfx::Rect(available_space.origin(), {width, separator_height}));
+ 
+   const bool should_show_leading =
++      !loafer::shell::AlwaysCustomFrame() &&
+       drop_target_view_->side() == MultiContentsDropTargetView::DropSide::START;
+   const int leading_separator_width =
+       should_show_leading
+@@ -693,6 +775,7 @@
+       gfx::Rect(available_space.origin(), {leading_separator_width, height}));
+ 
+   const bool should_show_trailing =
++      !loafer::shell::AlwaysCustomFrame() &&
+       drop_target_view_->side() == MultiContentsDropTargetView::DropSide::END;
+ 
+   const int trailing_separator_width =
+@@ -799,9 +882,14 @@
+   for (auto& contents_container_view : contents_container_views_) {
+     const bool is_active =
+         contents_container_view->contents_view() == GetActiveContentsView();
++    // Loafer: in a split each half is a card of its own, with the
++    // page's corners -- square in fullscreen (LOAF-97), as the layout
++    // sets them -- rather than upstream's fixed 6 (LOAF-112).
+     contents_container_view->SetRoundedCorners(
+         is_in_split
+-            ? kSplitViewContentRoundedCorners
++            ? (loafer::shell::AlwaysCustomFrame()
++                   ? GetBackgroundRadii()
++                   : kSplitViewContentRoundedCorners)
+             : (is_active ? GetBackgroundRadii() : gfx::RoundedCornersF()));
+     contents_container_view->UpdateBorderAndOverlay(
+         is_in_split, is_active, is_active && active_contents_view_highlighted_);
+@@ -826,6 +914,14 @@
+   }
+ 
+   const auto* web_contents = active_contents_view->web_contents();
++  // Loafer: a tab dropped from the sidebar onto an internal page's edge
++  // splits with it too; the NTP exception upstream makes is its only
++  // chrome:// page a drag should reach. Never the empty window's
++  // placeholder: nothing is on screen to split with (LOAF-112).
++  if (loafer::shell::AlwaysCustomFrame()) {
++    return !web_contents || !loafer::shell::IsPlaceholderTab(
++                                const_cast<content::WebContents*>(web_contents));
++  }
+   return !web_contents ||
+          web_contents->GetLastCommittedURL() ==
+              chrome::ChromeUINewTabURLAsGURL() ||

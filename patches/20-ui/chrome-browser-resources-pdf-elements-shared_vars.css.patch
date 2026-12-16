@@ -1,0 +1,21 @@
+--- a/chrome/browser/resources/pdf/elements/shared_vars.css
++++ b/chrome/browser/resources/pdf/elements/shared_vars.css
+@@ -10,7 +10,7 @@
+ html {
+   --iron-icon-height: 20px;
+   --iron-icon-width: 20px;
+-  --viewer-border-color: rgb(94, 94, 94);
++  --viewer-border-color: var(--loafer-pdf-line, rgb(94, 94, 94));
+   --viewer-icon-focus-outline-color: var(--google-grey-500);
+ <if expr="enable_pdf_ink2">
+   --viewer-icon-ink-background-color: rgb(143, 143, 143);
+@@ -52,7 +52,7 @@
+   --viewer-text-annotation-padding-y-rotated:
+       calc(2 * var(--viewer-text-annotation-offset-y-rotated));
+ </if>
+-  --viewer-pdf-toolbar-background-color: rgb(60, 60, 60);
+-  --viewer-side-background-color: rgb(40, 41, 42);
++  --viewer-pdf-toolbar-background-color: var(--loafer-pdf-bar, rgb(60, 60, 60));
++  --viewer-side-background-color: var(--loafer-pdf-side, rgb(40, 41, 42));
+   --viewer-text-input-selection-color: rgba(255, 255, 255, 0.3);
+ }

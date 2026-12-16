@@ -1,0 +1,13 @@
+--- a/components/permissions/permission_uma_constants.h
++++ b/components/permissions/permission_uma_constants.h
+@@ -98,6 +98,10 @@
+   PERMISSION_GEOLOCATION_APPROXIMATE = 47,
+   PERMISSION_GEOLOCATION_UPGRADE = 48,
+   PERMISSION_AMBIENT_LOGIN = 49,
++  // Loafer: ours last, numbered after upstream's last value, so a new
++  // upstream value goes before them (M156's AMBIENT_LOGIN took 49).
++  PERMISSION_LOAFER_WIDEVINE,  // Loafer (LOAF-8)
++  PERMISSION_LOAFER_EXTENSION_ACCESS,  // Loafer (LOAF-94)
+   // NUM must be the last value in the enum.
+   NUM,
+ };

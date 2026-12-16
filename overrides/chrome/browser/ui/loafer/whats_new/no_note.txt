@@ -1,0 +1,58 @@
+# What's new (LOAF-279/281): issues that need no note -- work no one using
+# Loafer sees. One a line: the issue, then why. scripts/release-notes.py's
+# check counts these as covered.
+LOAF-267 developer-only: overrides deleted from the repo also leave the Chromium tree.
+LOAF-274 developer-only: the Dev build runs on its own profile beside the installed Release.
+LOAF-281 developer-only: the Release chain keeps What's new's notes right per release.
+LOAF-282 developer-only: a fresh build dir compiled Loafer's views before their generated headers existed.
+LOAF-318 developer-only: the README brought up to date, its screenshots taken by Spectacle on a nested KWin.
+LOAF-322 developer-only: a test-only change keeps the version and doesn't rebuild.
+LOAF-323 developer-only: docs/design.md, Loafer's UI in one guide.
+LOAF-324 developer-only: test launches use --password-store=basic, so they never ask KWallet.
+LOAF-317 developer-only: a watch re-testing a Dev-build DCHECK on each Chromium upgrade.
+LOAF-319 developer-only: the nightly upgrade starts from GitHub's main and lands onto it.
+LOAF-176 developer-only: the animations' parent issue; its picks have their own notes (LOAF-331 to 345).
+LOAF-374 developer-only: the nightly upgrade's fix sessions share a 3-hour budget, stop at 09:00, and see every build error at once.
+LOAF-398 developer-only: the sidebar suite's script executable again, so the Release chain can run it.
+LOAF-399 developer-only: the gap under the search bar with no favourites came with LOAF-357 after 0.7.0 and never shipped, so its fix needs no note.
+LOAF-400 developer-only: a check of clearing cookies in every space profile waits for each one's clearing.
+LOAF-234 developer-only: a two-hour soak that looks for memory Loafer doesn't give back.
+LOAF-403 developer-only: the inline-completion check types through DevTools' input, as a person does, instead of script-made events that tripped a Dev-build check.
+LOAF-406 developer-only: verify-space-profiles times Work's cookie going against Settings' done; Settings was found not to say done early, so nothing in the browser changed.
+LOAF-413 developer-only: the quick start's wording follows the peek with no delay and unloading tabs, both with notes of their own.
+LOAF-417 developer-only: the space name's right-click got New folder back beside Unload this space; LOAF-401 took its place before shipping.
+LOAF-424 developer-only: verify-extensions waits out the panel's 2 s run window before its hidden-sidebar popup checks.
+LOAF-419 developer-only: verify-menu-dismiss lets F6 take up to 8 presses, each given 2 s, to leave the sidebar (the first often goes to its window buttons) and shows each press; the check flaked in the 156 upgrade, so nothing in the browser changed.
+LOAF-426 developer-only: the privacy layer, the DNS retry and the ad blocker build for Loafer Mobile (Android) as well; desktop builds and behaves as before.
+LOAF-427 developer-only: the sync server can sit on a Docker proxy's network and be reached by name, its trusted proxy given by name too, and its .env and override are git-ignored; nothing in the browser changes.
+LOAF-432 developer-only: the Chromium 157 upgrade itself -- its chain's temporary files off /tmp, the full suite given two hours, and the fixes for what 157 broke before any of it shipped (Settings' search engines, unpacked extensions' site access, the peek and the status bubble, two checks fitted to 157); What's new's Chromium line says "Now on Chromium 157" by itself.
+LOAF-453 developer-only: 157's browser commands as actions switched off, so Loafer's own commands keep running as on 156; the regression never shipped.
+LOAF-439 developer-only: Loafer Mobile's error and warning pages take their space's colours from the phone (Android only); desktop builds and behaves as before.
+LOAF-440 developer-only: Loafer Mobile's warning before a tracker's site builds on Android too, with the phone's own layout and Settings rows; desktop builds and behaves as before.
+LOAF-464 developer-only: the edits to Linux-only files moved into a layer of their own (patches/30-linux), byte-identical; nothing in the browser changes.
+LOAF-465 developer-only: the build scripts and chains take a target platform, Linux by default; the Linux build is as before.
+LOAF-466 developer-only: the shared tree can cross-compile Windows -- Microsoft's toolchain, Windows' GN args and 8 of ungoogled-chromium-windows' patches; what they change outside Windows code is Safe Browsing's, which Loafer builds without, so Linux and Android behave as before.
+LOAF-474 developer-only: the first Windows build links -- the guards and fixes it needed; Linux builds and behaves as before.
+LOAF-475 developer-only: the Windows build's names, icons and install mode (patches/31-win); nothing changes on Linux, and Windows isn't shipped yet.
+LOAF-476 developer-only: the interface font on Windows' own font fallback and menus; Linux draws as before, and Windows isn't shipped yet.
+LOAF-477 developer-only: the Linux-checked features rechecked for Windows -- the peek, picture-in-picture's corners, dragged downloads, sync on the home network, spell-check -- each kept as it was on Linux; Windows isn't shipped yet.
+LOAF-471 developer-only: Windows' own window buttons in a strip above the page, sliding out with the sidebar hidden; Linux is as before, and Windows isn't shipped yet.
+LOAF-481 developer-only: Windows' own buttons on popups and the Settings window, close hovering soft as the others; Linux is as before, and Windows isn't shipped yet.
+LOAF-482 developer-only: Settings no longer asks for Chromium's notification review, gone in 158, which aborted the Dev build on Site settings › Notifications; the block it filled never showed anything on 158.
+LOAF-479 developer-only: a bubble that loses the focus as it shows (Windows activates at once) closes instead of crashing; Linux never hit it, and Windows isn't shipped yet.
+LOAF-473 developer-only: the checks run against a Windows build in a test VM, driven from the Linux host; nothing in the browser changes.
+LOAF-486 developer-only: the blocker's lists are now among the build's runtime files, so a package made from them has the lists; no shipped package lacked them yet (the last Arch package predates the blocker, and Windows isn't released).
+LOAF-487 developer-only: on Windows, Settings' Shortcuts chips stay under the window's buttons when scrolling; Windows isn't released yet.
+LOAF-488 developer-only: the Web Store check opens its tabs so a Dev build's DevTools never evaluates in a page still loading; only the test changes.
+LOAF-490 developer-only: on Windows, the strip sliding out over the page curves into it at the card's top corners; Windows isn't released yet.
+LOAF-489 developer-only: the Windows checks warm the test VM up before the first check, and a launch killed while starting no longer takes the next one's DevTools port; only the test harness changes.
+LOAF-462 developer-only: Android builds skip the shortcut overrides, which Settings › Shortcuts sets on desktop only; desktop builds exactly as before.
+LOAF-455 developer-only: the sync check's relay runs the server's own coturn image; only the test changes.
+LOAF-519 developer-only: private details out of the repository's docs and scripts, CLAUDE.md split into public docs, credits completed; the browser is unchanged.
+LOAF-523 developer-only: the site-controls panel lets go of a closed tab's page; only a Dev build's dangling-pointer check saw it, nothing changes for anyone using Loafer.
+LOAF-495 developer-only: the Windows installer built on Linux, its version per Release; what people see of it is LOAF-512's note.
+LOAF-520 developer-only: the export to the public repository and its gate; the browser is unchanged.
+LOAF-521 developer-only: the public repository's security policy and issue forms; the browser is unchanged.
+LOAF-418 developer-only: the version machinery reads SemVer Releases and the builds after them (1.0.1+47); nothing changes until the first such Release.
+LOAF-506 developer-only: the upgrade question's ▶️ Start now, 🌙 Tonight and ⏸ Not now; the browser is unchanged.
+LOAF-513 developer-only: the Chromium 159 upgrade itself -- three checks steadied against timing on a busy machine; What's new's Chromium line says "Now on Chromium 159" by itself.

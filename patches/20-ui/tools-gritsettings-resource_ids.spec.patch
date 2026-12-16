@@ -1,0 +1,36 @@
+--- a/tools/gritsettings/resource_ids.spec
++++ b/tools/gritsettings/resource_ids.spec
+@@ -1810,6 +1810,33 @@
+     "includes": [10140],
+   },
+ 
++  # Loafer.
++  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/loafer_history/resources.grd": {
++    "META": {"sizes": {"includes": [10]}},
++    "includes": [11900],
++  },
++  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/loafer_sync/resources.grd": {
++    "META": {"sizes": {"includes": [10]}},
++    "includes": [11910],
++  },
++  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/loafer_sitecontrols/resources.grd": {
++    "META": {"sizes": {"includes": [10]}},
++    "includes": [11920],
++  },
++  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/loafer_sidebar/resources.grd": {
++    "META": {"sizes": {"includes": [10]}},
++    "includes": [11930],
++  },
++  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/loafer_commandbar/resources.grd": {
++    "META": {"sizes": {"includes": [20]}},
++    "includes": [11940],
++  },
++  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/loafer_settings/resources.grd": {
++    # A file a group: room for them all, up to the 12000 marker.
++    "META": {"sizes": {"includes": [40]}},
++    "includes": [11960],
++  },
++
+   "<(SHARED_INTERMEDIATE_DIR)/THIS_IS_A_PLACEHOLDER.grd": {
+     "META": {"sizes": {"includes": [800]}},
+     "includes": [12000],

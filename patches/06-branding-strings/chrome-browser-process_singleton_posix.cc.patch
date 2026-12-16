@@ -1,0 +1,17 @@
+--- a/chrome/browser/process_singleton_posix.cc
++++ b/chrome/browser/process_singleton_posix.cc
+@@ -386,9 +386,12 @@
+     return true;
+ 
+   base::FilePath other_chrome_path(base::GetProcessExecutablePath(pid));
++  // Loafer (LOAF-179): builds before 0.2 were named "chrome"; one of
++  // those holding the profile is alive, not a stale lock.
+   return (!other_chrome_path.empty() &&
+-          other_chrome_path.BaseName() ==
+-              base::FilePath(chrome::kBrowserProcessExecutableName));
++          (other_chrome_path.BaseName() ==
++               base::FilePath(chrome::kBrowserProcessExecutableName) ||
++           other_chrome_path.BaseName() == base::FilePath("chrome")));
+ }
+ 
+ // A helper class to hold onto a socket.

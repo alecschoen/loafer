@@ -1,0 +1,16 @@
+Name: Source Sans 3
+URL: https://github.com/adobe-fonts/source-sans
+Version: 3.052R
+Update Mechanism: Manual
+License: OFL-1.1
+License File: //ui/webui/resources/fonts/loafer/source-sans-3/OFL.txt
+Security Critical: no
+Shipped: yes
+
+Description:
+One of the interface fonts Settings > Look and feel > Font offers (LOAF-326),
+bundled in chrome://resources: Adobe's own variable font,
+SourceSans3VF-Upright.ttf.woff2 from release 3.052R, unmodified -- its
+licence reserves the name "Source" for unmodified copies. This directory
+holds only this credit; the font is in
+ui/webui/resources/fonts/loafer/source-sans-3/.

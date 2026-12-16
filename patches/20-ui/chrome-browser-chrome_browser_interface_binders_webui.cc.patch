@@ -1,0 +1,50 @@
+--- a/chrome/browser/chrome_browser_interface_binders_webui.cc
++++ b/chrome/browser/chrome_browser_interface_binders_webui.cc
+@@ -15,6 +15,20 @@
+ #include "chrome/browser/contextual_tasks/contextual_tasks_ui_post_rearchitecture.h"
+ #include "chrome/browser/media/media_engagement_score_details.mojom.h"
+ #include "chrome/browser/optimization_guide/optimization_guide_internals_ui.h"
++#if !BUILDFLAG(IS_ANDROID)
++#include "chrome/browser/ui/webui/loafer_commandbar/loafer_commandbar.mojom.h"
++#include "chrome/browser/ui/webui/loafer_commandbar/loafer_commandbar_ui.h"
++#include "chrome/browser/ui/webui/loafer_history/loafer_history.mojom.h"
++#include "chrome/browser/ui/webui/loafer_history/loafer_history_ui.h"
++#include "chrome/browser/ui/webui/loafer_settings/loafer_settings.mojom.h"
++#include "chrome/browser/ui/webui/loafer_settings/loafer_settings_ui.h"
++#include "chrome/browser/ui/webui/loafer_sidebar/loafer_sidebar.mojom.h"
++#include "chrome/browser/ui/webui/loafer_sidebar/loafer_sidebar_ui.h"
++#include "chrome/browser/ui/webui/loafer_sitecontrols/loafer_sitecontrols.mojom.h"
++#include "chrome/browser/ui/webui/loafer_sitecontrols/loafer_sitecontrols_ui.h"
++#include "chrome/browser/ui/webui/loafer_sync/loafer_sync.mojom.h"
++#include "chrome/browser/ui/webui/loafer_sync/loafer_sync_ui.h"
++#endif  // !BUILDFLAG(IS_ANDROID)
+ #include "chrome/browser/ui/webui/actor_internals/actor_internals_ui.h"
+ #include "chrome/browser/ui/webui/bluetooth_internals/bluetooth_internals.mojom.h"
+ #include "chrome/browser/ui/webui/bluetooth_internals/bluetooth_internals_ui.h"
+@@ -204,6 +218,26 @@
+ void PopulateChromeWebUIFrameBindersPartsAllPlatforms(
+     mojo::BinderMapWithContext<content::RenderFrameHost*>* map,
+     content::RenderFrameHost* render_frame_host) {
++#if !BUILDFLAG(IS_ANDROID)
++  RegisterWebUIControllerInterfaceBinder<
++      loafer_sidebar::mojom::PageHandlerFactory, LoaferSidebarUI>(map);
++
++  RegisterWebUIControllerInterfaceBinder<
++      loafer_commandbar::mojom::PageHandlerFactory, LoaferCommandBarUI>(map);
++
++  RegisterWebUIControllerInterfaceBinder<
++      loafer_sitecontrols::mojom::PageHandlerFactory, LoaferSiteControlsUI>(map);
++
++  RegisterWebUIControllerInterfaceBinder<
++      loafer_settings::mojom::PageHandlerFactory, LoaferSettingsUI>(map);
++
++  RegisterWebUIControllerInterfaceBinder<
++      loafer_history::mojom::PageHandlerFactory, LoaferHistoryUI>(map);
++
++  RegisterWebUIControllerInterfaceBinder<
++      loafer_sync::mojom::PageHandlerFactory, LoaferSyncUI>(map);
++#endif  // !BUILDFLAG(IS_ANDROID)
++
+   RegisterWebUIControllerInterfaceBinder<
+       browser_actuator_internals::mojom::BrowserActuatorInternalsUIFactory,
+       browser_actuator::BrowserActuatorInternalsUI>(map);

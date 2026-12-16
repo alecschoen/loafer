@@ -1,0 +1,10 @@
+--- a/components/component_updater/component_updater_service.h
++++ b/components/component_updater/component_updater_service.h
+@@ -236,6 +236,7 @@
+ 
+  private:
+   friend class OnDemandTester;
++  friend class LoaferWidevineOnDemand;  // LOAF-8
+   friend class policy::ComponentUpdaterPolicyTest;
+   friend class ::ComponentsHandler;
+   friend class OnDeviceModelUpdater;

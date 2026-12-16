@@ -1,0 +1,160 @@
+--- a/components/webui/version/resources/about_version.ts
++++ b/components/webui/version/resources/about_version.ts
+@@ -44,18 +44,20 @@
+     {variationsList, variationsCmd}:
+         {variationsList: string[], variationsCmd: string}) {
+   getRequiredElement('variations-section').hidden = !variationsList.length;
++  // Loafer (LOAF-308): each a tag, wrapping.
+   for (const item of variationsList) {
+-    getRequiredElement('variations-list')
+-        .appendChild(document.createTextNode(item));
+-    getRequiredElement('variations-list')
+-        .appendChild(document.createElement('br'));
++    const tag = document.createElement('span');
++    tag.className = 'loafer-variation';
++    tag.textContent = item;
++    getRequiredElement('variations-list').appendChild(tag);
+   }
+   if (variationsList.length) {
+     getRequiredElement('copy-active-variations-to-clipboard').dataset['value'] =
+         variationsList.join('\n');
+   }
+ 
+-  const includeVariationsCmd = location.search.includes('show-variations-cmd');
++  // Loafer (LOAF-308): every row in full.
++  const includeVariationsCmd = true;
+   if (variationsCmd !== '') {
+     getRequiredElement('variations-cmd-section').hidden = false;
+     getRequiredElement('copy-variations-to-clipboard').hidden =
+@@ -192,19 +194,20 @@
+   // </if>
+ 
+   chrome.send('requestVersionInfo');
+-  const includeVariationsCmd = location.search.includes('show-variations-cmd');
++  // Loafer (LOAF-308): every row in full.
++  const includeVariationsCmd = true;
+   sendWithPromise<{variationsList: string[], variationsCmd: string}>(
+       'requestVariationInfo', includeVariationsCmd)
+       .then(handleVariationInfo);
+   sendWithPromise<{execPath: string, profilePath: string}>('requestPathInfo')
+       .then(handlePathInfo);
+ 
+-  if (getRequiredElement('variations-source').textContent !== '') {
+-    getRequiredElement('variations-source-section').hidden = false;
+-  }
+-
+-  if (getRequiredElement('variations-seed').textContent !== '') {
+-    getRequiredElement('variations-seed-section').hidden = false;
++  // Loafer (LOAF-308): always shown, "none" when empty.
++  for (const id of ['variations-source', 'variations-seed']) {
++    getRequiredElement(`${id}-section`).hidden = false;
++    if ((getRequiredElement(id).textContent ?? '').trim() === '') {
++      getRequiredElement(id).textContent = 'none';
++    }
+   }
+ 
+   if (getRequiredElement('sanitizer').textContent !== '') {
+@@ -219,6 +222,103 @@
+ 
+   getRequiredElement('copy-active-variations-to-clipboard')
+       .addEventListener('click', copyActiveVariationsToClipboard);
++  loaferLayout();
++}
++
++// Loafer (LOAF-308): Chromium's rows, filled, moved into Loafer's layout --
++// a column with the logo, the version, what it's built on and "Copy all",
++// beside the rows in three cards. Rows of other platforms join Build.
++function loaferLayout() {
++  const outer = getRequiredElement('outer');
++  const inner = getRequiredElement<HTMLTableElement>('inner');
++  const rows = Array.from(inner.rows);
++  const rowOf = (id: string): HTMLTableRowElement|null =>
++      document.getElementById(id)?.closest('tr') ?? null;
++  const groups: Array<[string, Array<HTMLTableRowElement|null>]> = [
++    ['Build', [rowOf('version'), rows[1] ?? null, rowOf('js_engine'),
++               rowOf('sanitizer-section')]],
++    ['This computer', [rowOf('os_type'), rowOf('useragent'),
++                       rowOf('executable_path'), rowOf('profile_path'),
++                       rowOf('command_line'), rowOf('linker-section')]],
++    ['Variations', [rowOf('variations-source-section'),
++                    rowOf('variations-seed-section'),
++                    rowOf('variations-cmd-section'),
++                    rowOf('variations-section')]],
++  ];
++  const details = document.createElement('div');
++  details.id = 'loafer-details';
++  const placed = new Set<HTMLTableRowElement>();
++  const bodies: HTMLTableSectionElement[] = [];
++  for (const [title, list] of groups) {
++    const section = document.createElement('section');
++    section.className = 'loafer-group';
++    const heading = document.createElement('h2');
++    heading.textContent = title;
++    const card = document.createElement('table');
++    card.className = 'loafer-card';
++    const body = card.createTBody();
++    for (const row of list) {
++      if (row && !placed.has(row)) {
++        body.append(row);
++        placed.add(row);
++      }
++    }
++    bodies.push(body);
++    section.append(heading, card);
++    details.append(section);
++  }
++  for (const row of rows) {
++    if (!placed.has(row)) {
++      bodies[0]!.append(row);
++    }
++  }
++  inner.remove();
++  // A row with fewer cells than its card's widest -- the copy buttons are a
++  // third -- stretches its last one, so its divider runs the card's width.
++  for (const body of bodies) {
++    const width = Math.max(0, ...Array.from(body.rows, r => r.cells.length));
++    for (const row of body.rows) {
++      const last = row.cells[row.cells.length - 1];
++      if (last && row.cells.length < width) {
++        last.colSpan = width - row.cells.length + 1;
++      }
++    }
++  }
++
++  const side = document.createElement('aside');
++  side.id = 'loafer-side';
++  const strings = (keys: string[]) => keys.filter(k => loadTimeData.valueExists(k))
++      .map(k => loadTimeData.getString(k).trim()).filter(s => s !== '');
++  const big = document.createElement('div');
++  big.id = 'loafer-version';
++  big.textContent = strings(['version'])[0] ?? '';
++  const chips = document.createElement('div');
++  chips.id = 'loafer-chips';
++  for (const text of strings(['official', 'version_modifier',
++                              'version_processor_variation', 'os_type'])) {
++    const chip = document.createElement('span');
++    chip.className = 'loafer-chip';
++    chip.textContent = text.replace(/^\((.*)\)$/, '$1');
++    chips.append(chip);
++  }
++  const copyAll = document.createElement('button');
++  copyAll.id = 'loafer-copy-all';
++  copyAll.textContent = 'Copy all';
++  copyAll.addEventListener('click', async () => {
++    const lines: string[] = [];
++    for (const row of details.querySelectorAll<HTMLTableRowElement>('tr')) {
++      if (row.hidden || row.cells.length < 2) {
++        continue;
++      }
++      lines.push(`${row.cells[0]!.innerText.trim()}: ` +
++                 row.cells[1]!.innerText.trim().replace(/\s*\n\s*/g, ' '));
++    }
++    await navigator.clipboard.writeText(lines.join('\n'));
++    announceCopy('copy_notice');
++  });
++  side.append(getRequiredElement('logo'), big, chips, copyAll,
++              getRequiredElement('company'), getRequiredElement('copyright'));
++  outer.append(side, details);
+ }
+ 
+ document.addEventListener('DOMContentLoaded', initialize);

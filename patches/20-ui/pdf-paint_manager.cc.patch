@@ -1,0 +1,21 @@
+--- a/pdf/paint_manager.cc
++++ b/pdf/paint_manager.cc
+@@ -437,12 +437,14 @@
+             memcpy(dest_ptr, src_ptr, copy_size);
+             break;
+ 
++          // Loafer (LOAF-262): copied as they are, not blended with
++          // white, so a transparent background -- a gradient space's --
++          // stays see-through and the page's gradient shows round the
++          // pages. The pages themselves are filled white by the engine,
++          // as before.
+           case kUnpremul_SkAlphaType:
+-            NonPremulBlend(src_ptr, dest_ptr, skia_rect.width());
+-            break;
+-
+           case kPremul_SkAlphaType:
+-            PremulBlend(src_ptr, dest_ptr, skia_rect.width());
++            memcpy(dest_ptr, src_ptr, copy_size);
+             break;
+ 
+           default:

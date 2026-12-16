@@ -1,0 +1,20 @@
+--- a/content/public/browser/web_contents_delegate.h
++++ b/content/public/browser/web_contents_delegate.h
+@@ -258,6 +258,17 @@
+   // gestures.
+   virtual bool CanOverscrollContent();
+ 
++  // Loafer (LOAF-184): |source| has no earlier page but was opened
++  // from a link in another tab, and back would close it and show that
++  // one. Asked by the mouse's back button and the touchpad's swipe
++  // back, which go back here in content, not through the browser's
++  // Back command. GoBackToOpener() may close |source|: not at once.
++  virtual bool CanGoBackToOpener(WebContents* source);
++  virtual void GoBackToOpener(WebContents* source);
++  // The tab back would show, for the swipe's picture of it (LOAF-345);
++  // null when back doesn't go to an opener.
++  virtual WebContents* GetBackToOpenerContents(WebContents* source);
++
+   // Returns true if javascript dialogs and unload alerts are suppressed.
+   // Default is false.
+   virtual bool ShouldSuppressDialogs(WebContents* source);

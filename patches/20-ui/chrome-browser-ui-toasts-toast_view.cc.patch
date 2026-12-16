@@ -1,0 +1,116 @@
+--- a/chrome/browser/ui/toasts/toast_view.cc
++++ b/chrome/browser/ui/toasts/toast_view.cc
+@@ -7,9 +7,11 @@
+ #include <algorithm>
+ #include <climits>
+ #include <memory>
++#include <map>
+ #include <utility>
+ 
+ #include "base/functional/bind.h"
++#include "base/no_destructor.h"
+ #include "chrome/app/vector_icons/vector_icons.h"
+ #include "chrome/browser/ui/browser_element_identifiers.h"
+ #include "chrome/browser/ui/views/chrome_layout_provider.h"
+@@ -156,6 +158,41 @@
+ 
+ ToastView::~ToastView() = default;
+ 
++namespace {
++std::map<const void*, ToastView::LoaferColors>& LoaferColorsByWindow() {
++  static base::NoDestructor<std::map<const void*, ToastView::LoaferColors>>
++      colors;
++  return *colors;
++}
++}  // namespace
++
++// static
++void ToastView::SetLoaferColorsFor(const void* window,
++                                   std::optional<LoaferColors> colors) {
++  if (colors) {
++    LoaferColorsByWindow()[window] = *colors;
++  } else {
++    LoaferColorsByWindow().erase(window);
++  }
++}
++
++// static
++std::optional<ToastView::LoaferColors> ToastView::LoaferColorsFor(
++    const void* window) {
++  auto it = LoaferColorsByWindow().find(window);
++  if (it == LoaferColorsByWindow().end()) {
++    return std::nullopt;
++  }
++  return it->second;
++}
++
++void ToastView::SetLoaferColors(std::optional<LoaferColors> colors) {
++  loafer_colors_ = colors;
++  if (loafer_colors_) {
++    SetBackgroundColor(loafer_colors_->background);
++  }
++}
++
+ void ToastView::AddActionButton(const std::u16string& action_button_text,
+                                 base::RepeatingClosure action_button_callback) {
+   CHECK(!has_action_button_);
+@@ -223,14 +260,22 @@
+       icon_view_->SetImage(image_override_.value());
+     } else {
+       CHECK(icon_);
++      // Loafer: the space's text colour, when its sidebar has reported it.
+       icon_view_->SetImage(ui::ImageModel::FromVectorIcon(
+-          *icon_, ui::kColorToastForeground, GetIconSize()));
++          *icon_,
++          loafer_colors_ ? ui::ColorVariant(loafer_colors_->text)
++                         : ui::ColorVariant(ui::kColorToastForeground),
++          GetIconSize()));
+     }
+   }
+ 
+   label_ = AddChildView(
+       std::make_unique<views::Label>(toast_text_, CONTEXT_TOAST_BODY_TEXT));
+-  label_->SetEnabledColor(ui::kColorToastForeground);
++  if (loafer_colors_) {
++    label_->SetEnabledColor(loafer_colors_->text);
++  } else {
++    label_->SetEnabledColor(ui::kColorToastForeground);
++  }
+   label_->SetMultiLine(false);
+   label_->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+   label_->SetAllowCharacterBreak(false);
+@@ -400,8 +445,9 @@
+   bubble_frame_view->SetTransform(
+       GetScaleTransformation(bubble_frame_view->bounds()));
+   bubble_frame_view->layer()->SetOpacity(0);
+-  GetDialogClientView()->SetBackground(
+-      views::CreateSolidBackground(ui::kColorToastBackgroundProminent));
++  GetDialogClientView()->SetBackground(views::CreateSolidBackground(
++      loafer_colors_ ? ui::ColorVariant(loafer_colors_->background)
++                     : ui::ColorVariant(ui::kColorToastBackgroundProminent)));
+   GetDialogClientView()->layer()->SetOpacity(0);
+   views::AnimationBuilder()
+       .Once()
+@@ -462,6 +508,22 @@
+ 
+   const gfx::Size preferred_size =
+       GetWidget()->GetContentsView()->GetPreferredSize();
++  // Loafer: over a page, inside the page's card at its bottom left. The
++  // anchor is a strip across the page's top; its parent is the page.
++  if (anchor_view->GetProperty(views::kElementIdentifierKey) !=
++          kTopContainerElementId &&
++      anchor_view->parent()) {
++    constexpr int kLoaferInset = 16;
++    const int blur = views::BubbleBorder::kShadowBlur;
++    const gfx::Rect page = anchor_view->parent()->GetBoundsInScreen();
++    const int page_width =
++        std::max(page.width() - 2 * kLoaferInset + 2 * blur, 0);
++    return gfx::Rect(page.x() + kLoaferInset - blur,
++                     page.bottom() - kLoaferInset + blur -
++                         preferred_size.height(),
++                     std::min(preferred_size.width(), page_width),
++                     preferred_size.height());
++  }
+   const gfx::Rect anchor_bounds = anchor_view->GetBoundsInScreen();
+   const gfx::Rect anchor_widget_bounds =
+       anchor_view->GetWidget()->GetWindowBoundsInScreen();

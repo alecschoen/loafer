@@ -1,0 +1,49 @@
+--- a/ui/aura/window_event_dispatcher.cc
++++ b/ui/aura/window_event_dispatcher.cc
+@@ -1051,6 +1051,46 @@
+           return details;
+         }
+         mouse_moved_handler_ = nullptr;
++      } else if (!(event->flags() & ui::EF_IS_SYNTHESIZED)) {
++        // Loafer (LOAF-422): the platform's leave, aimed at the window
++        // under the pointer's last point -- which may have moved in under
++        // it since. The window the pointer was over gets its exit too.
++        if (mouse_moved_handler_ && mouse_moved_handler_ != target) {
++          DispatchDetails details = DispatchMouseEnterOrExit(
++              target, *event, ui::EventType::kMouseExited);
++          if (details.dispatcher_destroyed) {
++            event->SetHandled();
++            return details;
++          }
++        }
++        mouse_moved_handler_ = nullptr;
++      }
++      break;
++    case ui::EventType::kMouseEntered:
++      // Loafer (LOAF-422): the platform's own enter -- Wayland's; X11 and
++      // Windows send a move -- lands on the window under the pointer.
++      // Remember it, as a move does, so the next move elsewhere sends it
++      // its exit; send the one before its own. The enter itself goes on
++      // to |target| as it is.
++      if (target && !(event->flags() & ui::EF_IS_SYNTHESIZED) &&
++          target != mouse_moved_handler_) {
++        aura::Window* old_mouse_moved_handler = mouse_moved_handler_;
++        base::WeakPtr<ui::GestureConsumer> live_window = target->GetWeakPtr();
++        DispatchDetails details = DispatchMouseEnterOrExit(
++            target, *event, ui::EventType::kMouseExited);
++        if (details.dispatcher_destroyed ||
++            mouse_moved_handler_ != old_mouse_moved_handler) {
++          event->SetHandled();
++          details.target_destroyed = !live_window;
++          return details;
++        }
++        if (!live_window) {
++          mouse_moved_handler_ = nullptr;
++          event->SetHandled();
++          details.target_destroyed = true;
++          return details;
++        }
++        mouse_moved_handler_ = target;
+       }
+       break;
+     case ui::EventType::kMouseMoved:

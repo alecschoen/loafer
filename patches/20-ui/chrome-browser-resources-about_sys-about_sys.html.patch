@@ -1,0 +1,14 @@
+--- a/chrome/browser/resources/about_sys/about_sys.html
++++ b/chrome/browser/resources/about_sys/about_sys.html
+@@ -4,6 +4,11 @@
+     <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+     <title>$i18n{title}</title>
+     <link rel="stylesheet" href="chrome://resources/css/text_defaults.css">
++<link rel="stylesheet" href="chrome://theme/colors.css?sets=ui,chrome">
++<style>/* Loafer (LOAF-303) */
++html:not(#z) { background: var(--loafer-page-gradient, var(--color-sys-surface, #fff)); color: var(--color-sys-on-surface, #202124); }
++body { background: none; }
++</style>
+     <style>
+       body {
+         min-width: 600px;

@@ -1,0 +1,23 @@
+# Loafer's "Retry without private DNS" (LOAF-9): which hosts a profile
+# asked to load without secure DNS, and the throttle that does it. And the
+# names that skip secure DNS (LOAF-412): the list, and a tab's failures.
+# Platform-neutral, so desktop and Android both build it (Loafer Mobile,
+# LMOB-5); chrome/browser/ui's "ui" target depends on it everywhere.
+
+source_set("dns") {
+  sources = [
+    "dns_names.cc",
+    "dns_names.h",
+    "dns_retry.cc",
+    "dns_retry.h",
+  ]
+  deps = [
+    "//base",
+    "//components/prefs",
+    "//content/public/browser",
+    "//net",
+    "//services/network/public/cpp",
+    "//third_party/blink/public/common",
+    "//url",
+  ]
+}

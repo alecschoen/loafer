@@ -1,0 +1,29 @@
+--- a/chrome/installer/linux/BUILD.gn
++++ b/chrome/installer/linux/BUILD.gn
+@@ -74,8 +74,9 @@
+ }
+ 
+ packaging_files_executables = [
+-  "$root_out_dir/chrome",
+-  "$root_out_dir/chrome_crashpad_handler",
++  # Loafer (LOAF-179): the executables' names.
++  "$root_out_dir/loafer",
++  "$root_out_dir/loafer_crashpad_handler",
+   "$root_out_dir/chrome_management_service",
+   "$root_out_dir/chrome_sandbox",
+ ]
+@@ -211,12 +212,12 @@
+ }
+ 
+ strip_binary("strip_chrome_binary") {
+-  binary_input = "$root_out_dir/chrome"
++  binary_input = "$root_out_dir/loafer"  # Loafer (LOAF-179)
+   deps = [ "//chrome" ]
+ }
+ 
+ strip_binary("strip_chrome_crashpad_handler") {
+-  binary_input = "$root_out_dir/chrome_crashpad_handler"
++  binary_input = "$root_out_dir/loafer_crashpad_handler"  # Loafer (LOAF-179)
+   deps = [ "//components/crash/core/app:chrome_crashpad_handler" ]
+ }
+ 

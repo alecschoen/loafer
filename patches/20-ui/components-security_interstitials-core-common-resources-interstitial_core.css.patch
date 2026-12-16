@@ -1,0 +1,40 @@
+--- a/components/security_interstitials/core/common/resources/interstitial_core.css
++++ b/components/security_interstitials/core/common/resources/interstitial_core.css
+@@ -81,3 +81,37 @@
+     --text-color: var(--google-gray-500);
+   }
+ }
++
++/* Loafer (LOAF-304): in the space's colours, as the browser sets them
++   (loafer::shell::TintErrorPage). Without the class, Chromium's. */
++html.loafer-space {
++  background: var(--loafer-page-gradient, var(--loafer-page));
++  min-height: 100%;
++}
++
++html.loafer-space body {
++  --background-color: var(--loafer-page);
++  --error-code-color: var(--loafer-dim-text);
++  --heading-color: var(--loafer-text);
++  --link-color: var(--loafer-text);
++  --primary-button-fill-color: var(--loafer-text);
++  --primary-button-fill-color-active: var(--loafer-text);
++  --primary-button-text-color: var(--loafer-button-text);
++  --quiet-background-color: var(--loafer-field);
++  --secondary-button-border-color: transparent;
++  --secondary-button-fill-color: var(--loafer-field);
++  --secondary-button-hover-border-color: transparent;
++  --secondary-button-hover-fill-color: var(--loafer-pill);
++  --secondary-button-text-color: var(--loafer-text);
++  --small-link-color: var(--loafer-text);
++  --text-color: var(--loafer-dim-text);
++  background: none;
++}
++
++html.loafer-space button {
++  border-radius: 999px;
++}
++
++html.loafer-space a {
++  color: var(--loafer-text);
++}

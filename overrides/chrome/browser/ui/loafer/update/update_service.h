@@ -1,0 +1,166 @@
+// Loafer updates itself (LOAF-498, the fourth phase of LOAF-494), on Windows.
+// Three modes, as the blocker's lists and the Web Store's (Settings > About):
+// off, nothing fetched; on request, a check when asked; automatic, the
+// default -- a first look some minutes after launch, then about every twelve
+// hours.
+//
+// A check is a plain GET of latest.json and its signature from the public
+// repository's latest release (no cookies, nothing about the user). The
+// manifest must carry a valid Ed25519 signature by one of the two keys built
+// in, name a version newer than the running one, and list this platform's
+// installer. The installer is then downloaded beside the profiles, its size
+// and SHA-256 checked against the signed manifest, and run hidden, per user,
+// without launching the browser: Chromium's setup puts the new version beside
+// the running one (new_chrome.exe), and the swap happens when the browser
+// next exits -- the sidebar's "Update ready" card restarts it with the
+// windows and tabs kept. Anything that fails a check is deleted unrun.
+//
+// Linux updates through its package (and this machine through the Release
+// chain), so there the service only runs for the checks: with
+// --loafer-update-url it checks, verifies and downloads as on Windows, and
+// stops before installing.
+//
+// Tests: --loafer-update-url=<base> fetches <base>latest/download/latest.json
+// and <base>download/<tag>/<file> instead of GitHub; --loafer-update-key=
+// <base64 public key> verifies with a key made for the run (only with
+// --loafer-update-url); --loafer-update-delay=<seconds> shortens the first
+// look. With --test-type the service never checks without the first: the
+// suite's browsers never reach GitHub.
+
+#ifndef CHROME_BROWSER_UI_LOAFER_UPDATE_UPDATE_SERVICE_H_
+#define CHROME_BROWSER_UI_LOAFER_UPDATE_UPDATE_SERVICE_H_
+
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+
+#include "base/callback_list.h"
+#include "base/files/file_path.h"
+#include "base/memory/weak_ptr.h"
+#include "base/no_destructor.h"
+#include "base/time/time.h"
+#include "base/timer/timer.h"
+#include "base/values.h"
+
+class PrefRegistrySimple;
+
+namespace network {
+class SimpleURLLoader;
+}
+
+namespace loafer::update {
+
+// Local State.
+inline constexpr char kModePref[] = "loafer.update.mode";
+inline constexpr char kLastCheckPref[] = "loafer.update.last_check";
+// The version an installed update brings, kept across a restart that didn't
+// swap (a crash, a quit with another Loafer still running).
+inline constexpr char kReadyPref[] = "loafer.update.ready";
+
+enum Mode : int { kOff = 0, kOnRequest = 1, kAutomatic = 2 };
+
+// What Settings' status row and the sidebar's card show.
+enum class State {
+  kIdle,         // Nothing known yet this run, or up to date.
+  kChecking,
+  kDownloading,
+  kInstalling,
+  kReady,        // Installed beside the running copy: restart to finish.
+  kUnreachable,  // GitHub (or the stand-in) couldn't be reached.
+  kRefused,      // A signature, hash, size or version check failed.
+  kFailed,       // The installer ran and failed.
+};
+
+class UpdateService {
+ public:
+  static UpdateService& Get();
+
+  static void RegisterLocalStatePrefs(PrefRegistrySimple* registry);
+
+  UpdateService(const UpdateService&) = delete;
+  UpdateService& operator=(const UpdateService&) = delete;
+
+  // From browser start: the automatic checks' timers, and whether an update
+  // installed in an earlier run is still waiting for a restart.
+  void Start();
+
+  // Whether this build updates itself at all: Windows, or a check's stand-in
+  // server on any platform. Settings shows the Updates block only then.
+  bool Available() const;
+
+  int mode() const;
+  void SetMode(int mode);
+
+  // Settings' and the command bar's "Check for updates", in any mode but Off.
+  void CheckNow();
+
+  // The sidebar's card and Settings' Restart: relaunch with the session kept.
+  void Restart();
+
+  State state() const { return state_; }
+  // The version found, downloading or ready ("1.0.2"); empty when none.
+  const std::string& version() const { return version_; }
+  // Downloading: bytes so far and in all.
+  int64_t received() const { return received_; }
+  int64_t total() const { return total_; }
+  // The last check's time; null before one.
+  base::Time last_check() const;
+  // Why the last check failed, in a few plain words, for Settings.
+  const std::string& reason() const { return reason_; }
+
+  // Whether the sidebar card should show: ready, and not dismissed this run.
+  bool card_shown() const { return state_ == State::kReady && !dismissed_; }
+  void DismissCard();
+
+  // The running build's version as four numbers, as Windows' installer
+  // compares them (1.0.0+47 is 1.0.0.47, 1.0.1 is 1.0.1.0).
+  static std::string RunningVersion();
+  // -1, 0 or 1 as a is older than, the same as or newer than b ("1.0.1.0").
+  // Anything unreadable is older than everything.
+  static int CompareVersions(const std::string& a, const std::string& b);
+
+  // `callback` runs whenever anything above changes.
+  base::CallbackListSubscription AddChangedCallback(
+      base::RepeatingClosure callback);
+
+ private:
+  friend class base::NoDestructor<UpdateService>;
+  UpdateService();
+  ~UpdateService();
+
+  void OnTimer();
+  void Check();
+  void Fetch(const std::string& url,
+             size_t max_bytes,
+             base::OnceCallback<void(std::optional<std::string>)> done);
+  void OnManifest(std::optional<std::string> body);
+  void OnSignature(std::string manifest, std::optional<std::string> sig);
+  void Download();
+  void OnDownloadProgress(uint64_t current);
+  void OnDownloaded(base::FilePath path);
+  void OnVerified(base::FilePath path, bool ok);
+  void OnInstalled(int exit_code);
+  void Fail(State state, std::string reason);
+  void SetState(State state);
+
+  base::OneShotTimer first_;
+  base::RepeatingTimer every_;
+  State state_ = State::kIdle;
+  std::string version_;
+  std::string reason_;
+  int64_t received_ = 0;
+  int64_t total_ = 0;
+  bool dismissed_ = false;
+  // The verified manifest's installer for this platform.
+  std::string tag_;
+  std::string file_;
+  std::string sha256_;
+  std::unique_ptr<network::SimpleURLLoader> loader_;
+  base::RepeatingClosureList changed_;
+  base::WeakPtrFactory<UpdateService> weak_factory_{this};
+};
+
+}  // namespace loafer::update
+
+#endif  // CHROME_BROWSER_UI_LOAFER_UPDATE_UPDATE_SERVICE_H_

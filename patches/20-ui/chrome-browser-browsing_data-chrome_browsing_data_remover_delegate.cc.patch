@@ -1,0 +1,22 @@
+--- a/chrome/browser/browsing_data/chrome_browsing_data_remover_delegate.cc
++++ b/chrome/browser/browsing_data/chrome_browsing_data_remover_delegate.cc
+@@ -3,6 +3,7 @@
+ // found in the LICENSE file.
+ 
+ #include "chrome/browser/browsing_data/chrome_browsing_data_remover_delegate.h"
++#include "chrome/browser/ui/loafer/spaces/space_storage.h"
+ 
+ #include <stdint.h>
+ 
+@@ -334,6 +335,11 @@
+         filter_builder->MatchesAllOriginsAndDomains());
+   TRACE_EVENT0("browsing_data",
+                "ChromeBrowsingDataRemoverDelegate::RemoveEmbedderData");
++#if !BUILDFLAG(IS_ANDROID)  // desktop for now (LOAF-426)
++  // Loafer (LOAF-301): the same from each space profile's storage.
++  loafer::ClearSpaceStorages(profile_, delete_begin, delete_end, remove_mask,
++                             filter_builder, origin_type_mask);
++#endif
+ 
+   // To detect tasks that are causing slow deletions, record running sub tasks
+   // after a delay.

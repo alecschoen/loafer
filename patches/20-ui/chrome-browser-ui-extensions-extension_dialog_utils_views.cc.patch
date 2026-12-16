@@ -1,0 +1,82 @@
+--- a/chrome/browser/ui/extensions/extension_dialog_utils_views.cc
++++ b/chrome/browser/ui/extensions/extension_dialog_utils_views.cc
+@@ -7,6 +7,9 @@
+ #include "chrome/browser/ui/views/extensions/extension_view_utils.h"
+ #include "chrome/browser/ui/views/extensions/extensions_container_views.h"
+ #include "chrome/browser/ui/views/frame/browser_view.h"
++#include "chrome/browser/ui/loafer/shell/prompt_motion.h"
++#include "chrome/browser/ui/loafer/shell/shell_prefs.h"
++#include "chrome/browser/ui/views/frame/loafer_extensions_bridge.h"
+ #include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
+ #include "components/constrained_window/constrained_window_views.h"
+ #include "content/public/browser/web_contents.h"
+@@ -31,6 +34,33 @@
+   return container->GetExtensionsButtonAnchor();
+ }
+ 
++// Loafer (LOAF-201): with the toolbar hidden, where permission prompts
++// open -- below the sidebar's search bar, or on the page's corner. False
++// (and |dialog_model| left alone) for Chromium's own anchors.
++bool ShowLoaferDialog(BrowserView* browser_view,
++                      std::unique_ptr<ui::DialogModel>& dialog_model) {
++  if (!browser_view || !browser_view->GetWidget() ||
++      !loafer::shell::ToolbarHidden()) {
++    return false;
++  }
++  std::optional<gfx::Rect> anchor =
++      LoaferExtensionsBridge::PromptAnchorFor(browser_view->browser());
++  if (!anchor) {
++    return false;
++  }
++  auto bubble = std::make_unique<views::BubbleDialogModelHost>(
++      std::move(dialog_model), static_cast<views::View*>(nullptr),
++      views::BubbleBorder::TOP_LEFT);
++  bubble->SetAnchorRect(*anchor);
++  bubble->set_parent_window(browser_view->GetWidget()->GetNativeView());
++  views::Widget* widget = views::BubbleDialogDelegate::CreateBubbleDeprecated(
++      std::move(bubble), views::Widget::InitParams::NATIVE_WIDGET_OWNS_WIDGET);
++  // Loafer (LOAF-343): grows out of its anchor as a prompt does.
++  loafer::motion::AnimatePrompt(widget);
++  widget->Show();
++  return true;
++}
++
+ }  // namespace
+ 
+ void ShowDialog(gfx::NativeWindow parent,
+@@ -52,6 +82,11 @@
+ void ShowDialog(gfx::NativeWindow parent,
+                 const std::vector<extensions::ExtensionId>& extension_ids,
+                 std::unique_ptr<ui::DialogModel> dialog_model) {
++  if (parent && ShowLoaferDialog(
++                    BrowserView::GetBrowserViewForNativeWindow(parent),
++                    dialog_model)) {
++    return;
++  }
+   ExtensionsContainerViews* const container =
+       parent ? GetExtensionsContainerViews(parent) : nullptr;
+   if (container && container->IsVisible() &&
+@@ -66,6 +101,12 @@
+ void ShowDialog(content::WebContents* web_contents,
+                 const std::vector<extensions::ExtensionId>& extension_ids,
+                 std::unique_ptr<ui::DialogModel> dialog_model) {
++  if (web_contents &&
++      ShowLoaferDialog(BrowserView::GetBrowserViewForNativeWindow(
++                           web_contents->GetTopLevelNativeWindow()),
++                       dialog_model)) {
++    return;
++  }
+   ExtensionsContainerViews* const container =
+       GetExtensionsContainerViews(web_contents);
+   if (container && container->IsVisible() &&
+@@ -103,6 +144,10 @@
+ 
+ void ShowDialog(BrowserWindowInterface* browser,
+                 std::unique_ptr<ui::DialogModel> dialog_model) {
++  if (ShowLoaferDialog(BrowserView::GetBrowserViewForBrowser(browser),
++                       dialog_model)) {
++    return;
++  }
+   ToolbarButtonProvider* toolbar_button_provider =
+       BrowserView::GetBrowserViewForBrowser(browser)->toolbar_button_provider();
+   CHECK(toolbar_button_provider);

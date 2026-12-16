@@ -1,0 +1,15 @@
+--- a/ui/ozone/platform/wayland/host/wayland_data_drag_controller.cc
++++ b/ui/ozone/platform/wayland/host/wayland_data_drag_controller.cc
+@@ -647,6 +647,12 @@
+     std::move(callback).Run("");
+     return;
+   }
++  // Loafer (LOAF-143): nor a format the data can't give, such as a
++  // Loafer tab drag's own marker, which KDE asks for too.
++  if (!ui::IsMimeTypeSupported(mime_type)) {
++    std::move(callback).Run("");
++    return;
++  }
+ 
+   std::string buffer;
+   if (!GetOfferedExchangeDataProvider()->ExtractData(mime_type, &buffer)) {

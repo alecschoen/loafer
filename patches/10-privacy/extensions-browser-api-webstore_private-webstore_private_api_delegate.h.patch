@@ -1,0 +1,29 @@
+--- a/extensions/browser/api/webstore_private/webstore_private_api_delegate.h
++++ b/extensions/browser/api/webstore_private/webstore_private_api_delegate.h
+@@ -7,8 +7,9 @@
+ 
+ #include <memory>
+ #include <string>
++#include <utility>
+ 
+-#include "base/functional/callback_forward.h"
++#include "base/functional/callback.h"
+ #include "build/build_config.h"
+ #include "components/keyed_service/core/keyed_service_base_factory.h"
+ #include "components/safe_browsing/buildflags.h"
+@@ -77,6 +78,15 @@
+       content::WebContents* web_contents,
+       base::OnceCallback<void(bool)> callback) = 0;
+ 
++  // Loafer (LOAF-91): runs |callback| with whether the Chrome Web Store
++  // may be used -- at once, or once the user has chosen how in a dialog
++  // in |web_contents|. Embedders without the choice allow it.
++  virtual void EnsureLoaferWebstoreAllowed(
++      content::WebContents* web_contents,
++      base::OnceCallback<void(bool)> callback) {
++    std::move(callback).Run(true);
++  }
++
+ #if BUILDFLAG(IS_ANDROID)
+   // Shows a dialog to notify the user that they need to ask their parent for
+   // approval to install an extension.

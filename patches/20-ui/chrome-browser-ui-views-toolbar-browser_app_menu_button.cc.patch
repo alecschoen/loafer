@@ -1,0 +1,48 @@
+--- a/chrome/browser/ui/views/toolbar/browser_app_menu_button.cc
++++ b/chrome/browser/ui/views/toolbar/browser_app_menu_button.cc
+@@ -20,6 +20,10 @@
+ #include "chrome/browser/ui/views/toolbar/toolbar_button.h"
+ #include "chrome/browser/ui/views/toolbar/toolbar_ink_drop_util.h"
+ #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
++#include "chrome/browser/ui/browser_element_identifiers.h"
++#include "chrome/browser/ui/views/frame/browser_view.h"
++#include "chrome/browser/ui/views/frame/top_container_view.h"
++#include "chrome/browser/ui/views/interaction/browser_elements_views.h"
+ #include "chrome/grit/browser_resources.h"
+ #include "components/feature_engagement/public/feature_constants.h"
+ #include "third_party/skia/include/core/SkColor.h"
+@@ -72,6 +76,34 @@
+ 
+ BrowserAppMenuButton::~BrowserAppMenuButton() = default;
+ 
++views::BubbleAnchor BrowserAppMenuButton::GetAnchor() {
++  // Loafer (LOAF-89): with the toolbar hidden this button is never drawn,
++  // and AppMenuButton's fallback CHECKs its way out when it cannot find
++  // the browser through the button, or the fallback anchor in it -- which
++  // is only there once the window is shown, and "Restore pages?" after a
++  // crash asks before that. Never hand an undrawn button to it: use the
++  // fallback anchor when it is there, else the window's top strip -- empty
++  // with the toolbar hidden, so the popup hangs from the window's top
++  // right as it would from this button. (Anchored to the page area, it
++  // hung below the page, off the window.)
++  if (!IsDrawn() && toolbar_view_ && toolbar_view_->browser()) {
++    BrowserElementsViews* elements = BrowserElementsViews::From(this);
++    if (!elements) {
++      elements = BrowserElementsViews::From(toolbar_view_->browser());
++    }
++    if (auto* element = elements ? elements->GetElement(
++                                       kFallbackPopupAnchorElementId)
++                                 : nullptr) {
++      return views::BubbleAnchor(element);
++    }
++    if (auto* browser_view = BrowserView::GetBrowserViewForBrowser(
++            toolbar_view_->browser())) {
++      return views::BubbleAnchor(browser_view->top_container());
++    }
++  }
++  return AppMenuButton::GetAnchor();
++}
++
+ void BrowserAppMenuButton::SetTypeAndSeverity(
+     AppMenuIconController::TypeAndSeverity type_and_severity) {
+   type_and_severity_ = type_and_severity;

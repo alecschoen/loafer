@@ -1,0 +1,37 @@
+--- a/ui/webui/resources/BUILD.gn
++++ b/ui/webui/resources/BUILD.gn
+@@ -32,6 +32,34 @@
+     ]
+   }
+ 
++  # Loafer (LOAF-326): the interface fonts Settings offers, Open Sans by
++  # default (css/loafer_fonts.css).
++  input_files += [
++    "fonts/loafer/atkinson-hyperlegible-next/latin-ext.woff2",
++    "fonts/loafer/atkinson-hyperlegible-next/latin.woff2",
++    "fonts/loafer/inter/cyrillic-ext.woff2",
++    "fonts/loafer/inter/cyrillic.woff2",
++    "fonts/loafer/inter/greek-ext.woff2",
++    "fonts/loafer/inter/greek.woff2",
++    "fonts/loafer/inter/latin-ext.woff2",
++    "fonts/loafer/inter/latin.woff2",
++    "fonts/loafer/inter/vietnamese.woff2",
++    "fonts/loafer/nunito/cyrillic-ext.woff2",
++    "fonts/loafer/nunito/cyrillic.woff2",
++    "fonts/loafer/nunito/latin-ext.woff2",
++    "fonts/loafer/nunito/latin.woff2",
++    "fonts/loafer/nunito/vietnamese.woff2",
++    "fonts/loafer/open-sans/cyrillic-ext.woff2",
++    "fonts/loafer/open-sans/cyrillic.woff2",
++    "fonts/loafer/open-sans/greek-ext.woff2",
++    "fonts/loafer/open-sans/greek.woff2",
++    "fonts/loafer/open-sans/hebrew.woff2",
++    "fonts/loafer/open-sans/latin-ext.woff2",
++    "fonts/loafer/open-sans/latin.woff2",
++    "fonts/loafer/open-sans/vietnamese.woff2",
++    "fonts/loafer/source-sans-3/SourceSans3VF-Upright.ttf.woff2",
++  ]
++
+   public_deps = [
+     "cr_components/commerce:build_grdp",
+     "cr_elements:build_grdp",

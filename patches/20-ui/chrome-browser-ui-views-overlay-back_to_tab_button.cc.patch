@@ -1,0 +1,18 @@
+--- a/chrome/browser/ui/views/overlay/back_to_tab_button.cc
++++ b/chrome/browser/ui/views/overlay/back_to_tab_button.cc
+@@ -15,10 +15,11 @@
+ 
+ namespace {
+ 
+-constexpr int kBackToTabButtonVerticalMargin = 5;
+-constexpr int kBackToTabButtonHorizontalMargin = 28;
+-constexpr int kBackToTabButtonSize = 24;
+-constexpr int kBackToTabButtonIconSize = 16;
++// Loafer (LOAF-116): a 32 px pill, left of close's.
++constexpr int kBackToTabButtonVerticalMargin = 8;
++constexpr int kBackToTabButtonHorizontalMargin = 44;
++constexpr int kBackToTabButtonSize = 32;
++constexpr int kBackToTabButtonIconSize = 20;
+ 
+ }  // namespace
+ 

@@ -1,0 +1,25 @@
+--- a/net/dns/host_resolver_manager.h
++++ b/net/dns/host_resolver_manager.h
+@@ -203,6 +203,12 @@
+   void SetIPv6ReachabilityOverride(bool reachability_override);
+ 
+   void SetIsHappyEyeballsV3Enabled(bool enabled);
++
++  // Loafer (LOAF-412): names looked up without secure DNS -- exact, or
++  // "*.domain" for every name under it. Lower case.
++  void SetLoaferInsecureNames(std::vector<std::string> names) {
++    loafer_insecure_names_ = std::move(names);
++  }
+   bool IsHappyEyeballsV3Enabled() const;
+ 
+   // Support for invalidating cached per-context data on changes to network or
+@@ -622,6 +628,9 @@
+   // Enables or disables the HappyEyeballsV3 feature.
+   bool is_happy_eyeballs_v3_enabled_;
+ 
++  // Loafer (LOAF-412).
++  std::vector<std::string> loafer_insecure_names_;
++
+   // Any resolver flags that should be added to a request by default.
+   HostResolverFlags additional_resolver_flags_ = 0;
+ 

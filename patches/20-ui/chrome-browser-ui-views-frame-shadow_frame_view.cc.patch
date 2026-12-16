@@ -1,0 +1,92 @@
+--- a/chrome/browser/ui/views/frame/shadow_frame_view.cc
++++ b/chrome/browser/ui/views/frame/shadow_frame_view.cc
+@@ -15,8 +15,43 @@
+ #include "ui/decoration/shadow.h"
+ #include "ui/gfx/color_utils.h"
+ #include "ui/gfx/geometry/rounded_corners_f.h"
++#include "cc/paint/paint_flags.h"
++#include "third_party/skia/include/core/SkBlendMode.h"
++#include "ui/compositor/paint_recorder.h"
++#include "ui/gfx/canvas.h"
++#include "ui/gfx/geometry/rect_f.h"
++#include "ui/gfx/geometry/vector2d.h"
+ #include "ui/views/view_decoration.h"
+ 
++// Loafer (LOAF-359): opaque but for the holes, clear and rounded.
++class LoaferShadowMaskPainter : public ui::LayerDelegate {
++ public:
++  void Set(std::vector<gfx::Rect> holes, int radius) {
++    holes_ = std::move(holes);
++    radius_ = radius;
++  }
++  void OnPaintLayer(const ui::PaintContext& context) override {
++    ui::PaintRecorder recorder(context, size_);
++    gfx::Canvas* canvas = recorder.canvas();
++    canvas->DrawColor(SK_ColorBLACK);
++    cc::PaintFlags flags;
++    flags.setAntiAlias(true);
++    flags.setBlendMode(SkBlendMode::kClear);
++    for (const gfx::Rect& hole : holes_) {
++      canvas->DrawRoundRect(gfx::RectF(hole), radius_, flags);
++    }
++  }
++  void OnDeviceScaleFactorChanged(float old_device_scale_factor,
++                                  float new_device_scale_factor) override {}
++  void set_size(const gfx::Size& size) { size_ = size; }
++
++ private:
++  std::vector<gfx::Rect> holes_;
++  int radius_ = 0;
++  gfx::Size size_;
++};
++
++
+ BEGIN_METADATA(ShadowFrameView)
+ END_METADATA
+ 
+@@ -86,6 +121,45 @@
+   }
+ }
+ 
++void ShadowFrameView::LoaferMaskShadow(const std::vector<gfx::Rect>& holes,
++                                       int radius) {
++  ui::Layer* shadow =
++      view_decoration_ && layer() && view_decoration_->decoration()
++          ? view_decoration_->decoration()->layer()
++          : nullptr;
++  if (!shadow || holes.empty()) {
++    if (shadow && shadow->layer_mask_layer()) {
++      shadow->SetMaskLayer(nullptr);
++    }
++    loafer_mask_.reset();
++    loafer_mask_painter_.reset();
++    return;
++  }
++  if (!loafer_mask_) {
++    loafer_mask_painter_ = std::make_unique<LoaferShadowMaskPainter>();
++    loafer_mask_ = std::make_unique<ui::LayerTextured>();
++    loafer_mask_->set_delegate(loafer_mask_painter_.get());
++    loafer_mask_->SetFillsBoundsOpaquely(false);
++    loafer_mask_->SetName("LoaferShadowMask");
++  }
++  // The shadow's layer is this view's sibling, reaching past it by
++  // the blur: the holes in its coordinates.
++  const gfx::Vector2d offset =
++      layer()->bounds().origin() - shadow->bounds().origin();
++  std::vector<gfx::Rect> in_shadow;
++  for (gfx::Rect hole : holes) {
++    hole.Offset(offset);
++    in_shadow.push_back(hole);
++  }
++  loafer_mask_painter_->Set(std::move(in_shadow), radius);
++  loafer_mask_painter_->set_size(shadow->bounds().size());
++  loafer_mask_->SetBounds(gfx::Rect(shadow->bounds().size()));
++  if (shadow->layer_mask_layer() != loafer_mask_.get()) {
++    shadow->SetMaskLayer(loafer_mask_.get());
++  }
++  loafer_mask_->SchedulePaint(gfx::Rect(shadow->bounds().size()));
++}
++
+ void ShadowFrameView::OnThemeChanged() {
+   View::OnThemeChanged();
+   if (view_decoration_) {

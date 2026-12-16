@@ -1,0 +1,20 @@
+--- a/chrome/browser/ui/views/renderer_context_menu/render_view_context_menu_views.cc
++++ b/chrome/browser/ui/views/renderer_context_menu/render_view_context_menu_views.cc
+@@ -217,9 +217,14 @@
+       return true;
+ 
+     case IDC_CONTENT_CONTEXT_SAVEPLUGINAS:
+-    case IDC_SAVE_PAGE:
+-      *accel = ui::Accelerator(ui::VKEY_S, ui::EF_CONTROL_DOWN);
+-      return true;
++    case IDC_SAVE_PAGE: {
++      // Loafer (LOAF-478): Ctrl+S is the sidebar; Save page's own key.
++      ui::AcceleratorProvider* accelerator_provider =
++          GetBrowserAcceleratorProvider();
++      return accelerator_provider &&
++             accelerator_provider->GetAcceleratorForCommandId(
++                 IDC_SAVE_PAGE, accel);
++    }
+ 
+     case IDC_CONTENT_CONTEXT_EXIT_FULLSCREEN: {
+       // Esc only works in HTML5 (site-triggered) fullscreen.

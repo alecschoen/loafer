@@ -1,0 +1,14 @@
+build/args/local.gni
+*.bak
+*.rej
+*.orig
+.DS_Store
+scripts/.inflight-build.sh
+
+# Translation patches: generated exactly from Chromium's own files by
+# scripts/lib/gen-translations.py whenever gen-branding.sh / gen-privacy.sh
+# run, and ~20 MB, so not kept (LOAF-6).
+patches/*/*.xtb.patch
+
+# Python bytecode from the generators.
+__pycache__/

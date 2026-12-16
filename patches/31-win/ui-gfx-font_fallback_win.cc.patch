@@ -1,0 +1,26 @@
+--- a/ui/gfx/font_fallback_win.cc
++++ b/ui/gfx/font_fallback_win.cc
+@@ -20,6 +20,7 @@
+ #include "ui/gfx/font_fallback.h"
+ #include "ui/gfx/font_fallback_skia_impl.h"
+ #include "ui/gfx/platform_font.h"
++#include "ui/gfx/platform_font_skia.h"
+ 
+ namespace gfx {
+ 
+@@ -230,6 +231,15 @@
+     return false;
+   }
+ 
++  // Loafer (LOAF-476): the interface font's other alphabets first --
++  // Loafer's own files, which DirectWrite doesn't know.
++  if (sk_sp<SkTypeface> loafer = PlatformFontSkia::LoaferUiFallbackTypeface(
++          font.GetFontName(), static_cast<int>(font.GetWeight()), text)) {
++    *result = Font(PlatformFont::CreateFromSkTypeface(
++        std::move(loafer), font.GetFontSize(), font.GetFontRenderParams()));
++    return true;
++  }
++
+   sk_sp<SkTypeface> fallback_typeface =
+       GetSkiaFallbackTypeface(font, locale, text);
+ 

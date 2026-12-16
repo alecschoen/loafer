@@ -1,0 +1,11 @@
+--- a/third_party/blink/public/mojom/BUILD.gn
++++ b/third_party/blink/public/mojom/BUILD.gn
+@@ -993,6 +993,8 @@
+     "installedapp/installed_app_provider.mojom",
+     "installedapp/related_application.mojom",
+     "link_to_text/link_to_text.mojom",
++    "loafer/loafer_adblock.mojom",
++    "loafer/loafer_widevine.mojom",
+     "manifest/display_mode.mojom",
+     "media/capture_handle_config.mojom",
+     "mediasession/media_session.mojom",

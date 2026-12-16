@@ -1,0 +1,16 @@
+--- a/components/soda/soda_installer.cc
++++ b/components/soda/soda_installer.cc
+@@ -118,6 +118,13 @@
+   // features.
+   MaybeUninstallSoda(profile_prefs, global_prefs);
+ 
++  // Loafer (LOAF-188): SODA is Google's download, which Loafer never
++  // makes; nothing registers or installs it unless Live Caption's
++  // feature is turned on.
++  if (!base::FeatureList::IsEnabled(media::kLiveCaption)) {
++    return;
++  }
++
+   // Register SODA if a feature is actively using SODA or used it recently.
+   if (IsAnyFeatureUsingSodaEnabled(profile_prefs) ||
+       WasSodaUsedRecently(global_prefs) || preemptive_download_enabled) {

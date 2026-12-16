@@ -1,0 +1,3 @@
+# Your own: the secrets, and an override for your proxy (compose.override.example.yaml).
+.env
+compose.override.yaml

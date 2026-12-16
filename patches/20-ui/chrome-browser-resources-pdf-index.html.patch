@@ -1,0 +1,43 @@
+--- a/chrome/browser/resources/pdf/index.html
++++ b/chrome/browser/resources/pdf/index.html
+@@ -5,7 +5,40 @@
+ 
+   <link rel="stylesheet" href="chrome://resources/css/text_defaults_md.css">
+   <link rel="stylesheet" href="index.css">
++  <!-- Loafer (LOAF-247): the space's colours, named for the viewer. -->
++  <link rel="stylesheet" href="chrome://theme/colors.css?sets=ui,chrome">
+   <style>
++    html {
++      --loafer-pdf-bar: var(--color-sys-surface);
++      --loafer-pdf-on: var(--color-sys-on-surface);
++      --loafer-pdf-side: var(--color-sys-base);
++      --loafer-pdf-line: var(--color-sys-divider);
++      --loafer-pdf-active: var(--color-sys-tonal-container);
++      --loafer-pdf-select: color-mix(in srgb, var(--color-sys-surface) 65%, black);
++      /* LOAF-261: the dock and the thumbnails rail, tinted glass, and
++         the accent on them, end to end of the space -- one colour on a
++         solid space, the gradient's slice where each sits on a
++         gradient (colors.css, page_colors.cc). Painted fixed, so
++         position picks the colour. */
++      --loafer-pdf-glass: linear-gradient(165deg, var(--loafer-glass-from),
++          var(--loafer-glass-to));
++      --loafer-pdf-accent: linear-gradient(165deg, var(--loafer-accent-from),
++          var(--loafer-accent-to));
++      --loafer-pdf-on-accent: var(--loafer-on-accent);
++      /* The dock's pressed button and its number boxes: the accent
++         at 28%, a tint apart from the glass, not a hard colour. */
++      --loafer-pdf-soft: linear-gradient(165deg, var(--loafer-soft-from),
++          var(--loafer-soft-to));
++      --loafer-pdf-chip: var(--color-sys-state-header-hover);
++      /* The pages sit on the page itself (LOAF-261), not a well. */
++      background-color: var(--color-sys-surface);
++    }
++
++    /* Under the now see-through top, the page, not index.css's grey. */
++    body {
++      background-color: transparent;
++    }
++
+     html,
+     body {
+       height: 100%;

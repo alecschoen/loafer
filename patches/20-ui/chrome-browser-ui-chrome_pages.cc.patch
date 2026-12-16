@@ -1,0 +1,56 @@
+--- a/chrome/browser/ui/chrome_pages.cc
++++ b/chrome/browser/ui/chrome_pages.cc
+@@ -38,6 +38,7 @@
+ #include "chrome/browser/ui/navigator/browser_navigator_params.h"
+ #include "chrome/browser/ui/passwords/ui_utils.h"
+ #include "chrome/browser/ui/scoped_tabbed_browser_displayer.h"
++#include "chrome/browser/ui/views/frame/loafer_settings_window.h"
+ #include "chrome/browser/ui/singleton_tabs.h"
+ #include "chrome/browser/ui/tabs/tab_strip_model.h"
+ #include "chrome/browser/ui/user_education/show_promo_in_page.h"
+@@ -277,6 +278,11 @@
+     link_destination = net::AppendQueryParameter(
+         GetSettingsUrl(chrome::kSiteDetailsSubpage), kParamRequest, url_string);
+   }
++  // Loafer (LOAF-273): the site's page in the Settings window.
++  if (LoaferSettingsWindow::ShowForChromiumSubPage(
++          browser, link_destination.PathForRequestPiece().substr(1))) {
++    return;
++  }
+   NavigateParams params(profile, link_destination, ui::PAGE_TRANSITION_TYPED);
+   params.disposition = ui::mojom::WindowOpenDisposition::kNewForegroundTab;
+   params.browser = browser;
+@@ -491,6 +497,10 @@
+   // Since the user may be triggering navigation from another UI element such as
+   // a menu, ensure the web contents (and therefore the settings page that is
+   // about to be shown) is focused. (See crbug.com/41438063 for motivation.)
++  // Loafer (LOAF-273): the Settings window, where it has the place.
++  if (LoaferSettingsWindow::ShowForChromiumSubPage(browser, sub_page)) {
++    return;
++  }
+   FocusWebContents(browser);
+   ShowSingletonTabIgnorePathOverwriteNTP(browser, GetSettingsUrl(sub_page));
+ }
+@@ -617,6 +627,10 @@
+ 
+ void ShowAboutChrome(BrowserWindowInterface* browser) {
+   base::RecordAction(UserMetricsAction("AboutChrome"));
++  // Loafer (LOAF-273): About, in the Settings window.
++  if (LoaferSettingsWindow::ShowForChromiumSubPage(browser, "help")) {
++    return;
++  }
+   ShowSingletonTabIgnorePathOverwriteNTP(browser, GURL(kChromeUIHelpURL));
+ }
+ 
+@@ -684,6 +698,11 @@
+     url = url.ReplaceComponents(replacements);
+   }
+ 
++  // Loafer (LOAF-273): All sites, in the Settings window.
++  if (LoaferSettingsWindow::ShowForChromiumSubPage(browser,
++                                                  kAllSitesSettingsSubpage)) {
++    return;
++  }
+   ShowSingletonTabIgnorePathOverwriteNTP(browser, url);
+ }
+ 

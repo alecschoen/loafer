@@ -1,0 +1,21 @@
+--- a/ui/views/bubble/bubble_border.cc
++++ b/ui/views/bubble/bubble_border.cc
+@@ -223,10 +223,15 @@
+     BubbleBorder::Shadow shadow_type) {
+   // The flags are always the same for any elevation and color combination, so
+   // construct them once and cache.
+-  static base::NoDestructor<std::map<ShadowCacheKey, cc::PaintFlags>> flag_map;
+-  ShadowCacheKey key(elevation.value_or(-1),
++  // Loafer (LOAF-181): keyed by the border's colour too, which the flags
++  // carry -- each Loafer window's bubbles have their space's.
++  using BorderFlagsKey =
++      std::tuple<int, SkColor, BubbleBorder::Shadow, SkColor>;
++  static base::NoDestructor<std::map<BorderFlagsKey, cc::PaintFlags>> flag_map;
++  BorderFlagsKey key(elevation.value_or(-1),
+                      color_provider->GetColor(ui::kColorShadowBase),
+-                     shadow_type);
++                     shadow_type,
++                     color_provider->GetColor(ui::kColorBubbleBorder));
+ 
+   if (flag_map->find(key) != flag_map->end()) {
+     return flag_map->find(key)->second;

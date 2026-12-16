@@ -1,0 +1,429 @@
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -71,6 +71,16 @@
+ #include "chrome/browser/themes/theme_service_factory.h"
+ #include "chrome/browser/translate/chrome_translate_client.h"
+ #include "chrome/browser/ui/accelerator_table.h"
++#include "chrome/browser/ui/loafer/shell/shell_prefs.h"
++#include "chrome/browser/ui/views/frame/loafer_loading_line.h"
++#include "chrome/browser/ui/views/frame/loafer_popup_bar.h"
++#include "chrome/browser/ui/views/frame/loafer_resize_handle.h"
++#include "chrome/browser/ui/views/frame/loafer_sidebar_peek.h"
++#include "chrome/browser/ui/views/frame/loafer_sidebar_slide.h"
++#include "chrome/browser/ui/views/frame/loafer_sidebar_web_view.h"
++#include "chrome/browser/ui/loafer/shortcuts/shortcuts.h"
++#include "chrome/browser/ui/views/frame/loafer_commandbar_host.h"
++#include "chrome/browser/ui/views/frame/multi_contents_resize_area.h"
+ #include "chrome/browser/ui/actions/chrome_action_id.h"
+ #include "chrome/browser/ui/actions/chrome_action_properties.h"
+ #include "chrome/browser/ui/animation/browser_animation_controller.h"
+@@ -175,6 +185,7 @@
+ #include "chrome/browser/ui/views/frame/layout/browser_view_layout_delegate_impl.h"
+ #include "chrome/browser/ui/views/frame/main_background_region_view.h"
+ #include "chrome/browser/ui/views/frame/multi_contents_view.h"
++#include "chrome/browser/ui/views/frame/loafer_tab_fade.h"
+ #include "chrome/browser/ui/views/frame/multi_contents_view_delegate.h"
+ #include "chrome/browser/ui/views/frame/multi_contents_view_drop_target_controller.h"
+ #include "chrome/browser/ui/views/frame/multi_contents_view_mini_toolbar.h"
+@@ -971,11 +982,27 @@
+ 
+   set_contents_view(multi_contents_view_);
+ 
++  // Loafer (LOAF-344): the last page, fading out over the next.
++  if (LoaferTabFade::WantsFade(browser_.get())) {
++    AddChildView(std::make_unique<LoaferTabFade>(this));
++  }
++
+   // InfoBarContainer needs to be added as a child here for drop-shadow, but
+   // needs to come after toolbar in focus order (see EnsureFocusOrder()).
+   infobar_container_ =
+       AddChildView(std::make_unique<InfoBarContainerView>(this));
+ 
++  // Loafer (LOAF-278): the loading line in the margin above the page,
++  // over the page's layer in F11.
++  if (LoaferLoadingLine::WantsLine(browser_.get())) {
++    AddChildView(std::make_unique<LoaferLoadingLine>(this));
++  }
++
++  // Loafer (LOAF-268): a website's popup gets Loafer's bar.
++  if (LoaferPopupBar::WantsBar(browser_.get())) {
++    AddChildView(std::make_unique<LoaferPopupBar>(this));
++  }
++
+   // This frames some/all of the top container plus infobars, contents, and
+   // contents-height side panel when the toolbar-height side panel is visible.
+   // It must render after those elements.
+@@ -1130,6 +1157,7 @@
+   SetLayoutManager(nullptr);
+ 
+   tab_search_bubble_host_.reset();
++  loafer_commandbar_host_.reset();
+ 
+   global_error_observation_.Reset();
+ 
+@@ -1489,8 +1517,11 @@
+ 
+ bool BrowserView::ShouldDrawVerticalTabStrip() const {
+   auto* controller = tabs::VerticalTabStripStateController::From(browser_);
+-  return ShouldDrawTabStrip() && controller &&
+-         controller->ShouldDisplayVerticalTabs() &&
++  // Loafer (LOAF-98): in F11 the sidebar's region stays, for the peek.
++  return (ShouldDrawTabStrip() ||
++          (loafer::shell::AlwaysCustomFrame() &&
++           loafer::shell::InBrowserFullscreen(browser_.get()))) &&
++         controller && controller->ShouldDisplayVerticalTabs() &&
+          browser_->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL;
+ }
+ 
+@@ -2082,6 +2113,10 @@
+       GetWidget()->GetFocusManager()->ClearFocus();
+     }
+ 
++    // Loafer (LOAF-344): the page on screen, kept to fade out.
++    if (LoaferTabFade* fade = LoaferTabFade::FindIn(this)) {
++      fade->Capture(old_contents, new_contents);
++    }
+     multi_contents_view_->GetInactiveContentsView()->SetWebContents(nullptr);
+     active_contents_view->SetWebContents(nullptr);
+   }
+@@ -2455,6 +2490,10 @@
+   if (toolbar_) {
+     toolbar_->Update(contents);
+   }
++  // Loafer (LOAF-268): a popup's address is its bar's.
++  if (LoaferPopupBar* bar = LoaferPopupBar::FindIn(this)) {
++    bar->Update();
++  }
+   for (ContentsContainerView* contents_container :
+        multi_contents_view_->contents_container_views()) {
+     contents_container->mini_toolbar()->UpdateContents();
+@@ -2462,6 +2501,10 @@
+ }
+ 
+ bool BrowserView::UpdateToolbarSecurityState() {
++  // Loafer (LOAF-268): and its security mark.
++  if (LoaferPopupBar* bar = LoaferPopupBar::FindIn(this)) {
++    bar->Update();
++  }
+   // We may end up here during destruction.
+   if (toolbar_) {
+     return toolbar_->UpdateSecurityState();
+@@ -3358,6 +3401,30 @@
+   // reserved by browser.
+   chrome::BrowserCommandController* controller =
+       chrome::BrowserCommandController::From(browser_);
++  // Loafer (LOAF-186): the sidebar's key twice, for a page that uses it.
++  if (id == IDC_LOAFER_TOGGLE_SIDEBAR &&
++      event.GetType() == blink::WebInputEvent::Type::kRawKeyDown &&
++      !(event.GetModifiers() & blink::WebInputEvent::kIsAutoRepeat)) {
++    const base::TimeTicks now = base::TimeTicks::Now();
++    // This window's own (LOAF-378).
++    const LoaferSidebarPeek* peek =
++        vertical_tab_strip_region_view_
++            ? vertical_tab_strip_region_view_->loafer_peek()
++            : nullptr;
++    const bool hidden =
++        peek ? peek->UserHidden() : loafer::shell::SidebarHidden();
++    if (!loafer_sidebar_key_at_.is_null() &&
++        now - loafer_sidebar_key_at_ < base::Milliseconds(500) &&
++        hidden == loafer_sidebar_hidden_at_key_) {
++      loafer_sidebar_key_at_ = base::TimeTicks();
++      UpdateAcceleratorMetrics(accelerator, id);
++      return focus_manager->ProcessAccelerator(accelerator)
++                 ? content::KeyboardEventProcessingResult::HANDLED
++                 : content::KeyboardEventProcessingResult::NOT_HANDLED;
++    }
++    loafer_sidebar_key_at_ = now;
++    loafer_sidebar_hidden_at_key_ = hidden;
++  }
+   // Executing the command may cause |this| object to be destroyed.
+   if (controller->IsReservedCommandOrKey(id, event)) {
+     UpdateAcceleratorMetrics(accelerator, id);
+@@ -4601,6 +4668,18 @@
+ bool BrowserView::ShouldDescendIntoChildForEventHandling(
+     gfx::NativeView child,
+     const gfx::Point& location) {
++  // Loafer: the sidebar's drag strip is window caption, not page.
++  if (loafer::shell::AlwaysCustomFrame()) {
++    if (LoaferSidebarWebView* sidebar =
++            LoaferSidebarWebView::FindIn(vertical_tab_strip_region_view_)) {
++      gfx::Point in_sidebar(location);
++      views::View::ConvertPointToTarget(GetWidget()->GetRootView(), sidebar,
++                                        &in_sidebar);
++      if (sidebar->IsDraggableAt(in_sidebar)) {
++        return false;
++      }
++    }
++  }
+   // Window for PWAs with window-controls-overlay display override should claim
+   // mouse events that fall within the draggable region.
+   web_app::AppBrowserController* controller =
+@@ -4698,6 +4777,102 @@
+ }
+ 
+ int BrowserView::NonClientHitTest(const gfx::Point& point) {
++  // Loafer: the whole coloured band is window chrome -- anywhere that
++  // is neither the page nor the sidebar. Keyed off those two views
++  // rather than the contents container, because the container's own
++  // children covered most of the band and left only a sliver draggable.
++  if (loafer::shell::AlwaysCustomFrame() && multi_contents_view_) {
++    // Leave the outer few pixels alone so the frame keeps its resize
++    // edges; HTCAPTION there would make the window unresizable.
++    constexpr int kResizeEdge = 6;
++    // |point| arrives in the parent's (the frame's) coordinates, as the
++    // rest of this function knows; the frame draws its shadow around
++    // BrowserView, so without this every check below was 16px right and
++    // 10px low -- the drag strip sat partly in the shadow above the
++    // window (LOAF-61).
++    gfx::Point in_bv(point);
++    views::View::ConvertPointToTarget(parent(), this, &in_bv);
++    // The window's rounded corners resize diagonally where they're
++    // drawn (LOAF-353): upstream's corner zones lie out in the frame's
++    // shadow, at the window box's square corner, beyond the curve. On
++    // the curve, and the same 6 px inside it the edges keep, it's the
++    // corner's resize; past that, the sidebar, the page or the margin.
++    // Only Linux's frame knows it's tiled (LOAF-474).
++    bool tiled = false;
++#if BUILDFLAG(IS_LINUX)
++    tiled = browser_widget() && browser_widget()->tiled();
++#endif
++    if (browser_widget() && !tiled &&
++        !IsMaximized() && !IsFullscreen() && CanResize()) {
++      const int radius = loafer::shell::WindowCornerRadius();
++      const gfx::Rect box = GetLocalBounds();
++      const bool left = in_bv.x() < box.x() + radius;
++      const bool right = in_bv.x() >= box.right() - radius;
++      const bool top = in_bv.y() < box.y() + radius;
++      const bool bottom = in_bv.y() >= box.bottom() - radius;
++      if (radius > kResizeEdge && box.Contains(in_bv) &&
++          (left || right) && (top || bottom)) {
++        const gfx::PointF centre(left ? box.x() + radius : box.right() - radius,
++                                 top ? box.y() + radius : box.bottom() - radius);
++        const gfx::PointF at(in_bv.x() + 0.5f, in_bv.y() + 0.5f);
++        if ((at - centre).Length() > radius - kResizeEdge) {
++          return top ? (left ? HTTOPLEFT : HTTOPRIGHT)
++                     : (left ? HTBOTTOMLEFT : HTBOTTOMRIGHT);
++        }
++      }
++    }
++    gfx::Rect draggable = GetLocalBounds();
++    // Not at the top (LOAF-61): the restored window's client-side
++    // frame draws its shadow above BrowserView, and the top resize
++    // edge lives there; inside, it only halved the 14px strip that
++    // drags the window.
++    draggable.Inset(gfx::Insets::TLBR(0, kResizeEdge, kResizeEdge,
++                                      kResizeEdge));
++    if (draggable.Contains(in_bv)) {
++      gfx::Point in_page(in_bv);
++      views::View::ConvertPointToTarget(this, multi_contents_view_,
++                                        &in_page);
++      bool over = multi_contents_view_->HitTestPoint(in_page);
++      if (!over && vertical_tab_strip_region_view_ &&
++          vertical_tab_strip_region_view_->GetVisible()) {
++        gfx::Point in_side(in_bv);
++        views::View::ConvertPointToTarget(
++            this, vertical_tab_strip_region_view_, &in_side);
++        over = vertical_tab_strip_region_view_->HitTestPoint(in_side);
++        // The sidebar's own top strip drags too (LOAF-61): its page
++        // marks it app-region: drag, buttons excepted.
++        if (over) {
++          if (LoaferSidebarWebView* sidebar = LoaferSidebarWebView::FindIn(
++                  vertical_tab_strip_region_view_)) {
++            gfx::Point in_sidebar(in_bv);
++            views::View::ConvertPointToTarget(this, sidebar, &in_sidebar);
++            if (sidebar->IsDraggableAt(in_sidebar)) {
++              return HTCAPTION;
++            }
++          }
++        }
++      }
++      // The sidebar's resize handle, in the gap beside it (LOAF-86):
++      // its own, not the window's to move.
++      for (views::View* child : children()) {
++        if (!over && views::IsViewClass<LoaferResizeHandle>(child) &&
++            child->GetVisible() && child->bounds().Contains(in_bv)) {
++          over = true;
++        }
++      }
++      // A popup's bar drags the window too, its buttons excepted
++      // (LOAF-268).
++      if (LoaferPopupBar* bar = LoaferPopupBar::FindIn(this);
++          !over && bar && bar->GetVisible()) {
++        gfx::Point in_bar(in_bv);
++        views::View::ConvertPointToTarget(this, bar, &in_bar);
++        over = bar->IsButtonAt(in_bar);
++      }
++      if (!over) {
++        return HTCAPTION;
++      }
++    }
++  }
+ #if BUILDFLAG(IS_MAC)
+   // The top container while in immersive fullscreen on macOS lives in another
+   // Widget (OverlayWidgetMac). This means that BrowserView does not need to
+@@ -5772,6 +5947,23 @@
+ void BrowserView::LoadAccelerators() {
+   views::FocusManager* focus_manager = GetFocusManager();
+   CHECK(focus_manager, base::NotFatalUntil::M162);
++  // Loafer: follow shortcut rebinds (Local State) for the life of the window.
++  if (loafer_shortcuts_registrar_.IsEmpty() && g_browser_process &&
++      g_browser_process->local_state()) {
++    loafer_shortcuts_registrar_.Init(g_browser_process->local_state());
++    loafer_shortcuts_registrar_.Add(
++        loafer::shortcuts::kPrefName,
++        base::BindRepeating(&BrowserView::ReloadAccelerators,
++                            base::Unretained(this)));
++    loafer_shortcuts_registrar_.Add(
++        loafer::shell::kToolbarHiddenPref,
++        base::BindRepeating(&BrowserView::LoaferToolbarHiddenChanged,
++                            base::Unretained(this)));
++    loafer_shortcuts_registrar_.Add(
++        loafer::shell::kContentMarginPref,
++        base::BindRepeating(&BrowserView::LoaferContentMarginChanged,
++                            base::Unretained(this)));
++  }
+ 
+   // Let's fill our own accelerator table.
+   const bool is_app_mode = IsRunningInForcedAppMode();
+@@ -5842,6 +6034,128 @@
+ #endif
+ }
+ 
++void BrowserView::ReloadAccelerators() {
++  if (views::FocusManager* focus_manager = GetFocusManager()) {
++    focus_manager->UnregisterAccelerators(this);
++  }
++  accelerator_table_.clear();
++  LoadAccelerators();
++}
++
++void BrowserView::ShowLoaferCommandBar(bool for_new_tab, bool for_split) {
++  if (!loafer_commandbar_host_) {
++    loafer_commandbar_host_ = std::make_unique<LoaferCommandBarHost>(this);
++  }
++  loafer_commandbar_new_tab_ = for_new_tab;
++  loafer_commandbar_split_ = for_split;
++  loafer_commandbar_host_->Show();
++}
++
++bool BrowserView::ToggleLoaferDownloads() {
++  LoaferSidebarWebView* sidebar = LoaferSidebarWebView::FindIn(this);
++  if (!sidebar) {
++    return false;
++  }
++  if (LoaferSidebarPeek* peek = LoaferSidebarPeek::ForBrowser(browser())) {
++    peek->PeekOut();
++  }
++  sidebar->ToggleDownloads();
++  return true;
++}
++
++bool BrowserView::HasLoaferSidebar() {
++  return !!LoaferSidebarWebView::FindIn(this);
++}
++
++bool BrowserView::ConsumeLoaferCommandBarNewTab() {
++  const bool was = loafer_commandbar_new_tab_;
++  loafer_commandbar_new_tab_ = false;
++  return was;
++}
++
++bool BrowserView::ConsumeLoaferCommandBarSplit() {
++  const bool was = loafer_commandbar_split_;
++  loafer_commandbar_split_ = false;
++  return was;
++}
++
++void BrowserView::CloseLoaferCommandBar() {
++  if (loafer_commandbar_host_) {
++    loafer_commandbar_host_->Close();
++  }
++}
++
++void BrowserView::LoaferToolbarHiddenChanged() {
++  // The toolbar's presence is decided by WindowFeatureController exactly
++  // as in fullscreen, so refresh the same way a fullscreen change does:
++  // commands and bookmark-bar state, then the top container's layout.
++  if (browser_widget_ && browser_widget_->IsClosed()) {
++    return;
++  }
++  // M153 removed Browser::WindowFullscreenStateChanged(). This is the
++  // hook upstream added for exactly this case -- the top UI shown or
++  // hidden without a fullscreen transition: commands and bookmark
++  // bar refresh with reason kToolbarOptionChange. M155 moved the
++  // manager out of BrowserWindowFeatures into ExclusiveAccessManager::From.
++  ExclusiveAccessManager::From(browser_)
++      ->fullscreen_controller()
++      ->FullscreenTopUIStateChanged();
++  ToolbarSizeChanged(false);
++  if (toolbar_) {
++    toolbar_->SetVisible(IsToolbarVisible());
++  }
++  InvalidateLayout();
++}
++
++void BrowserView::LoaferSidebarHiddenChanged() {
++  // The sidebar region reports a zero preferred width while hidden, so
++  // the page simply takes the whole window. It stays visible: hidden,
++  // it is the peek's hot zone at the left edge, and the peek (LOAF-78)
++  // -- with the sidebar page out of sight, and nothing to focus, until
++  // one.
++  if (browser_widget_ && browser_widget_->IsClosed()) {
++    return;
++  }
++  if (vertical_tab_strip_region_view_) {
++    if (LoaferSidebarPeek* peek =
++            vertical_tab_strip_region_view_->loafer_peek()) {
++      // Told first, while the peek can still say it was out (LOAF-342).
++      LoaferSidebarSlide::Start(vertical_tab_strip_region_view_,
++                                peek->IsPeeking());
++      peek->SidebarHiddenChanged();
++    }
++    vertical_tab_strip_region_view_->InvalidateLayout();
++  }
++  InvalidateLayout();
++}
++
++void BrowserView::LoaferContentMarginChanged() {
++  // Everything that frames the page reads the margin as it lays out --
++  // the card, the top strip, a split's gap and divider, the infobar, the
++  // peek's handle -- and the frame its corner radius as it paints: the
++  // whole window laid out and painted again (LOAF-250).
++  if (browser_widget_ && browser_widget_->IsClosed()) {
++    return;
++  }
++  views::Widget* widget = GetWidget();
++  if (!widget || !widget->GetRootView()) {
++    return;
++  }
++  auto invalidate = [](auto& self, views::View* view) -> void {
++    // A split's divider keeps its width as a set preferred size.
++    if (auto* area = views::AsViewClass<MultiContentsResizeArea>(view)) {
++      area->LoaferMarginChanged();
++    }
++    view->InvalidateLayout();
++    for (views::View* child : view->children()) {
++      self(self, child);
++    }
++  };
++  invalidate(invalidate, widget->GetRootView());
++  widget->LayoutRootViewIfNecessary();
++  widget->GetRootView()->SchedulePaint();
++}
++
+ int BrowserView::GetCommandIDForAppCommandID(int app_command_id) const {
+ #if BUILDFLAG(IS_WIN)
+   switch (app_command_id) {
+@@ -6221,7 +6535,11 @@
+     web_app_window_title_->SetBackgroundColor(frame_color);
+     web_app_window_title_->SetEnabledColor(caption_color);
+   }
+-  GetWidget()->SetBackgroundColor(kColorToolbar);
++  // Loafer: SpacesService paints this in the active space's colour; the
++  // toolbar colour here would repaint over it on every theme change.
++  if (!loafer::shell::AlwaysCustomFrame()) {
++    GetWidget()->SetBackgroundColor(kColorToolbar);
++  }
+ }
+ 
+ void BrowserView::UpdateAccessibleNameForAllTabs() {

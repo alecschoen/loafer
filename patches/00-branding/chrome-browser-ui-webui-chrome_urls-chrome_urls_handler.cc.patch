@@ -1,0 +1,30 @@
+--- a/chrome/browser/ui/webui/chrome_urls/chrome_urls_handler.cc
++++ b/chrome/browser/ui/webui/chrome_urls/chrome_urls_handler.cc
+@@ -12,6 +12,7 @@
+ #include "chrome/common/webui_url_constants.h"
+ #include "components/prefs/pref_service.h"
+ #include "components/webui/chrome_urls/pref_names.h"
++#include "components/url_formatter/product_scheme.h"
+ #include "content/public/browser/browser_context.h"
+ #include "content/public/browser/internal_webui_config.h"
+ #include "content/public/browser/webui_config_map.h"
+@@ -93,12 +94,18 @@
+   }
+   // Sort the URLs.
+   std::sort(webui_urls.begin(), webui_urls.end(), &CompareWebuiUrlInfos);
++  // The list is presentation: show internal pages under the product scheme
++  // (after sorting, which CHECKs on chrome:// / chrome-untrusted://).
++  for (auto& info : webui_urls) {
++    info->url = url_formatter::BrandInternalUrl(info->url);
++  }
+ 
+   chrome_urls::mojom::ChromeUrlsDataPtr result(
+       chrome_urls::mojom::ChromeUrlsData::New());
+   result->webui_urls = std::move(webui_urls);
+   for (base::cstring_view url : chrome::ChromeDebugURLs()) {
+-    result->command_urls.emplace_back(url);
++    result->command_urls.emplace_back(
++        url_formatter::BrandInternalUrl(GURL(url)));
+   }
+ 
+   PrefService* local_state = g_browser_process->local_state();

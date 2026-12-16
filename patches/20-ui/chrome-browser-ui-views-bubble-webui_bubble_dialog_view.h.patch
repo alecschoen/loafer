@@ -1,0 +1,16 @@
+--- a/chrome/browser/ui/views/bubble/webui_bubble_dialog_view.h
++++ b/chrome/browser/ui/views/bubble/webui_bubble_dialog_view.h
+@@ -108,6 +108,13 @@
+   // That being said, the base class should reconsider its behaviour so that
+   // this type of override is not necessary.
+   gfx::Rect GetAnchorRect() const override;
++  // Loafer (LOAF-258): a bubble hanging from a rect moves to |rect| --
++  // the command bar, its window resized. GetAnchorRect() returns this
++  // class's own copy, which SetAnchorRect() alone leaves as it was.
++  void SetBubbleAnchorRect(const gfx::Rect& rect) {
++    bubble_anchor_ = rect;
++    SetAnchorRect(rect);
++  }
+ 
+   virtual void Redraw() {}
+ 

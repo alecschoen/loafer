@@ -1,0 +1,108 @@
+--- a/chrome/browser/resources/pdf/elements/viewer_toolbar.css
++++ b/chrome/browser/resources/pdf/elements/viewer_toolbar.css
+@@ -22,7 +22,7 @@
+ #toolbar {
+   align-items: center;
+   background-color: var(--viewer-pdf-toolbar-background-color);
+-  color: white;
++  color: var(--loafer-pdf-on, white);
+   display: flex;
+   height: var(--viewer-pdf-toolbar-height);
+   padding: 0 16px;
+@@ -64,7 +64,7 @@
+ }
+ 
+ .vertical-separator {
+-  background: rgba(255, 255, 255, 0.3);
++  background: var(--loafer-pdf-line, rgba(255, 255, 255, 0.3));
+   height: 20px;
+   width: 1px;
+ }
+@@ -232,3 +232,87 @@
+   border: none;
+   border-top: var(--cr-separator-line);
+ }
++
++/* Loafer (LOAF-261): the top calm, on the page itself; the rest in a
++   dock of tinted glass, floating at the page's bottom. The glass and
++   the accent are painted fixed, so each shows its own slice of a
++   gradient space. No transform on the dock: a fixed background on a
++   transformed box scrolls with it. */
++:host #toolbar {
++  background-color: transparent;
++}
++
++#loafer-badge {
++  align-items: center;
++  background: #d93a3a;
++  border-radius: 6px;
++  color: white;
++  display: inline-flex;
++  flex: none;
++  font-size: 8px;
++  font-weight: 800;
++  height: 20px;
++  justify-content: center;
++  width: 20px;
++}
++
++:host #title {
++  font-weight: 600;
++  margin-inline-start: 10px;
++}
++
++#end cr-icon-button,
++viewer-download-controls::part(button) {
++  --cr-icon-button-size: 32px;
++  background-color: var(--loafer-pdf-chip, rgba(255, 255, 255, 0.12));
++  border-radius: 50%;
++}
++
++:host #center {
++  background: var(--loafer-pdf-glass, rgba(60, 60, 60, 0.9)) fixed;
++  backdrop-filter: blur(14px) saturate(1.4);
++  border-radius: 21px;
++  bottom: 16px;
++  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2),
++      inset 0 0 0 1px rgba(255, 255, 255, 0.3);
++  gap: 2px;
++  height: 42px;
++  inset-inline: 0;
++  margin-inline: auto;
++  padding: 0 8px;
++  position: fixed;
++  width: fit-content;
++  z-index: 2;
++}
++
++/* Annotating, Chromium's own bottom toolbar is there: the dock above. */
++:host(:not([annotation-mode='off'])) #center {
++  bottom: 84px;
++}
++
++#center .vertical-separator {
++  height: 16px;
++  margin-inline: 4px;
++}
++
++#center viewer-page-selector {
++  height: 32px;
++  margin-inline-end: 4px;
++}
++
++#center input {
++  background: var(--loafer-pdf-soft, rgba(0, 0, 0, 0.5)) fixed;
++  border-radius: 8px;
++}
++
++:host #fit {
++  margin-inline-start: 4px;
++}
++
++#sidenavToggle[aria-expanded='true'],
++.annotate-button.active,
++:host([more-menu-open_]) #more {
++  --cr-icon-button-fill-color: currentColor;
++  background: var(--loafer-pdf-soft, var(--active-button-bg)) fixed;
++  border-radius: 50%;
++}

@@ -1,0 +1,37 @@
+--- a/chrome/browser/ui/startup/startup_browser_creator.cc
++++ b/chrome/browser/ui/startup/startup_browser_creator.cc
+@@ -71,6 +71,8 @@
+ #include "chrome/browser/ui/startup/launch_mode_recorder.h"
+ #include "chrome/browser/ui/startup/profile_launch_observer.h"
+ #include "chrome/browser/ui/startup/startup_browser_creator_impl.h"
++#include "chrome/browser/ui/loafer/shell/shell_prefs.h"
++#include "chrome/browser/lifetime/application_lifetime.h"
+ #include "chrome/browser/ui/startup/startup_tab_provider.h"
+ #include "chrome/browser/ui/startup/startup_types.h"
+ #include "chrome/browser/ui/startup/web_app_startup_utils.h"
+@@ -1627,6 +1629,14 @@
+     const base::CommandLine& command_line,
+     const base::FilePath& cur_dir,
+     const StartupProfilePathInfo& profile_path_info) {
++#if BUILDFLAG(IS_WIN)
++  // Loafer (LOAF-512): the installer's "Restart Loafer", for an update
++  // that waited for this Loafer to close.
++  if (command_line.HasSwitch("loafer-restart-for-update")) {
++    chrome::AttemptRestart();
++    return;
++  }
++#endif
+   if (profile_path_info.mode == StartupProfileMode::kError) {
+     return;
+   }
+@@ -1676,7 +1686,9 @@
+              ExitType::kCrashed &&
+          !ProfileLaunchObserver::HasBeenLaunchedAndBrowserOpen(profile) &&
+          !base::CommandLine::ForCurrentProcess()->HasSwitch(
+-             switches::kHideCrashRestoreBubble);
++             switches::kHideCrashRestoreBubble) &&
++         // Loafer (LOAF-89): reopen instead, with a safety net.
++         !loafer::shell::ReopenAfterCrash();
+ }
+ 
+ StartupProfilePathInfo GetStartupProfilePath(

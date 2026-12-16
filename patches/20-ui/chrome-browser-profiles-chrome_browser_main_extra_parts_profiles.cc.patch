@@ -1,0 +1,39 @@
+--- a/chrome/browser/profiles/chrome_browser_main_extra_parts_profiles.cc
++++ b/chrome/browser/profiles/chrome_browser_main_extra_parts_profiles.cc
+@@ -4,6 +4,8 @@
+ 
+ #include "chrome/browser/profiles/chrome_browser_main_extra_parts_profiles.h"
+ 
++#include "chrome/browser/ui/loafer/adblock/adblock_service.h"
++
+ #include <memory>
+ #include <utility>
+ 
+@@ -274,6 +276,11 @@
+ #include "chrome/browser/ui/safety_hub/revoked_permissions_os_notification_display_manager_factory.h"
+ #include "chrome/browser/ui/safety_hub/revoked_permissions_service_factory.h"
+ #include "chrome/browser/ui/signin/dice_migration_service_factory.h"
++#include "chrome/browser/ui/loafer/spaces/spaces_service_factory.h"
++#if !BUILDFLAG(IS_ANDROID)  // desktop for now (LOAF-428)
++#include "chrome/browser/ui/loafer/sync/sync_service_factory.h"
++#include "chrome/browser/ui/loafer/update/update_service.h"
++#endif
+ #include "chrome/browser/ui/tabs/pinned_tab_service_factory.h"
+ #include "chrome/browser/ui/toolbar/pinned_toolbar/pinned_toolbar_actions_model_factory.h"
+ #include "chrome/browser/ui/toolbar/toolbar_actions_model_factory.h"
+@@ -1290,8 +1297,15 @@
+   PersonalContextServiceFactory::GetInstance();
+ #if !BUILDFLAG(IS_ANDROID)
+   PinnedTabServiceFactory::GetInstance();
++  loafer::SpacesServiceFactory::GetInstance();
+   PinnedToolbarActionsModelFactory::GetInstance();
+ #endif
++  loafer::adblock::Service::Get().Prewarm();
++#if !BUILDFLAG(IS_ANDROID)  // desktop for now (LOAF-428)
++  loafer::sync::SyncServiceFactory::GetInstance();
++  // Loafer's own updates (LOAF-498): Windows', and a check's.
++  loafer::update::UpdateService::Get().Start();
++#endif
+   PlatformNotificationServiceFactory::GetInstance();
+ #if BUILDFLAG(ENABLE_PLUGINS)
+   PluginInfoHostImpl::EnsureFactoryBuilt();

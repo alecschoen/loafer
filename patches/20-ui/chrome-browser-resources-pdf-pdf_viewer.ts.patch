@@ -1,0 +1,23 @@
+--- a/chrome/browser/resources/pdf/pdf_viewer.ts
++++ b/chrome/browser/resources/pdf/pdf_viewer.ts
+@@ -490,7 +490,19 @@
+   }
+ 
+   getBackgroundColor(): number {
+-    return BACKGROUND_COLOR;
++    // Loafer (LOAF-247): the well behind the pages in the space's colours,
++    // the page's computed background (index.html); Chromium's grey without.
++    const bg = getComputedStyle(document.documentElement).backgroundColor;
++    // A gradient space's page is transparent over its gradient
++    // (LOAF-262): the well too, so the pages sit on the gradient --
++    // the plugin clears where it painted white (paint_manager.cc).
++    if (bg === 'rgba(0, 0, 0, 0)') {
++      return 0;
++    }
++    const m = bg.match(/^rgba?\((\d+), (\d+), (\d+)(, 1)?\)$/);
++    return m ? (0xff000000 | (Number(m[1]) << 16) | (Number(m[2]) << 8) |
++                Number(m[3])) >>> 0 :
++               BACKGROUND_COLOR;
+   }
+ 
+   setPluginSrc(plugin: HTMLEmbedElement) {

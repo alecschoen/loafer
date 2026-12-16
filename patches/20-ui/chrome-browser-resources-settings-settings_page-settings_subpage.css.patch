@@ -1,0 +1,14 @@
+--- a/chrome/browser/resources/settings/settings_page/settings_subpage.css
++++ b/chrome/browser/resources/settings/settings_page/settings_subpage.css
+@@ -36,6 +36,11 @@
+     position: absolute;
+   }
+ 
++  /* Loafer (LOAF-265): the back arrow inside the subpage's panel. */
++  .cr-row#headerLine {
++    padding-inline-start: 32px;
++  }
++
+   #infoButton {
+     --cr-icon-button-size: 24px;
+     --cr-icon-button-margin-start: 0;

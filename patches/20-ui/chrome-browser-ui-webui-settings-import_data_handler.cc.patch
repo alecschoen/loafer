@@ -1,0 +1,41 @@
+--- a/chrome/browser/ui/webui/settings/import_data_handler.cc
++++ b/chrome/browser/ui/webui/settings/import_data_handler.cc
+@@ -4,6 +4,8 @@
+ 
+ #include "chrome/browser/ui/webui/settings/import_data_handler.h"
+ 
++#include "base/command_line.h"
++
+ #include <stddef.h>
+ 
+ #include <string>
+@@ -188,6 +190,13 @@
+   }
+ 
+   CHECK(args.empty(), base::NotFatalUntil::M162);
++  // Loafer (LOAF-272): the verifier's file, in the picker's place.
++  if (const base::CommandLine& cl = *base::CommandLine::ForCurrentProcess();
++      cl.HasSwitch("loafer-import-file")) {
++    FileSelected(
++        ui::SelectedFileInfo(cl.GetSwitchValuePath("loafer-import-file")), 0);
++    return;
++  }
+   select_file_dialog_ = ui::SelectFileDialog::Create(
+       this,
+       std::make_unique<ChromeSelectFilePolicy>(web_ui()->GetWebContents()));
+@@ -200,10 +209,14 @@
+       GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(
+           web_ui()->GetWebContents());
+ 
++  // Loafer (LOAF-272): from the Settings window, no tab and no browser;
++  // the picker hangs on the page's own window.
+   select_file_dialog_->SelectFile(
+       ui::SelectFileDialog::SELECT_OPEN_FILE, std::u16string(),
+       base::FilePath(), &file_type_info, 0, base::FilePath::StringType(),
+-      browser->GetWindow()->GetNativeWindow(), nullptr);
++      browser ? browser->GetWindow()->GetNativeWindow()
++              : web_ui()->GetWebContents()->GetTopLevelNativeWindow(),
++      nullptr);
+ }
+ 
+ void ImportDataHandler::SendBrowserProfileData(const std::string& callback_id) {
