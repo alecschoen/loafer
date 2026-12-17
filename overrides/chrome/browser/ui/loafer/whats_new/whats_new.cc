@@ -23,7 +23,7 @@ namespace {
 // the Release chain stamps it once shipped (scripts/release-notes.py).
 // Keep exactly this shape: the scripts read it.
 constexpr Note kNotes[] = {
-    {.release = "", .kind = Kind::kNew, .issues = "527",
+    {.release = "0.9.0", .kind = Kind::kNew, .issues = "527",
      .title = "Moving in from another browser",
      .text = "The quick start can now make Loafer your default browser, and "
              "bring over your bookmarks, history, search engines and "
@@ -32,7 +32,7 @@ constexpr Note kNotes[] = {
              "Chrome's passwords come over from the file it exports. "
              "Settings' import finds those browsers too.",
      .icon = "house"},
-    {.release = "", .kind = Kind::kNew, .issues = "498",
+    {.release = "0.9.0", .kind = Kind::kNew, .issues = "498",
      .title = "Loafer updates itself on Windows",
      .text = "Loafer on Windows now looks for a newer version twice a day, "
              "downloads it, checks it was signed by Loafer, and installs "
@@ -40,26 +40,26 @@ constexpr Note kNotes[] = {
              "ready: restart, and your windows and tabs stay open. Settings "
              "> About lets you choose updates on request, or none.",
      .icon = "circle-arrow-up"},
-    {.release = "", .kind = Kind::kFixed, .issues = "545",
+    {.release = "0.9.0", .kind = Kind::kFixed, .issues = "545",
      .title = "The blocker on the first page",
      .text = "The page Loafer opens with could show its ads and load its "
              "trackers, as they sometimes came before the blocker's lists "
              "were ready. That page now waits the moment it takes for them.",
      .icon = "sparkles"},
-    {.release = "", .kind = Kind::kFixed, .issues = "515",
+    {.release = "0.9.0", .kind = Kind::kFixed, .issues = "515",
      .title = "Dragging a tab into a space on another profile",
      .text = "Dragging a tab into a space signed in as another profile, "
              "into its tabs or its pins, closed Loafer, or lost the pin. It "
              "reopens there now, as moving it from its menu does, and let go "
              "on the pins it's pinned.",
      .icon = "sparkles"},
-    {.release = "", .kind = Kind::kFixed, .issues = "514",
+    {.release = "0.9.0", .kind = Kind::kFixed, .issues = "514",
      .title = "Going to a page open in another space",
      .text = "Opening a page that's already open in another space, from "
              "the command bar, now goes to that space with it, instead of "
              "showing the tab without its space.",
      .icon = "sparkles"},
-    {.release = "", .kind = Kind::kNew, .issues = "512,496",
+    {.release = "0.9.0", .kind = Kind::kNew, .issues = "512,496",
      .title = "The Windows installer shows how it's going",
      .text = "Installing or updating Loafer on Windows now shows a small "
              "card with a bar and the step it's on, then how it ended: "
@@ -68,13 +68,13 @@ constexpr Note kNotes[] = {
              "keeps your spaces, tabs and settings unless you tick \"Also "
              "delete them\".",
      .icon = "rocket"},
-    {.release = "", .kind = Kind::kFixed, .issues = "511",
+    {.release = "0.9.0", .kind = Kind::kFixed, .issues = "511",
      .title = "Round corners on a tab dragged from the peek",
      .text = "A tab dragged out of the sidebar while it peeked out had "
              "square corners, filled with the space's colour. They're "
              "round again.",
      .icon = "sparkles"},
-    {.release = "", .kind = Kind::kFixed, .issues = "508,509",
+    {.release = "0.9.0", .kind = Kind::kFixed, .issues = "508,509",
      .title = "Dragging tabs out of the sidebar on Windows",
      .text = "On Windows, a tab dragged onto the page and back to the "
              "sidebar opened in a new window, and the window stood still "
@@ -82,7 +82,7 @@ constexpr Note kNotes[] = {
              "nowhere for it to go. The tab now lands back in the sidebar, "
              "and the split shows where it will open.",
      .icon = "sparkles"},
-    {.release = "", .kind = Kind::kNew, .issues = "504",
+    {.release = "0.9.0", .kind = Kind::kNew, .issues = "504",
      .title = "Links from other apps open in a small window",
      .text = "A link you click in another app now opens in a small window "
              "of its own, with back and forward. \"Open in\" puts it in a "
@@ -91,26 +91,26 @@ constexpr Note kNotes[] = {
              "an empty one. You can turn it off in Settings, under Look and "
              "feel.",
      .icon = "mail"},
-    {.release = "", .kind = Kind::kBetter, .issues = "503",
+    {.release = "0.9.0", .kind = Kind::kBetter, .issues = "503",
      .title = "A closed folder keeps its open pages",
      .text = "Closing a folder used to hide every pin in it but the page on "
              "screen. Pins that are still open now stay listed under it, so "
              "you can see what's open; the closed ones fold away.",
      .icon = "sparkles"},
-    {.release = "", .kind = Kind::kFixed, .issues = "502",
+    {.release = "0.9.0", .kind = Kind::kFixed, .issues = "502",
      .title = "A pin's page comes back to its pin",
      .text = "Reopening a pinned tab's closed page with Ctrl+Shift+T brought "
              "it back as an ordinary tab in Today, in whichever space was on "
              "screen. It now comes back on its pin, in its own space, with "
              "its name. Tabs closed from the sidebar can be reopened too.",
      .icon = "sparkles"},
-    {.release = "", .kind = Kind::kBetter, .issues = "501",
+    {.release = "0.9.0", .kind = Kind::kBetter, .issues = "501",
      .title = "Folder names get the whole row",
      .text = "A folder's name now runs to the end of its row, as a tab's "
              "does. Its new subfolder and delete buttons appear over the end "
              "when you point at it.",
      .icon = "sparkles"},
-    {.release = "", .kind = Kind::kFixed, .issues = "493",
+    {.release = "0.9.0", .kind = Kind::kFixed, .issues = "493",
      .title = "Links open in spaces with their own profile",
      .text = "In a space with a profile of its own, some links that a page "
              "opens in a new tab left that tab blank, on about:blank. They "

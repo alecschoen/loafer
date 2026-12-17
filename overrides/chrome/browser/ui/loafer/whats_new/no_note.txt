@@ -56,3 +56,5 @@ LOAF-521 developer-only: the public repository's security policy and issue forms
 LOAF-418 developer-only: the version machinery reads SemVer Releases and the builds after them (1.0.1+47); nothing changes until the first such Release.
 LOAF-506 developer-only: the upgrade question's ▶️ Start now, 🌙 Tonight and ⏸ Not now; the browser is unchanged.
 LOAF-513 developer-only: the Chromium 159 upgrade itself -- three checks steadied against timing on a busy machine; What's new's Chromium line says "Now on Chromium 159" by itself.
+LOAF-547 developer-only: each Release built from its public export, so About names a commit on GitHub; the browser is unchanged.
+LOAF-548 developer-only: the Release and upgrade chains no longer build into, or delete, an out dir a running Loafer still uses; the browser is unchanged.

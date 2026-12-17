@@ -180,9 +180,12 @@ await sleep(1500);
 }
 
 // 3. Settings > About shows Loafer's own version first (LOAF-170):
-//    "Loafer 0.MINOR.BUILD (commit) · Chromium 154.x". MINOR is VERSION's;
-//    the build number and commit are the build's own, so their form is what
-//    is checked.
+//    "Loafer 0.MINOR.BUILD (commit) · Chromium 154.x" while VERSION holds
+//    MAJOR.MINOR, and since LOAF-418's first Release, when it holds the last
+//    Release's MAJOR.MINOR.PATCH, "Loafer 1.0.1 (commit)" for that Release and
+//    "Loafer 1.0.1+47 (commit)" for a build after it (scripts/version.sh). The
+//    build count and commit are the build's own, so their form is what is
+//    checked.
 {
   const minor = readFileSync('VERSION', 'utf8').trim();
   const tab = await openTab('chrome://settings/help');
@@ -206,7 +209,9 @@ await sleep(1500);
     })()`).catch(() => null);
     if (!line) await sleep(250);
   }
-  const shape = new RegExp(`^Loafer ${minor.replace('.', '\\.')}\\.\\d+ \\([0-9a-f]{7}\\+?\\) \u00b7 Chromium \\d+\\.\\d+\\.\\d+\\.\\d+( \\(Dev build\\))?$`);
+  const ver = minor.split('.').join('\\.');
+  const count = minor.split('.').length === 3 ? '(\\+\\d+)?' : '\\.\\d+';
+  const shape = new RegExp(`^Loafer ${ver}${count} \\([0-9a-f]{7}\\+?\\) \u00b7 Chromium \\d+\\.\\d+\\.\\d+\\.\\d+( \\(Dev build\\))?$`);
   check(!!line && shape.test(line), `Settings > About shows Loafer's version (${line})`);
   c.close();
 }

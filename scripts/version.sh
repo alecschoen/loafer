@@ -25,6 +25,10 @@
 #   scripts/version.sh --unchanged-since SHA  exit 0 when nothing built has
 #                                             changed from SHA to the working
 #                                             tree, 1 when it has
+#   scripts/version.sh --built-changed A B    the built files that differ
+#                                             between commits A and B, one a
+#                                             line (the export between
+#                                             Releases, LOAF-520)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -60,6 +64,11 @@ NOT_BUILT=(
 )
 BUILT=(. "${NOT_BUILT[@]}")
 
+if [[ "${1:-}" == "--built-changed" ]]; then
+  git diff --name-only "${2:?usage: version.sh --built-changed <A> <B>}" \
+    "${3:?usage: version.sh --built-changed <A> <B>}" -- "${BUILT[@]}"
+  exit $?
+fi
 if [[ "${1:-}" == "--unchanged-since" ]]; then
   sha="${2:?usage: version.sh --unchanged-since <commit>}"
   git cat-file -e "$sha^{commit}" 2>/dev/null || exit 1

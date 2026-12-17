@@ -40,10 +40,12 @@ of it is told:
       1.0.2); MAJOR only by hand. A VERSION still in the two-part form of
       before LOAF-418 gives the next MINOR (0.8 -> 0.9.0), and one a Release
       wrote but never tagged -- that Release stopped -- is proposed again.
-  release-notes.py text <version> [<commit>]
+  release-notes.py text <version> [<commit>] [--pending]
       The notes of <version> as read at <commit> (default HEAD), in full, by
       kind -- New, Better, Fixed -- each a "- <title>. <text>" wrapped at 72:
       the public repository's commit message for that Release (LOAF-520).
+      --pending: the notes not stamped yet at <commit>, those a Release
+      ships before its stamp, as its export reads them (LOAF-547).
 """
 import os
 import re
@@ -259,13 +261,18 @@ def propose(argv):
 
 
 def text(argv):
+    # --pending: the notes not stamped yet at <commit>, the ones a Release
+    # about to be built ships (LOAF-547: its export comes before the stamp).
+    pending = "--pending" in argv
+    argv = [a for a in argv if a != "--pending"]
     if not argv:
         raise Fail("text needs a version")
     version, commit = argv[0], (argv[1] if len(argv) > 1 else "HEAD")
+    want = "" if pending else version
     import textwrap
     out = []
     for kind, label in (("new", "New"), ("better", "Better"), ("fixed", "Fixed")):
-        items = [n for n in read_notes(commit) if n["release"] == version and n["kind"] == kind]
+        items = [n for n in read_notes(commit) if n["release"] == want and n["kind"] == kind]
         if not items:
             continue
         out += ["", label]

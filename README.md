@@ -22,16 +22,18 @@ way until you ask for it.
 
 ## Why
 
-Arc showed that a browser can be calm: a sidebar instead of a tab strip,
-spaces instead of windows full of tabs, and a command bar instead of an
-address bar. But Arc was never open or on Linux, and its makers have since
-retired it for an AI browser. Chromium's open forks that care about privacy
-tend to look like Chrome with fewer features.
+Loafer started as a hobby project: an Arc-style browser built on Chromium,
+for Linux, that puts privacy first and stays easy to use while helping you
+get things done. Arc showed that a browser can be calm: a sidebar instead of
+a tab strip, spaces instead of windows full of tabs, a command bar instead of
+an address bar. But it never came to Linux and was never open source, and
+the alternatives never quite fit.
 
-Loafer is both: Arc's way of browsing, open, on Linux and Windows, built on
+It has since grown into a lot more than a hobby project: a browser of its
+own, on Linux and Windows, built on
 [ungoogled-chromium](https://github.com/ungoogled-software/ungoogled-chromium)
-so that nothing talks to Google — and kept on Chromium's current release,
-security fixes included, by an automated upgrade loop.
+so that nothing talks to Google, and kept on Chromium's current release,
+security fixes included.
 
 ## A tour
 
@@ -288,9 +290,8 @@ the first making your first space with you, the second making Loafer your
 default browser and bringing over your bookmarks, history, search engines,
 autofill and passwords from Chrome, Edge, Brave, Vivaldi, Chromium or
 Firefox -- your old bookmarks bar pinned in your space. After an update, a
-card in the
-sidebar says what's new, a page per new feature. Both are in ⋯ > Help
-whenever you want them again.
+card in the sidebar says what's new, a page per new feature. Both are in
+⋯ > Help whenever you want them again.
 
 <p align="center">
   <img src="docs/screenshots/quick-start.png" width="720" alt="The quick start's first step, making a space">
@@ -358,8 +359,9 @@ What's off and what it costs: [docs/privacy.md](docs/privacy.md).
 
 ## Getting Loafer
 
-Loafer is built from source; there are no public packages yet (that's
-milestone 8). On Arch Linux, with Chromium's checkout in place
+There are no ready-made downloads yet. Signed Windows installers come first,
+on this repository's Releases page, then packages for Linux. Until then,
+Loafer is built from source. On Arch Linux, with Chromium's checkout in place
 ([docs/DEVELOPING.md](docs/DEVELOPING.md) has the setup), from this
 repository's folder:
 
@@ -373,10 +375,8 @@ machines. A build takes 3–4 hours the first time. Windows builds come from
 the same tree, cross-compiled on Linux, with an installer
 ([docs/DEVELOPING.md](docs/DEVELOPING.md), "Build for Windows").
 
-There's no macOS build yet. It's planned, and the build scripts already know
-a Mac target ([docs/macos.md](docs/macos.md)), but Chromium only builds for
-macOS on a Mac, and there isn't one to build and test on yet: it waits until
-there is.
+**macOS** is planned, not built yet: Chromium only builds for macOS on a Mac.
+The build scripts already know the Mac target ([docs/macos.md](docs/macos.md)).
 
 ## Status
 
@@ -385,15 +385,16 @@ there is.
 | 0–2 | Chromium builds; branding; ungoogled patches and privacy defaults | **done** |
 | 3 | The Loafer shell: sidebar, spaces, pins, folders, command bar, peek, shared windows | **built** — polish ongoing |
 | 4 | Everyday browsing: split view, a downloads panel, Loafer's own Settings and Extensions pages, picture-in-picture, private windows | **built** |
-| 5 | macOS build | planned — waits for a Mac to build and test on |
+| 5 | macOS build | planned |
 | 6 | Automatic upgrades against Chromium stable | **built** — checks several times a day, upgrades when a new Chromium is out |
 | 7 | Windows build | **built** |
-| 8 | First public release | |
+| 8 | Signed downloads (1.0) | in progress |
 
-Loafer **0.8**, built on **Chromium 158.0.8127.107**. The live plan is the
-**LOAF** project in the maintainer's own issue tracker, which isn't public;
-the `LOAF-n` numbers in commits and docs are its issues. The reasoning is in
-[docs/roadmap.md](docs/roadmap.md).
+What each version brought is in [CHANGELOG.md](CHANGELOG.md); a running
+Loafer shows its own version, and the Chromium it's built on, in Settings >
+About. The live plan is the **LOAF** project in the maintainer's own issue
+tracker, which isn't public; the `LOAF-n` numbers in commits and docs are its
+issues. The reasoning is in [docs/roadmap.md](docs/roadmap.md).
 
 ## Documentation
 
