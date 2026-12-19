@@ -59,10 +59,11 @@ constexpr char kReleasesUrl[] = "https://github.com/alecschoen/loafer/releases/"
 // The release key, and a second slot for its successor: a key can be
 // replaced by a release signed with the old one that carries the new one,
 // and then the old one dropped a release later. Empty until the first key
-// is made (scripts/publish/make-update-key.sh prints the line to put here);
-// with no key nothing verifies, so nothing installs.
+// was made (LOAF-497, 2026-12-18: `scripts/sign-update.mjs --make-key`
+// prints the line to put here); with no key nothing verifies, so nothing
+// installs. The private half is the maintainer's alone, never in a repository.
 constexpr const char* kPublicKeys[] = {
-    "",
+    "AaHi87ugY+FP1i6QXiP4e5XNdk/+fih1539UgxZ5Tjk=",
     "",
 };
 

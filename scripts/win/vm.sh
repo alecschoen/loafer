@@ -122,6 +122,16 @@ vm_install() {
   # before it didn't list them, and nothing was blocked without them.
   grep -q '^loafer_adblock/easylist.txt$' "$list" || (cd "$rt" && find loafer_adblock -type f) >>"$list"
   grep -qx loafer.exe "$list" || { echo "vm: loafer.exe not in $out's runtime deps" >&2; rm -f "$list"; return 1; }
+  # The version's assembly manifest, which loafer.exe won't start without:
+  # the out dir's own, as GN names the tree's version now (LOAF-552).
+  local asm
+  asm="$(python3 "$VM_DIR/exe-manifest.py" "$rt")" || { rm -f "$list"; return 1; }
+  grep -v -E '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+\.manifest$' "$list" >"$list.x"; mv "$list.x" "$list"
+  echo "$asm" >>"$list"
+  # And the DLLs its programs load, read from their import tables: a
+  # component build's DLL names move with the tree (LOAF-552).
+  python3 "$VM_DIR/pe-deps.py" "$rt" >>"$list" || { rm -f "$list"; return 1; }
+  sort -u -o "$list" "$list"
   # A Loafer killed a moment ago (vm_reset) still holds its files while it
   # goes: "Access is denied" on them. Tried again for a few seconds.
   local i

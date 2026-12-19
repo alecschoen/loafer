@@ -1,6 +1,6 @@
 --- a/ui/views/widget/widget.cc
 +++ b/ui/views/widget/widget.cc
-@@ -83,6 +83,15 @@
+@@ -87,6 +87,15 @@
  
  namespace views {
  
@@ -16,7 +16,7 @@
  class Widget::ParentThemeObserver : public ui::ColorProviderSourceObserver {
   public:
    ParentThemeObserver(Widget* widget, ui::ColorProviderSource* parent)
-@@ -2696,6 +2705,13 @@
+@@ -2700,6 +2709,13 @@
      key.user_color = user_color_override_.value();
    }
  

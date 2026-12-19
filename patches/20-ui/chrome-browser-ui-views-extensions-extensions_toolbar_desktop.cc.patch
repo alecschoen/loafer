@@ -1,6 +1,6 @@
 --- a/chrome/browser/ui/views/extensions/extensions_toolbar_desktop.cc
 +++ b/chrome/browser/ui/views/extensions/extensions_toolbar_desktop.cc
-@@ -68,6 +68,7 @@
+@@ -70,6 +70,7 @@
  #include "ui/views/layout/flex_layout.h"
  #include "ui/views/layout/flex_layout_types.h"
  #include "ui/views/view_class_properties.h"
@@ -8,7 +8,7 @@
  #include "ui/views/view_tracker.h"
  #include "ui/views/widget/widget.h"
  #include "ui/views/widget/widget_observer.h"
-@@ -1282,6 +1283,10 @@
+@@ -1352,6 +1353,10 @@
  
  views::BubbleAnchor ExtensionsToolbarDesktop::GetReferenceButtonForPopup(
      const extensions::ExtensionId& action_id) {

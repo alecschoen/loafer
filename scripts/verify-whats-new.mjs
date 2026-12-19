@@ -114,7 +114,10 @@ console.log('>> 1. after an update: the card, then the pages');
 const updated = profile('updated', SPACES, OLD);
 let sb = await launch(updated, 'updated', ['--loafer-whats-new', '--loafer-whats-new-seconds=60']);
 let k = await until(async () => { const v = await card(sb); return v.shown ? v : null; });
-check(!!k && k.title === 'Loafer updated' && /^See what's new in 0\.\d+\.\d+$/.test(k.sub),
+// The version is the build's own (LOAF-418): a Release's "0.9.0", or a
+// build after it "0.9.0+3", its built commits since -- the card names it as
+// it is. The upgrade to 159.0.8154.112 was the first suite on a "+N" build.
+check(!!k && k.title === 'Loafer updated' && /^See what's new in \d+\.\d+\.\d+(\+\d+)?$/.test(k.sub),
       `the sidebar shows the card (${JSON.stringify(k)})`);
 const version = k?.sub.match(/in (\S+)$/)?.[1] || '';
 let ls = readLocalState(updated);
@@ -124,6 +127,8 @@ let pc = await popup();
 let p = pc && await until(async () => { const v = await page(pc); return v.guide && v.title ? v : null; });
 check(!!p && p.kicker === `What's new in Loafer ${version}`, `clicked, What's new opens in the popup (${JSON.stringify(p)})`);
 check(!!p && p.kind === 'feature' && p.dots >= 2, `a page per new feature first (${p?.dots} pages)`);
+// Every note since 0.4.50: 1b's, this minor version's alone, are fewer.
+const allPages = p?.dots || 0;
 check(!(await card(sb)).shown, 'the card goes once opened');
 let last = p;
 for (let i = 0; pc && i < 40 && last?.next === 'Next'; i++) {
@@ -188,8 +193,16 @@ console.log('>> 1b. a profile from before What\'s new, no version recorded: the 
   check(!!bk && bk.title === 'Loafer updated', `a profile with no recorded version gets the card (${JSON.stringify(bk)})`);
   await bsb.eval(`document.querySelector('#wn-card').click(), 1`);
   const bpc = await popup();
-  const bp = bpc && await until(async () => { const v = await page(bpc); return v.guide && v.kind === 'feature' ? v : null; });
-  check(!!bk && !!bp && bp.dots >= 2, `with this version's notes as pages (${bp?.dots} pages, first "${bp?.title}")`);
+  // A minor version with New notes opens on its first feature's page, then
+  // "And also"; one with only Better and Fixed notes -- 1.0.0, a MAJOR whose
+  // one note is Better -- is a single "What's new" page listing them. The
+  // check waited for a feature page and failed on 1.0.0's Release.
+  const bp = bpc && await until(async () => { const v = await page(bpc); return v.guide && v.title ? v : null; });
+  const asPages = !!bp && bp.kicker === `What's new in Loafer ${version}` &&
+      (bp.kind === 'feature' ? bp.dots >= 2
+                             : bp.title === "What's new" && bp.dots === 1 && bp.items > 0 && bp.next === 'Got it');
+  check(!!bk && asPages && bp.dots < allPages,
+        `with this version's notes as pages, not every note since 0.4.50 (${bp?.dots} of ${allPages} pages, first "${bp?.title}", ${bp?.items} notes)`);
   await bpc?.eval(`document.querySelector('#wn-close').click(), 1`);
   bpc?.close();
   await quit('before');

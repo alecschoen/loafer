@@ -132,8 +132,12 @@ await menu(pinRow('Delta'), 'Duplicate');
 // goes right below it, not to the end.
 {
   const t = (await br.send('Target.createTarget', {url: `${origin}/json/version?tee`})).result.targetId;
-  await until(async () => (await pages()).some(p => p.id === t && p.url.endsWith('?tee')));
-  const tc = cdp((await pages()).find(p => p.id === t).webSocketDebuggerUrl); await tc.ready;
+  // Listed on its URL only once its load commits: on a loaded Windows VM that
+  // took past the 6 s default once, and the find below threw. Wait 30 s, and
+  // fail by name rather than with a TypeError if it never shows.
+  const teeT = await until(async () => (await pages()).find(p => p.id === t && p.url.endsWith('?tee')), 30000);
+  if (!teeT) { check(false, `a new tab on ?tee is listed on its URL (${(await pages()).map(p => p.url).join(' ')})`); process.exit(1); }
+  const tc = cdp(teeT.webSocketDebuggerUrl); await tc.ready;
   const entries = async () => (await tc.send('Page.getNavigationHistory')).result?.entries?.length ?? 0;
   // Its first page committed before the next, or that one replaces it and
   // the tab has no history to copy.

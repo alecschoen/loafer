@@ -1,6 +1,6 @@
 --- a/chrome/browser/ui/views/autofill/popup/popup_base_view.cc
 +++ b/chrome/browser/ui/views/autofill/popup/popup_base_view.cc
-@@ -484,6 +484,9 @@
+@@ -506,6 +506,9 @@
  void PopupBaseView::RemoveWidgetObservers() {
    if (parent_widget_) {
      parent_widget_->RemoveObserver(this);

@@ -1,10 +1,10 @@
 --- a/chrome/browser/ui/toasts/api/toast_id.h
 +++ b/chrome/browser/ui/toasts/api/toast_id.h
-@@ -87,7 +87,10 @@
-   kEnterpriseCopyFailClosed = 64,
+@@ -88,7 +88,10 @@
    kTtcInactivityTimeout = 65,
    kGlic = 66,
--  kMaxValue = kGlic,
+   kIndigoWebAndAppActivityOff = 73,
+-  kMaxValue = kIndigoWebAndAppActivityOff,
 +  // Loafer's own, far above Chromium's so none of its new ones meets them.
 +  kLoaferScreenshotSaved = 900,
 +  kLoaferScreenshotCopied = 901,

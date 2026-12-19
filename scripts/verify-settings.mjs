@@ -229,7 +229,10 @@ console.log('>> 3. groups, search, About');
   await s.eval(`document.querySelector('.group[data-group="about"]').click(), 1`);
   await until(async () => (await s.eval(`document.querySelector('#group-title').textContent`)) === 'About Loafer');
   const ver = await until(() => s.eval(`document.querySelector('#about-version')?.textContent`));
-  check(/^Loafer \d+\.\d+\.\d+ .* · Chromium \d+/.test(ver || ''), `About's version: "${ver}"`);
+  // LOAF-418's shape: "Loafer 0.9.0 (a53214f) · Chromium …" for a Release,
+  // "Loafer 0.9.0+3 (f1705e6) · …" for a build after it, a "+" after the
+  // hash for uncommitted changes.
+  check(/^Loafer \d+\.\d+\.\d+(\+\d+)? \([0-9a-f]{7,}\+?\) · Chromium \d+\.\d+\.\d+\.\d+$/.test(ver || ''), `About's version: "${ver}"`);
   const title = await s.eval(`document.querySelector('#group-title').textContent`);
   check(title === 'About Loafer', `the group shown has its title ("${title}")`);
   const find = async q => {

@@ -115,7 +115,12 @@ function dumps() {
       .map(f => ({f, t: fs.statSync(`${dumpDir}/${f}`).mtimeMs, s: fs.statSync(`${dumpDir}/${f}`).size}))
       .filter(x => x.s > 2000).sort((a, b) => b.t - a.t);
 }
-async function frame(sidebar) {
+// With two windows open, the newest window-sized dump can be either one's:
+// the other window redraws too (on 159.0.8154.112 the preview's colours were
+// read from the dark first window's dump, in two runs of three). |mine|, when
+// given, says which window's dump is wanted -- by something outside what is
+// being checked, such as its margin's colour.
+async function frame(sidebar, mine = () => true) {
   // Headless draws the window when something in it draws (LOAF-130).
   await sidebar.eval(`document.body.style.backgroundColor = 'rgba(0, 0, 0, .01)'; true`);
   await sleep(300);
@@ -123,7 +128,7 @@ async function frame(sidebar) {
   await sleep(600);
   for (let i = 0; i < 20; i++) {
     for (const d of dumps()) {
-      try { const img = decodePng(fs.readFileSync(`${dumpDir}/${d.f}`)); if (img.width >= 1000) return img; } catch {}
+      try { const img = decodePng(fs.readFileSync(`${dumpDir}/${d.f}`)); if (img.width >= 1000 && mine(img)) return img; } catch {}
     }
     await sleep(250);
   }
@@ -294,7 +299,13 @@ check(m1 && diff(rgb(m1), rgb(DARK)) <= 3, `and in the first window, on the dark
   }), 8000);
   check(!!parts, `a camera and microphone request shows the preview (${await p2.eval('window.__m')})`);
   if (parts && parts.win) {
-    const img = await frame(s2);
+    // The light window's own dump: its size, and its right margin -- 7 px in
+    // from the edge, halfway down, nowhere near the preview -- the light
+    // space's colour.
+    const img = await frame(s2, im => Math.abs(im.width - parts.win.width) <= 2 && Math.abs(im.height - parts.win.height) <= 2 &&
+        diff(im.px(im.width - 7, Math.round(im.height / 2)), rgb(LIGHT)) <= 3).catch(() => null);
+    check(!!img, `the light window's own dump, its margin ${LIGHT} (${dumps().length} dumps, the window ${parts.win.width}x${parts.win.height})`);
+    if (!img) process.exit(1);
     const at = (x, y) => img.px(x - parts.win.x, y - parts.win.y);
     // The frame: the preview's outer box, just inside its edge.
     const frameColour = at(parts.box.x + 4, parts.box.y + parts.box.height / 2);

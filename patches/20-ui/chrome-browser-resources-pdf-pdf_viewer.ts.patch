@@ -1,6 +1,6 @@
 --- a/chrome/browser/resources/pdf/pdf_viewer.ts
 +++ b/chrome/browser/resources/pdf/pdf_viewer.ts
-@@ -490,7 +490,19 @@
+@@ -506,7 +506,19 @@
    }
  
    getBackgroundColor(): number {

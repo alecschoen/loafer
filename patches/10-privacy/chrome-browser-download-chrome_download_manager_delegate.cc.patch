@@ -23,7 +23,7 @@
  #include "components/safe_search_api/safe_search_util.h"
  #include "components/saved_tab_groups/public/features.h"
  #include "components/services/quarantine/public/mojom/quarantine.mojom.h"
-@@ -1208,27 +1217,77 @@
+@@ -1209,27 +1218,77 @@
    if (extensions::util::IsExtensionDownload(*item) &&
        !extensions::WebstoreInstaller::GetAssociatedApproval(*item) &&
        !profile_->IsOffTheRecord()) {
@@ -119,7 +119,7 @@
      return false;
    }
  #endif
-@@ -1238,7 +1297,8 @@
+@@ -1239,7 +1298,8 @@
  
  bool ChromeDownloadManagerDelegate::ShouldObfuscateDownload(
      download::DownloadItem* item) {

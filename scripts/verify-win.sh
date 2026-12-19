@@ -151,8 +151,18 @@ if wanted scripts/verify-lasttab.mjs; then
   for CASE in tab-x tab-ctrlw pin-x pin-ctrlw ctrlw-thrice window-close; do
     START_URL="$OTHER_URL" SEED_PREFS="$SEED" launch --test-type
     run_verifier scripts/verify-lasttab.mjs "$PORT" "$CASE" || RC=1
+    # As verify-sidebar.sh's, but $PID is the stand-in, which outlives
+    # loafer.exe by its teardown -- the log, a PowerShell or two, the profile
+    # tarred back over SSH -- and that alone took it past these 2 s on
+    # 1.0.0's Release. So what's asked is whether loafer.exe has ended: the
+    # agent's <id>.exit, written as it goes and kept until the stand-in ends
+    # (the stand-in gone means loafer.exe went before it).
     if [[ "$CASE" == window-close ]] && kill -0 "$PID" 2>/dev/null; then
-      sleep 2; kill -0 "$PID" 2>/dev/null && { echo "  FAIL window-close: browser process still running"; RC=1; }
+      sleep 2
+      if kill -0 "$PID" 2>/dev/null && ! vm_ssh 'dir /b C:\lt\q\*.exit' 2>/dev/null | grep -q '\.exit' \
+         && kill -0 "$PID" 2>/dev/null; then
+        echo "  FAIL window-close: browser process still running"; RC=1
+      fi
     fi
     stop; vm_reset
   done

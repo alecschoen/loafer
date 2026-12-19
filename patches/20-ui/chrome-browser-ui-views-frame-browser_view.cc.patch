@@ -86,7 +86,7 @@
      multi_contents_view_->GetInactiveContentsView()->SetWebContents(nullptr);
      active_contents_view->SetWebContents(nullptr);
    }
-@@ -2455,6 +2490,10 @@
+@@ -2461,6 +2496,10 @@
    if (toolbar_) {
      toolbar_->Update(contents);
    }
@@ -97,7 +97,7 @@
    for (ContentsContainerView* contents_container :
         multi_contents_view_->contents_container_views()) {
      contents_container->mini_toolbar()->UpdateContents();
-@@ -2462,6 +2501,10 @@
+@@ -2468,6 +2507,10 @@
  }
  
  bool BrowserView::UpdateToolbarSecurityState() {
@@ -108,7 +108,7 @@
    // We may end up here during destruction.
    if (toolbar_) {
      return toolbar_->UpdateSecurityState();
-@@ -3358,6 +3401,30 @@
+@@ -3364,6 +3407,30 @@
    // reserved by browser.
    chrome::BrowserCommandController* controller =
        chrome::BrowserCommandController::From(browser_);
@@ -139,7 +139,7 @@
    // Executing the command may cause |this| object to be destroyed.
    if (controller->IsReservedCommandOrKey(id, event)) {
      UpdateAcceleratorMetrics(accelerator, id);
-@@ -4601,6 +4668,18 @@
+@@ -4607,6 +4674,18 @@
  bool BrowserView::ShouldDescendIntoChildForEventHandling(
      gfx::NativeView child,
      const gfx::Point& location) {
@@ -158,7 +158,7 @@
    // Window for PWAs with window-controls-overlay display override should claim
    // mouse events that fall within the draggable region.
    web_app::AppBrowserController* controller =
-@@ -4698,6 +4777,102 @@
+@@ -4704,6 +4783,102 @@
  }
  
  int BrowserView::NonClientHitTest(const gfx::Point& point) {
@@ -261,7 +261,7 @@
  #if BUILDFLAG(IS_MAC)
    // The top container while in immersive fullscreen on macOS lives in another
    // Widget (OverlayWidgetMac). This means that BrowserView does not need to
-@@ -5772,6 +5947,23 @@
+@@ -5785,6 +5960,23 @@
  void BrowserView::LoadAccelerators() {
    views::FocusManager* focus_manager = GetFocusManager();
    CHECK(focus_manager, base::NotFatalUntil::M162);
@@ -285,7 +285,7 @@
  
    // Let's fill our own accelerator table.
    const bool is_app_mode = IsRunningInForcedAppMode();
-@@ -5842,6 +6034,128 @@
+@@ -5855,6 +6047,128 @@
  #endif
  }
  
@@ -414,7 +414,7 @@
  int BrowserView::GetCommandIDForAppCommandID(int app_command_id) const {
  #if BUILDFLAG(IS_WIN)
    switch (app_command_id) {
-@@ -6221,7 +6535,11 @@
+@@ -6234,7 +6548,11 @@
      web_app_window_title_->SetBackgroundColor(frame_color);
      web_app_window_title_->SetEnabledColor(caption_color);
    }

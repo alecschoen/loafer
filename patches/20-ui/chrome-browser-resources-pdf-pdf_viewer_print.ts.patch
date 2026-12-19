@@ -21,7 +21,7 @@
    }
  
    updateUiForViewportChange() {
-@@ -363,6 +363,25 @@
+@@ -360,6 +360,25 @@
   */
  const PRINT_PREVIEW_BACKGROUND_COLOR: number = 0xffdadce0;
  

@@ -82,15 +82,26 @@ if (phase === 'setup') {
   await sleep(1000);
 
   // A tab closed by hand must not come back.
+  // Its row shows before its title does (as the twins' below): wait for the
+  // title, or the ✕ is looked for on no row and the tab is never closed by
+  // hand at all. On 159.0.8154.112 the tab outlived both ways twice; the
+  // line below says which way ran and whether it went.
   await br.send('Target.createTarget', {url: `${origin}/json/version?closed`});
-  await until(async () => await ev(c, Q(TODAY)) === 2);
-  const closed = (await pages()).find(t => t.url.endsWith('?closed'));
-  await ev(c, `(() => { for (const r of document.querySelectorAll(${JSON.stringify(TODAY)})) {
-                 if ((r.textContent || '').includes('closed') || r.title?.includes('closed')) { r.querySelector('.x:not(.pin):not(.au)').click(); return true; } }
-               return false; })()`);
-  if (!(await until(async () => !(await pages()).some(t => t.url.endsWith('?closed')), 3000))) {
+  const closedRow = `[...document.querySelectorAll(${JSON.stringify(TODAY)})].find(r => (r.querySelector('.t')?.textContent || '').trim().endsWith('?closed'))`;
+  await until(async () => await ev(c, `!!${closedRow}`));
+  let closed = null;
+  await until(async () => !!(closed = (await pages()).find(t => t.url.endsWith('?closed'))));
+  const clicked = await ev(c, `(() => { const r = ${closedRow}; const x = r?.querySelector('.x:not(.pin):not(.au)');
+                                        if (!x) return false; x.click(); return true; })()`);
+  const isGone = async () => !(await pages()).some(t => t.url.endsWith('?closed'));
+  let how = clicked ? 'its ✕ clicked' : 'no ✕ to click';
+  let gone = await until(isGone, 3000);
+  if (!gone && closed) {
     await br.send('Target.closeTarget', {targetId: closed.id});  // close it through the browser instead
+    how += ', then closed through DevTools';
+    gone = await until(isGone, 5000);
   }
+  console.log(`   (the hand-closed tab: ${how}; ${gone ? 'gone' : 'still open'})`);
 
   // Names and an edited pin URL (LOAF-100, 101): Home's tab renamed, and
   // its pin renamed and pointed elsewhere (its tab, browsed away, stays).

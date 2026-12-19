@@ -5,7 +5,8 @@
 //
 // Six of Chromium's sign-in pages crashed the whole browser when opened in
 // a tab (a chrome.send nothing answers is fatal); they go first, and the
-// browser must still be there after each. Then the dead and Google-only
+// browser must still be there after each (sync-confirmation, removed in
+// Chromium 159, only has to leave it there). Then the dead and Google-only
 // pages and Loafer's own top-chrome pieces: in a tab, each gets the
 // "blocked by Loafer" page (ERR_BLOCKED_BY_CLIENT) -- typed as loafer:// or
 // chrome://, in a new tab or the current one. Where they belong they still
@@ -34,7 +35,11 @@ async function until(fn, ms = 8000) {
 }
 
 const CRASHERS = ['history-sync-optin', 'managed-user-profile-notice', 'profile-customization',
-                  'signin-dice-web-intercept.top-chrome', 'signout-confirmation', 'sync-confirmation'];
+                  'signin-dice-web-intercept.top-chrome', 'signout-confirmation'];
+// Crashers Chromium has since removed: no page at all now, so nothing for the
+// block to answer -- Chromium's own "can't be reached", the browser still
+// there. sync-confirmation went in 159 (its WebUI and resources are gone).
+const GONE = ['sync-confirmation'];
 const DEAD = ['batch-upload', 'browser-switch', 'default-browser-modal', 'extensions-zero-state', 'feedback',
               'intro', 'signin-email-confirmation', 'terms', 'ungoogled-first-run'];
 const OWN = ['loafer-commandbar.top-chrome', 'loafer-settings.top-chrome', 'loafer-sidebar.top-chrome',
@@ -90,11 +95,14 @@ async function openTab(url) {
   return id;
 }
 // What a tab shows: its committed URL and, on an error page, the error code.
-async function look(id) {
+// With want, it waits for that address: a new tab is complete on its first
+// about:blank before the navigation commits, and was read there once.
+async function look(id, want) {
   const t = await until(async () => (await targets()).find(x => x.id === id));
   if (!t) return null;
   const c = cdp(t.webSocketDebuggerUrl); await c.ready;
-  const got = await until(() => c.eval(`document.readyState === 'complete' ? {url: location.href, text: document.body ? document.body.innerText : ''} : null`), 8000);
+  const at = want ? ` && location.href === ${JSON.stringify(want)}` : '';
+  const got = await until(() => c.eval(`document.readyState === 'complete'${at} ? {url: location.href, text: document.body ? document.body.innerText : ''} : null`), 8000);
   c.close();
   return got;
 }
@@ -113,6 +121,16 @@ for (const host of CRASHERS) {
   const got = await look(id);
   check(blocked(got), `chrome://${host}: "blocked" (${got ? got.url + ' ' + got.text.replace(/\s+/g, ' ').slice(0, 50) : 'no tab'})`);
 }
+for (const host of GONE) {
+  const id = await openTab(`chrome://${host}/`);
+  await sleep(1200);
+  const up = await alive();
+  check(up, `chrome://${host}: the browser is still running`);
+  if (!up) { console.log(fs.readFileSync(log, 'utf8').split('\n').filter(l => /FATAL|NOTREACHED/.test(l)).slice(0, 3).join('\n')); process.exit(1); }
+  const got = await look(id);
+  check(!!got && got.url.startsWith('chrome-error://'),
+        `chrome://${host}: no page since Chromium removed it, an error page (${got ? got.url + ' ' + got.text.replace(/\s+/g, ' ').slice(0, 50) : 'no tab'})`);
+}
 
 console.log('>> 2. dead pages and Loafer\'s own pieces: blocked in a tab');
 for (const host of [...DEAD, ...OWN]) {
@@ -121,8 +139,8 @@ for (const host of [...DEAD, ...OWN]) {
 }
 // Typed as loafer://, and in the tab already open.
 {
-  const got = await look(await openTab('loafer://sync-confirmation/'));
-  check(blocked(got) && await alive(), `loafer://sync-confirmation: "blocked" too (${got ? got.url : 'no tab'})`);
+  const got = await look(await openTab('loafer://history-sync-optin/'));
+  check(blocked(got) && await alive(), `loafer://history-sync-optin: "blocked" too (${got ? got.url : 'no tab'})`);
   const id = await openTab('about:blank');
   const t = await until(async () => (await targets()).find(x => x.id === id));
   const c = cdp(t.webSocketDebuggerUrl); await c.ready;
@@ -143,7 +161,7 @@ console.log('>> 3. where they belong, they still load');
     c.close();
   }
   check(!!whole, 'the sidebar (loafer-sidebar.top-chrome) is there and whole');
-  const ok = await look(await openTab('chrome://version/'));
+  const ok = await look(await openTab('chrome://version/'), 'chrome://version/');
   check(!!ok && ok.url === 'chrome://version/', `a page not on the list opens as before (${ok ? ok.url : '?'})`);
 }
 

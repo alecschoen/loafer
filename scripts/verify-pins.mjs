@@ -466,8 +466,11 @@ const kept = await dTabs();
 check(kept.length === 1 && before.includes(kept[0]), 'closing one of them leaves the other pin\'s tab open and bound');
 // Reopening the closed one gets a new tab, not the other pin's.
 await ev(c, `document.querySelector('${PIN}:not(.live)').click(), 1`);
-await waitFor(c, `${Q(LIVE)} === 2`);
-await until(async () => (await dTabs()).length === 2);
+// The new tab is listed on its URL only once its load commits: on a loaded
+// Windows VM that took past 8 s once (the pins section ran 826 s against 39 s
+// the run before), and the check read 1 tab. Give it 30 s.
+await waitFor(c, `${Q(LIVE)} === 2`, 30000);
+await until(async () => (await dTabs()).length === 2, 30000);
 const after = await dTabs();
 check(await ev(c, `${Q(LIVE)} === 2`) && after.length === 2 && after.includes(kept[0]),
       `clicking the closed one opens a new tab for it; the other pin keeps its own (${after.length} tabs on the URL)`);

@@ -1,4 +1,4 @@
-Vendored from ungoogled-chromium-windows `159.0.8154.58-1.1` by
+Vendored from ungoogled-chromium-windows `159.0.8154.112-1.1` by
 `scripts/vendor-ungoogled-win.sh` (LOAF-466). Do not edit by hand.
 
 **Taken** (8): privacy, and building without Safe Browsing.

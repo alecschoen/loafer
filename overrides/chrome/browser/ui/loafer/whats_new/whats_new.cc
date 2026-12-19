@@ -23,6 +23,13 @@ namespace {
 // the Release chain stamps it once shipped (scripts/release-notes.py).
 // Keep exactly this shape: the scripts read it.
 constexpr Note kNotes[] = {
+    {.release = "", .kind = Kind::kBetter, .issues = "497,522",
+     .title = "Signed downloads for Windows",
+     .text = "Each Release now comes for Windows too, as an installer or a "
+             "folder to unpack, signed so Windows can tell it's really from "
+             "Loafer. From this version on, Loafer can find and install "
+             "these updates by itself.",
+     .icon = "shield"},
     {.release = "0.9.0", .kind = Kind::kNew, .issues = "527",
      .title = "Moving in from another browser",
      .text = "The quick start can now make Loafer your default browser, and "

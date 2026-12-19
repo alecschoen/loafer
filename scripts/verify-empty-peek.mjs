@@ -248,41 +248,64 @@ async function newWindowFrames(modifiers) {
   // Looked at every 5 ms, a frame decoded only when the file changed:
   // decoding each look took longer than a frame, and the first was missed
   // as often as not.
-  const frames = [];
+  // The new window's own dumps: from 157 a small widget -- the status
+  // bubble, a notice -- is a window of its own with dumps of its own, and
+  // when one came first the check read its middle as the page's (white).
+  // Skipping those under 600x400 wasn't enough: on 159.0.8154.112 the private
+  // window's "page" read white again, with its "card" black -- a widget's
+  // see-through edge -- in two full runs of three. So every new dump's frames
+  // are kept, and the window's are the dump whose size is a browser window's,
+  // as UI DevTools gives it, once the window is up.
+  const files = new Map();  // number -> {seen, width, height, frames}
   if (dumpDir) {
     const t0 = Date.now();
-    let file = null, seen = '';
-    // The new window's own dumps: from 157 a small widget -- the status
-    // bubble, a notice -- is a window of its own with dumps of its own, and
-    // when one came first the check read its middle as the page's (white).
-    const small = new Set();
     while (Date.now() - t0 < 2500) {
-      if (!file) {
-        const n = dumpNumbers().filter(n => n > last && !small.has(n));
-        if (n.length) file = `${Math.min(...n)}.png`;
-      }
-      if (file) {
+      for (const n of dumpNumbers()) {
+        if (n <= last) continue;
+        if (!files.has(n)) files.set(n, {seen: '', width: 0, height: 0, frames: []});
+        const f = files.get(n);
+        if (f.small) continue;
         try {
-          const buf = fs.readFileSync(`${dumpDir}/${file}`);
+          const buf = fs.readFileSync(`${dumpDir}/${n}.png`);
           const sum = crypto.createHash('md5').update(buf).digest('hex');
-          if (sum !== seen) {
-            const img = decodePng(buf);
-            if (img.width < 600 || img.height < 400) {
-              small.add(+file.replace('.png', ''));
-              file = null;
-              seen = '';
-              continue;
-            }
-            seen = sum;
-            const y = Math.round(img.height * 0.5);
-            frames.push({card: hex(img.px(90, y)), margin: hex(img.px(4, y)), page: hex(img.px(Math.round(img.width / 2), y))});
-          }
+          if (sum === f.seen) continue;
+          const img = decodePng(buf);
+          f.seen = sum;
+          if (img.width < 600 || img.height < 400) { f.small = true; continue; }
+          f.width = img.width; f.height = img.height;
+          const y = Math.round(img.height * 0.5);
+          f.frames.push({card: hex(img.px(90, y)), margin: hex(img.px(4, y)), page: hex(img.px(Math.round(img.width / 2), y))});
         } catch {}
       }
       await sleep(5);
     }
   }
-  return frames;
+  const big = [...files.entries()].filter(([, f]) => !f.small && f.frames.length).sort((a, b) => a[0] - b[0]);
+  if (!big.length) return [];
+  const sizes = await until(browserWidgetSizes, 5000) || [];
+  const fits = ([, f]) => sizes.some(s => Math.abs(s.width - f.width) <= 2 && Math.abs(s.height - f.height) <= 2);
+  // None the size of a window: the first, as before.
+  const pick = big.find(fits) || big[0];
+  console.log(`  (the new window's dumps: ${big.map(([n, f]) => `${n}.png ${f.width}x${f.height}, ${f.frames.length} frames`).join('; ')};` +
+              ` browser windows ${sizes.map(s => `${s.width}x${s.height}`).join(' ')}; read ${pick[0]}.png${fits(pick) ? '' : ', none fitting'})`);
+  return pick[1].frames;
+}
+// Every browser window's size, over UI DevTools.
+async function browserWidgetSizes() {
+  const ui = cdp(`ws://127.0.0.1:${uiPort}/0`); await ui.ready;
+  try {
+    const doc = (await ui.send('DOM.getDocument', {depth: -1})).result.root;
+    const attr = (n, k) => { const a = n.attributes || []; const i = a.indexOf(k); return i >= 0 ? a[i + 1] : null; };
+    const found = [];
+    const walk = n => { if (n.nodeName === 'Widget' && attr(n, 'name') === 'BrowserWidget') found.push(n); (n.children || []).forEach(walk); };
+    walk(doc);
+    const out = [];
+    for (const n of found) {
+      const b = (await ui.send('DOM.getNodeBoundsInScreen', {nodeId: n.nodeId})).result?.boundsInScreen;
+      if (b?.width) out.push({width: b.width, height: b.height});
+    }
+    return out.length ? out : null;
+  } finally { ui.close(); }
 }
 const seenOf = (frames, k) => [...new Set(frames.map(f => f[k]))].join(' ');
 

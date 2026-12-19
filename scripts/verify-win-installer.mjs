@@ -212,10 +212,32 @@ async function untilLoafer(pred, ms = 60000) {
   while (Date.now() - t0 < ms) { s = loafer(); if (pred(s)) return s; await sleep(1000); }
   return s;
 }
-// Installed Loafer closed as a person would (WM_CLOSE), then for sure.
+// Closed as a person closes it, and it has to go (LOAF-551): the close is
+// sent from the desktop session -- one sent over SSH comes from another
+// session, whose messages never reach Loafer's windows, so every close was
+// the wait and then a silent kill. And only once its window is up, as a
+// person can only close what they see: a first start after an install
+// takes minutes in the VM -- 190 s watched on 0.8.96's Win-Dev, one process
+// paging in the component build's ~490 DLLs, Windows scanning each as new,
+// then every process and the window at once -- and a close asked before
+// reached no window: taskkill said it "can only be terminated forcefully",
+// and Loafer came up after and stayed. So the wait is 300 s, and the time
+// it took is in the line. Still there after, it's a FAIL, then killed.
 async function closeLoafer() {
-  ssh('taskkill /im loafer.exe >nul 2>&1');
+  // Nothing running, nothing to close: the cleanup at the end runs after the
+  // uninstall, and waiting for a window there was two minutes of nothing.
+  if (!loafer().browsers?.length) return;
+  const r = await sessionRun(`${PROBE}
+$sw = [Diagnostics.Stopwatch]::StartNew()
+while ([LoaferProbe]::Window() -eq [IntPtr]::Zero -and $sw.ElapsedMilliseconds -lt 300000) { Start-Sleep -Milliseconds 250 }
+$up = [LoaferProbe]::Window() -ne [IntPtr]::Zero
+$ms = $sw.ElapsedMilliseconds
+$said = (taskkill /im loafer.exe 2>&1 | Out-String).Trim() -replace '\\s+', ' '
+Out-Json @{up = $up; ms = $ms; said = $said}`, {timeout: 340000});
+  const a = lastJson(r.out) || {};
+  check(a.up, `its window is up to be closed (${a.up ? `${a.ms} ms` : r.why || 'none in 300 s'})`);
   const s = await untilLoafer(s => !s.browsers?.length, 20000);
+  check(!s.browsers?.length, `Loafer closes when asked, nothing forced${s.browsers?.length ? ` (taskkill: ${(a.said || '').slice(0, 160)})` : ''}`);
   if (s.browsers?.length) ssh('taskkill /f /t /im loafer.exe >nul 2>&1');
   await sleep(1500);
 }

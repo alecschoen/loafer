@@ -15,12 +15,16 @@
 //       --win-x64 <Loafer-1.0.1-setup.exe> [--chromium 159.0.8154.59]
 //       [--notes <text>]
 //       writes <dir>/latest.json and <dir>/latest.json.sig.
+//   node scripts/sign-update.mjs --check <dir> --keys-from <update_service.cc>
+//       checks <dir>'s latest.json as Loafer will, against the keys in
+//       kPublicKeys as built (LOAF-497): its signature, then every file it
+//       names, in <dir>, by size and SHA-256. Exit 0 only when all hold.
 //
 // What is signed: "loafer-update-v1", a zero byte, then latest.json as
 // written, byte for byte. A test makes its own key for the run with
 // makeKeyPair() below and passes the public half with --loafer-update-key.
 
-import {createHash, createPrivateKey, createPublicKey, generateKeyPairSync, sign} from 'node:crypto';
+import {createHash, createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify} from 'node:crypto';
 import {createReadStream, existsSync, readFileSync, statSync, writeFileSync} from 'node:fs';
 import {basename, join} from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -74,8 +78,58 @@ function args(argv) {
   return out;
 }
 
+// The keys in update_service.cc's kPublicKeys, the empty slots left out.
+export function keysFrom(source) {
+  const m = /kPublicKeys\[\]\s*=\s*\{([^}]*)\}/.exec(source);
+  if (!m) {
+    throw new Error('no kPublicKeys in it');
+  }
+  return [...m[1].matchAll(/"([^"]*)"/g)].map(x => x[1]).filter(Boolean);
+}
+
+export function verifyManifest(body, sigBase64, keys) {
+  const message = Buffer.concat([Buffer.from(LABEL), Buffer.from([0]), Buffer.from(body)]);
+  const sig = Buffer.from(sigBase64.trim(), 'base64');
+  return keys.find(k => {
+    const x = Buffer.from(k, 'base64').toString('base64url');
+    const key = createPublicKey({key: {kty: 'OKP', crv: 'Ed25519', x}, format: 'jwk'});
+    return verify(null, message, key, sig);
+  });
+}
+
+async function check(dir, keysFile) {
+  const keys = keysFrom(readFileSync(keysFile, 'utf8'));
+  if (!keys.length) {
+    throw new Error(`no public key in ${keysFile}'s kPublicKeys: the browser could check nothing`);
+  }
+  const body = readFileSync(join(dir, 'latest.json'));
+  const by = verifyManifest(body, readFileSync(join(dir, 'latest.json.sig'), 'utf8'), keys);
+  if (!by) {
+    throw new Error('latest.json.sig matches none of kPublicKeys');
+  }
+  console.log(`ok   latest.json signed by ${by}`);
+  const files = JSON.parse(body).files || {};
+  if (!Object.keys(files).length) {
+    throw new Error('latest.json names no files');
+  }
+  for (const [kind, want] of Object.entries(files)) {
+    const got = await fileEntry(join(dir, want.name));
+    if (got.size !== want.size || got.sha256 !== want.sha256) {
+      throw new Error(`${kind}: ${want.name} isn't the file latest.json names`);
+    }
+    console.log(`ok   ${kind}: ${want.name}, ${got.size} bytes, its SHA-256`);
+  }
+}
+
 async function main() {
   const a = args(process.argv.slice(2));
+  if (a['check']) {
+    if (!a['keys-from']) {
+      throw new Error('--keys-from <update_service.cc> is needed');
+    }
+    await check(a['check'], a['keys-from']);
+    return;
+  }
   if (a['make-key']) {
     const path = a['make-key'];
     if (existsSync(path)) {

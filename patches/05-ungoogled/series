@@ -1,4 +1,4 @@
-# Vendored from ungoogled-chromium 159.0.8154.58-1
+# Vendored from ungoogled-chromium 159.0.8154.112-1
 # Regenerate with scripts/vendor-ungoogled.sh -- do not hand-edit.
 
 upstream-fixes/missing-dependencies.patch

@@ -285,7 +285,10 @@ tooling for this is not part of this repository; what it does:
   (LOAF-374).
 - **Then the Dev build** (first: faster, so compile errors surface sooner),
   **the Release build and the full checks** against Release, and every
-  watch against Dev. Green, it waits for the maintainer's approval, which
+  watch against Dev. Failing checks get rounds of their own, from the same
+  budget: a wrong check is fixed in the check, with no rebuild; a real
+  break in Loafer's files, both builds rebuilt before the checks run again
+  (LOAF-553). Green, it waits for the maintainer's approval, which
   merges, pushes and switches the installed browser. Nothing reaches `main`
   without that approval.
 - **A weekly heartbeat** says the loop is alive.
@@ -356,6 +359,69 @@ profile in `~/.config/loafer` (LOAF-156). It is versioned by Loafer's
 version, `loafer-1.0.1-1`, the build's own as `build.sh` recorded it, with
 Chromium's version and the commit in its description (LOAF-220). Packages
 for other people are milestone 8 (LOAF-132).
+
+### Signing the Windows build
+
+A Windows build is signed with the maintainer's Certum Open Source Code
+Signing certificate, whose key never leaves its smart card (LOAF-522):
+`./scripts/win/sign.sh Win-Release`, after the build, on the machine the
+card is in. The card's PIN is typed once, at the script's prompt, and goes
+to the card's driver over a pipe -- never on a command line, in a file or
+in the environment; a refused PIN stops the run at once, as the card locks
+after a few. What it does:
+
+- finds the one code-signing certificate on the card that hasn't expired,
+  and checks it against Certum's intermediate, fetched from the address
+  the certificate names;
+- signs, with a Certum timestamp, every program the installer's archive
+  holds (`loafer.exe`, `chrome.dll`, ...) and `setup.exe`, in the out dir;
+  a file another maker already signed (Microsoft's `d3dcompiler_47.dll`) is
+  kept as it is, and one signed already is skipped, so a run that stopped
+  can be run again;
+- packs the installer again around the signed files
+  (`scripts/win/repack-installer.py`): only the build's own three packing
+  steps, run as the build runs them -- never the build, which could relink
+  a signed file -- with the version of the archive it replaces, not the
+  tree's. The archive before and after is compared file by file: only the
+  signed files may differ, each the same as the out dir's;
+- signs `mini_installer.exe`, then checks every signature.
+
+The card's driver is named in `~/.config/loafer-release/sign.conf`
+(`SIGN_PKCS11_MODULE=`, the PKCS#11 library from Certum's proCertum
+SmartSign); it needs OpenSSL 3 with pkcs11-provider, and osslsigncode.
+`sign.sh --check <out>` checks again, without the card once a signing run
+has kept its certificate; `sign.sh --vm <out>`
+installs the signed installer in the Windows VM (testing.md, "Windows
+checks") and has Windows itself say each signature is Valid, signed by the
+certificate and timestamped, then starts and closes Loafer and uninstalls
+it (`scripts/win/check-signed.mjs`). Working files go in
+`<out>/loafer_sign/`. Run where no one is at a terminal, `SIGN_PIN_COMMAND`
+names a command that prints the PIN -- a password box on the desktop --
+read through a pipe as well; `sign.sh --card` only says whether the card
+answers, for a caller waiting for it.
+
+### A Windows Release on GitHub
+
+Each Release's GitHub release carries the Windows download (LOAF-497), made
+on the maintainer's machine after the Release's own build and checks: the
+Windows build from the same commit, Windows' checks in the VM, the signing
+above and its check in the VM, then:
+
+- `Loafer-<version>-setup.exe`, the signed installer;
+- `Loafer-<version>-win-x64.zip`, the same program to unpack and run from
+  a folder: `scripts/win/make-zip.sh <out> <zip>`, the out dir's runtime
+  files as GN lists them;
+- `latest.json` and `latest.json.sig`, what an installed Loafer checks for
+  updates (LOAF-498), from `node scripts/sign-update.mjs` with the release
+  key, which is the maintainer's alone and never in a repository; `node
+  scripts/sign-update.mjs --check <dir> --keys-from <update_service.cc>`
+  then checks them as Loafer will, against the keys the Release was built
+  with, before anything is published;
+- `SHA256SUMS.txt`.
+
+Nothing is published without the maintainer's yes for that Release; the
+release is made with `gh release create` once the source and its tag are
+pushed.
 
 ## The plan
 

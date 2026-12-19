@@ -35,11 +35,19 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // `--version` alone, as a check asks it on Linux ("Loafer 158.0.8127.88"):
 // Windows' loafer.exe, a GUI program, prints nothing, so it's answered here
-// from the build the VM runs (LOAFER_VM_BUILD, set by verify-win.sh).
+// from the build the VM runs (LOAFER_VM_BUILD, set by verify-win.sh). It is
+// Chromium's version, as Linux prints, read from the header the build made:
+// the out dir's <version>.manifest is named by Windows' version, Loafer's own
+// since LOAF-418 (1.0.0.0), and read as Chromium's it made the checks take
+// Chromium for version 1.
 if (process.argv.length === 3 && process.argv[2] === '--version') {
   const dir = process.env.LOAFER_VM_BUILD;
-  const m = dir && fs.readdirSync(dir).map(f => /^(\d+\.\d+\.\d+\.\d+)\.manifest$/.exec(f)).find(Boolean);
-  if (!m) { console.error('loafer-vm: --version needs LOAFER_VM_BUILD, the out dir the VM runs'); process.exit(1); }
+  let m = null;
+  try {
+    m = /#define CHROME_VERSION_STRING "(\d+\.\d+\.\d+\.\d+)"/.exec(
+        fs.readFileSync(path.join(dir, 'gen', 'chrome', 'common', 'chrome_version.h'), 'utf8'));
+  } catch {}
+  if (!m) { console.error('loafer-vm: --version needs LOAFER_VM_BUILD, the out dir the VM runs, built (gen/chrome/common/chrome_version.h)'); process.exit(1); }
   console.log(`Loafer ${m[1]} `);
   process.exit(0);
 }

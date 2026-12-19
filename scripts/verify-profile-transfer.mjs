@@ -119,7 +119,16 @@ async function importState(s) {
   }, 60000) || {};
 }
 async function chooseImport(s) {
-  await s.eval(`document.querySelector('#data-import').click(), 1`);
+  // Clear what the last choice left on the page first -- the unlock card,
+  // the preview, the message -- so importState waits for this choice's
+  // answer: show() sets all three again for every answer. Without it,
+  // after a wrong password the old unlock card and "doesn't open it" were
+  // taken as this choice's, and its needs_password answer, landing after
+  // unlock() had typed and clicked, emptied the message the check reads.
+  await s.eval(`(() => {
+    for (const id of ['#data-unlock', '#data-preview-what']) document.querySelector(id).parentElement.hidden = true;
+    const r = document.querySelector('#data-import-result'); r.textContent = ''; r.hidden = true;
+    document.querySelector('#data-import').click(); return 1; })()`);
   return importState(s);
 }
 async function unlock(s, password) {

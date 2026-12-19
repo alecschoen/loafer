@@ -23,19 +23,19 @@ loafer_bin() {
 
 # --- Chromium pin ---------------------------------------------------------
 # Bump this to upgrade. Find tags: https://chromiumdash.appspot.com/releases
-CHROMIUM_VERSION="159.0.8154.58"
+CHROMIUM_VERSION="159.0.8154.112"
 CHROMIUM_MILESTONE="159"
 
 # --- ungoogled-chromium pin ----------------------------------------------
 # Their tags track Chromium stable: <chromium-version>-<revision>.
 # Keep this in lockstep with CHROMIUM_VERSION above.
-UNGOOGLED_TAG="159.0.8154.58-1"
+UNGOOGLED_TAG="159.0.8154.112-1"
 UNGOOGLED_REPO="https://github.com/ungoogled-software/ungoogled-chromium.git"
 UNGOOGLED_CHECKOUT="${UNGOOGLED_CHECKOUT:-$HOME/src/vendor/ungoogled-chromium}"
 # Windows' own patches (LOAF-466): a chosen few, vendored into 05-ungoogled-win
 # by scripts/vendor-ungoogled-win.sh. Tagged <chromium-version>-<rev>.<winrev>,
 # often a few days after the main repo; upgrade.sh moves it when one exists.
-UNGOOGLED_WIN_TAG="159.0.8154.58-1.1"
+UNGOOGLED_WIN_TAG="159.0.8154.112-1.1"
 UNGOOGLED_WIN_REPO="https://github.com/ungoogled-software/ungoogled-chromium-windows.git"
 UNGOOGLED_WIN_CHECKOUT="${UNGOOGLED_WIN_CHECKOUT:-$HOME/src/vendor/ungoogled-chromium-windows}"
 
