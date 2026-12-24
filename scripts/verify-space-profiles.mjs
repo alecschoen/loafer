@@ -12,7 +12,10 @@
 // the cookies it's sent.
 // Moving a tab from Home to Work by its menu: Work says "reopens as Work";
 // it reopens in Work's storage, the undo bar says so, and Undo brings back
-// the very page (a mark set on it is still there). A page with a "Leave
+// the very page (a mark set on it is still there). A page navigating
+// itself all the while moves and comes back with Undo, and one left moved
+// past the hold and its tab's first ten seconds, the browser still running
+// (LOAF-578: it crashed seconds after either). A page with a "Leave
 // site?" handler moves without asking (Undo has it); one playing sound asks
 // first, as Alec's M1 -- "Move it to Work?", "... is playing" -- Cancel
 // leaving it, Move it moving it. Home given the Work profile in its editor, "As I
@@ -90,6 +93,8 @@ const server = http.createServer((req, res) => {
   if (mv) {
     const extra = u.pathname === '/unsaved'
         ? `<script>addEventListener('beforeunload', e => e.preventDefault())</script>`
+        : u.pathname === '/busy'
+        ? `<script>let n = 0; setInterval(() => history.replaceState({}, '', location.pathname + '?mv=${mv}&n=' + (++n)), 250)</script>`
         : u.pathname === '/playing'
         ? `<script>window.play = () => { const c = new AudioContext(); const o = c.createOscillator(); const g = c.createGain(); g.gain.value = .3; o.connect(g).connect(c.destination); o.start(); return c.state; }</script>`
         : '';
@@ -303,6 +308,48 @@ if (mover) {
   check(!!await until(() => sb.eval(`!!${rowOf('mover:home')}`), 3000), 'its row is back in Home');
   pg.close();
 } else check(false, 'the page to move opened in Home');
+
+// A page busy navigating itself, moved to Work (LOAF-578). The original,
+// held for Undo outside every window, went on finishing navigations, and
+// the browser crashed a second or two later; a tab moved in its first ten
+// seconds crashed at the ten-second mark. One undone after its page has
+// navigated in the hold, one left moved past both.
+const running = () => fetch(`http://127.0.0.1:${PORT}/json/version`).then(r => r.ok).catch(() => false);
+await br.send('Target.createTarget', {url: `${ORIGIN}/busy?mv=busyundo`});
+const busyT = await until(async () => (await pages()).find(t => t.title === 'busyundo:home'), 6000);
+if (busyT) {
+  const bp = cdp(busyT.webSocketDebuggerUrl); await bp.ready;
+  await bp.eval(`window.__mark = 'original', 1`);
+  await until(() => sb.eval(`!!${rowOf('busyundo:home')}`), 4000);
+  const navs = () => bp.eval(`+new URLSearchParams(location.search).get('n')`);
+  const atMove = await navs();
+  await moveByMenu('busyundo:home', 'Work');
+  const there = await until(async () => (await pages()).find(t => t.title === 'busyundo:work'), 6000);
+  await sleep(3000);  // hidden, its timer runs about once a second
+  const before = (await navs()) - atMove;
+  await sb.eval(`document.getElementById('undo-btn').click(), 1`);
+  const back = await until(async () => (await bp.eval(`window.__mark`)) === 'original' &&
+                                       !(await pages()).some(t => t.title === 'busyundo:work'), 4000);
+  check(!!there && !!back && before >= 1 && !exited && await running(),
+        `a page navigating itself, moved to Work and undone after ${before} navigations in the hold: the very page is back, the browser still running`);
+  bp.close();
+} else check(false, 'the busy page opened in Home');
+await br.send('Target.createTarget', {url: `${ORIGIN}/busy?mv=busystay`});
+const stayT = await until(async () => (await pages()).find(t => t.title === 'busystay:home'), 6000);
+if (stayT) {
+  const born = Date.now();
+  await until(() => sb.eval(`!!${rowOf('busystay:home')}`), 4000);
+  await moveByMenu('busystay:home', 'Work');
+  const there = await until(async () => (await pages()).find(t => t.title === 'busystay:work'), 6000);
+  await sleep(Math.max(0, born + 12000 - Date.now()));  // past the hold, and the tab's ten seconds
+  const alive = !exited && await running();
+  check(!!there && alive, `a busy page moved to Work in its first seconds: reopened there, the browser still running ${Math.round((Date.now() - born) / 1000)} s on`);
+  if (!alive) process.exit(1);
+} else check(false, 'the second busy page opened in Home');
+// Gone again, so they don't busy the rest, nor come back with its restarts.
+for (const t of (await pages()).filter(t => /^busy(undo|stay):/.test(t.title))) {
+  await br.send('Target.closeTarget', {targetId: t.id});
+}
 
 // A "Leave site?" handler alone: moved without asking, Undo there for it.
 await br.send('Target.createTarget', {url: `${ORIGIN}/unsaved?mv=draft`});

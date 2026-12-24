@@ -5,6 +5,10 @@
    },
  
 +  # Loafer.
++  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/loafer_commandbar/resources.grd": {
++    "META": {"sizes": {"includes": [80]}},
++    "includes": [11800],
++  },
 +  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/loafer_history/resources.grd": {
 +    "META": {"sizes": {"includes": [10]}},
 +    "includes": [11900],
@@ -20,10 +24,6 @@
 +  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/loafer_sidebar/resources.grd": {
 +    "META": {"sizes": {"includes": [10]}},
 +    "includes": [11930],
-+  },
-+  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/loafer_commandbar/resources.grd": {
-+    "META": {"sizes": {"includes": [20]}},
-+    "includes": [11940],
 +  },
 +  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/loafer_settings/resources.grd": {
 +    # A file a group: room for them all, up to the 12000 marker.

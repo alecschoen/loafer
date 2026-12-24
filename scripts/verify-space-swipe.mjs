@@ -16,7 +16,8 @@
 // Run by verify-sidebar.sh against a profile seeded with three spaces, Home,
 // Work (a gradient) and Play, each with a pin, in that order. The pointer and
 // the wheel are DevTools' Input events on the sidebar's page, which arrive as
-// real pointer and wheel events.
+// real pointer and wheel events; LOAF-500's gestures, begun and ended, are
+// its synthesizeScrollGesture.
 import fs from 'node:fs';
 import {decodePng, hex} from './lib/png.mjs';
 
@@ -350,6 +351,48 @@ const rootText = await c.eval(`document.documentElement.style.getPropertyValue('
     }
   }
   await toWork();
+}
+
+// --- A second swipe soon after the first (LOAF-500) ------------------------------------
+// After a switch the sidebar swallows the wheel events still coming, the
+// momentum, so one swipe is one space -- until none has come for a while.
+// A second swipe made within that while kept it going with its own events,
+// and was swallowed whole: one space where two were swiped. On Windows the
+// glide after a swipe goes on for a long time, so it happened all the time
+// there. The browser now tells the page when new fingers come down: a
+// gesture beginning after one that moved. DevTools' synthesizeScrollGesture
+// sends each gesture as the touchpad does, begun, moving and ended -- its
+// mouse source, as headless joins its touchpad gestures into one -- and
+// repeated 50 ms apart its second lands inside the old lock. Last, as a
+// gesture that moved arms the browser for the next one to begin.
+{
+  const goTo = async n => {
+    for (let k = 0; k < 6 && (await spaceName() !== n || await c.eval(`document.body.classList.contains('dl-open')`)); k++) {
+      await c.eval(`(() => { const b = [...document.querySelectorAll('footer button')].find(b => (b.title || b.getAttribute('aria-label') || '').includes('${n}')); b?.click(); return 1; })()`);
+      await sleep(500);
+    }
+    return await spaceName() === n;
+  };
+  const at = await c.eval(`(() => { const r = document.querySelector('body > .lists > .today-list').getBoundingClientRect(); return {x: Math.round(r.left + r.width / 2), y: Math.round(r.bottom - 20)}; })()`);
+  await c.eval(`window.__sw = []; document.addEventListener('wheel', e => { if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) window.__sw.push(performance.now()); }, true); 1`);
+  // xDistance < 0: fingers moving left, deltaX > 0, the next space.
+  for (const [xd, from, mid, want] of [[-300, 'Home', 'Work', 'Play'], [300, 'Play', 'Work', 'Home']]) {
+    if (!await goTo(from)) { check(false, `on ${from} before the two swipes`); continue; }
+    await sleep(800);
+    await c.eval(`window.__sw = []; 1`);
+    await c.send('Input.synthesizeScrollGesture', {x: at.x, y: at.y, xDistance: xd, yDistance: 0, gestureSourceType: 'mouse',
+                                                   speed: 1500, repeatCount: 1, repeatDelayMs: 50});
+    await sleep(1200);
+    // The longest pause between two events is the one between the gestures.
+    const times = await c.eval(`window.__sw`) || [];
+    let gap = 0;
+    for (let i = 1; i < times.length; i++) gap = Math.max(gap, times[i] - times[i - 1]);
+    check(times.length > 10 && gap < 300,
+          `the second swipe begins ${Math.round(gap)} ms after the first's last event, inside the 300 ms the lock waited (${times.length} events)`);
+    const now = await spaceName();
+    check(now === want, `two swipes ${xd < 0 ? 'left' : 'right'}, the second 50 ms after the first, move two spaces, ${from} to ${want} (now ${now}${now === mid ? ': the second was swallowed' : ''})`);
+  }
+  await goTo('Work');
 }
 
 check(thrown.length === 0, `the sidebar threw nothing (${thrown.length ? thrown.join('; ') : 'clean'})`);

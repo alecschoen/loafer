@@ -91,7 +91,10 @@ kept right per Release by the release process (LOAF-281):
   scripts read it. New / Better / Fixed, a title and a sentence or two in
   plain words: no issue numbers, no file names, what a person would want to
   know. A New note is a page of its own with its icon (a name from
-  `space_icons.ts`); Better and Fixed share the last page.
+  `space_icons.ts`, or one of the command bar's own in `lucide_icons.ts`);
+  Better and Fixed share the last page. After skipped updates the pages
+  cover every Release since the one last run, each feature naming its own
+  (LOAF-558).
 - **Work no one using Loafer sees** gets a line in `no_note.txt` beside it
   instead: `LOAF-<n> developer-only: <what>.`
 - **Never write a version on a note.** A release is the commits since the

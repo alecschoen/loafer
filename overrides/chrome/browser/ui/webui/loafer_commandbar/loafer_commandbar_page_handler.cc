@@ -135,6 +135,13 @@ void LoaferCommandBarPageHandler::OnResultChanged(
     if (!keyword_.empty() && m.keyword != keyword_) {
       continue;
     }
+    // A search with nothing to search (LOAF-574): the keyword provider's
+    // "<Type search term>" for a site's name typed alone, and the "?"
+    // placeholder. Neither goes anywhere; the site's own row offers it.
+    if (AutocompleteMatch::IsSearchType(m.type) &&
+        !m.destination_url.is_valid()) {
+      continue;
+    }
     auto mp = loafer_commandbar::mojom::Match::New();
     mp->contents = base::UTF16ToUTF8(m.contents);
     mp->description = base::UTF16ToUTF8(m.description);
@@ -796,15 +803,12 @@ void LoaferCommandBarPageHandler::QuickStartDone(bool start_browsing) {
   }
 }
 
-void LoaferCommandBarPageHandler::WhatsNew(WhatsNewCallback callback) {
-  // This run's update when the sidebar's card opened it -- and only if the
-  // run has one -- else this minor version's notes.
-  const loafer::whats_new::Update update =
-      whats_new_update_ && loafer::whats_new::HasUpdate()
-          ? loafer::whats_new::TakeUpdate(/*new_profile=*/false)
-          : loafer::whats_new::CurrentNotes();
+namespace {
+
+std::vector<loafer_commandbar::mojom::WhatsNewNotePtr> WhatsNewNotes(
+    const std::vector<loafer::whats_new::Note>& from) {
   std::vector<loafer_commandbar::mojom::WhatsNewNotePtr> notes;
-  for (const loafer::whats_new::Note& note : update.notes) {
+  for (const loafer::whats_new::Note& note : from) {
     auto n = loafer_commandbar::mojom::WhatsNewNote::New();
     switch (note.kind) {
       case loafer::whats_new::Kind::kNew:
@@ -820,10 +824,27 @@ void LoaferCommandBarPageHandler::WhatsNew(WhatsNewCallback callback) {
     n->title = note.title;
     n->text = note.text;
     n->icon = note.icon;
+    n->release = note.release;
     notes.push_back(std::move(n));
   }
-  std::move(callback).Run(update.version, update.chromium_line,
-                          std::move(notes));
+  return notes;
+}
+
+}  // namespace
+
+void LoaferCommandBarPageHandler::WhatsNew(WhatsNewCallback callback) {
+  // This run's update when the sidebar's card opened it -- and only if the
+  // run has one -- else everything since the last update (LOAF-558), with
+  // every Release's notes for "Earlier Releases".
+  const bool update_run = whats_new_update_ && loafer::whats_new::HasUpdate();
+  const loafer::whats_new::Update update =
+      update_run ? loafer::whats_new::TakeUpdate(/*new_profile=*/false)
+                 : loafer::whats_new::CurrentNotes();
+  std::move(callback).Run(
+      update.version, update.from, update.chromium_line,
+      WhatsNewNotes(update.notes),
+      WhatsNewNotes(update_run ? std::vector<loafer::whats_new::Note>()
+                               : loafer::whats_new::AllNotes()));
 }
 
 void LoaferCommandBarPageHandler::WhatsNewDone() {

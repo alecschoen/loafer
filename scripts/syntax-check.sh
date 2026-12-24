@@ -17,8 +17,14 @@ export PATH="$HOME/depot_tools:$PATH"
 OUT="$CHROMIUM_SRC/out/Dev"
 S="$(mktemp -d)"; trap 'rm -rf "$S"' EXIT
 REPO="$PWD"; OV="$REPO/overrides"
-REF=obj/chrome/browser/ui/ui/loafer_sidebar_web_view.o
-CMD=$(ninja -C "$OUT" -t commands "$REF" 2>/dev/null | grep -E "clang\+\+.*loafer_sidebar_web_view\.cc" | tail -1)
+# The object whose command line is borrowed: chrome/browser/ui's sources
+# moved into chrome/browser:core upstream, and the old target's left-over
+# ui.ninja is no longer in the build -- ninja then calls it unknown.
+CMD=""
+for REF in obj/chrome/browser/core/loafer_sidebar_web_view.o obj/chrome/browser/ui/ui/loafer_sidebar_web_view.o; do
+  CMD=$(ninja -C "$OUT" -t commands "$REF" 2>/dev/null | grep -E "clang\+\+.*loafer_sidebar_web_view\.cc" | tail -1)
+  [[ -n "$CMD" ]] && break
+done
 [[ -n "$CMD" ]] || { echo "error: no compile command for $REF (build out/Dev once)" >&2; exit 1; }
 CMD=$(printf '%s' "$CMD" | sed 's/ -o [^ ]* / -o \/dev\/null /; s/^ccache //; s/ -MMD -MF [^ ]*//; s/ -fdebug-compilation-dir=[^ ]*//')
 

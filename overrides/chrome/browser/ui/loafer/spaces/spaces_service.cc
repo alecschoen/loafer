@@ -3044,8 +3044,11 @@ content::WebContents* SpacesService::ReopenInSpace(
   held_.window_id = window->GetSessionID().id();
   held_.was_muted = contents->IsAudioMuted();
   held_.fresh = raw->GetWeakPtr();
-  held_.tab = strip->DetachTabAtForInsertion(
-      strip->GetIndexOfWebContents(contents));
+  const int at = strip->GetIndexOfWebContents(contents);
+  held_.tab_id = strip->GetTabAtIndex(at)->GetHandle().raw_value();
+  // Chromium's own way out of a tab strip for a window of another kind: the
+  // tab and its features end, the page stays (LOAF-578).
+  held_.contents = strip->DetachWebContentsAtForInsertion(at);
   contents->SetAudioMuted(true);
   contents->WasHidden();
   held_timer_.Start(FROM_HERE, kReopenUndo,
@@ -3108,21 +3111,20 @@ content::WebContents* SpacesService::OpenAsleep(int32_t space_id,
 }
 
 content::WebContents* SpacesService::ReopenedAs(int32_t tab_id) const {
-  return held_.tab && held_.tab->GetHandle().raw_value() == tab_id
-             ? held_.fresh.get()
-             : nullptr;
+  return held_.contents && held_.tab_id == tab_id ? held_.fresh.get()
+                                                  : nullptr;
 }
 
 void SpacesService::DropHeldTab() {
   held_timer_.Stop();
-  if (held_.tab) {
-    moving_from_.erase(held_.tab->GetContents());
+  if (held_.contents) {
+    moving_from_.erase(held_.contents.get());
   }
   held_ = HeldTab();
 }
 
 bool SpacesService::UndoReopen() {
-  if (!held_.tab || !held_.fresh) {
+  if (!held_.contents || !held_.fresh) {
     DropHeldTab();
     return false;
   }
@@ -3136,12 +3138,16 @@ bool SpacesService::UndoReopen() {
   held_timer_.Stop();
   const int index = strip->GetIndexOfWebContents(fresh);
   const bool active = strip->active_index() == index;
-  content::WebContents* original = held_.tab->GetContents();
+  content::WebContents* original = held_.contents.get();
   original->SetAudioMuted(held_.was_muted);
   moving_from_.erase(original);
-  strip->InsertDetachedTabAt(index, std::move(held_.tab),
-                             active ? AddTabTypes::ADD_ACTIVE
-                                    : AddTabTypes::ADD_NONE);
+  // In a new tab where the reopened one is, pinned and grouped as it is.
+  strip->InsertWebContentsAt(
+      index, std::move(held_.contents),
+      (active ? AddTabTypes::ADD_ACTIVE : AddTabTypes::ADD_NONE) |
+          (strip->IsTabPinned(index) ? AddTabTypes::ADD_PINNED
+                                     : AddTabTypes::ADD_NONE),
+      strip->GetTabGroupForTab(index));
   held_ = HeldTab();
   strip->CloseWebContentsAt(strip->GetIndexOfWebContents(fresh),
                             TabCloseTypes::CLOSE_NONE);

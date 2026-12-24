@@ -637,8 +637,104 @@ body.guide .qs-card {
   padding: 8px 10px;
 }
 
+.wn-item-head {
+  align-items: baseline;
+  display: flex;
+  gap: 8px;
+}
+
 .wn-item-title {
+  flex: 1;
   font-weight: 600;
+}
+
+/* After skipped updates (LOAF-558): each line's version, the overview's
+   rows by Release, and "Earlier Releases": every Release under its
+   heading. */
+.wn-version {
+  color: var(--text-dim);
+  flex: none;
+  font-size: 11px;
+}
+
+.wn-row {
+  align-items: center;
+  background: var(--hover);
+  border: 0;
+  border-radius: 10px;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  gap: 10px;
+  margin: 0 0 5px;
+  padding: 7px 10px;
+  text-align: start;
+  width: 100%;
+}
+
+.wn-row:hover {
+  background: var(--pill);
+}
+
+.wn-row span {
+  flex: 1;
+}
+
+.wn-row .wn-icon {
+  flex: none;
+  height: 18px;
+  width: 18px;
+}
+
+.wn-row .wn-icon:last-child {
+  height: 14px;
+  opacity: .6;
+  width: 14px;
+}
+
+.wn-more {
+  background: none;
+  border: 0;
+  color: var(--text-dim);
+  cursor: pointer;
+  font: inherit;
+  padding: 4px 0;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.wn-release {
+  align-items: baseline;
+  display: flex;
+  gap: 8px;
+  margin: 14px 2px 6px;
+}
+
+.wn-release:first-child {
+  margin-top: 2px;
+}
+
+.wn-release b {
+  font-size: 14px;
+}
+
+.wn-counts {
+  color: var(--text-dim);
+  flex: 1;
+  font-size: 12px;
+}
+
+.wn-yours {
+  background: var(--pill);
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 6px;
+}
+
+.wn-earlier {
+  text-underline-offset: 2px;
 }
 
 .wn-item-text {

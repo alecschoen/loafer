@@ -30,6 +30,10 @@ menus. The line goes: the bubble takes their corner radius, and
 ExtensionPopup::AddedToWidget, which already clips the extension's page to
 the frame's corners, finally has corners to clip to.
 
+An extension popup also keeps its raised priority until its page is on screen
+(LOAF-575), not just until its bubble is: kPMWithheldFromViewVoter, turned on
+in gen-memory.py, covers only the load up to onload.
+
 A site's prompts grow out of where they point (LOAF-343): a permission
 prompt's widget -- Widevine's and an extension's asking for the site among
 them -- is handed to loafer::motion::AnimatePrompt as it's made, before it
@@ -111,6 +115,52 @@ def main():
          "  // Loafer (LOAF-299): rounded as Loafer's other bubbles; AddedToWidget\n"
          "  // clips the extension's page to the corners.\n",
          "extension_popup.cc: rounded corners")
+
+    # Loafer (LOAF-575): an extension's popup keeps its priority until its
+    # page is on screen. Chromium marks the page as held back (its priority up)
+    # while it loads, and drops the mark as the bubble is shown, at onload; but
+    # the view inside is shown only once the page stops loading. In between
+    # the page counted as hidden, at Windows' lowest priority, and a busy tab
+    # could keep it there for five seconds: no popup.
+    popup = root + "/chrome/browser/ui/views/extensions/extension_popup"
+    edit(popup + ".h",
+         "  void DocumentOnLoadCompletedInPrimaryMainFrame() override;\n",
+         "  void DocumentOnLoadCompletedInPrimaryMainFrame() override;\n"
+         "  void DidStopLoading() override;\n",
+         "extension_popup.h: when the page stops loading")
+    edit(popup + ".cc",
+         "  // Show when the content finishes loading and its width is computed.\n"
+         "  ShowBubble();\n"
+         "  Observe(nullptr);\n"
+         "}\n",
+         "  // Show when the content finishes loading and its width is computed.\n"
+         "  ShowBubble();\n"
+         "  // Loafer (LOAF-575): still held back until DidStopLoading().\n"
+         "  if (!withheld_from_view_) {\n"
+         "    Observe(nullptr);\n"
+         "  }\n"
+         "}\n"
+         "\n"
+         "// Loafer (LOAF-575): `host_`, observing since before this, has shown\n"
+         "// `extension_view_` by now: the page's visibility keeps its priority up.\n"
+         "void ExtensionPopup::DidStopLoading() {\n"
+         "  if (!GetWidget()->IsVisible()) {\n"
+         "    return;  // Not shown yet: onload shows it.\n"
+         "  }\n"
+         "  withheld_from_view_.reset();\n"
+         "  Observe(nullptr);\n"
+         "}\n",
+         "extension_popup.cc: held back until the page stops loading")
+    edit(popup + ".cc",
+         "  GetWidget()->Show();\n"
+         "  withheld_from_view_.reset();\n",
+         "  GetWidget()->Show();\n"
+         "  // Loafer (LOAF-575): `extension_view_` is hidden until the page stops\n"
+         "  // loading, and a hidden page gets background priority.\n"
+         "  if (host_->has_loaded_once()) {\n"
+         "    withheld_from_view_.reset();\n"
+         "  }\n",
+         "extension_popup.cc: the bubble shown isn't the page shown")
 
     ppb = root + "/chrome/browser/ui/views/permissions/permission_prompt_bubble_base_view.cc"
     edit(ppb,

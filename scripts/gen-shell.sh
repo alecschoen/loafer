@@ -111,6 +111,7 @@ layer_target patches/20-ui \
   chrome/app/vector_icons/sad_tab.icon \
   chrome/browser/ui/views/sad_tab_view.cc \
   chrome/browser/ui/views/extensions/extension_popup.cc \
+  chrome/browser/ui/views/extensions/extension_popup.h \
   chrome/browser/ui/prefs/pref_watcher.cc \
   chrome/browser/ui/views/frame/layout/browser_view_layout_delegate_impl.cc \
   chrome/browser/ui/browser_commands.cc \
@@ -252,6 +253,7 @@ layer_target patches/20-ui \
   chrome/browser/net/net_error_tab_helper.cc \
   chrome/browser/net/BUILD.gn \
   chrome/browser/performance_manager/policies/background_tab_loading_policy.cc \
+  components/performance_manager/features.cc \
   ui/webui/resources/BUILD.gn \
   ui/webui/resources/css/BUILD.gn \
   ui/webui/resources/js/BUILD.gn \
@@ -315,7 +317,7 @@ python3 ./scripts/lib/gen-dns-retry.py "$WORK"
 echo ">> the error page, warnings and the crashed page in Loafer's look (LOAF-304, LOAF-306)"
 python3 ./scripts/lib/gen-error-page.py "$WORK"
 
-echo ">> after a restart, tabs load only when opened, when asked to (LOAF-233)"
+echo ">> after a restart, tabs load only when opened, when asked to (LOAF-233); popups load at full priority (LOAF-575)"
 python3 ./scripts/lib/gen-memory.py "$WORK"
 
 echo ">> Chromium's WebUI pages tinted with the space (LOAF-253)"

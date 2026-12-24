@@ -20,6 +20,10 @@
 // - The chip's arrow: a menu of the spaces; Home chosen, the page goes into
 //   Home.
 // - Ctrl+O in a small window does what the chip does.
+// - Into a space on another profile (a space and profile made in the
+//   sheet): a page navigating itself reopens there, and the browser is
+//   still running after the original's hold for Undo (LOAF-578: it crashed
+//   a second or two after the move).
 // - Its size: a window resized and closed, the next opens at that size.
 // - "New small window" (Ctrl+Alt+N; Alt+Shift+L on Windows): an empty one,
 //   the command bar open over it; an address chosen there loads in it.
@@ -70,7 +74,10 @@ async function until(fn, ms = 8000) {
 const server = http.createServer((req, res) => {
   res.writeHead(200, {'content-type': 'text/html'});
   const name = decodeURIComponent(req.url.slice(1).split('?')[0]) || 'root';
-  res.end(`<!doctype html><title>${name}</title><body style="font:14px sans-serif"><p>${name}`);
+  // /busy navigates itself, four times a second (LOAF-578).
+  const busy = name === 'busy'
+      ? `<script>let n = 0; setInterval(() => history.replaceState({}, '', '/busy?n=' + (++n)), 250)</script>` : '';
+  res.end(`<!doctype html><title>${name}</title><body style="font:14px sans-serif"><p>${name}${busy}`);
 }).listen(PAGE_PORT, '127.0.0.1');
 
 const COMMON = [
@@ -385,6 +392,73 @@ if (link3Win && link3Win !== mainWin) {
   check(await until(async () => (await activeSpace()) === 'Home') === true, `into the chip's space, Home (${await activeSpace()})`);
 }
 await closeLinkWindows();
+
+console.log('>> 6c. into a space on another profile');
+{
+  // Lab, on a profile of its own: the page reopens there, and the original
+  // is held for Undo. A page busy navigating itself crashed the browser a
+  // second or two later, from the link window and the sidebar alike
+  // (LOAF-578).
+  await sheet.openNew();
+  await sheet.fill({name: 'Lab'});
+  await sb.eval(`document.querySelector('#profile-list .pchip.add').click(), 1`);
+  await until(() => sb.eval(`!!document.querySelector('#profile-list .pchip.naming input')`), 3000);
+  await sb.eval(`(() => { const i = document.querySelector('#profile-list .pchip.naming input'); i.value = 'Lab';
+      i.dispatchEvent(new Event('input', {bubbles: true}));
+      i.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); return 1; })()`);
+  const picked = await until(() => sb.eval(`document.querySelector('#profile-list .pchip.on')?.textContent`), 3000);
+  await sheet.save();
+  const inLab = await until(async () => (await activeSpace()) === 'Lab');
+  check(picked === 'LLab' && !!inLab, `a space Lab on a profile Lab (${picked}, ${await activeSpace()})`);
+  // Opened from Home, the small window's page is in the default's storage;
+  // sent into Lab from the chip's menu, it reopens in Lab's.
+  await sb.eval(`[...document.querySelectorAll('footer .sp[data-space]')][0].click(), 1`);
+  await until(async () => (await activeSpace()) === 'Home');
+  await linkFromAnotherApp(`${SITE}/busy`);
+  const busyPages = async () => (await targets()).filter(t => t.type === 'page' && t.title === 'busy');
+  const busy = (await until(async () => (await busyPages())[0], 10000));
+  const busyWin = busy && await windowOf(busy.id);
+  parts = await partsOf();
+  check(!!busyWin && busyWin !== mainWin && parts?.chipText === 'Open in Home (Ctrl+O)',
+        `a busy link from Home, in a small window ("${parts?.chipText}")`);
+  if (busyWin && busyWin !== mainWin && parts?.chip) {
+    await press(parts.chip, (w, h) => ({x: w - 10, y: Math.round(h / 2)}));
+    // The title, then Home, Work and Lab.
+    const items = await until(async () => {
+      const found = await findAll(n => cls(n) === 'MenuItemView');
+      return found.length === 4 ? found : null;
+    });
+    const [root] = items ? await findAll(n => cls(n) === 'MenuHostRootView') : [];
+    const at = async n => (await ui.send('DOM.getNodeBoundsInScreen', {nodeId: n.nodeId})).result?.boundsInScreen;
+    const r = root && await at(root), h = items && await at(items[3]);
+    if (r && h) {
+      const x = Math.round(h.x - r.x + h.width / 2), y = Math.round(h.y - r.y + h.height / 2);
+      for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) {
+        await ui.send('DOM.dispatchMouseEvent', {nodeId: root.nodeId,
+                                                 event: {type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', wheelDirection: 'none'}});
+      }
+    }
+    // A new page in the main window: the reopened one, not the original.
+    const moved = await until(async () => {
+      for (const t of (await busyPages()).filter(t => t.id !== busy.id)) {
+        if ((await windowOf(t.id)) === mainWin) return true;
+      }
+      return false;
+    });
+    const shown = await activeSpace();
+    await sleep(8000);  // the hold is five seconds; it crashed within two
+    const alive = !browser.exited && await fetch(`http://127.0.0.1:${PORT}/json/version`).then(r => r.ok).catch(() => false);
+    check(!!items && !!moved && shown === 'Lab' && alive,
+          `Lab chosen: it reopens in Lab, in the main window, and the browser is still running 8 s on (menu ${!!items}, moved ${!!moved}, shown ${shown}, running ${alive})`);
+    if (!alive) process.exit(1);
+  }
+  // Back to Home, as the sections after it expect, without the busy page.
+  for (const t of (await targets()).filter(t => t.type === 'page' && t.title === 'busy')) {
+    await br.send('Target.closeTarget', {targetId: t.id});
+  }
+  await sb.eval(`[...document.querySelectorAll('footer .sp[data-space]')][0].click(), 1`);
+  check(await until(async () => (await activeSpace()) === 'Home') === true, `then Home again (${await activeSpace()})`);
+}
 
 console.log('>> 7. "New small window"');
 {

@@ -295,7 +295,9 @@ const chromeTime = ms => String((ms + 11644473600000) * 1000);
 // A dialog is a window of its own; its buttons are MdTextButtons whose label
 // carries a Text property. Returns {title texts, buttons: {label: nodeId}}
 // for the first dialog whose text includes `marker`, or null.
-async function dialog(marker) {
+// With |seen|, each window's first labels are added to it (for a failure's
+// message).
+async function dialog(marker, seen = null) {
   const ws = cdp(`ws://127.0.0.1:${UI_PORT}/0`);
   await ws.ready;
   const doc = (await ws.send('DOM.getDocument', {depth: -1})).result.root;
@@ -330,6 +332,7 @@ async function dialog(marker) {
       }
     };
     await inner(w, null);
+    if (seen) seen.push(`${attr(w, 'name') || '?'}: ${labels.slice(0, 3).join(' | ').slice(0, 120)}`);
     if (labels.some(l => l.includes(marker))) {
       const bounds = (await ws.send('DOM.getNodeBoundsInScreen', {nodeId: w.nodeId})).result?.boundsInScreen;
       return {labels, buttons, bounds, ws};
@@ -352,6 +355,12 @@ async function click(d, label) {
   return true;
 }
 const CONSENT = 'Install extensions from the Chrome Web Store?';
+// Every window's first labels, for a failure's message.
+async function widgetLabels() {
+  const seen = [];
+  try { const d = await dialog('\u0000never', seen); d?.ws.close(); } catch (e) { seen.push(`threw ${String(e).slice(0, 60)}`); }
+  return seen;
+}
 
 // An "Add to Chrome" on the stand-in store: begin-install, which now asks
 // first when the store is off. Returns the tab; the call's answer lands in
@@ -367,9 +376,31 @@ const beginAnswer = store => until(() => store.eval('window.__begin'), 15000);
 
 // The store's install prompt ("Add ...?") and then completeInstall, as the
 // store does once begin-install answers.
+// The prompt comes after begin-install has parsed the manifest in a utility
+// process of its own, and each look for it walks every window's views over
+// UI DevTools, one request a label, through the VM's forwarded port: a look
+// that starts before the prompt exists can take seconds, so a fixed 10 s
+// found none once in a full Windows run (release 1.0.1) while it passed
+// alone. Looked for until it shows or begin-install answers without it (a
+// refusal or an error), 45 s at most; if it never shows, the windows that
+// were there and how long each look took say why.
 async function acceptInstall(store) {
-  const prompt = await until(() => dialog('Add extension'), 10000);
-  check(!!prompt, `then the install prompt of its own (${prompt ? JSON.stringify(prompt.labels.slice(0, 2)) : 'none'})`);
+  const t0 = Date.now(), looks = [];
+  let prompt = null;
+  while (Date.now() - t0 < 45000) {
+    const t = Date.now();
+    try { prompt = await dialog('Add extension'); } catch (e) { looks.push(`threw ${String(e).slice(0, 60)}`); }
+    looks.push(Date.now() - t);
+    if (prompt) break;
+    if (await store.eval('window.__begin')) break;
+    await sleep(200);
+  }
+  let why = '';
+  if (!prompt) {
+    const begun = await store.eval('window.__begin');
+    why = `; begin-install: ${JSON.stringify(begun)}; looks (ms): ${looks.join(' ')}; windows: ${JSON.stringify(await widgetLabels())}`;
+  }
+  check(!!prompt, `then the install prompt of its own (${prompt ? JSON.stringify(prompt.labels.slice(0, 2)) + `, after ${Date.now() - t0} ms, looks ${looks.join(' ')}` : 'none' + why})`);
   if (prompt) await click(prompt, 'Add extension');
   const begun = await beginAnswer(store);
   check(begun && begun.result === '' && !begun.error, `begin-install answers success (${JSON.stringify(begun)})`);

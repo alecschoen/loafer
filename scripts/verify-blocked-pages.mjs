@@ -5,8 +5,9 @@
 //
 // Six of Chromium's sign-in pages crashed the whole browser when opened in
 // a tab (a chrome.send nothing answers is fatal); they go first, and the
-// browser must still be there after each (sync-confirmation, removed in
-// Chromium 159, only has to leave it there). Then the dead and Google-only
+// browser must still be there after each. sync-confirmation, removed in
+// Chromium 159 and so off Loafer's list (LOAF-569), only has to leave it
+// there: were the page to come back unblocked, the browser would go. Then the dead and Google-only
 // pages and Loafer's own top-chrome pieces: in a tab, each gets the
 // "blocked by Loafer" page (ERR_BLOCKED_BY_CLIENT) -- typed as loafer:// or
 // chrome://, in a new tab or the current one. Where they belong they still

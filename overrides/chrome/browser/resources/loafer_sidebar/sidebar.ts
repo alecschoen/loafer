@@ -5169,6 +5169,9 @@ function render(tabs: Tab[]) {
 }
 
 function renderSpaces() {
+  // The row is made again: where it shows stays (LOAF-576).
+  const shown = footRowShown();
+  footRowGlides = [];
   spacesBar.textContent = '';
   const active = spaces.find(s => s.id === activeSpaceId) || spaces[0];
   for (const s of spaces) {
@@ -5196,6 +5199,7 @@ function renderSpaces() {
                     undefined, /*live=*/true);
     spacesBar.appendChild(b);
   }
+  spacesBar.scrollLeft = shown;
   if (active) {
     // The glyph sits in the header's dot, which still opens the editor; the
     // name is just the name. While a switch's colour spreads, the colours
@@ -5348,15 +5352,64 @@ function footLitButton(key: string): HTMLElement|null {
       key ? spacesBar.querySelector<HTMLElement>(`.sp[data-space="${key.slice(6)}"]`) : null;
 }
 
+// The row follows the lit space (LOAF-576, Alec's pick B): with more spaces
+// than fit, it scrolls so the lit icon is in the middle, as far as the row's
+// ends allow -- on a click, a key, a swipe, a space added or a wider or
+// narrower sidebar. It scrolled for nothing before, so from the fifth space
+// on at 240 px the lit icon was cut off beside the +, or out of view. The
+// scroll is set at once and the icons glide there from where they were (a
+// translate, the drop's length and easing), so the drop, placed by where the
+// icons end up, lands on its icon in the same step. Under reduced motion or
+// --loafer-no-animations they're there at once.
+let footRowGlides: Animation[] = [];
+
+// Where the row shows now: its scroll, less what a glide under way still
+// holds back.
+function footRowShown(): number {
+  const b = spacesBar.querySelector<HTMLElement>('.sp');
+  const held = b && footRowGlides.length ? parseFloat(getComputedStyle(b).translate) || 0 : 0;
+  return spacesBar.scrollLeft - held;
+}
+
+// Scrolls the row to put |btn| in its middle. Returns what starts the glide,
+// to call once the icons' new places have been read.
+function footRowTo(btn: HTMLElement|null, glide: boolean): () => void {
+  if (!btn || btn.parentElement !== spacesBar) {
+    return () => {};
+  }
+  const shown = footRowShown();
+  footRowGlides.forEach(a => a.cancel());
+  footRowGlides = [];
+  const max = spacesBar.scrollWidth - spacesBar.clientWidth;
+  const bar = spacesBar.getBoundingClientRect();
+  const r = btn.getBoundingClientRect();
+  const want = spacesBar.scrollLeft + r.left + r.width / 2 - (bar.left + spacesBar.clientWidth / 2);
+  spacesBar.scrollLeft = Math.round(Math.max(0, Math.min(max, want)));
+  const dx = spacesBar.scrollLeft - shown;
+  if (!glide || Math.abs(dx) < 1 || !animates() || reducedMotion()) {
+    return () => {};
+  }
+  return () => {
+    for (const b of spacesBar.querySelectorAll<HTMLElement>('.sp')) {
+      motion(b, [{translate: `${dx}px 0`}, {translate: '0 0'}], DROP_MS,
+             {easing: DROP_EASE, reduced: [], onStart: a => footRowGlides.push(a)});
+    }
+  };
+}
+
+new ResizeObserver(() => footRowTo(footLitButton(footLit), false)()).observe(spacesBar);
+
 function moveFootLit() {
   let was = footLit;
   footLit = footLitKey();
-  if (was === footLit || !was || !footLit || !animates()) {
-    return;
-  }
+  const drops = was !== footLit && !!was && !!footLit && animates();
   // A swipe carried the drop here already (LOAF-350): the button takes it.
-  if (swipeDropAt === footLit) {
+  const swiped = drops && swipeDropAt === footLit;
+  if (swiped) {
     clearSwipeDrop();
+  }
+  if (!drops || swiped) {
+    footRowTo(footLitButton(footLit), swiped)();
     return;
   }
   const now = performance.now();
@@ -5366,7 +5419,9 @@ function moveFootLit() {
   footDropFrom = was;
   footDropAt = now;
   const from = footLitButton(was)?.getBoundingClientRect();
+  const glide = footRowTo(footLitButton(footLit), true);
   const to = footLitButton(footLit)?.getBoundingClientRect();
+  glide();
   if (!from || !to || !from.width || !to.width) {
     return;
   }
@@ -6044,6 +6099,7 @@ const SWIPE_MS = 200;        // the settle, either way
 const SWIPE_RESIST = 0.25;   // how far it gives at the first and last space
 const WHEEL_IDLE_MS = 160;   // no wheel for this long: the fingers stopped
 const WHEEL_LOCK_MS = 300;   // after a switch, until the momentum dies down
+const WHEEL_GLIDE_GAP_MS = 1000;  // a glide with no event for this long is over
 
 interface Swipe {
   dx: number;
@@ -6389,7 +6445,9 @@ function settleSwipe(to: number, done: () => void) {
     if (swipe !== s) {
       return;
     }
-    const k = Math.min(1, (now - t0) / SWIPE_MS);
+    // Not below 0: a frame's time can be from before the event that
+    // settled it, and the space jumped back a third of the way (LOAF-500).
+    const k = Math.min(1, Math.max(0, now - t0) / SWIPE_MS);
     const eased = 1 - Math.pow(1 - k, 3);
     s.dx = start + (to - start) * eased;
     placeSwipe(s.dx);
@@ -6475,6 +6533,9 @@ function endSwipe() {
     if (document.documentElement.classList.contains('peek')) {
       document.documentElement.style.setProperty('--peek-bg', peekBackground());
     }
+  }
+  if (wheelAhead) {
+    requestAnimationFrame(swipeAhead);
   }
 }
 
@@ -6570,17 +6631,101 @@ document.addEventListener('pointerdown', e => {
 // right edge stalled there and sprang back, again and again, and the
 // momentum after a switch, beside the lists, let the lock lapse and started
 // a second swipe -- two spaces, or the downloads sheet.
+//
+// The lock lasts until the momentum stops, as a wheel event can't say which
+// it is -- or until the browser says new fingers came down (LOAF-500), as it
+// can tell: Windows' glide goes on for a long time, and a second swipe made
+// while it ran was swallowed with it. Fresh, a swipe's events no longer keep
+// the lock going; the next switch locks again.
+//
+// It says when the fingers are lifted into a glide, too. The glide can carry
+// a swipe over the threshold for as long as a pause would end it, no longer:
+// past the last space it pushed on for two seconds, and the next swipe back
+// was spent undoing it. What's left of a glide starts nothing.
 let wheelX = 0;
 let wheelIdle = 0;
 let wheelLockedUntil = 0;
+let wheelFresh = false;
+let wheelGlide = false;
+let wheelLast = 0;
+// How far new fingers have gone while the last switch was still landing.
+let wheelAhead = 0;
+callbackRouter.onFingersDown.addListener(() => {
+  wheelLockedUntil = 0;
+  if (!swipe?.target) {
+    wheelAhead = 0;
+  }
+  wheelFresh = true;
+  wheelGlide = false;
+  if (swipe && !swipe.target) {
+    // On from where the last one is, on its way back.
+    cancelAnimationFrame(swipeFrame);
+    clearTimeout(wheelIdle);
+    wheelX = swipe.opened ? swipe.dx - window.innerWidth : swipe.dx;
+    wheelIdle = setTimeout(() => finishSwipe(0), WHEEL_IDLE_MS);
+  }
+});
+callbackRouter.onFingersUp.addListener(() => {
+  wheelGlide = true;
+  wheelLast = performance.now();
+  if (swipe && !swipe.target) {
+    clearTimeout(wheelIdle);
+    wheelIdle = setTimeout(() => finishSwipe(0), WHEEL_IDLE_MS);
+  }
+});
+// Past the threshold a touchpad's swipe switches at once, and locks.
+function swipeCrossed(): boolean {
+  if (!swipe || swipe.target) {
+    return false;
+  }
+  const w = window.innerWidth;
+  // The downloads sheet: open or shut past a third of the way.
+  const open = swipe.opened ? swipe.dx > w * 2 / 3 : swipe.dx > w / 3;
+  const neighbour = swipe.sheet ? null : spaceAt(swipe.side);
+  if (swipe.sheet ? open === swipe.opened : !neighbour || Math.abs(swipe.dx) <= w / 3) {
+    return false;
+  }
+  clearTimeout(wheelIdle);
+  wheelFresh = false;
+  wheelLockedUntil = performance.now() + WHEEL_LOCK_MS;
+  if (neighbour) {
+    commitSwipe(neighbour);
+  } else {
+    settleDownloads(open);
+  }
+  return true;
+}
+
+// A swipe made whole while the last one's switch was landing: its turn now.
+function swipeAhead() {
+  const most = window.innerWidth / 3 + 1;
+  if (Math.abs(wheelAhead) < most || swipe || swipeBlocked()) {
+    return;
+  }
+  wheelX = Math.sign(wheelAhead) * most;
+  wheelAhead = 0;
+  beginSwipe();
+  setSwipe(wheelX);
+  if (!swipeCrossed()) {
+    finishSwipe(0);
+  }
+}
 document.addEventListener('wheel', e => {
   if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) {
     return;  // up and down scroll the list
   }
   const now = performance.now();
+  if (now - wheelLast > WHEEL_GLIDE_GAP_MS) {
+    wheelGlide = false;
+  }
+  wheelLast = now;
   if (now < wheelLockedUntil || swipe?.target) {
     e.preventDefault();
-    wheelLockedUntil = now + WHEEL_LOCK_MS;
+    if (!wheelFresh) {
+      wheelLockedUntil = now + WHEEL_LOCK_MS;
+    } else if (swipe) {
+      wheelAhead -= e.deltaX;
+    }
     return;
   }
   if (!swipe && !(e.target as HTMLElement).closest('.space-head, .lists, .dl-sheet')) {
@@ -6588,35 +6733,32 @@ document.addEventListener('wheel', e => {
   }
   e.preventDefault();
   if (!swipe) {
-    if (swipeBlocked()) {
+    if (wheelGlide || swipeBlocked()) {
       return;
     }
     wheelX = 0;
     beginSwipe();
+    wheelX = wheelAhead;
+    wheelAhead = 0;
   }
   // Fingers moving left scroll right (deltaX > 0): on to the next space.
+  // No further than the threshold, where it switches: one event can carry
+  // several widths, and the space flew past and came back, the footer's drop
+  // there before it (LOAF-500). Past the last space it gives a little.
+  const w = window.innerWidth;
+  cancelAnimationFrame(swipeFrame);  // still on its way back: the fingers have it
   wheelX -= e.deltaX;
+  const gives = !!swipe && (swipe.opened ? wheelX > 0 : wheelX < 0 && !spaceAt(1));
+  const most = gives ? w : w / 3 + 1;
+  wheelX = Math.max(-most, Math.min(most, wheelX));
   setSwipe(wheelX);
-  clearTimeout(wheelIdle);
-  // The downloads sheet: open or shut at once past a third of the way.
-  if (swipe && swipe.sheet && !swipe.target) {
-    const w = window.innerWidth;
-    const open = swipe.opened ? swipe.dx > w * 2 / 3 : swipe.dx > w / 3;
-    if (open !== swipe.opened) {
-      wheelLockedUntil = now + WHEEL_LOCK_MS;
-      settleDownloads(open);
-      return;
-    }
+  if (swipeCrossed()) {
+    return;
+  }
+  if (!wheelGlide) {
+    clearTimeout(wheelIdle);
     wheelIdle = setTimeout(() => finishSwipe(0), WHEEL_IDLE_MS);
-    return;
   }
-  const neighbour = swipe ? spaceAt(swipe.side) : null;
-  if (swipe && neighbour && Math.abs(swipe.dx) > window.innerWidth / 3) {
-    wheelLockedUntil = now + WHEEL_LOCK_MS;
-    commitSwipe(neighbour);
-    return;
-  }
-  wheelIdle = setTimeout(() => finishSwipe(0), WHEEL_IDLE_MS);
 }, {passive: false});
 
 // ---------------------------------------------------------------------------

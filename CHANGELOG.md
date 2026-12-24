@@ -9,6 +9,19 @@ is "1.0.1+47 (commit)", 47 built commits on. Before 0.9.0 they were
 feature set landed. What sites see, the user agent, stays Chromium's
 version. DEVELOPING.md, "Versions", has the rules.
 
+## 1.0.1 (2026-12-24)
+
+What's new tells it as:
+
+- Fixed: Moving a page to a space on another profile
+- Fixed: The footer keeps your space in view
+- Fixed: Installing over a removed Loafer on Windows
+- Better: Catch up on the updates you skipped
+- Fixed: Swiping through spaces on Windows
+- Fixed: Extension popups open promptly on Windows
+- Fixed: Site icons in the command bar
+- Fixed: No empty search in the command bar
+
 ## 1.0.0 (2026-12-19)
 
 What's new tells it as:

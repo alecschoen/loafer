@@ -47,6 +47,7 @@ public static class LoaferProbe {
   [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr h);
   [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr h, IntPtr dc);
   [DllImport("gdi32.dll")] static extern uint GetPixel(IntPtr dc, int x, int y);
+  [DllImport("user32.dll")] static extern int GetSystemMetrics(int i);
 
   [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
   interface IPropertyStore {
@@ -154,6 +155,32 @@ public static class LoaferProbe {
     ReleaseDC(IntPtr.Zero, dc);
     if (c == 0xFFFFFFFF) return null;  // CLR_INVALID
     return String.Format("#{0:x2}{1:x2}{2:x2}", c & 0xFF, (c >> 8) & 0xFF, (c >> 16) & 0xFF);
+  }
+
+  // The screen's colours at points in physical screen pixels, x and y in
+  // turn, as "#rrggbb" each -- any window's, menus and bubbles included;
+  // one call for many, as each probe is a round trip (LOAF-570).
+  public static string[] ScreenPixels(int[] xy) {
+    Aware();
+    var dc = GetDC(IntPtr.Zero);
+    var o = new string[xy.Length / 2];
+    for (int i = 0; i < o.Length; i++) {
+      uint c = GetPixel(dc, xy[2 * i], xy[2 * i + 1]);
+      o[i] = c == 0xFFFFFFFF ? null : String.Format("#{0:x2}{1:x2}{2:x2}", c & 0xFF, (c >> 8) & 0xFF, (c >> 16) & 0xFF);
+    }
+    ReleaseDC(IntPtr.Zero, dc);
+    return o;
+  }
+
+  // The window's client area in physical screen pixels -- its top left on
+  // the screen and its size -- and the screen's size, for a check that
+  // places points itself (LOAF-570).
+  public static int[] Client() {
+    var h = Window();
+    if (h == IntPtr.Zero) return null;
+    RECT c; GetClientRect(h, out c);
+    var o = new POINT(); ClientToScreen(h, ref o);
+    return new[] { o.X, o.Y, c.R, c.B, GetSystemMetrics(0), GetSystemMetrics(1) };
   }
 
   public static void Click(double x, double y, string button) {

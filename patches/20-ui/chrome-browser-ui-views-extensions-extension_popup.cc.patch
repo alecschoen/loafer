@@ -1,6 +1,26 @@
 --- a/chrome/browser/ui/views/extensions/extension_popup.cc
 +++ b/chrome/browser/ui/views/extensions/extension_popup.cc
-@@ -270,7 +270,8 @@
+@@ -226,6 +226,19 @@
+ void ExtensionPopup::DocumentOnLoadCompletedInPrimaryMainFrame() {
+   // Show when the content finishes loading and its width is computed.
+   ShowBubble();
++  // Loafer (LOAF-575): still held back until DidStopLoading().
++  if (!withheld_from_view_) {
++    Observe(nullptr);
++  }
++}
++
++// Loafer (LOAF-575): `host_`, observing since before this, has shown
++// `extension_view_` by now: the page's visibility keeps its priority up.
++void ExtensionPopup::DidStopLoading() {
++  if (!GetWidget()->IsVisible()) {
++    return;  // Not shown yet: onload shows it.
++  }
++  withheld_from_view_.reset();
+   Observe(nullptr);
+ }
+ 
+@@ -270,7 +283,8 @@
        deferred_close_weak_ptr_factory_(this) {
    g_last_popup_for_testing = this;
    SetButtons(static_cast<int>(ui::mojom::DialogButton::kNone));
@@ -10,3 +30,16 @@
  
    set_margins(gfx::Insets());
    SetLayoutManager(std::make_unique<views::FillLayout>());
+@@ -336,7 +350,11 @@
+   }
+ 
+   GetWidget()->Show();
+-  withheld_from_view_.reset();
++  // Loafer (LOAF-575): `extension_view_` is hidden until the page stops
++  // loading, and a hidden page gets background priority.
++  if (host_->has_loaded_once()) {
++    withheld_from_view_.reset();
++  }
+ 
+   // Focus on the host contents when the bubble is first shown.
+   host_->host_contents()->Focus();

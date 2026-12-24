@@ -39,14 +39,17 @@ suite_time() {
 # own `// Timeout: <seconds>` line asks (the installer's runs it again and
 # again, LOAF-512); and a FAIL line for one that stops with an error and
 # names no check (LOAF-197).
+# And as there, a "  ran <verifier>: exit N, M failed" line after each.
 run_verifier() {
-  local rc=0 out limit
+  local rc=0 out limit n
   out="$(mktemp)"
   limit="$(sed -n 's#^// Timeout: *\([0-9]*\).*#\1#p' "$1" | head -1)"; limit="${limit:-900}"
   timeout "$limit" node "$@" 2>&1 | tee "$out"
   rc=${PIPESTATUS[0]}
-  if (( rc == 124 )); then echo "  FAIL ${1##*/} timed out after $((limit / 60)) minutes"
-  elif (( rc != 0 )) && ! grep -q "FAIL" "$out"; then echo "  FAIL ${1##*/} stopped with an error (exit $rc)"; fi
+  if (( rc == 124 )); then echo "  FAIL ${1##*/} timed out after $((limit / 60)) minutes" | tee -a "$out"
+  elif (( rc != 0 )) && ! grep -q "FAIL" "$out"; then echo "  FAIL ${1##*/} stopped with an error (exit $rc)" | tee -a "$out"; fi
+  n=$(grep -cE '^\s*FAIL' "$out" || true)
+  echo "  ran ${1##*/}: exit $rc, $n failed"
   rm -f "$out"
   return "$rc"
 }
@@ -54,16 +57,22 @@ run_verifier() {
 # Windows' Loafer has a real window on the VM's screen.
 stop() {
   if [[ -n "$PID" ]]; then
-    local status=0 hung=""
+    local status=0 hung="" sent=yes ended
     if kill -0 "$PID" 2>/dev/null; then
-      node scripts/lib/browser-close.mjs "$PORT" >/dev/null 2>&1 || true
+      node scripts/lib/browser-close.mjs "$PORT" >/dev/null 2>&1 || sent=no
       for _ in $(seq 1 40); do kill -0 "$PID" 2>/dev/null || break; sleep 0.5; done
       if kill -0 "$PID" 2>/dev/null; then
+        # What hung, for the log: loafer.exe, or the stand-in after it
+        # (its <id>.exit is written as loafer.exe ends).
+        ended=no; vm_ssh 'dir /b C:\lt\q\*.exit' 2>/dev/null | grep -q '\.exit' && ended=yes
         hung=1; kill "$PID" 2>/dev/null || true; sleep 5; kill -9 "$PID" 2>/dev/null || true
       fi
     fi
     wait "$PID" 2>/dev/null || status=$?
-    if [[ -n "$hung" ]]; then echo "  FAIL the browser quits cleanly (hung, killed)"; RC=1
+    if [[ -n "$hung" ]]; then
+      echo "  FAIL the browser quits cleanly (hung, killed)"; RC=1
+      echo "       close request sent: $sent; loafer.exe had ended: $ended; the end of its log:"
+      tail -15 "$PROFILE/chrome.log" 2>/dev/null | cut -c1-300 | sed 's/^/       | /' || true
     else node scripts/lib/browser-exit.mjs "$PROFILE/chrome.log" "$status" || RC=1; fi
   fi
   [[ -n "$PROFILE" && -z "${PROFILE_DIR:-}" ]] && rm -rf "$PROFILE"

@@ -20,6 +20,7 @@ layer_target patches/31-win \
   chrome/chrome_proxy/chrome_proxy_main_win.cc \
   chrome/app/chrome_exe.ver \
   chrome/installer/setup/setup_constants.cc \
+  chrome/installer/setup/install_worker.cc \
   build/win/reorder-imports.py \
   chrome/installer/mini_installer/BUILD.gn \
   chrome/installer/mini_installer/chrome.release \

@@ -836,13 +836,17 @@ class SpacesService : public KeyedService,
   std::vector<SpaceProfile> space_profiles_;
   SpaceProfile default_profile_{0, "Default", ""};
   int32_t next_profile_id_ = 1;
-  // The tab a cross-profile move reopened (LOAF-301), held for its undo.
+  // The page a cross-profile move reopened (LOAF-301), held for its undo:
+  // the page alone, its tab ended. A tab outside every window has features
+  // that look for its window, and its page runs on -- a navigation's end
+  // or a tab's ten-second metric found none and crashed (LOAF-578).
   struct HeldTab {
     HeldTab();
     HeldTab(HeldTab&&);
     HeldTab& operator=(HeldTab&&);
     ~HeldTab();
-    std::unique_ptr<tabs::TabModel> tab;
+    std::unique_ptr<content::WebContents> contents;
+    int32_t tab_id = 0;  // the ended tab's handle, for ReopenedAs()
     int32_t window_id = 0;
     bool was_muted = false;
     base::WeakPtr<content::WebContents> fresh;

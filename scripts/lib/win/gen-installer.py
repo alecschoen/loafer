@@ -61,6 +61,18 @@ takes to build it at all from a Linux host.
                  The card links gdiplus.lib. --silent shows none.
                  mini_installer.ico, its logo and the installer's icon in
                  Explorer, is Loafer's (overrides/): it was Chromium's.
+  downgrades     LOAF-571: setup remembers the last installer version with a
+                 breaking change, 85.0.4169.0, a Chromium number, and below
+                 it runs the installed version's own setup.exe to clean up
+                 "for the downgrade" before it finishes. Loafer's numbers are
+                 always below 85, so every install over a Loafer did: a
+                 no-op while the old version's folder is there, but with it
+                 gone (deleted by hand, 0.8.75 on a work PC) the step can't
+                 start and the whole install rolls back -- "unspecified
+                 error". It now runs only on a real downgrade, the installed
+                 version newer than this one: installs already carry 85 in
+                 their registry, so the gate has to be here, not in the
+                 constant.
 """
 import sys
 
@@ -216,6 +228,23 @@ def main():
         '\n'
         '}  // namespace mini_installer\n',
         "mini_installer.cc: wait for the card"))
+    lines.append(edit(root + "/chrome/installer/setup/install_worker.cc",
+        '  // Cleanup for breaking downgrade first in the post install to avoid\n'
+        '  // overwriting any of the following post-install tasks.\n'
+        '  AddDowngradeCleanupItems(new_version, list);\n',
+        '  // Cleanup for breaking downgrade first in the post install to avoid\n'
+        '  // overwriting any of the following post-install tasks.\n'
+        '  // Loafer (LOAF-571): only on a real downgrade. Upstream\'s breaking\n'
+        '  // version is a Chromium number, above every Loafer version, so every\n'
+        '  // update ran the old version\'s setup.exe, and failed the install\n'
+        '  // when that version\'s folder was gone.\n'
+        '  const ProductState* loafer_installed =\n'
+        '      original_state.GetProductState(installer_state.system_install());\n'
+        '  if (loafer_installed && loafer_installed->version().IsValid() &&\n'
+        '      loafer_installed->version() > new_version) {\n'
+        '    AddDowngradeCleanupItems(new_version, list);\n'
+        '  }\n',
+        "install_worker.cc: downgrade cleanup only on a downgrade"))
     for line in lines:
         print("   " + line)
 

@@ -10,7 +10,6 @@
 // Space flips a switch arrowed onto, in place.
 import {PageCallbackRouter, PageHandlerFactory, PageHandlerRemote} from './loafer_commandbar.mojom-webui.js';
 import type {Match, ScopeItem, SiteSearch} from './loafer_commandbar.mojom-webui.js';
-import {getFaviconForPageURL} from '//resources/js/icon.js';
 // The motion timings and switches (LOAF-331); on import it marks the page
 // html.no-motion under --loafer-no-animations.
 import {motion, MOTION_FAST, motionMs, motionOn, reducedMotion} from '//resources/js/loafer_motion.js';
@@ -366,13 +365,88 @@ function kindLabel(m: Match): string {
   }
 }
 
+// Icons Loafer ships (LOAF-573), by host, "www." dropped: the quick start's
+// engines and the ready-made site searches (sites/README.md). A profile only
+// has the favicons of sites it has visited, and Google's favicon server is
+// off, so a new profile showed a globe for every one of them.
+const BUNDLED_ICONS: {[host: string]: string} = {
+  'duckduckgo.com': 'engines/duckduckgo.png',
+  'search.brave.com': 'engines/brave.png',
+  'startpage.com': 'engines/startpage.png',
+  'qwant.com': 'engines/qwant.png',
+  'ecosia.org': 'engines/ecosia.png',
+  'mojeek.com': 'engines/mojeek.png',
+  'kagi.com': 'engines/kagi.png',
+  'google.com': 'engines/google.png',
+  'youtube.com': 'sites/youtube.png',
+  'en.wikipedia.org': 'sites/wikipedia.png',
+  'en.wiktionary.org': 'sites/wiktionary.png',
+  'github.com': 'sites/github.png',
+  'reddit.com': 'sites/reddit.png',
+  'stackoverflow.com': 'sites/stackoverflow.png',
+  'developer.mozilla.org': 'sites/mdn.png',
+  'wiki.archlinux.org': 'sites/archwiki.png',
+  'aur.archlinux.org': 'sites/aur.png',
+  'archlinux.org': 'sites/archpackages.png',
+  'openstreetmap.org': 'sites/openstreetmap.png',
+  'imdb.com': 'sites/imdb.png',
+  'amazon.com': 'sites/amazon.png',
+  'ebay.com': 'sites/ebay.png',
+  'open.spotify.com': 'sites/spotify.png',
+  'twitch.tv': 'sites/twitch.png',
+  'deepl.com': 'sites/deepl.png',
+  'wolframalpha.com': 'sites/wolframalpha.png',
+  'archive.org': 'sites/archive.png',
+  'hn.algolia.com': 'sites/hackernews.png',
+  'commons.wikimedia.org': 'sites/commons.png',
+  'npmjs.com': 'sites/npm.png',
+  'pypi.org': 'sites/pypi.png',
+  'crates.io': 'sites/crates.png',
+  'hub.docker.com': 'sites/dockerhub.png',
+  'genius.com': 'sites/genius.png',
+  'discogs.com': 'sites/discogs.png',
+  'letterboxd.com': 'sites/letterboxd.png',
+  'goodreads.com': 'sites/goodreads.png',
+  'store.steampowered.com': 'sites/steam.png',
+};
+
+// The bar's openings, counted: each asks chrome://favicon2 again
+// (LOAF-573). The page is cached and reused, and its image cache with it,
+// so an icon asked for once -- a globe, before the site's first visit --
+// was shown until the browser restarted. favicon2 ignores the extra key.
+let openings = 0;
+
+function faviconOf(url: string): string {
+  let host = '';
+  try {
+    host = new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return '';
+  }
+  const bundled = BUNDLED_ICONS[host];
+  if (bundled) {
+    return `url("${bundled}")`;
+  }
+  const icon = new URL('chrome://favicon2/');
+  icon.searchParams.set('size', '16');
+  icon.searchParams.set('pageUrl', url);
+  icon.searchParams.set('allowGoogleServerFallback', '0');
+  icon.searchParams.set('opening', String(openings));
+  const at = (scale: number) => {
+    icon.searchParams.set('scaleFactor', `${scale}x`);
+    return `url("${icon.href}") ${scale}x`;
+  };
+  return `image-set(${at(1)}, ${at(2)})`;
+}
+
 function iconOf(el: HTMLElement, url: string, letter: string) {
   el.textContent = letter;
   el.classList.remove('has-icon');
   el.style.backgroundImage = '';
-  if (/^https?:/.test(url)) {
+  const image = /^https?:/.test(url) ? faviconOf(url) : '';
+  if (image) {
     el.classList.add('has-icon');
-    el.style.backgroundImage = getFaviconForPageURL(url, false);
+    el.style.backgroundImage = image;
   }
 }
 
@@ -667,6 +741,7 @@ function applyLook(look: {[key: string]: string}) {
 let ready = false;
 async function open() {
   ready = false;
+  openings++;
   const opening = await handler.opening();
   const {startText: text, look} = opening;
   pageUrl = opening.quickStart || opening.whatsNew ? '' : text;

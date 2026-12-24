@@ -602,4 +602,11 @@ interface Page {
   // about: "spaces", "address", "pins", "player", "sidebar", "downloads",
   // "sitecontrols", "menu"; "" takes the ring away.
   Highlight(string part);
+  // Fingers came down on the touchpad again after a gesture that moved
+  // (LOAF-500): a new swipe, whatever momentum from the last one is still
+  // arriving, so the lock after a switch ends.
+  OnFingersDown();
+  // The fingers were lifted and the touchpad glides on (LOAF-500): what
+  // comes now is momentum, until OnFingersDown().
+  OnFingersUp();
 };

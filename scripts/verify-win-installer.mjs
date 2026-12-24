@@ -16,7 +16,10 @@
 //   and restarts as its own menu would; Windows swaps new_loafer.exe in);
 // - a newer Loafer installed: "A newer Loafer is installed", closed with its
 //   ×, the installer ending with setup's code (4) and nothing opened;
-// - --silent: no card at all.
+// - --silent: no card at all;
+// - over a Loafer whose folder was deleted by hand, its registry left
+//   behind (LOAF-571): the install goes through, as every update used to
+//   run the old version's own setup.exe first and failed with it gone.
 // The "older" and "newer" installs are the real one with its version in the
 // registry (pv) changed, and loafer.exe a byte longer, so the update has
 // something to swap. Screenshots of each in $LOAFER_LOG_DIR (default $HOME/src/.logs)/win-installer/.
@@ -371,6 +374,37 @@ console.log('>> --silent');
 run = await runInstaller('silent', {args: '--silent --do-not-launch-chrome'});
 check(run?.exited && run.code === 0, `the install ends, 0 (${run?.exited ? run.code : 'still running'})`);
 check(run && !run.cards.some(x => x.c), 'with no card');
+
+// ================================================================================
+console.log('>> over a Loafer whose folder was deleted, LOAF-571');
+// An older Loafer as its registry tells it, its folder gone: what deleting
+// %LOCALAPPDATA%\Loafer\Application by hand leaves behind. The registry
+// still names the old version's setup.exe for a downgrade's cleanup, and
+// the breaking version above every Loafer one that made setup run it.
+check(setPv('0.8.1.0').pv === '0.8.1.0', 'the installed Loafer made "older"');
+// That cleanup command names the version folder of the install that wrote
+// it, the old one's -- this install's own would be put back before the step
+// runs, and find its setup.exe there.
+const left = ps(`$k = Get-ItemProperty 'HKCU:\\Software\\Loafer'
+$cmd = ([string]$k.DowngradeCleanupCommand).Replace('\\${FULL}\\', '\\0.8.1.0\\')
+Set-ItemProperty 'HKCU:\\Software\\Loafer' -Name DowngradeCleanupCommand -Value $cmd
+Remove-Item -Recurse -Force ${APP}
+$m = [regex]::Match([string]$cmd, '^\\s*"([^"]+)"')
+Out-Json @{gone = -not (Test-Path ${APP}); cmd = $cmd; target = $m.Groups[1].Value; there = $(if ($m.Success) { Test-Path $m.Groups[1].Value } else { $null }); breaking = $k.CleanInstallRequiredForVersionBelow}`);
+check(left?.gone, 'its folder deleted, its registry left');
+console.log(`   (the registry's downgrade cleanup: ${left?.cmd}; breaking version ${left?.breaking})`);
+check(!!left?.cmd && left.there === false, `the registry names an old setup.exe that isn't there (${left?.target})`);
+run = await runInstaller('over-deleted', {args: '--silent --do-not-launch-chrome'});
+check(run?.exited && run.code === 0, `the install goes through, 0 (${run?.exited ? run.code : 'still running'})`);
+st = loafer();
+check(st.pv === FULL && st.exe > 0, `Loafer is installed again, at ${FULL} (pv ${st.pv}, loafer.exe ${st.exe} bytes)`);
+if (!(st.pv === FULL && st.exe > 0)) {
+  // Failed, it leaves no Loafer: a clean one for the uninstall's cases, so
+  // they test the uninstall rather than fail after this.
+  uninstall();
+  run = await runInstaller('over-deleted-clean', {args: '--silent --do-not-launch-chrome'});
+  console.log(`   (installed afresh for what follows: ${run?.exited ? run.code : 'still running'})`);
+}
 
 // ================================================================================
 // LOAF-496: uninstalling from Windows' Apps list -- its UninstallString, as

@@ -635,10 +635,16 @@ source_set("loafer_sidebar_ui") {
     spec = root + "/tools/gritsettings/resource_ids.spec"
     anchor = '  "<(SHARED_INTERMEDIATE_DIR)/THIS_IS_A_PLACEHOLDER.grd": {'
     #    The command bar's holds the quick start too, with its search
-    #    engines' icons (LOAF-181): 20, the site controls moved below the
-    #    sidebar to make room.
-    #    The history page's (LOAF-283) goes first, in the free run below.
+    #    engines' icons (LOAF-181) and the ready-made sites' (LOAF-573):
+    #    80, first, in the free run above Chromium's last range (~10240),
+    #    as the run from 11900 is full.
+    #    The history page's (LOAF-283) goes next.
     block = ('  # Loafer.\n'
+             '  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/'
+             'loafer_commandbar/resources.grd": {\n'
+             '    "META": {"sizes": {"includes": [80]}},\n'
+             '    "includes": [11800],\n'
+             '  },\n'
              '  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/'
              'loafer_history/resources.grd": {\n'
              '    "META": {"sizes": {"includes": [10]}},\n'
@@ -658,11 +664,6 @@ source_set("loafer_sidebar_ui") {
              'loafer_sidebar/resources.grd": {\n'
              '    "META": {"sizes": {"includes": [10]}},\n'
              '    "includes": [11930],\n'
-             '  },\n'
-             '  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/'
-             'loafer_commandbar/resources.grd": {\n'
-             '    "META": {"sizes": {"includes": [20]}},\n'
-             '    "includes": [11940],\n'
              '  },\n'
              '  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/'
              'loafer_settings/resources.grd": {\n'

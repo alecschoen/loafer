@@ -53,7 +53,17 @@ async function until(fn, ms = 8000) {
   while (Date.now() - t0 < ms) { try { if (await fn()) return true; } catch {} await sleep(200); }
   return false;
 }
-const pages = async () => (await (await fetch(`${base}/json/list`)).json()).filter(t => t.type === 'page');
+// The open pages. One whose navigation is ready but not yet committed is
+// listed with an empty URL for that moment, though its tab is fine: look again
+// until it has one (a slow Windows VM, 1.0.1's Release), so no check reads a
+// tab half-way. One that stays empty is returned as it is, for its check to
+// fail on.
+const pages = async () => {
+  for (const t0 = Date.now(); ; await sleep(100)) {
+    const list = (await (await fetch(`${base}/json/list`)).json()).filter(t => t.type === 'page');
+    if (list.every(t => t.url) || Date.now() - t0 > 15000) return list;
+  }
+};
 
 let failures = 0;
 const check = (ok, what) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures++; };
@@ -110,8 +120,11 @@ await ev(c, `document.querySelector('.pinned-list .pin-slot').dispatchEvent(
 const menuReset = await ev(c, `(() => { const b = [...document.querySelectorAll('.ctx .ctx-item')]
                                    .find(x => x.textContent === 'Back to the pinned page');
                                  if (!b) return false; b.click(); return true; })()`);
-await sleep(1500);
-pinTab = (await pages()).find(t => t.id === pinTab.id);
+await until(async () => {
+  pinTab = (await pages()).find(t => t.id === pinTab.id) ?? {id: pinTab.id, url: ''};
+  // Not marked away: committed, not only on its way there.
+  return pinTab.url === pinUrl && await ev(c, `!document.querySelector('.pinned-list .pin-slot').classList.contains('wandered')`);
+}, 30000);
 check(menuReset && pinTab?.url === pinUrl, `"Back to the pinned page" returns the pin's tab to the pinned URL (${pinTab?.url})`);
 
 // 4b. Away from its page, the row says so, Zen's way (LOAF-484): the page's
@@ -133,7 +146,13 @@ check(menuReset && pinTab?.url === pinUrl, `"Back to the pinned page" returns th
               lift: new DOMMatrix(getComputedStyle(p.querySelector('.t')).transform).m42,
               active: p.classList.contains('active')}; })()`);
   const has = (img, url) => !!img && (img.includes(encodeURIComponent(url)) || img.includes(url));
-  const pinNav = async url => { await pc.send('Page.navigate', {url}); await sleep(1200); };
+  // The pin's tab as DevTools lists it now; on no page if it isn't listed.
+  const pinTabNowIs = async () => (await pages()).find(t => t.id === pinTab.id) ?? {id: pinTab.id, url: ''};
+  const pinNav = async url => {
+    await pc.send('Page.navigate', {url});
+    await until(async () => (await pinTabNowIs()).url === url, 30000);
+    await sleep(1200);
+  };
   const boxAt = () => ev(c, `(() => { const r = document.querySelector('${PS} .ib').getBoundingClientRect();
       return {x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2)}; })()`);
   const pointer = async (at, modifiers = 0) => {
@@ -177,9 +196,14 @@ check(menuReset && pinTab?.url === pinUrl, `"Back to the pinned page" returns th
   check(l?.hint === 'Keep this page in a new tab', `with Ctrl held the hint reads "Keep this page in a new tab" (${l?.hint})`);
   await pointer(at, 0);
   await press(at);
-  await sleep(1200);
-  pinTab = (await pages()).find(t => t.id === pinTab.id);
-  l = await look();
+  // Until the page has committed: between ready and committed, DevTools lists
+  // the tab with an empty URL and the row is still marked away. On a slow
+  // Windows VM that took longer than the 1.2 s this once slept (1.0.1).
+  await until(async () => {
+    pinTab = await pinTabNowIs();
+    l = await look();
+    return pinTab.url === pinUrl && l && !l.wandered && l.active;
+  }, 30000);
   check(pinTab?.url === pinUrl && l && !l.wandered && l.active,
         `a click on the icon takes the tab back to the pinned page, shown, the mark gone (${pinTab?.url}, ${JSON.stringify(l)})`);
   await pointer(off);
@@ -190,12 +214,15 @@ check(menuReset && pinTab?.url === pinUrl, `"Back to the pinned page" returns th
   await pointer(await boxAt(), 2);
   await press(await boxAt(), 2);
   check(await waitFor(c, `${Q(TODAY)} === ${todayBefore + 1}`), 'Ctrl-click on the icon adds a Today tab');
-  await sleep(1200);
-  const copy = (await pages()).find(t => t.url === away && t.id !== pinTab.id);
-  pinTab = (await pages()).find(t => t.id === pinTab.id);
-  const copyRow = await ev(c, `(() => { const r = [...document.querySelectorAll(${JSON.stringify(TODAY)})].at(-1);
-      return {active: r.classList.contains('active')}; })()`);
-  l = await look();
+  let copy, copyRow;
+  await until(async () => {  // both pages committed, as above
+    copy = (await pages()).find(t => t.url === away && t.id !== pinTab.id);
+    pinTab = await pinTabNowIs();
+    copyRow = await ev(c, `(() => { const r = [...document.querySelectorAll(${JSON.stringify(TODAY)})].at(-1);
+        return {active: r.classList.contains('active')}; })()`);
+    l = await look();
+    return copy && copyRow?.active && pinTab.url === pinUrl && l && !l.wandered && !l.active;
+  }, 30000);
   check(!!copy && copyRow?.active && pinTab?.url === pinUrl && l && !l.wandered && !l.active,
         `Ctrl-click keeps the page in a new tab, last in Today and shown, and the pin's tab goes back behind it (copy ${copy?.url}, pin ${pinTab?.url}, ${JSON.stringify(copyRow)})`);
   await pointer(off);
@@ -596,8 +623,12 @@ await open('Y');
   const keyTo = async (suffix, key, code, vk, modifiers) => {
     const pg = (await pages()).find(t => t.url.endsWith(suffix)) || (await pages())[0];
     const pk = cdp(pg.webSocketDebuggerUrl); await pk.ready;
+    // A key that closes or hides its page may never be answered, and each such
+    // send sat out the helper's 60 s: 830 s of the verifier's 900 on Windows.
+    // The reply says nothing the checks use; each waits for the key's effect.
     for (const type of ['rawKeyDown', 'keyUp']) {
-      await pk.send('Input.dispatchKeyEvent', {type, modifiers, key, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk});
+      await Promise.race([sleep(5000),
+        pk.send('Input.dispatchKeyEvent', {type, modifiers, key, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk})]);
     }
     await sleep(1500);
   };

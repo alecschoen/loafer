@@ -98,8 +98,11 @@ struct WhatsNewNote {
   string kind;
   string title;
   string text;
-  // A name from the command bar's icon set (space_icons.ts).
+  // A name from the command bar's icon sets (space_icons.ts,
+  // lucide_icons.ts).
   string icon;
+  // The Release it came in, "0.9.0"; "" while unreleased: this build's.
+  string release;
 };
 
 interface PageHandlerFactory {
@@ -223,10 +226,12 @@ interface PageHandler {
   QuickStartDone(bool start_browsing);
 
   // What's new (LOAF-279): this opening's notes -- this run's update, or
-  // this minor version's -- newest first, with what changed in Chromium
-  // ("" for nothing) and this build's version.
-  WhatsNew() => (string version, string chromium_line,
-                 array<WhatsNewNote> notes);
+  // everything since the last update came |from| ("" when unknown;
+  // LOAF-558) -- newest first, with what changed in Chromium ("" for
+  // nothing) and this build's version. |all|: for the menu's opening, every
+  // note up to this build, for "Earlier Releases"; empty for the update's.
+  WhatsNew() => (string version, string from, string chromium_line,
+                 array<WhatsNewNote> notes, array<WhatsNewNote> all);
   // Its pages are done with: the popup closes.
   WhatsNewDone();
 };

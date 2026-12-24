@@ -81,8 +81,25 @@ base=$(tr -d '[:space:]' < VERSION)
   || { echo "error: VERSION must be MAJOR.MINOR.PATCH (or, before LOAF-418's first Release, MAJOR.MINOR), not '$base'" >&2; exit 1; }
 patch="${BASH_REMATCH[1]}"
 since=$(git log -1 --format=%H -- VERSION)
+# The commit a Release makes once it's installed, stamping the notes it
+# shipped with its version (LOAF-281), counts as nothing (LOAF-568): it
+# turns `.release = ""` into `.release = "<VERSION>"` in What's new's notes,
+# and a note with no release is this build's own, so the browser does the
+# same before and after. Counted, main read "1.0.0+1" the moment 1.0.0 was
+# out. Anything else in such a commit, or a stamp with another version,
+# counts.
+NOTES_CC=overrides/chrome/browser/ui/loafer/whats_new/whats_new.cc
+stamp_only() {
+  [[ "$(git diff-tree --no-commit-id --name-only -r "$1" -- "${BUILT[@]}")" == "$NOTES_CC" ]] || return 1
+  local re='s/\.release = "('"${base//./\\.}"')?"/.release = ""/g'
+  cmp -s <(git show "$1^:$NOTES_CC" 2>/dev/null | sed -E "$re") <(git show "$1:$NOTES_CC" | sed -E "$re")
+}
 build=0
-[[ -n "$since" ]] && build=$(git rev-list --count "$since"..HEAD -- "${BUILT[@]}")
+if [[ -n "$since" ]]; then
+  while read -r c; do
+    stamp_only "$c" || build=$(( build + 1 ))
+  done < <(git rev-list "$since"..HEAD -- "${BUILT[@]}")
+fi
 if [[ -n "$patch" ]]; then
   short="$base"; (( build > 0 )) && short="$base+$build"
 else
@@ -92,7 +109,11 @@ if [[ "${1:-}" == "--short" ]]; then
   echo "$short"
   exit 0
 fi
-hash=$(git log -1 --format=%h --abbrev=7 -- "${BUILT[@]}")
+hash=""
+while read -r c; do
+  stamp_only "$c" && continue
+  hash=$(git rev-parse --short=7 "$c"); break
+done < <(git log --format=%H -- "${BUILT[@]}")
 dirty=""
 git diff --quiet HEAD -- "${BUILT[@]}" || dirty="+"
 echo "$short ($hash$dirty)"

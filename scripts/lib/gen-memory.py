@@ -12,6 +12,13 @@ ShouldLoad() says no to every one: only the tab on screen loads, and Chromium
 loads any other the moment it's shown. The pref is read by name, through the
 tab's own profile, so this target gets no Loafer include.
 
+An extension's popup loads at full priority (LOAF-575). A popup is kept
+invisible until its page has loaded, and a page that can't be seen gets
+background priority: on Windows the lowest class, and EcoQoS, so beside a
+busy page it opened late or seemed not to open at all. Chromium 159 has the
+fix, kPMWithheldFromViewVoter (crbug.com/549552319), off by default: on here.
+When upstream turns it on, the anchor goes and so does this edit.
+
 Every edit is anchored; a missing anchor is an error, not a silent skip.
 """
 import sys
@@ -55,6 +62,13 @@ def main():
          '    }\n'
          '  }\n',
          "background_tab_loading_policy.cc: load only when opened")
+
+    p = root + "/components/performance_manager/features.cc"
+    edit(p, "BASE_FEATURE(kPMWithheldFromViewVoter, base::FEATURE_DISABLED_BY_DEFAULT);\n",
+         "// Loafer (LOAF-575): on, so an extension's popup, invisible until it has\n"
+         "// loaded, doesn't load at background priority.\n"
+         "BASE_FEATURE(kPMWithheldFromViewVoter, base::FEATURE_ENABLED_BY_DEFAULT);\n",
+         "features.cc: a popup being loaded isn't a background page")
 
 
 if __name__ == "__main__":

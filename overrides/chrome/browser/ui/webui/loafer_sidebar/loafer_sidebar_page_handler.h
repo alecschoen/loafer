@@ -360,6 +360,10 @@ class LoaferSidebarPageHandler : public loafer_sidebar::mojom::PageHandler,
   // the ghost over the window (LOAF-351).
   class OsDragGhost;
   std::unique_ptr<OsDragGhost> os_drag_ghost_;
+  // Watches the sidebar page's wheel events for fingers coming down on the
+  // touchpad again, which ends the lock after a swipe (LOAF-500).
+  class SwipeFingers;
+  std::unique_ptr<SwipeFingers> swipe_fingers_;
 
   mojo::Receiver<loafer_sidebar::mojom::PageHandler> receiver_;
   mojo::Remote<loafer_sidebar::mojom::Page> page_;

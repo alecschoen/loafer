@@ -12,6 +12,9 @@
 // pill, Enter then searches that site, Backspace and Escape take the pill
 // away; @tabs, @history and @spaces the same for open tabs, history
 // and spaces; the Settings window's suggestions switch, off to start.
+// The rows' icons (LOAF-573): a ready-made site's is the one Loafer ships,
+// and a site's icon shows at the next opening once it's known. A site's
+// keyword alone offers no empty search (LOAF-574).
 // Before any look arrives, it's in the sidebar's first-paint colours
 // (LOAF-327).
 //
@@ -21,6 +24,8 @@
 // and window dumps. The URL chip runs the same command as Ctrl+L
 // (IDC_LOAFER_COMMAND_BAR).
 import fs from 'node:fs';
+import http from 'node:http';
+import zlib from 'node:zlib';
 import {decodePng, hex, diff} from './lib/png.mjs';
 import {spaceSheet} from './lib/space-sheet.mjs';
 import {openSettingsWindow, closeSettingsWindow} from './lib/settings-window.mjs';
@@ -517,6 +522,117 @@ const pillNow = () => bar.eval(`(() => { const p = document.getElementById('pill
   const listedAgain = await sidebar.eval(`[...document.querySelectorAll('.today-list .tab')].some(t => t.textContent.includes('cb2'))`);
   check(again === 'Glow' && (await shown())?.url.endsWith('?cb2') && listedAgain,
         `and Enter goes to Glow with that tab, on screen and listed (${again}, listed ${listedAgain})`);
+}
+
+// --- the rows' icons (LOAF-573), and no empty searches (LOAF-574) --------------
+// A row's icon as the window draws it: the pixels inside its 16 px image,
+// from a window dump, the row found by its text.
+async function iconPixels(rowText) {
+  const box = await bar.eval(`(() => {
+      const r = [...document.querySelectorAll('#results .match')].find(r => r.textContent.includes(${JSON.stringify(rowText)}));
+      if (!r) return null;
+      const b = r.querySelector('.ic').getBoundingClientRect();
+      return {x: b.x, y: b.y, bg: r.querySelector('.ic').style.backgroundImage}; })()`);
+  if (!box) return null;
+  await sleep(700);
+  const sb = await screenBounds();
+  const img = await frame();
+  const [wx, wy] = [sb.window?.x ?? 0, sb.window?.y ?? 0];
+  const px = [];
+  for (let dy = 4; dy <= 15; dy += 1) {
+    for (let dx = 4; dx <= 15; dx += 1) {
+      px.push(img.px(Math.round(sb.bar.x + box.x + dx - wx), Math.round(sb.bar.y + box.y + dy - wy)));
+    }
+  }
+  return {bg: box.bg, px};
+}
+// A solid PNG, for the stand-in site's favicon.
+function solidPng(w, h, [r, g, b]) {
+  const table = Array.from({length: 256}, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+  });
+  const crc = buf => { let c = 0xffffffff; for (const x of buf) c = table[(c ^ x) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const chunk = (type, data) => {
+    const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const sum = Buffer.alloc(4); sum.writeUInt32BE(crc(body));
+    return Buffer.concat([len, body, sum]);
+  };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
+  const raw = Buffer.alloc((w * 3 + 1) * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) raw.set([r, g, b], y * (w * 3 + 1) + 1 + x * 3);
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr),
+                        chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+}
+{
+  // A ready-made site's row shows the icon Loafer ships: this profile has
+  // never visited YouTube, and the favicon server is off -- a globe before.
+  f = await openFromChip();
+  await type('you');
+  await until(async () => (await rowsNow())[0]?.main === 'YouTube');
+  const yt = await iconPixels('YouTube');
+  const red = (yt?.px || []).filter(([r, g, b]) => r > 190 && g < 80 && b < 80).length;
+  check(/sites\/youtube\.png/.test(yt?.bg || '') && red >= 20,
+        `a ready-made site's row has its shipped icon: YouTube's red, never visited (${red} red of ${yt?.px.length}, ${yt?.bg})`);
+
+  // LOAF-574: a site's keyword typed alone offers the site, and no search
+  // for nothing -- Chromium's "<Type search term>" row.
+  for (const typed of ['yt', 'you']) {
+    await type(typed);
+    await until(async () => (await rowsNow())[0]?.main === 'YouTube');
+    await sleep(800);
+    const rows = await rowsNow();
+    const empty = rows.filter(r => /type search term/i.test(r.main + r.desc));
+    check(rows[0]?.main === 'YouTube' && empty.length === 0,
+          `"${typed}" offers YouTube and no empty search (${JSON.stringify(rows.map(r => r.main + ' | ' + r.desc))})`);
+  }
+  await close();
+
+  // A site's icon shows at the next opening once it's known, not after a
+  // restart: the bar's page is reused, and an icon asked for once stayed.
+  let withIcon = false;
+  const green = [0, 176, 80];
+  const iconPng = solidPng(32, 32, green);
+  const server = http.createServer((req, res) => {
+    if (req.url === '/icon.png') {
+      res.writeHead(200, {'content-type': 'image/png', 'cache-control': 'no-store'});
+      return res.end(iconPng);
+    }
+    if (req.url.startsWith('/page')) {
+      res.writeHead(200, {'content-type': 'text/html', 'cache-control': 'no-store'});
+      return res.end(`<!doctype html><title>Loafer icon check</title>${withIcon ? '<link rel=icon href=/icon.png>' : ''}<p>icon`);
+    }
+    res.writeHead(404); res.end();
+  });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const site = `http://127.0.0.1:${server.address().port}/page`;
+  const greens = p => (p?.px || []).filter(([r, g, b]) => diff([r, g, b], green) < 40).length;
+
+  f = await openFromChip();
+  await typeAndEnter(site);
+  await until(async () => (await shown())?.url === site);
+  await sleep(500);
+  f = await openFromChip();
+  await type('icon check');
+  await until(async () => (await rowsNow()).some(r => (r.main + r.desc).includes('Loafer icon check')));
+  const before = await iconPixels('Loafer icon check');
+  check(before && greens(before) < 10, `a visited site with no icon: none in its row yet (${greens(before)} green)`);
+  await close();
+
+  withIcon = true;
+  f = await openFromChip();
+  await typeAndEnter(site);
+  await until(async () => (await shown())?.url === site);
+  await sleep(2000);  // the favicon fetched and stored
+  f = await openFromChip();
+  await type('icon check');
+  await until(async () => (await rowsNow()).some(r => (r.main + r.desc).includes('Loafer icon check')));
+  const after = await until(async () => { const p = await iconPixels('Loafer icon check'); return greens(p) >= 100 && p; }, 8000);
+  check(!!after, `once it has an icon, the next opening shows it, no restart (${greens(after || await iconPixels('Loafer icon check'))} green of 144)`);
+  await close();
+  server.close();
 }
 
 // --- @settings (LOAF-315): a setting found, gone to, and switched ------------

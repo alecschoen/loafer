@@ -15,6 +15,7 @@ namespace loafer::whats_new {
 
 const char kLastVersionPref[] = "loafer.whats_new.version";
 const char kLastChromiumPref[] = "loafer.whats_new.chromium";
+const char kFromVersionPref[] = "loafer.whats_new.from";
 
 namespace {
 
@@ -23,7 +24,59 @@ namespace {
 // the Release chain stamps it once shipped (scripts/release-notes.py).
 // Keep exactly this shape: the scripts read it.
 constexpr Note kNotes[] = {
-    {.release = "", .kind = Kind::kBetter, .issues = "497,522",
+    {.release = "", .kind = Kind::kFixed, .issues = "578",
+     .title = "Moving a page to a space on another profile",
+     .text = "Moving a page into a space signed in as another profile, from "
+             "its menu or from a link's small window, could close Loafer a "
+             "few seconds later. The page moves and stays open now, and "
+             "Undo still brings back the very page.",
+     .icon = "sparkles"},
+    {.release = "", .kind = Kind::kFixed, .issues = "576",
+     .title = "The footer keeps your space in view",
+     .text = "With more spaces than fit in the footer, the one you were on "
+             "could be cut off or out of sight. The footer now glides along "
+             "to keep it in the middle.",
+     .icon = "sparkles"},
+    {.release = "", .kind = Kind::kFixed, .issues = "571",
+     .title = "Installing over a removed Loafer on Windows",
+     .text = "If an older Loafer's folder had been deleted by hand, the "
+             "installer stopped with \"unspecified error\". It now installs "
+             "as usual.",
+     .icon = "sparkles"},
+    {.release = "", .kind = Kind::kBetter, .issues = "558",
+     .title = "Catch up on the updates you skipped",
+     .text = "Skipped an update or two? What's new now shows everything "
+             "since the version you last used, each feature marked with "
+             "the version it came in. And from the menu, Earlier Releases "
+             "lists every Loafer Release and what it brought.",
+     .icon = "sparkles"},
+    {.release = "", .kind = Kind::kFixed, .issues = "500",
+     .title = "Swiping through spaces on Windows",
+     .text = "A two-finger swipe could be ignored, jump the wrong way or "
+             "push on past the last space. Each swipe now moves you one "
+             "space, smoothly, however quickly they follow each other.",
+     .icon = "sparkles"},
+    {.release = "", .kind = Kind::kFixed, .issues = "575",
+     .title = "Extension popups open promptly on Windows",
+     .text = "An extension's popup, a password manager's say, could open "
+             "late or seem not to open at all while a page was busy. It now "
+             "loads at full speed as soon as you click it.",
+     .icon = "sparkles"},
+    {.release = "", .kind = Kind::kFixed, .issues = "573",
+     .title = "Site icons in the command bar",
+     .text = "The ready-made site searches and the search engines showed a "
+             "globe until you had visited them, and a site's icon only "
+             "appeared after a restart. They have their own icons from the "
+             "start now, and a site's icon shows the next time you open the "
+             "bar.",
+     .icon = "sparkles"},
+    {.release = "", .kind = Kind::kFixed, .issues = "574",
+     .title = "No empty search in the command bar",
+     .text = "Typing a site's name or keyword also offered an empty "
+             "\"<Type search term>\" row. Only the site is offered now, and "
+             "Tab still searches it.",
+     .icon = "sparkles"},
+    {.release = "1.0.0", .kind = Kind::kBetter, .issues = "497,522",
      .title = "Signed downloads for Windows",
      .text = "Each Release now comes for Windows too, as an installer or a "
              "folder to unpack, signed so Windows can tell it's really from "
@@ -861,9 +914,23 @@ Update::Update(const Update&) = default;
 Update& Update::operator=(const Update&) = default;
 Update::~Update() = default;
 
+bool Update::SpansReleases() const {
+  for (const Note& note : notes) {
+    if (ReleaseOf(note, version) != ReleaseOf(notes.front(), version)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+std::string ReleaseOf(const Note& note, const std::string& version) {
+  return *note.release ? std::string(note.release) : version;
+}
+
 void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
   registry->RegisterStringPref(kLastVersionPref, std::string());
   registry->RegisterStringPref(kLastChromiumPref, std::string());
+  registry->RegisterStringPref(kFromVersionPref, std::string());
 }
 
 std::string ShortVersion() {
@@ -893,7 +960,14 @@ const Update& TakeUpdate(bool new_profile) {
   local_state->SetString(kLastVersionPref, update.version);
   local_state->SetString(kLastChromiumPref, chromium);
   if (last.empty() && new_profile) {
+    local_state->ClearPref(kFromVersionPref);
     return update;  // a first run: the quick start is its welcome
+  }
+  // Where this update came from, kept until the next (LOAF-558): the menu's
+  // What's new shows everything since, as the card's pages did.
+  if (last != update.version) {
+    local_state->SetString(kFromVersionPref, last);
+    update.from = last;
   }
   // From before What's new kept a version (LOAF-279): this minor version's
   // notes, once -- its .0 included. "After 0.5.0" left out every note of the
@@ -923,6 +997,12 @@ Update CurrentNotes() {
   Update update;
   update.version = ShortVersion();
   const std::vector<int> now = Parse(update.version);
+  // Since the version the last update came from (LOAF-558); nothing earlier
+  // than the latest Release when there's none.
+  PrefService* local_state = g_browser_process->local_state();
+  update.from =
+      local_state ? local_state->GetString(kFromVersionPref) : std::string();
+  const std::vector<int> from = Parse(update.from);
   // The newest Release at or before this build -- so right after a version
   // bump the menu still has something to show -- and what's unreleased.
   std::vector<int> latest;
@@ -933,12 +1013,25 @@ Update CurrentNotes() {
     }
   }
   for (const Note& note : kNotes) {
-    if (!*note.release || Parse(note.release) == latest) {
+    const std::vector<int> v = When(note, now);
+    if (!*note.release || v == latest ||
+        (!update.from.empty() && v > from && v <= now)) {
       update.notes.push_back(note);
     }
   }
   update.chromium_line = "Built on Chromium " + ChromiumVersion() + ".";
   return update;
+}
+
+std::vector<Note> AllNotes() {
+  const std::vector<int> now = Parse(ShortVersion());
+  std::vector<Note> notes;
+  for (const Note& note : kNotes) {
+    if (When(note, now) <= now) {
+      notes.push_back(note);
+    }
+  }
+  return notes;
 }
 
 }  // namespace loafer::whats_new

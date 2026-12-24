@@ -1,0 +1,20 @@
+--- a/chrome/installer/setup/install_worker.cc
++++ b/chrome/installer/setup/install_worker.cc
+@@ -1383,7 +1383,16 @@
+                                 WorkItemList* list) {
+   // Cleanup for breaking downgrade first in the post install to avoid
+   // overwriting any of the following post-install tasks.
+-  AddDowngradeCleanupItems(new_version, list);
++  // Loafer (LOAF-571): only on a real downgrade. Upstream's breaking
++  // version is a Chromium number, above every Loafer version, so every
++  // update ran the old version's setup.exe, and failed the install
++  // when that version's folder was gone.
++  const ProductState* loafer_installed =
++      original_state.GetProductState(installer_state.system_install());
++  if (loafer_installed && loafer_installed->version().IsValid() &&
++      loafer_installed->version() > new_version) {
++    AddDowngradeCleanupItems(new_version, list);
++  }
+ 
+   const base::FilePath target_path = installer_state.target_path();
+   AddOldWerHelperRegistrationCleanupItems(installer_state.root_key(),

@@ -27,6 +27,13 @@ is in [DEVELOPING.md](DEVELOPING.md); the visual rules they guard are in
   the original failure is worth more than the fix.
 - **Never rebuild an out dir while a suite runs against it**: the run then
   mixes two builds, and its results mean nothing.
+- **Part of the suite**: `VERIFY_ONLY="verify-x.mjs verify-y.mjs"
+  ./scripts/verify-sidebar.sh` runs only those verifiers (the suite's own
+  checks between them, each launch's clean exit among them, still run);
+  `verify-win.sh` takes the names after its out dir. Each verifier's run
+  ends with a `  ran <verifier>: exit N, M failed` line, so a run's
+  failures can be told apart by verifier. The Release uses both to run
+  again only what a fix to the checks changed (LOAF-564).
 
 ## Which checks to run
 
@@ -187,7 +194,8 @@ libvirt.
   frame's strip and buttons, the names Windows sees, the installer's card
   (`verify-win-installer.mjs`, LOAF-512: the out dir's real
   mini_installer.exe run in the session, first install, repair, an update
-  while Loafer runs, a newer one installed, --silent; its window text says
+  while Loafer runs, a newer one installed, --silent, and over a Loafer
+  whose folder was deleted by hand (LOAF-571); its window text says
   what the card shows; LOAF-496, uninstalling by Windows' own uninstall
   command: Loafer's card asks, and pressed with the real pointer Cancel
   keeps Loafer, Uninstall keeps the profile, and with "Also delete them"
@@ -195,7 +203,14 @@ libvirt.
   LOAF-498: the installed Loafer finds a newer version at a stand-in
   release, downloads and installs it in the background, shows "Update
   ready", and its Restart brings it up on the new version, the page still
-  open).
+  open), and how it looks (`verify-win-look.mjs`, LOAF-570: the screen's
+  own pixels as Windows composed them, at 100% and at 150% -- the sidebar
+  and the margins in a solid space's colour, the card's rounded bottom
+  corners, a sidebar menu on its own background with its shadow beside it,
+  the command bar its own colour to its very edges with no dark
+  frame or Windows border, and a gradient space's margins running from its
+  first colour to its second; a screenshot of each in
+  `$LOAFER_LOG_DIR/win-look`).
 - **Windows' side of a check** -- WM_NCHITTEST, the real pointer and
   keyboard, menus, the registry -- is a PowerShell script run in the session
   through the agent: `sessionRun()` in `scripts/win/vm-ssh.mjs`, with
@@ -399,6 +414,27 @@ launches and quits a browser of its own rather than sharing the suite's.
 - **`verify-space-swipe.mjs`**: A sideways drag or touchpad swipe slides the
   neighbouring space in, in its own colours; threshold, flick, spring-back,
   the ends, one space per swipe; not from a row or with a menu open.
+  LOAF-500: a second swipe 50 ms after the first, inside the lock that
+  swallows the momentum, moves one more space, each way -- the browser tells
+  the sidebar when a new gesture begins after one that moved; DevTools'
+  synthesizeScrollGesture, whose gestures begin and end as a touchpad's do.
+- **`verify-space-swipe-motion.mjs`**: LOAF-500: how a two-finger swipe
+  moves, every frame, animations on: one space per swipe, the way it was
+  made, to and fro, past the last space and back, and three in a row each
+  while the last still lands; never against the swipe -- it jolted back up
+  to 6 px as it settled -- nor past its place; the footer's drop gliding
+  each time. DevTools' synthesizeScrollGesture. Not the glide Windows sends
+  after the fingers lift: on Linux Chromium drops it once the sidebar takes
+  the swipe, so that needs a touchpad, or Windows 11's imitated one
+  (CreateSyntheticPointerDevice2). Its own browser.
+- **`verify-footer-follow.mjs`**: LOAF-576: with seven spaces, more than the
+  footer fits, the row keeps the lit space's icon in its middle, as far as
+  its ends allow -- by swipes through all seven and back, Ctrl+Alt+Right /
+  Left, and a click; once settled the icon wholly in view, every frame the
+  drop inside the row (from the fifth space on it ran on over the +), the
+  icons gliding with each switch; a narrower row and wide again keep it in
+  the middle; with --loafer-no-animations there at once, no glide. Its own
+  browser, twice.
 - **`verify-space-profiles.mjs`**: LOAF-301: Home on the default profile,
   Work and Lab on one of their own; a cookie set in one isn't sent in the
   other. Tabs opened in Work stay in Work's storage, by every way there is:
@@ -406,7 +442,12 @@ launches and quits a browser of its own rather than sharing the suite's.
   noopener, Ctrl+Shift+T, a page typed into Lab's empty window -- its blank
   tab swapped for one in Work's storage -- and after a restart. A tab moved
   from Home to Work by its menu, which says "reopens as Work", reopens in
-  Work's storage with an undo bar, and Undo brings back the very page; a
+  Work's storage with an undo bar, and Undo brings back the very page. A
+  page navigating itself four times a second, moved to Work, comes back
+  with Undo after navigating in the hold, and another left moved past the
+  hold and its tab's first ten seconds: the browser still running after
+  both (LOAF-578: the original, held as a tab outside every window, crashed
+  it on its next navigation's end, or at the tab's ten-second metric). A
   page with a beforeunload handler moves without asking, a playing one asks
   first in the sidebar ("Move it to Work?") -- Cancel leaves it playing,
   Move reopens it. Home given Work in its editor, "As I open them": the
@@ -758,7 +799,11 @@ launches and quits a browser of its own rather than sharing the suite's.
   opens the window on Privacy with the row ringed; "All settings" opens it
   searching; Settings > Search's suggestions switch, off to start; on a
   gradient space the bar paints the window's gradient, its two ends,
-  LOAF-216.
+  LOAF-216. LOAF-573: a ready-made site's row has the icon Loafer ships,
+  YouTube's red in a window dump on a profile that never visited it; a
+  stand-in site visited with no icon has none in its row, and once it has
+  one the next opening shows it, no restart. LOAF-574: "yt" and "you"
+  offer YouTube and no empty "<Type search term>" row.
 - **`verify-site-dupes.mjs`**: LOAF-222: a site is offered once -- the
   ready-made GitHub `gh` and YouTube `yt` beside the engines Chromium adds
   after a visit (`github.com`, `youtube.com`, `safe_for_autoreplace`),
@@ -877,10 +922,19 @@ launches and quits a browser of its own rather than sharing the suite's.
   above the players; clicked, the pages -- one per new feature, then "And
   also" with Chromium's line -- Next to Got it, which closes them; Local
   State then holds this build's versions and a restart shows no card; left
-  alone the card goes after --loafer-whats-new-seconds; ⋯ > Help > What's
-  new and Settings > About open this version's notes at their first page; a
-  new profile gets no card but its version recorded; DevTools without
-  --loafer-whats-new gets none and records nothing. LOAF-280: Chromium's
+  alone the card goes after --loafer-whats-new-seconds; a new profile gets
+  no card but its version recorded; DevTools without --loafer-whats-new
+  gets none and records nothing. LOAF-558, updates skipped: the pages it
+  expects are worked out from kNotes in the source. Seeded at 0.4.50 the
+  card says "New since 0.4.50", the pages open on an overview of the
+  features by Release whose rows open their pages, each feature's page
+  says "New in" its own Release, and "And also" tags each line with its
+  version; ⋯ > Help > What's new and Settings > About show the same, still
+  after a restart, and end on "Earlier Releases": every Release, newest
+  first, the update's marked, a feature opening its Release's pages there
+  and Back returning to the list where it was scrolled. A profile seeded
+  two Releases back gets those two Releases' notes, and Local State keeps
+  where it came from. LOAF-280: Chromium's
   "Chrome was updated" toast never runs -- its Local State version stays as
   seeded. Its own browsers.
 

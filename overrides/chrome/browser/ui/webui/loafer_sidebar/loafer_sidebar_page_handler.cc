@@ -52,7 +52,11 @@
 #include "components/viz/common/frame_sinks/copy_output_result.h"
 #include "content/public/browser/favicon_status.h"
 #include "content/public/browser/navigation_entry.h"
+#include "content/public/browser/render_widget_host.h"
+#include "content/public/browser/render_widget_host_observer.h"
 #include "content/public/browser/render_widget_host_view.h"
+#include "third_party/blink/public/common/input/web_input_event.h"
+#include "third_party/blink/public/common/input/web_mouse_wheel_event.h"
 #include "ui/aura/window.h"
 #include "ui/base/dragdrop/mojom/drag_drop_types.mojom.h"
 #include "base/task/current_thread.h"
@@ -339,6 +343,86 @@ class LoaferSidebarPageHandler::OsDragGhost
       observation_{this};
 };
 
+// A touchpad's swipe through the spaces (LOAF-500). After a switch the page
+// swallows the sideways wheel events still coming, the momentum, so one
+// swipe is one space; the page can't tell those from a new swipe's, as DOM
+// wheel events carry no phase, so it waits for them to stop. Windows' glide
+// sends one for every pixel it still moves, for a long time, and a second
+// swipe made while it ran was swallowed with it. The browser's events say
+// which is which, as its own back-and-forward swipe goes by
+// (OverscrollController ignores the inertial events after a gesture until
+// the next one begins): a gesture beginning after one that moved, or after
+// its momentum, is new fingers on the touchpad, and the page is told. It is
+// told as the momentum starts, too: the fingers are off, and what comes now
+// may finish a swipe but not push one on.
+//
+// Only after one that moved: DevTools' dispatched wheel events
+// (Input.dispatchMouseEvent) each begin a gesture of their own and never
+// move in one, and they keep the page's lock as it was.
+class LoaferSidebarPageHandler::SwipeFingers
+    : public content::RenderWidgetHost::InputEventObserver,
+      public content::RenderWidgetHostObserver {
+ public:
+  SwipeFingers(content::RenderWidgetHost* host,
+               base::RepeatingClosure down,
+               base::RepeatingClosure up)
+      : down_(std::move(down)), up_(std::move(up)) {
+    input_observation_.Observe(host);
+    host_observation_.Observe(host);
+  }
+  SwipeFingers(const SwipeFingers&) = delete;
+  SwipeFingers& operator=(const SwipeFingers&) = delete;
+  ~SwipeFingers() override = default;
+
+  // content::RenderWidgetHost::InputEventObserver:
+  void OnInputEvent(const content::RenderWidgetHost& host,
+                    const blink::WebInputEvent& event,
+                    InputEventSource source) override {
+    if (event.GetType() != blink::WebInputEvent::Type::kMouseWheel) {
+      return;
+    }
+    const auto& wheel = static_cast<const blink::WebMouseWheelEvent&>(event);
+    if (wheel.phase == blink::WebMouseWheelEvent::kPhaseBegan &&
+        wheel.momentum_phase == blink::WebMouseWheelEvent::kPhaseNone) {
+      gliding_ = false;
+      if (moved_) {
+        moved_ = false;
+        down_.Run();
+      }
+      return;
+    }
+    if (wheel.phase == blink::WebMouseWheelEvent::kPhaseChanged ||
+        wheel.momentum_phase != blink::WebMouseWheelEvent::kPhaseNone) {
+      moved_ = true;
+    }
+    if (wheel.momentum_phase != blink::WebMouseWheelEvent::kPhaseNone &&
+        !gliding_) {
+      gliding_ = true;
+      up_.Run();
+    }
+  }
+
+  // content::RenderWidgetHostObserver:
+  void RenderWidgetHostDestroyed(content::RenderWidgetHost* host) override {
+    input_observation_.Reset();
+    host_observation_.Reset();
+  }
+
+ private:
+  const base::RepeatingClosure down_;
+  const base::RepeatingClosure up_;
+  // A gesture has moved, or its momentum has, since the last began.
+  bool moved_ = false;
+  // Its momentum has started.
+  bool gliding_ = false;
+  base::ScopedObservation<content::RenderWidgetHost,
+                          content::RenderWidgetHost::InputEventObserver>
+      input_observation_{this};
+  base::ScopedObservation<content::RenderWidgetHost,
+                          content::RenderWidgetHostObserver>
+      host_observation_{this};
+};
+
 LoaferSidebarPageHandler::LoaferSidebarPageHandler(
     mojo::PendingReceiver<loafer_sidebar::mojom::PageHandler> receiver,
     mojo::PendingRemote<loafer_sidebar::mojom::Page> page,
@@ -381,6 +465,22 @@ LoaferSidebarPageHandler::LoaferSidebarPageHandler(
                          },
                          base::Unretained(this)));
   page_->OnUiFont(loafer::shell::UiFontStack());
+  // New fingers on the touchpad end the lock after a swipe (LOAF-500).
+  if (sidebar_contents_) {
+    swipe_fingers_ = std::make_unique<SwipeFingers>(
+        sidebar_contents_->GetPrimaryMainFrame()->GetRenderWidgetHost(),
+        base::BindRepeating(
+            [](LoaferSidebarPageHandler* self) {
+              self->page_->OnFingersDown();
+            },
+            // |swipe_fingers_| is ours and goes with us.
+            base::Unretained(this)),
+        base::BindRepeating(
+            [](LoaferSidebarPageHandler* self) {
+              self->page_->OnFingersUp();
+            },
+            base::Unretained(this)));
+  }
   // Initial state travels the same path as every later change.
   PushSpaces();
   PushFavorites();
@@ -472,11 +572,14 @@ void LoaferSidebarPageHandler::MaybeShowWhatsNew() {
   }
   // Short enough for the narrowest sidebar's card (Alec's first look cut
   // "Version 0.4.68 · See what's new" off at "See w...").
-  page_->ShowWhatsNew(
-      "Loafer updated",
-      update.notes.empty() ? update.chromium_line
-                           : "See what's new in " + update.version,
-      seconds);
+  // After skipped updates, the version they start from (LOAF-558).
+  std::string line = update.chromium_line;
+  if (!update.notes.empty()) {
+    line = update.SpansReleases() && !update.from.empty()
+               ? "New since " + update.from
+               : "See what's new in " + update.version;
+  }
+  page_->ShowWhatsNew("Loafer updated", line, seconds);
 }
 
 void LoaferSidebarPageHandler::OpenWhatsNew(bool update) {

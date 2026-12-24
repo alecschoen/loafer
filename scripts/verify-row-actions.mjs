@@ -140,8 +140,18 @@ await menu(pinRow('Delta'), 'Duplicate');
   const tc = cdp(teeT.webSocketDebuggerUrl); await tc.ready;
   const entries = async () => (await tc.send('Page.getNavigationHistory')).result?.entries?.length ?? 0;
   // Its first page committed before the next, or that one replaces it and
-  // the tab has no history to copy.
-  await until(async () => (await entries()) === 1);
+  // the tab has no history to copy. A count of 1 alone says nothing: while
+  // ?tee is still pending the tab has one entry already, its initial blank
+  // one, and a navigation from there replaces it -- on a loaded Windows VM
+  // the original then had 1 entry (release 1.0.1). So: the one entry is
+  // ?tee's, and its document is the page, loaded.
+  await until(async () => {
+    const h = (await tc.send('Page.getNavigationHistory')).result;
+    const e = h?.entries?.[h.currentIndex];
+    if (h?.entries?.length !== 1 || !e?.url?.endsWith('?tee')) return false;
+    const r = await tc.send('Runtime.evaluate', {expression: `location.href.endsWith('?tee') && document.readyState === 'complete'`, returnByValue: true});
+    return r.result?.result?.value === true;
+  }, 30000);
   await sleep(300);
   await tc.send('Page.navigate', {url: `${origin}/json/list?tee2`});
   await until(async () => (await pages()).some(p => p.url.endsWith('?tee2')));

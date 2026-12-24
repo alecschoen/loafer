@@ -61,3 +61,7 @@ LOAF-548 developer-only: the Release and upgrade chains no longer build into, or
 LOAF-551 developer-only: Windows' installer and update checks close Loafer as a person does, and fail when it won't close; the browser is unchanged.
 LOAF-552 developer-only: the Windows test VM gets every file an older out dir's loafer.exe needs; the browser is unchanged.
 LOAF-553 developer-only: the Release and the upgrade fix what fails their builds and checks, round after round, asking only when a person is needed; the browser is unchanged.
+LOAF-564 developer-only: a fix during a Release is exported, and only what it changed is checked again.
+LOAF-568 developer-only: the commit stamping a Release's notes doesn't count toward the version.
+LOAF-569 developer-only: the syntax check finds its compile command again.
+LOAF-570 developer-only: a Windows check of how Loafer looks, from the screen's own pixels.

@@ -101,6 +101,8 @@ PAGE_ICONS = {
         # The quick start's "Moving in" (LOAF-527): the default browser's
         # row, done, passwords, and the file card.
         'link', 'check', 'lock', 'file',
+        # What's new's rows into a feature's page (LOAF-558).
+        'chevron-right',
     ],
     'loafer_history': [
         'x', 'external-link', 'search', 'chevron-down', 'chevron-up',

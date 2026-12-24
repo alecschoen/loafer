@@ -1,0 +1,10 @@
+--- a/chrome/browser/ui/views/extensions/extension_popup.h
++++ b/chrome/browser/ui/views/extensions/extension_popup.h
+@@ -95,6 +95,7 @@
+ 
+   // content::WebContentsObserver:
+   void DocumentOnLoadCompletedInPrimaryMainFrame() override;
++  void DidStopLoading() override;
+ 
+   // TabStripModelObserver:
+   void OnTabStripModelChanged(

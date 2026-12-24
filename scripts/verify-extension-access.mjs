@@ -227,6 +227,9 @@ const openChoices = async name => {
 };
 const wantButton = label => panel.eval(`(() => { const b = [...document.querySelectorAll('#exts .want-row .chip')].find(b => b.textContent === ${JSON.stringify(label)}); b?.click(); return !!b; })()`);
 
+// Held from the start: Chromium stops an extension's worker after 30 s with
+// nothing to do, and on a slow machine that is before it's asked for below.
+const worker = await attach(t => t.type === 'service_worker' && (t.url || '').endsWith('/bg.js'), 10000);
 await openPanel();
 check(!!panel, 'the site-controls panel opens');
 if (!panel) process.exit(1);
@@ -315,7 +318,6 @@ await choose('on_click');
 await until(async () => (await read()).byName.Sites?.access === 'Ask on every visit', 4000);
 await closePanel();
 await reloadPage();
-const worker = await attach(t => t.type === 'service_worker' && (t.url || '').includes(v.byName.Sites?.id || '?'), 10000);
 const asked = worker && await worker.eval(`(async () => {
   // Held back, it can't see the page's address: the active tab.
   const [tab] = await chrome.tabs.query({active: true, lastFocusedWindow: true});

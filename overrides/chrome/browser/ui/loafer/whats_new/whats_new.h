@@ -31,6 +31,10 @@ namespace loafer::whats_new {
 // knows. Set whenever a run takes its update.
 extern const char kLastVersionPref[];
 extern const char kLastChromiumPref[];
+// Local State: the version the last update came from ("0.8.21"), kept until
+// the next one (LOAF-558), so ⋯ > What's new and Settings > About show
+// everything since then, not only this version's notes.
+extern const char kFromVersionPref[];
 void RegisterLocalStatePrefs(PrefRegistrySimple* registry);
 
 enum class Kind { kNew, kBetter, kFixed };
@@ -44,9 +48,14 @@ struct Note {
   const char* issues;
   const char* title;
   const char* text;
-  // A Lucide icon of the command bar's set (space_icons.ts) for its page.
+  // A Lucide icon for its page: a space's (space_icons.ts) or one of the
+  // command bar's own (lucide_icons.ts).
   const char* icon;
 };
+
+// The Release a note came in, "0.9.0", or |version| -- this build's -- while
+// it's unreleased.
+std::string ReleaseOf(const Note& note, const std::string& version);
 
 struct Update {
   Update();
@@ -56,12 +65,18 @@ struct Update {
 
   // This build's version, "0.4.68".
   std::string version;
+  // The version the update came from, "0.8.21"; "" when unknown (a profile
+  // from before What's new, or a first run).
+  std::string from;
   // What changed in Chromium, "" when nothing did.
   std::string chromium_line;
   // Newest first.
   std::vector<Note> notes;
 
   bool empty() const { return notes.empty() && chromium_line.empty(); }
+  // Whether the notes came in more than one Release: updates were skipped,
+  // and the card says "New since 0.8.21" (LOAF-558).
+  bool SpansReleases() const;
 };
 
 // What this run brings since the versions last run, taken once per run --
@@ -75,9 +90,14 @@ const Update& TakeUpdate(bool new_profile);
 // Whether TakeUpdate() has run and found something.
 bool HasUpdate();
 
-// The latest Release's notes, and any not yet released, and the Chromium
-// it's built on: for ⋯ > What's new and Settings > About, any time.
+// For ⋯ > What's new and Settings > About, any time: every note since the
+// version the last update came from (LOAF-558) -- and at least the latest
+// Release's, and any not yet released -- and the Chromium it's built on.
 Update CurrentNotes();
+
+// Every note up to this build, newest first: the Releases' list behind
+// "Earlier Releases" (LOAF-558).
+std::vector<Note> AllNotes();
 
 // This build's version, "0.4.68": kLoaferVersion without its commit.
 std::string ShortVersion();

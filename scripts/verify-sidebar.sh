@@ -3,6 +3,11 @@
 # throwaway profile over DevTools, then the window framing (margin, page
 # corners, floating corners) over UI DevTools at a whole and a fractional
 # display scale. LOAFER_OUT=Dev ./scripts/verify-sidebar.sh
+#
+# VERIFY_ONLY="verify-x.mjs verify-y.mjs" runs only those verifiers (the
+# suite's own checks between them -- each launch's clean exit, the build's
+# files -- still run): to run again only what a fix to the checks changed
+# (LOAF-564). "none" runs none of them.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source ./config.sh
@@ -37,16 +42,24 @@ suite_time() {
   printf '  time %4ss  the whole suite (%dm%02ds)\n' "$t" "$((t / 60))" "$((t % 60))"
 }
 
+# Each ends with a "  ran <verifier>: exit N, M failed" line, so a run's
+# failures can be told apart by verifier (and run again alone, LOAF-564).
+# Whether VERIFY_ONLY leaves a verifier in: a check of the suite's own that
+# reads what one did (the window-close case's quit) is skipped with it.
+selected() { [[ -z "${VERIFY_ONLY:-}" || " $VERIFY_ONLY " == *" $1 "* ]]; }
 run_verifier() {
-  local rc=0 out
+  local rc=0 out n
+  selected "${1##*/}" || return 0
   out="$(mktemp)"
   timeout 900 node "$@" 2>&1 | tee "$out"
   rc=${PIPESTATUS[0]}
   if (( rc == 124 )); then
-    echo "  FAIL ${1##*/} timed out after 15 minutes"
+    echo "  FAIL ${1##*/} timed out after 15 minutes" | tee -a "$out"
   elif (( rc != 0 )) && ! grep -q "FAIL" "$out"; then
-    echo "  FAIL ${1##*/} stopped with an error (exit $rc)"
+    echo "  FAIL ${1##*/} stopped with an error (exit $rc)" | tee -a "$out"
   fi
+  n=$(grep -cE '^\s*FAIL' "$out" || true)
+  echo "  ran ${1##*/}: exit $rc, $n failed"
   rm -f "$out"
   return "$rc"
 }
@@ -173,7 +186,7 @@ section "verifying last-tab close"
 for CASE in tab-x tab-ctrlw pin-x pin-ctrlw ctrlw-thrice window-close; do
   START_URL="$OTHER_URL" SEED_PREFS="$SEED" launch --test-type
   run_verifier scripts/verify-lasttab.mjs "$PORT" "$CASE" || RC=1
-  if [[ "$CASE" == window-close ]] && kill -0 "$PID" 2>/dev/null; then
+  if [[ "$CASE" == window-close ]] && selected verify-lasttab.mjs && kill -0 "$PID" 2>/dev/null; then
     sleep 2; kill -0 "$PID" 2>/dev/null && { echo "  FAIL window-close: browser process still running"; RC=1; }
   fi
   stop
@@ -777,6 +790,13 @@ START_URL="$O?home" SEED_PREFS="$SWIPE_SEED" launch --test-type --enable-ui-devt
 run_verifier scripts/verify-space-swipe.mjs "$PORT" "$UI_PORT" "$SWIPE_DUMP" || RC=1
 stop
 rm -rf "$SWIPE_DUMP"
+# How it moves on the way, animations on (LOAF-500): a browser of its own.
+section "verifying how a swipe between spaces moves"
+run_verifier scripts/verify-space-swipe-motion.mjs "$BIN" "$PORT" || RC=1
+
+# The footer keeps the lit space in its middle (LOAF-576): a browser of its own.
+section "verifying the footer follows the lit space"
+run_verifier scripts/verify-footer-follow.mjs "$BIN" "$PORT" || RC=1
 
 # Switching space puts that space on screen (LOAF-68).
 section "verifying space switching"

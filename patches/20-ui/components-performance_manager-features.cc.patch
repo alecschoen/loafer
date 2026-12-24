@@ -1,0 +1,13 @@
+--- a/components/performance_manager/features.cc
++++ b/components/performance_manager/features.cc
+@@ -381,7 +381,9 @@
+              base::FEATURE_ENABLED_BY_DEFAULT);
+ 
+ BASE_FEATURE(kGlicActuationPriorityVoter, base::FEATURE_ENABLED_BY_DEFAULT);
+-BASE_FEATURE(kPMWithheldFromViewVoter, base::FEATURE_DISABLED_BY_DEFAULT);
++// Loafer (LOAF-575): on, so an extension's popup, invisible until it has
++// loaded, doesn't load at background priority.
++BASE_FEATURE(kPMWithheldFromViewVoter, base::FEATURE_ENABLED_BY_DEFAULT);
+ BASE_FEATURE(kPMSidePanelLoadingVoter, base::FEATURE_ENABLED_BY_DEFAULT);
+ 
+ BASE_FEATURE(kIgnoreMediaQueryFaviconUpdates, base::FEATURE_ENABLED_BY_DEFAULT);

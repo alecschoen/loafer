@@ -231,8 +231,18 @@ console.log('>> 3. groups, search, About');
   const ver = await until(() => s.eval(`document.querySelector('#about-version')?.textContent`));
   // LOAF-418's shape: "Loafer 0.9.0 (a53214f) · Chromium …" for a Release,
   // "Loafer 0.9.0+3 (f1705e6) · …" for a build after it, a "+" after the
-  // hash for uncommitted changes.
-  check(/^Loafer \d+\.\d+\.\d+(\+\d+)? \([0-9a-f]{7,}\+?\) · Chromium \d+\.\d+\.\d+\.\d+$/.test(ver || ''), `About's version: "${ver}"`);
+  // hash for uncommitted changes; " (Dev build)" at the end of a build that
+  // isn't official (LOAF-482), and only there -- the out dir's args.gn says
+  // which (on Windows, the build the VM runs). Unread, either passes.
+  const outDir = process.env.LOAFER_VM_BUILD || path.dirname(BIN);
+  let official = null;
+  try {  // args.gn is build/args/ joined: the last assignment wins
+    const all = [...fs.readFileSync(path.join(outDir, 'args.gn'), 'utf8').matchAll(/^\s*is_official_build\s*=\s*(true|false)\b/mg)];
+    if (all.length) official = all.at(-1)[1] === 'true';
+  } catch {}
+  const devTail = official === null ? '( \\(Dev build\\))?' : official ? '' : ' \\(Dev build\\)';
+  const verShape = new RegExp(`^Loafer \\d+\\.\\d+\\.\\d+(\\+\\d+)? \\([0-9a-f]{7,}\\+?\\) · Chromium \\d+\\.\\d+\\.\\d+\\.\\d+${devTail}$`);
+  check(verShape.test(ver || ''), `About's version: "${ver}"${official === null ? '' : official ? ' (an official build)' : ' (a Dev build)'}`);
   const title = await s.eval(`document.querySelector('#group-title').textContent`);
   check(title === 'About Loafer', `the group shown has its title ("${title}")`);
   const find = async q => {

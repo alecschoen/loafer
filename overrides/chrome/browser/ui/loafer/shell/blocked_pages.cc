@@ -43,7 +43,6 @@ constexpr auto kBlockedHosts = base::MakeFixedFlatSet<std::string_view>({
     "profile-customization",
     "signin-dice-web-intercept.top-chrome",
     "signout-confirmation",
-    "sync-confirmation",
     // Google accounts, sync, the Web Store, Windows-only: dead here.
     "batch-upload",
     "browser-switch",
