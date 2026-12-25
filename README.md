@@ -6,8 +6,15 @@
 
 <p align="center">
 <strong>A quieter way through the web.</strong><br>
-A privacy-first, Arc-style browser built on Chromium — spaces and a calm
-interface, with the Google integration removed rather than merely toggled off.
+A privacy-first, Arc-style browser for Windows and Linux, built on Chromium —
+spaces and a calm interface, with the Google integration removed rather than
+merely toggled off.
+</p>
+
+<p align="center">
+<a href="https://github.com/alecschoen/loafer/releases/latest"><strong>Download for Windows</strong></a> ·
+<a href="#getting-loafer">Loafer on Linux</a> ·
+<a href="CHANGELOG.md">What's new</a>
 </p>
 
 <p align="center">
@@ -330,6 +337,9 @@ beacons, no preconnecting to links you hover. On top of that:
   no hostnames. (The cost: hotel and airport wifi logins need the mode
   switched in Settings. A name only your own network knows, such as a NAS,
   gets a "Retry without private DNS" button on its error page.)
+- **Updates that don't identify you**: on Windows, Loafer asks GitHub twice a
+  day whether there's a newer version, with no cookie and nothing that tells
+  one install from another. On request or off, if you'd rather.
 - **No crash or usage reporting**, no network prediction or preloading, no
   local-network (mDNS) broadcasts.
 - **Third-party cookies are blocked**; allow them on one site from its
@@ -359,9 +369,34 @@ What's off and what it costs: [docs/privacy.md](docs/privacy.md).
 
 ## Getting Loafer
 
-There are no ready-made downloads yet. Signed Windows installers come first,
-on this repository's Releases page, then packages for Linux. Until then,
-Loafer is built from source. On Arch Linux, with Chromium's checkout in place
+**Windows** (64-bit): download `Loafer-<version>-setup.exe` from the
+[latest release](https://github.com/alecschoen/loafer/releases/latest).
+It installs for your own account, so it needs no administrator. From then on
+Loafer keeps itself up to date: it looks for a new version twice a day,
+checks that it's really Loafer's, and a card in the sidebar says when to
+restart. Settings > About can change that to on request, or off.
+
+The downloads are signed, but Loafer is still new to Windows, so the first
+time it may show "Windows protected your PC". More info names the publisher,
+and Run anyway installs it. The `.zip` beside the installer is the same
+program, to run from a folder without installing it, and `SHA256SUMS.txt`
+has the hashes of both.
+
+**Arch Linux** (64-bit): download
+`loafer-<version>-1-x86_64.pkg.tar.zst` from the same
+[latest release](https://github.com/alecschoen/loafer/releases/latest), then,
+in the folder it's in:
+
+```bash
+sudo pacman -U loafer-*-x86_64.pkg.tar.zst
+```
+
+It doesn't update by itself yet: for a new version, download and install the
+next package the same way. An AUR package, which updates with the rest of
+your system, and a download for other distros are next.
+
+**Other Linux distros**: until then, Loafer is built from source. The build
+is made on Arch Linux; with Chromium's checkout in place
 ([docs/DEVELOPING.md](docs/DEVELOPING.md) has the setup), from this
 repository's folder:
 
@@ -388,7 +423,7 @@ The build scripts already know the Mac target ([docs/macos.md](docs/macos.md)).
 | 5 | macOS build | planned |
 | 6 | Automatic upgrades against Chromium stable | **built** — checks several times a day, upgrades when a new Chromium is out |
 | 7 | Windows build | **built** |
-| 8 | Signed downloads (1.0) | in progress |
+| 8 | Downloads for everyone | Windows: **done**, signed, and updating by itself. Arch Linux: a package with each release; the AUR and other distros are next |
 
 What each version brought is in [CHANGELOG.md](CHANGELOG.md); a running
 Loafer shows its own version, and the Chromium it's built on, in Settings >
