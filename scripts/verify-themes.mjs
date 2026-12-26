@@ -125,7 +125,7 @@ for (const theme of THEMES) {
 console.log('>> the reader');
 const FULL = {
   loafer_theme: 1, id: 'poster', name: 'Poster', description: 'Größe, 大きい.',
-  parts: {names: 'large', sites: 'icons', tiles: 'outlined', rows: 'plain', fields: 'lined', spaces: 'names', chosen: 'reversed', buttons: 'rings'},
+  parts: {names: 'large', sites: 'icons', tiles: 'outlined', rows: 'plain', fields: 'lined', spaces: 'names', chosen: 'reversed', buttons: 'rings', profile: 'tile', profile_color: 'theme'},
   values: {font: 'nunito', heading_font: 'caveat', corners: 22, lines: 2.5, shadow: 60, shadow_kind: 'hard', spacing: 'roomy', caps: true, number: false, icon: true, icon_lines: 'thin', text_size: 'small', pattern: 'grid'},
   made_by: 'Someone, Ås',
   looks: [
@@ -154,9 +154,9 @@ const but = fn => { const x = structuredClone(FULL); fn(x); return x; };
   // what each size of name had then.
   const older = [];
   for (const [names, number, icon] of [['small', false, true], ['large', true, false], ['banner', false, false]]) {
-    r = await read(but(x => { x.parts.names = names; delete x.parts.buttons; delete x.values.number; delete x.values.icon; }));
+    r = await read(but(x => { x.parts.names = names; delete x.parts.buttons; delete x.parts.profile; delete x.parts.profile_color; delete x.values.number; delete x.values.icon; }));
     const t = r?.theme ? JSON.parse(r.theme) : null;
-    if (r?.error !== '' || t.values.number !== number || t.values.icon !== icon || t.parts.buttons !== 'dots') older.push(`${names}: ${r?.theme}`);
+    if (r?.error !== '' || t.values.number !== number || t.values.icon !== icon || t.parts.buttons !== 'dots' || t.parts.profile !== 'circle' || t.parts.profile_color !== 'profile') older.push(`${names}: ${r?.theme}`);
   }
   check(!older.length, `one from before LOAF-597 keeps the number and icon its names had${older.length ? `, but ${older.join('; ')}` : ''}`);
   r = await read(but(x => { x.values.corners = 0; x.values.lines = 0; x.values.shadow = 0; x.looks[0].bg = '#D23B2E'; }));
@@ -171,7 +171,7 @@ const but = fn => { const x = structuredClone(FULL); fn(x); return x; };
     }
   }
   const n = Object.values(PARTS).flat().length;
-  check(n === 21 && !lost.length, `each of the parts' ${n} choices is one it knows${lost.length ? `, but not ${lost.join(', ')}` : ''}`);
+  check(n === 27 && !lost.length, `each of the parts' ${n} choices is one it knows${lost.length ? `, but not ${lost.join(', ')}` : ''}`);
 }
 const REFUSED = [
   ['nothing', ''], ['not JSON', '{'], ['a list', '[]'], ['another file', '{"hello": "world"}'],

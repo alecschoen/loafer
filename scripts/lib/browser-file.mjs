@@ -8,6 +8,7 @@
 import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import {gzipSync} from 'node:zlib';
 
 export async function browserFile(bin, dir, name) {
   const local = path.join(dir, name);
@@ -17,8 +18,14 @@ export async function browserFile(bin, dir, name) {
   const {ssh} = await import('../win/vm-ssh.mjs');
   const there = `C:\\lt\\o\\${name}`;
   // As base64 both ways: no shell in between touches a line end or a byte.
-  const ps = (script, input) => {
-    const run = () => ssh(`powershell -NoProfile -EncodedCommand ${Buffer.from(`$ProgressPreference='SilentlyContinue'; ${script}`, 'utf16le').toString('base64')}`, {input, timeout: 30000});
+  // What is written goes in the command itself, gzipped, never over stdin:
+  // Windows' OpenSSH now and then stalls on that, and took the connection
+  // DevTools is forwarded on down with it (Loafer 1.1.1's Release, 2026-12-26).
+  const ps = script => {
+    const cmd = `powershell -NoProfile -EncodedCommand ${Buffer.from(`$ProgressPreference='SilentlyContinue'; $ErrorActionPreference='Stop'; ${script}`, 'utf16le').toString('base64')}`;
+    // cmd.exe takes 8191 characters.
+    if (cmd.length > 8000) throw new Error(`${there}: too much for one command (${cmd.length} characters)`);
+    const run = () => ssh(cmd, {timeout: 30000});
     let r = run();
     // 255 is ssh's own: the connection dropped, before or while it ran. Every
     // script here can run twice but Remove-Item, which is the last one then.
@@ -32,7 +39,8 @@ export async function browserFile(bin, dir, name) {
   return {
     path: there,
     read: () => Buffer.from(ps(`[Convert]::ToBase64String([IO.File]::ReadAllBytes('${there}'))`).trim(), 'base64').toString('utf8'),
-    write: s => ps(`[IO.File]::WriteAllBytes('${there}', [Convert]::FromBase64String([Console]::In.ReadToEnd().Trim()))`, Buffer.from(s).toString('base64') + '\n'),
+    write: s => ps(`$z=New-Object IO.Compression.GZipStream((New-Object IO.MemoryStream(,[Convert]::FromBase64String('${gzipSync(s).toString('base64')}'))), [IO.Compression.CompressionMode]::Decompress); ` +
+        `$f=[IO.File]::Create('${there}'); $z.CopyTo($f); $f.Close()`),
     remove: () => ps(`Remove-Item -LiteralPath '${there}' -ErrorAction Stop`),
   };
 }

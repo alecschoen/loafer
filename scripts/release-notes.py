@@ -174,6 +174,14 @@ def check(argv):
         for i in sorted(issues - covered - seen):
             seen.add(i)
             problems.append("uncovered LOAF-%d: %s (%s)" % (i, subject, sha[:7]))
+    # One not in the shape NOTE reads, without its icon say, would be left out
+    # of the changelog and never be stamped.
+    source = open(os.path.join(REPO, NOTES)).read()
+    read = {n["span"][0] for n in current}
+    for m in re.finditer(r'\{\.release = "', source):
+        if m.end() not in read:
+            title = re.compile(r'\.title = ' + STR).search(source, m.end())
+            problems.append("unreadable: %s: not in the shape the others have" % (title.group(1) if title else "a note"))
     for n in current:
         words = n["title"] + " " + n["text"]
         if ISSUE.search(words):

@@ -42,6 +42,8 @@
 //     each slides away -- aura's synthesized move after the card's layout,
 //     inside the window though the pointer had left, entered the hot zone.
 //
+//     And a space dragged on past the next one, off the card (LOAF-607).
+//
 //   node scripts/verify-peek-pointer.mjs <chrome binary> <port>
 //
 // Uses <port> (DevTools), <port>+1 (the pages) and <port>+2 (UI DevTools).
@@ -116,6 +118,9 @@ process.on('SIGTERM', () => process.exit(1));
 async function launch(label, extra) {
   const profile = path.join(TMP, `profile-${label}`);
   fs.mkdirSync(profile);
+  fs.mkdirSync(path.join(profile, 'Default'));
+  fs.writeFileSync(path.join(profile, 'Default', 'Preferences'), JSON.stringify({loafer: {spaces: {folders_v2: true, next_id: 10, favorites: [],
+    spaces: ['Home', 'Work', 'Play'].map((name, i) => ({id: i + 1, name, emoji: '', color: '#1e2b4a', folders: [], pins: []}))}}}));
   fs.writeFileSync(path.join(profile, 'Local State'), JSON.stringify({loafer: {shell: {sidebar_hidden: true}}}));
   LOG = path.join(TMP, `chrome-${label}.log`);
   child = spawn(BIN, [
@@ -246,6 +251,35 @@ for (const round of [1, 2]) {
   // Another tab for the next round.
   await fetch(`http://127.0.0.1:${PORT}/json/new?${SITE}/more-${round}`, {method: 'PUT'});
   await sleep(1200);
+}
+
+// --- LOAF-607: a drag through the spaces, off the card -----------------------------------
+// The card is one space wide, so a drag past the next one leaves it: over the
+// page to the right, at the window's edge to the left. It stays until let go.
+{
+  const name = () => sb.eval(`document.querySelector('body > .space-head .space-name')?.textContent.trim()`);
+  const drag = async (from, to, ms) => {
+    const o = await peek();
+    if (!o) return null;
+    const y = o.y + await sb.eval(`Math.round(document.querySelector('body > .lists > .today-list').getBoundingClientRect().bottom - 20)`);
+    const at = f => W(f === 'edge' ? hidden.x + 1 : o.x + o.width * f, y);
+    await move(edge, at(from), 8);
+    await sleep(300);
+    await say('down', 120);
+    await move(at(from), at(to), 20);
+    // How long it's out, asked again and again.
+    let stayed = true;
+    for (const end = Date.now() + ms; Date.now() < end; await sleep(150)) stayed &&= isOut(await region());
+    await say('up', 200);
+    await sleep(500);
+    await move(at(to), onPage, 6);
+    return {stayed, gone: !!await away(), on: await name()};
+  };
+  let d = await drag(.6, 'edge', 2600);
+  check(d?.stayed && d.on === 'Play', `a space dragged to the window's left edge and held: the card stays out, and it goes on from Home to Play (${JSON.stringify(d)})`);
+  d = await drag(.15, 1.85, 1200);
+  check(d?.stayed && d.on === 'Home', `and dragged right, well onto the page: the card stays out, back to Home (${JSON.stringify(d)})`);
+  check(!!d?.gone, 'let go there, it slides away');
 }
 
 // --- LOAF-346: out of the window leftwards -------------------------------------------

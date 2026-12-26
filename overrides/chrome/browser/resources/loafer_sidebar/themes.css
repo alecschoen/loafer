@@ -191,6 +191,55 @@
   }
 }
 
+/* A space's profile beside its name (LOAF-608), in the theme's colour. */
+@scope ([data-parts~='profile_color-theme']) to (:scope [data-parts]) {
+  .space-profile {
+    --fill: var(--profile-theme);
+    --ink: var(--profile-theme-ink);
+    --stroke: var(--profile-theme-line);
+  }
+}
+
+/* As a tile, with a theme's thick lines round it. */
+@scope ([data-parts~='profile-tile']) to (:scope [data-parts]) {
+  .space-profile {
+    --edge: max(0px, var(--loafer-line-width) - 1px);
+    box-sizing: border-box;
+    width: calc(18px + 1.5 * var(--edge));
+    height: calc(18px + 1.5 * var(--edge));
+    border: var(--edge) solid var(--text);
+    border-radius: min(var(--loafer-radius-icon), 6px);
+  }
+}
+
+/* As a ring. */
+@scope ([data-parts~='profile-ring']) to (:scope [data-parts]) {
+  .space-profile {
+    box-sizing: border-box;
+    width: 19px;
+    height: 19px;
+    border: clamp(1px, var(--loafer-line-width), 2px) solid;
+    background: none;
+    color: var(--stroke);
+  }
+}
+
+/* As a letter alone, in the names' font. */
+@scope ([data-parts~='profile-letter']) to (:scope [data-parts]) {
+  .space-profile {
+    width: auto;
+    min-width: 14px;
+    border-radius: 0;
+    background: none;
+    color: var(--stroke);
+    font-family: var(--loafer-heading-font);
+    font-size: calc(19px * var(--loafer-text-scale, 1));
+    font-size-adjust: none;
+    font-style: var(--loafer-heading-style);
+    font-weight: var(--loafer-heading-weight);
+  }
+}
+
 /* The space's place among the others, at the end of its name's line. */
 @scope ([data-parts~='number-on']) to (:scope [data-parts]) {
   .space-count {

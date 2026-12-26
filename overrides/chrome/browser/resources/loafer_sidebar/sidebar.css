@@ -562,7 +562,8 @@ button {
 }
 
 /* The space's profile, when it isn't the default (LOAF-301): its first letter
-   on its colour, as Settings has it (LOAF-597). One size whatever its name, so
+   on its colour, as Settings has it (LOAF-597); a theme's other shapes for it
+   are in themes.css, its colours from profileShades() (LOAF-608). One size whatever its name, so
    the space's name has the same room in each. */
 .space-profile {
   display: grid;
@@ -572,7 +573,11 @@ button {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  color: #fff;
+  --fill: var(--profile-own);
+  --ink: var(--profile-own-ink);
+  --stroke: var(--profile-own-line);
+  background: var(--fill);
+  color: var(--ink);
   font-size: var(--loafer-text-tiny);
   font-weight: 600;
   line-height: 1;

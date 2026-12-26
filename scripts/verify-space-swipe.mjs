@@ -256,6 +256,73 @@ const rootText = await c.eval(`document.documentElement.style.getPropertyValue('
         `dragging right, the previous space comes in from the left: back to Work (${mid?.name}, ${await spaceName()})`);
 }
 
+// --- On past the next space (LOAF-607) -----------------------------------------------------
+// A drag went no further than the neighbour: past a sidebar's width the
+// neighbour slid on out and left the sidebar empty. Each width is a space now,
+// and at the window's left edge, where the pointer can't go on, holding does.
+{
+  const dot = async (id, name) => { await c.eval(`document.querySelector('#spaces .sp[data-space="${id}"]').click(), 1`);
+    await until(async () => (await spaceName()) === name); await settled(); await sleep(300); };
+  // Every space the header names from here on: the ones gone past aren't among them.
+  await c.eval(`window.__names = []; { let last; const f = () => { const n = document.querySelector('body > .space-head .space-name')?.textContent.trim();
+      if (n && n !== last) window.__names.push(last = n); requestAnimationFrame(f); }; f(); } 1`);
+  const pictures = () => c.eval(`[...document.querySelectorAll('.swipe-ghost')].map(g => ({name: g.querySelector('.space-name').textContent, x: Math.round(g.getBoundingClientRect().x)})).sort((a, b) => a.x - b.x)`);
+  const said = p => p.map(g => `${g.name} at ${g.x}`).join(', ');
+  const names = async () => { const n = await c.eval('window.__names'); await c.eval('window.__names.length = 0, 1'); return n || []; };
+
+  await dot(3, 'Play'); await names();
+  const by = Math.round(W * 1.7);
+  let mid = await drag(empty, by, {steps: 30, hold: async () => { await sleep(200); return pictures(); }});
+  await until(async () => (await spaceName()) === 'Home');
+  await settled();
+  let seen = await names();
+  check(mid?.length === 2 && mid[0].name === 'Home' && mid[1].name === 'Work' && Math.abs(mid[1].x - (by - W)) <= 2 && mid[1].x - mid[0].x === W,
+        `dragged right by 1.7 sidebars from Play, Work is on its way out and Home coming in, side by side (${said(mid || [])})`);
+  check(await spaceName() === 'Home' && !seen.includes('Work') && !(await ghost()) && await listX() === 0,
+        `let go there it lands on Home, and Work was never switched to (${seen.join(' > ')})`);
+
+  await dot(3, 'Play');
+  await drag(empty, Math.round(W * 1.3), {steps: 26, hold: () => sleep(200)});
+  await until(async () => (await spaceName()) === 'Work');
+  await settled(); await sleep(300);
+  check(await spaceName() === 'Work', `let go at 1.3 it lands on the nearest, Work (${await spaceName()})`);
+
+  await dot(3, 'Play');
+  mid = await drag(empty, W * 3, {steps: 30, hold: async () => { await sleep(200); return {pictures: await pictures(), sheet: await c.eval(`!document.querySelector('.dl-sheet').hidden`)}; }});
+  await until(async () => (await spaceName()) === 'Home');
+  await settled(); await sleep(300);
+  check(mid?.pictures.length === 1 && mid.pictures[0].name === 'Home' && mid.pictures[0].x > 0 && mid.pictures[0].x < W * .4 && !mid.sheet &&
+            await spaceName() === 'Home' && !(await c.eval(`document.body.classList.contains('dl-open')`)),
+        `past the first space it gives a little and stays there, without Downloads (${said(mid?.pictures || [])}, on ${await spaceName()})`);
+
+  // Back again before letting go.
+  await dot(3, 'Play');
+  await mouse('mousePressed', empty.x, empty.y, {button: 'left', buttons: 1, clickCount: 1});
+  for (const x of [.5, 1, 1.6, 1.2, .8, .4, .1, 0]) { await mouse('mouseMoved', Math.round(empty.x + W * x), empty.y, {button: 'left', buttons: 1}); await sleep(80); }
+  await sleep(200);
+  await mouse('mouseReleased', empty.x, empty.y, {button: 'left', buttons: 0, clickCount: 1});
+  await settled(); await sleep(300);
+  check(await spaceName() === 'Play' && !(await ghost()) && await listX() === 0, `dragged out and all the way back, it stays on Play (${await spaceName()})`);
+
+  await dot(1, 'Home'); await names();
+  await mouse('mousePressed', empty.x, empty.y, {button: 'left', buttons: 1, clickCount: 1});
+  for (let i = 1; i <= 10; i++) { await mouse('mouseMoved', Math.round(empty.x + (1 - empty.x) * i / 10), empty.y, {button: 'left', buttons: 1}); await sleep(20); }
+  const short = await pictures();
+  const at = async name => { const t0 = Date.now(); const ok = await until(async () => (await pictures()).some(g => g.name === name && g.x === 0), 4000); return ok ? Date.now() - t0 : null; };
+  const first = await at('Work'), second = await at('Play');
+  await sleep(1000);
+  const end = await pictures();
+  await mouse('mouseReleased', 1, empty.y, {button: 'left', buttons: 0, clickCount: 1});
+  await until(async () => (await spaceName()) === 'Play');
+  await settled();
+  seen = await names();
+  check(short.length === 1 && first > 300 && second > 400 && first < 1600 && second < 1600,
+        `held at the window's left edge it goes on, Work after ${first} ms and Play ${second} ms later`);
+  check(end.length === 1 && end[0].name === 'Play' && end[0].x === 0 && await spaceName() === 'Play' && !seen.includes('Work'),
+        `and stops at the last, where letting go leaves it (${said(end)}; ${seen.join(' > ')})`);
+  await dot(2, 'Work');
+}
+
 // --- A row's drag stays the row's --------------------------------------------------------
 {
   const row = await c.eval(`(() => { const r = document.querySelector('.pinned-list .pin-slot').getBoundingClientRect();

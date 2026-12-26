@@ -36,7 +36,8 @@ layer_target patches/31-win \
   chrome/process_version_rc_template.gni \
   chrome/app/version_assembly/BUILD.gn \
   chrome/browser/ui/views/uninstall_view.cc \
-  chrome/browser/ui/views/BUILD.gn
+  chrome/browser/ui/views/BUILD.gn \
+  content/browser/renderer_host/legacy_render_widget_host_win.cc
 
 echo ">> the names Windows sees: loafer.exe, its data folder, registry key, app id and ProgIds (LOAF-475)"
 python3 ./scripts/lib/win/gen-identity.py "$WORK" "$PRODUCT_NAME" "$PRODUCT_NAME_LOWER" "$BUNDLE_ID"
@@ -52,6 +53,9 @@ python3 ./scripts/lib/win/gen-installer.py "$WORK"
 
 echo ">> Loafer's uninstall card in place of Chromium's dialog (LOAF-496)"
 python3 ./scripts/lib/win/gen-uninstall.py "$WORK"
+
+echo ">> the touchpad on the hidden sidebar's card: its window above the pages' (LOAF-500)"
+python3 ./scripts/lib/win/gen-touchpad.py "$WORK"
 
 layer_save
 layer_sync

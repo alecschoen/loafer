@@ -8,7 +8,7 @@
 // dressSample() sets.
 import {lucideIcon} from './lucide_icons.js';
 import {el} from './rows.js';
-import {dressSample} from '//resources/js/loafer_space_colors.js';
+import {dressSample, profileShades} from '//resources/js/loafer_space_colors.js';
 import type {Theme, ThemeLook} from '//resources/js/loafer_space_colors.js';
 
 const SHEETS = [
@@ -91,7 +91,8 @@ function sidebar(): HTMLElement {
   const house = el('span', 'glyph is-icon');
   house.append(lucideIcon('house'));
   glyph.append(house);
-  head.append(glyph, el('span', 'space-name', 'Personal'), el('span', 'space-count ox', '1 of 3'));
+  head.append(glyph, el('span', 'space-name', 'Personal'), el('span', 'space-profile', 'W'),
+              el('span', 'space-count ox', '1 of 3'));
 
   const lists = el('div', 'lists');
   const pins = el('div', 'tabs pinned-list'), today = el('div', 'tabs today-list');
@@ -167,6 +168,13 @@ export function themePreview(): ThemePreview {
       // theme's class, whose rules don't reach into the shadow root.
       dressSample(html, structuredClone(theme), look && structuredClone(look));
       html.classList.toggle('lined', theme.values.lines > 0);
+      // Its space on some profile, in the blue Settings starts one in.
+      const shade = (name: string) => html.style.getPropertyValue(name).trim();
+      const chip = html.querySelector<HTMLElement>('.space-profile')!;
+      for (const [name, value] of profileShades(
+               '#2f7fd1', theme.parts, look ? [look.bg, look.bg2 || look.bg] : [shade('--navy')], shade)) {
+        chip.style.setProperty(name, value);
+      }
     },
     setTopOneLine: oneLine => html.classList.toggle('top-one', oneLine),
   };

@@ -9,7 +9,9 @@
 //     them: lit all the way, and out again past them;
 //   - the strip next to them still moves the window, and pressed twice
 //     maximises it;
-//   - the same three in the Settings window: lit all the way too.
+//   - the same three in the Settings window: lit all the way too, and its
+//     top edge over the settings themselves moves it (LOAF-609: in Oxford
+//     they start further down, and the strip had gone down with them).
 //
 //   node scripts/verify-window-buttons.mjs <chrome binary> <port>
 //
@@ -195,7 +197,18 @@ async function settings(look) {
   else {
     const box = await pg.eval(`(() => { const r = [...document.querySelector('.wincontrols').children].map(x => x.getBoundingClientRect());
       return {l: r[0].left, r: r.at(-1).right, y: r[0].y + r[0].height / 2}; })()`);
-    await sweep(pg, (x, y) => [x + mid[0] - at[0], y + mid[1] - at[1]], box, '.wincontrols');
+    const P = (x, y) => [x + mid[0] - at[0], y + mid[1] - at[1]];
+    await sweep(pg, P, box, '.wincontrols');
+    const top = await pg.eval(`(() => { const w = document.querySelector('.win').getBoundingClientRect(), c = document.querySelector('.content').getBoundingClientRect(); return [c.left + 150, w.top + 6]; })()`);
+    await move(P(top[0], top[1] + 150), P(...top), 6);
+    await say('down', 150);
+    await move(P(...top), P(top[0] + 60, top[1] + 40), 12);
+    await say('up', 600);
+    await pg.eval('window.__at = null, 1');
+    await move([mid[0] - 40, mid[1] - 20], mid, 5);
+    const now = await until(() => pg.eval('window.__at'), 3000);
+    const by = now && [at[0] - now[0], at[1] - now[1]];
+    check(by && by[0] >= 25 && by[0] <= 65 && by[1] >= 12 && by[1] <= 45, `its top edge, over the settings, moves it (${by?.map(Math.round)}, the pointer 60,40)`);
   }
   await pg.eval(`document.querySelector('#wc-close').click(), 1`);
   pg.close();

@@ -7,7 +7,10 @@
 #include "chrome/grit/branded_strings.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
+#include "ui/aura/client/aura_constants.h"
+#include "ui/aura/window.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
+#include "ui/base/ui_base_types.h"
 #include "ui/views/controls/webview/web_contents_set_background_color.h"
 #include "url/gurl.h"
 
@@ -52,6 +55,12 @@ LoaferSidebarWebView::LoaferSidebarWebView(BrowserView* browser_view) {
           contents_wrapper_->web_contents()->GetRenderWidgetHostView()) {
     view->SetBackgroundColor(SK_ColorTRANSPARENT);
   }
+  // Its input window above the pages' on Windows, where the touchpad goes to
+  // the one on top: hidden, the sidebar is a card over the page, and a swipe
+  // on it went to the page underneath (LOAF-500, win/gen-touchpad.py). Before
+  // it is in the window, so it is placed right from the start.
+  contents_wrapper_->web_contents()->GetNativeView()->SetProperty(
+      aura::client::kZOrderingKey, ui::ZOrderLevel::kFloatingWindow);
   SetWebContents(contents_wrapper_->web_contents());
 
   // The page handler (phase B) finds the browser -- and through it the

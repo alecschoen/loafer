@@ -298,11 +298,11 @@ body.searching .group.dim {
   position: relative;
 }
 
-/* A strip along the top of the content moves the window too. */
+/* A strip along the window's top, beside the list, moves it too. */
 .content-drag {
   position: absolute;
   top: 0;
-  left: 0;
+  left: var(--side-w);
   right: 0;
   height: 28px;
 }

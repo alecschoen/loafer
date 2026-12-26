@@ -32,6 +32,8 @@ constexpr std::string_view kFields[] = {"filled", "lined", "box"};
 constexpr std::string_view kSpaces[] = {"icons", "names"};
 constexpr std::string_view kChosen[] = {"soft", "reversed", "accent", "bar"};
 constexpr std::string_view kButtons[] = {"dots", "rings"};
+constexpr std::string_view kProfile[] = {"circle", "tile", "ring", "letter"};
+constexpr std::string_view kProfileColor[] = {"profile", "theme"};
 }  // namespace
 
 const std::array<ThemePart, kThemePartCount> kThemeParts = {{
@@ -43,6 +45,8 @@ const std::array<ThemePart, kThemePartCount> kThemeParts = {{
     {"spaces", kSpaces},  // at the bottom of the sidebar
     {"chosen", kChosen},  // the open tab, a menu's item
     {"buttons", kButtons},  // the window's buttons
+    {"profile", kProfile},  // a space's profile, beside its name
+    {"profile_color", kProfileColor},  // whose colour that is in
 }};
 
 ThemeLook::ThemeLook() = default;
@@ -79,7 +83,8 @@ constexpr std::string_view kBuiltIn[] = {
   "description": "Each space its own colour.",
   "parts": {
     "names": "small", "sites": "icons", "tiles": "filled", "rows": "plain",
-    "fields": "filled", "spaces": "icons", "chosen": "soft", "buttons": "dots"
+    "fields": "filled", "spaces": "icons", "chosen": "soft", "buttons": "dots",
+    "profile": "circle", "profile_color": "profile"
   },
   "values": {
     "font": "", "heading_font": "", "text_size": "normal", "corners": 10, "lines": 1,
@@ -96,7 +101,8 @@ constexpr std::string_view kBuiltIn[] = {
   "description": "Serif names and fine lines.",
   "parts": {
     "names": "large", "sites": "letters", "tiles": "outlined", "rows": "lined",
-    "fields": "lined", "spaces": "names", "chosen": "reversed", "buttons": "rings"
+    "fields": "lined", "spaces": "names", "chosen": "reversed", "buttons": "rings",
+    "profile": "ring", "profile_color": "theme"
   },
   "values": {
     "font": "inter-tight", "heading_font": "", "text_size": "large", "corners": 6, "lines": 1,
@@ -126,7 +132,8 @@ constexpr std::string_view kBuiltIn[] = {
   "description": "Soft colours that fade, everything round.",
   "parts": {
     "names": "large", "sites": "icons", "tiles": "round", "rows": "plain",
-    "fields": "filled", "spaces": "icons", "chosen": "accent", "buttons": "dots"
+    "fields": "filled", "spaces": "icons", "chosen": "accent", "buttons": "dots",
+    "profile": "circle", "profile_color": "profile"
   },
   "values": {
     "font": "nunito", "heading_font": "", "text_size": "normal", "corners": 20, "lines": 0,
@@ -155,7 +162,8 @@ constexpr std::string_view kBuiltIn[] = {
   "description": "Squared paper and handwritten names.",
   "parts": {
     "names": "large", "sites": "letters", "tiles": "outlined", "rows": "plain",
-    "fields": "lined", "spaces": "names", "chosen": "bar", "buttons": "dots"
+    "fields": "lined", "spaces": "names", "chosen": "bar", "buttons": "dots",
+    "profile": "letter", "profile_color": "profile"
   },
   "values": {
     "font": "atkinson-next", "heading_font": "", "text_size": "normal", "corners": 3, "lines": 1,
@@ -184,7 +192,8 @@ constexpr std::string_view kBuiltIn[] = {
   "description": "Thick lines, hard shadows, loud colours.",
   "parts": {
     "names": "banner", "sites": "icons", "tiles": "outlined", "rows": "plain",
-    "fields": "box", "spaces": "names", "chosen": "accent", "buttons": "dots"
+    "fields": "box", "spaces": "names", "chosen": "accent", "buttons": "dots",
+    "profile": "tile", "profile_color": "profile"
   },
   "values": {
     "font": "inter-tight", "heading_font": "", "text_size": "normal", "corners": 0, "lines": 3,
@@ -213,7 +222,8 @@ constexpr std::string_view kBuiltIn[] = {
   "description": "One typeface, square and tight.",
   "parts": {
     "names": "small", "sites": "letters", "tiles": "outlined", "rows": "plain",
-    "fields": "lined", "spaces": "names", "chosen": "reversed", "buttons": "dots"
+    "fields": "lined", "spaces": "names", "chosen": "reversed", "buttons": "dots",
+    "profile": "tile", "profile_color": "theme"
   },
   "values": {
     "font": "jetbrains-mono", "heading_font": "", "text_size": "normal", "corners": 0, "lines": 1,

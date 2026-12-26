@@ -42,7 +42,9 @@ NOT_BUILT=(
   ':(exclude)scripts/lib/png.mjs' ':(exclude)scripts/lib/png-write.mjs'
   ':(exclude)scripts/lib/browser-exit.mjs' ':(exclude)scripts/lib/browser-close.mjs'
   ':(exclude)scripts/lib/settings-window.mjs' ':(exclude)scripts/lib/space-sheet.mjs'
-  ':(exclude)scripts/lib/profile-file.mjs'
+  ':(exclude)scripts/lib/profile-file.mjs' ':(exclude)scripts/lib/browser-file.mjs'
+  # A probe a fix session couldn't delete: to be removed, with this line.
+  ':(exclude)scripts/tmp-ssh-probe.mjs'
   ':(exclude)scripts/lib/fake-pointer.c' ':(exclude)scripts/lib/drop-target.c'
   ':(exclude)scripts/screenshots.sh' ':(exclude)scripts/screenshots.mjs'
   ':(exclude)scripts/measure-memory.mjs' ':(exclude)scripts/soak-memory.mjs'

@@ -490,6 +490,33 @@ export function accentShades(accent: string): SpaceVars {
   return [['--theme-accent', accent], ['--theme-on-accent', on], ['--theme-on-accent-dim', dim]];
 }
 
+// A space's profile beside its name (LOAF-608), in the profile's |color| and in
+// the theme's, for the page's style sheet to choose from: each with the text on
+// it, and as a line or a letter straight on the space, moved towards the
+// space's text as far as it takes to be seen there. |shade| is one of the
+// space's shades by name; |colors| its colour, or a gradient's two.
+export function profileShades(color: string, parts: Theme['parts'], colors: string[],
+                              shade: (name: string) => string): SpaceVars {
+  const accent = shade('--theme-accent');
+  // In a banner it's on the accent, or on the text's colour where a theme has
+  // none; and the theme's colour is then the text there.
+  const banner = parts['names'] === 'banner';
+  const under = banner ? [accent || shade('--on')] : colors;
+  const text = !banner ? shade('--text') : accent ? shade('--theme-on-accent') : shade('--navy');
+  return ([['own', color], ['theme', banner || !accent ? text : accent]] as Array<[string, string]>)
+      .flatMap(([name, fill]) => {
+        let line = fill;
+        for (let i = 0; i < 20 && under.some(c => contrast(line, c) < 3.6); i++) {
+          line = mixHexAt(line, text, .12);
+        }
+        return [
+          [`--profile-${name}`, fill],
+          [`--profile-${name}-ink`, contrast('#ffffff', fill) >= 3 ? '#ffffff' : '#111111'],
+          [`--profile-${name}-line`, line],
+        ] as SpaceVars;
+      });
+}
+
 // "Not secure", in amber or brown: darker where the usual brown is hard to read
 // on the look.
 function warning({bg, bg2, dark_text}: ThemeLook): string {

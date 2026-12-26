@@ -9,7 +9,7 @@ import {loadTimeData} from '//resources/js/load_time_data.js';
 // through motion(), so the switches and reduced motion reach them all.
 import {MOTION, MOTION_FAST, MOTION_REDUCED, MOTION_TRAVEL, motion, motionMs, motionOn, reducedMotion} from '//resources/js/loafer_motion.js';
 // A space's colour turned into its shades, one rule for every page (LOAF-588).
-import {contrast, darkText, dressSample, mixHex, mixHexAt, onPixel, ownColorsText, setOwnThemes, shownThemeLook, spacePattern, spaceShades, takesDarkText, TEXT_DARK, TEXT_LIGHT, themeById, themeOf, THEMES, wears, wearTheme} from '//resources/js/loafer_space_colors.js';
+import {contrast, darkText, dressSample, mixHex, mixHexAt, onPixel, ownColorsText, profileShades, setOwnThemes, shownThemeLook, spacePattern, spaceShades, takesDarkText, TEXT_DARK, TEXT_LIGHT, themeById, themeOf, THEMES, wears, wearTheme} from '//resources/js/loafer_space_colors.js';
 import type {SpaceVars, Theme} from '//resources/js/loafer_space_colors.js';
 
 import {fillLucide, lucideIcon} from './lucide_icons.js';
@@ -2514,6 +2514,11 @@ function setAccent(color: string, text = 'auto', color2 = '') {
     root.setProperty(name, value);
   }
   wear(text);
+  // In colours being tried in the editor as well.
+  const active = activeSpace();
+  if (active) {
+    showSpaceProfile(spaceProfileChip, {...active, color, text, color2});
+  }
   // Peeking, the card paints its own background, and a gradient's is written
   // out colour by colour: set when the peek opened, it kept those while the
   // space was edited -- previewed, or saved (LOAF-136). A solid space's
@@ -5296,12 +5301,19 @@ function spacePlace(s: Space): string {
 }
 
 // |chip| as |s|'s profile, unless it's the default (LOAF-301): its first letter
-// in its colour (LOAF-597).
+// (LOAF-597), in the shape and colour of |s|'s theme (LOAF-608).
 function showSpaceProfile(chip: HTMLElement, s: Space) {
   const p = s.profileId && showProfile ? spaceProfiles.find(x => x.id === s.profileId) : undefined;
   chip.hidden = !p;
   chip.textContent = p ? [...p.name][0] || '' : '';
-  chip.style.background = p?.color || '';
+  if (p) {
+    const shades = new Map(spaceShades(s.color, s.text, s.color2));
+    for (const [name, value] of profileShades(
+             p.color, (themeOf(s.text) || THEMES[0]!).parts, [s.color, s.color2].filter(Boolean),
+             shade => shades.get(shade) || '')) {
+      chip.style.setProperty(name, value);
+    }
+  }
   chip.title = p ? `Signed in as ${p.name}` : '';
 }
 
@@ -6337,6 +6349,9 @@ const SWIPE_START_PX = 8;
 const SWIPE_FLICK = 0.5;     // px per ms, towards the neighbour
 const SWIPE_MS = 200;        // the settle, either way
 const SWIPE_RESIST = 0.25;   // how far it gives at the first and last space
+const SWIPE_REST_MS = 100;   // still for this long, a drag let go is no flick
+const SWIPE_EDGE_PX = 2;     // the pointer at the window's left edge...
+const SWIPE_EDGE_OUT = 24;   // ...which the hidden sidebar's card is in from
 const WHEEL_IDLE_MS = 160;   // no wheel for this long: the fingers stopped
 const WHEEL_LOCK_MS = 300;   // after a switch, until the momentum dies down
 const WHEEL_GLIDE_GAP_MS = 1000;  // a glide with no event for this long is over
@@ -6345,7 +6360,11 @@ interface Swipe {
   dx: number;
   side: number;              // +1: the next space (from the right); -1: the previous
   ghost: HTMLElement|null;
-  from: Space;               // the space on screen when it started
+  from: Space;               // the space it's at: on screen when it started
+  // Spaces gone past in one drag (LOAF-607): |from| is then that many on, and
+  // |behind| its picture, the real one being out of sight.
+  passed: number;
+  behind: HTMLElement|null;
   to: Space|null;            // the neighbour on the current side
   target: number;            // the space switched to, once committed; -1 the
                              // downloads sheet settling open or shut
@@ -6369,6 +6388,12 @@ function spaceAt(offset: number): Space|null {
   const i = spaces.findIndex(s => s.id === activeSpaceId);
   const j = i + offset;
   return i < 0 || j < 0 || j >= spaces.length ? null : spaces[j]!;
+}
+
+// How many there are that way.
+function spacesOn(side: number): number {
+  const i = spaces.findIndex(s => s.id === activeSpaceId);
+  return i < 0 ? 0 : side > 0 ? spaces.length - 1 - i : i;
 }
 
 // Not while something else has the pointer or the page: a menu, a drag, the
@@ -6555,7 +6580,7 @@ function beginSwipe() {
   endSpread();  // a click's colour still spreading: done, the swipe has them
   const opened = dlOpen;
   swipe = {dx: opened ? window.innerWidth : 0, side: opened ? -1 : 0, ghost: null,
-           from, to: null, target: 0, sheet: opened, opened};
+           from, passed: 0, behind: null, to: null, target: 0, sheet: opened, opened};
   document.body.classList.add('swiping');
 }
 
@@ -6573,20 +6598,40 @@ function setSwipe(dx: number) {
     return;
   }
   const side = dx < 0 ? 1 : -1;
-  const neighbour = spaceAt(side);
-  // Left of the first space, the downloads sheet.
-  const sheet = !neighbour && side === -1;
+  // A drag goes on past the neighbour, a space for each width (LOAF-607). A
+  // touchpad's swipe never gets that far: it switches on the way.
+  const passed = Math.min(Math.floor(Math.abs(dx) / w), spacesOn(side));
+  const neighbour = spaceAt(side * (passed + 1));
+  // Left of the first space, the downloads sheet; not for a drag that came
+  // from another space.
+  const sheet = !neighbour && side === -1 && !passed;
   if (!neighbour && !sheet) {
-    dx *= SWIPE_RESIST;
+    dx = -side * (passed * w + (Math.abs(dx) - passed * w) * SWIPE_RESIST);
   }
-  if (side !== swipe.side) {
-    swipe.ghost?.remove();
-    swipe.ghost = neighbour ? stillSpace(neighbour) : null;
-    if (swipe.ghost) {
-      document.body.appendChild(swipe.ghost);
-      markScrolls(swipe.ghost.querySelector('.lists')!);
-      fitNames();
+  if (side !== swipe.side || passed !== swipe.passed) {
+    const had = new Map<number, HTMLElement>();
+    if (swipe.behind) {
+      had.set(swipe.from.id, swipe.behind);
     }
+    if (swipe.ghost && swipe.to) {
+      had.set(swipe.to.id, swipe.ghost);
+    }
+    const picture = (s: Space): HTMLElement => {
+      let p = had.get(s.id);
+      had.delete(s.id);
+      if (!p) {
+        p = stillSpace(s);
+        document.body.appendChild(p);
+        markScrolls(p.querySelector('.lists')!);
+      }
+      return p;
+    };
+    swipe.from = spaceAt(side * passed) || swipe.from;
+    swipe.behind = passed ? picture(swipe.from) : null;
+    swipe.ghost = neighbour ? picture(neighbour) : null;
+    had.forEach(p => p.remove());
+    fitNames();
+    swipe.passed = passed;
     if (swipe.sheet && !sheet) {
       hideDownloadsSheet();
     } else if (sheet && !swipe.sheet) {
@@ -6619,8 +6664,13 @@ function placeSwipe(dx: number) {
   // The sheet covers the favourites too: they slide with the space.
   document.body.classList.toggle('sheet-swipe', swipe.sheet);
   if (swipe.ghost) {
-    swipe.ghost.style.transform = `translateX(${dx + swipe.side * w}px)`;
+    swipe.ghost.style.transform = `translateX(${dx + swipe.side * (swipe.passed + 1) * w}px)`;
   }
+  if (swipe.behind) {
+    swipe.behind.style.transform = `translateX(${dx + swipe.side * swipe.passed * w}px)`;
+  }
+  // How far from the space it's at to the next.
+  const t = Math.min(1, Math.max(0, Math.abs(dx) / w - swipe.passed));
   // The footer's drop, along with it (LOAF-350): to the next space's icon,
   // to Downloads left of the first space, or back from Downloads.
   const here = windowSpace ? '' : `space:${swipe.from.id}`;
@@ -6629,22 +6679,23 @@ function placeSwipe(dx: number) {
   } else if (swipe.sheet) {
     swipeDrop(here, 'dl', dx / w);
   } else if (swipe.to) {
-    swipeDrop(here, `space:${swipe.to.id}`, Math.abs(dx) / w);
+    swipeDrop(here, `space:${swipe.to.id}`, t);
   } else {
     clearSwipeDrop();
   }
-  const a = swipe.from, b = swipe.to;
+  const a = swipe.from, b = swipe.to || (swipe.passed ? a : null);
   if (!b) {
     return;
   }
-  const t = Math.min(1, Math.abs(dx) / w);
+  // The space the page is still in: its theme's accent stays till the switch.
+  const own = activeSpace() || a;
   const gradient = !!(a.color2 || b.color2);
   const c1 = mixHexAt(a.color, b.color, t);
   const c2 = gradient ? mixHexAt(a.color2 || a.color, b.color2 || b.color, t) : '';
   const root = document.documentElement.style;
   // Each end's text from its own colours, as a click's blend (LOAF-483).
   const near = t < 0.5 ? a : b, text = settledText(near.color, near.text, near.color2);
-  for (const [name, value] of [...accentVars(c1, text, c2), ...wornAccents(a.color, a.text, a.color2)]) {
+  for (const [name, value] of [...accentVars(c1, text, c2), ...wornAccents(own.color, own.text, own.color2)]) {
     root.setProperty(name, value);
   }
   if (document.documentElement.classList.contains('peek')) {
@@ -6722,9 +6773,15 @@ function finishSwipe(velocity: number) {
                                  : swipe.dx > w / 3 || flick > 0);
     return;
   }
-  const neighbour = spaceAt(swipe.side);
-  const flick = Math.abs(velocity) > SWIPE_FLICK && Math.sign(velocity) === -swipe.side;
-  if (neighbour && (Math.abs(swipe.dx) > w / 3 || flick)) {
+  const {side, passed} = swipe, neighbour = spaceAt(side * (passed + 1));
+  const flick = Math.abs(velocity) > SWIPE_FLICK ? Math.sign(velocity) : 0;
+  if (passed) {
+    // The nearest, or where a flick sends it.
+    const on = neighbour && (flick ? flick === -side : Math.abs(swipe.dx) > (passed + .5) * w);
+    commitSwipe(on ? neighbour : swipe.from, on ? passed + 1 : passed);
+    return;
+  }
+  if (neighbour && (Math.abs(swipe.dx) > w / 3 || flick === -side)) {
     commitSwipe(neighbour);
     return;
   }
@@ -6736,16 +6793,17 @@ function finishSwipe(velocity: number) {
   });
 }
 
-// The neighbour slides the rest of the way in -- the window is its colour by
-// then -- and then the switch: the picture stays until the space it shows is
-// really on screen.
-function commitSwipe(neighbour: Space) {
+// The neighbour, or one |widths| on, slides the rest of the way in -- the
+// window is its colour by then -- and then the switch: the picture stays until
+// the space it shows is really on screen. The ones gone past are never
+// switched to, so nothing in them loads.
+function commitSwipe(neighbour: Space, widths = 1) {
   if (!swipe) {
     return;
   }
   swipe.target = neighbour.id;
   const s = swipe;
-  settleSwipe(-swipe.side * window.innerWidth, () => {
+  settleSwipe(-swipe.side * widths * window.innerWidth, () => {
     handler.switchSpace(neighbour.id);
     // In case the switch never lands (the space went meanwhile).
     swipeEnd = setTimeout(() => {
@@ -6764,8 +6822,9 @@ function endSwipe() {
   cancelAnimationFrame(previewFrame);
   previewFrame = 0;
   pendingPreview = null;
-  const blended = !!swipe?.to;
+  const blended = !!swipe?.to || !!swipe?.passed;
   swipe?.ghost?.remove();
+  swipe?.behind?.remove();
   if (swipe?.sheet) {
     dlSheet.style.transform = '';
     if (!dlOpen) {
@@ -6822,6 +6881,39 @@ document.addEventListener('pointerdown', e => {
   const x0 = e.clientX, y0 = e.clientY;
   let active = false;
   let lastX = x0, lastT = e.timeStamp, velocity = 0;
+  // At the window's left edge the pointer can't go on, and the sidebar is only
+  // a space wide. Held there it goes on by itself, a space a hold, as a tab
+  // dragged there does (LOAF-607): |carried| is how far that took it.
+  let atX = x0, carried = 0, holdTimer = 0, holdFrame = 0;
+  const holdOn = () => {
+    const held = active && !!swipe && !swipe.target && !swipe.opened &&
+        swipe.side > 0 && !!swipe.to && atX <= SWIPE_EDGE_PX && atX > -SWIPE_EDGE_OUT;
+    if (!held) {
+      clearTimeout(holdTimer);
+      holdTimer = 0;
+    } else if (!holdTimer && !holdFrame) {
+      holdTimer = setTimeout(goOn, HOP_HOLD_MS);
+    }
+  };
+  const goOn = () => {
+    holdTimer = 0;
+    if (!swipe || swipe.target) {
+      return;
+    }
+    const w = window.innerWidth;
+    const to = Math.min(Math.round(-swipe.dx / w) + 1, spacesOn(1));
+    const start = carried, by = -to * w - (atX - x0) - start, t0 = performance.now();
+    const step = (now: number) => {
+      const k = reducedMotion() ? 1 : Math.min(1, Math.max(0, now - t0) / SWIPE_MS);
+      carried = start + by * (1 - Math.pow(1 - k, 3));
+      setSwipe(atX - x0 + carried);
+      holdFrame = k < 1 ? requestAnimationFrame(step) : 0;
+      if (!holdFrame) {
+        holdOn();
+      }
+    };
+    holdFrame = requestAnimationFrame(step);
+  };
   const move = (ev: PointerEvent) => {
     const dx = ev.clientX - x0, dy = ev.clientY - y0;
     if (!active) {
@@ -6841,14 +6933,15 @@ document.addEventListener('pointerdown', e => {
     if (dt > 0) {
       velocity = 0.7 * ((ev.clientX - lastX) / dt) + 0.3 * velocity;
     }
-    lastX = ev.clientX;
+    lastX = atX = ev.clientX;
     lastT = ev.timeStamp;
-    setSwipe(dx);
+    setSwipe(dx + carried);
+    holdOn();
   };
-  const up = () => {
+  const up = (ev: PointerEvent) => {
     stop();
     if (active) {
-      finishSwipe(velocity);
+      finishSwipe(ev.timeStamp - lastT > SWIPE_REST_MS ? 0 : velocity);
       // The click this release makes isn't one (a download's row opens it).
       setTimeout(() => swipeClickGuard = false);
     }
@@ -6860,6 +6953,8 @@ document.addEventListener('pointerdown', e => {
     }
   };
   const stop = () => {
+    clearTimeout(holdTimer);
+    cancelAnimationFrame(holdFrame);
     window.removeEventListener('pointermove', move);
     window.removeEventListener('pointerup', up);
     window.removeEventListener('pointercancel', cancel);
@@ -6899,6 +6994,17 @@ let wheelGlide = false;
 let wheelLast = 0;
 // How far new fingers have gone while the last switch was still landing.
 let wheelAhead = 0;
+// Short of a switch, or at an end. A glide is over with it: what is left of one
+// held the space where it was, off its place (LOAF-605), or was counted as a
+// swipe of its own once Downloads had settled, twice over (LOAF-606). Only new
+// fingers take hold again.
+function endWheelSwipe() {
+  if (wheelGlide) {
+    wheelFresh = false;
+    wheelLockedUntil = performance.now() + WHEEL_LOCK_MS;
+  }
+  finishSwipe(0);
+}
 callbackRouter.onFingersDown.addListener(() => {
   wheelLockedUntil = 0;
   if (!swipe?.target) {
@@ -6911,7 +7017,7 @@ callbackRouter.onFingersDown.addListener(() => {
     cancelAnimationFrame(swipeFrame);
     clearTimeout(wheelIdle);
     wheelX = swipe.opened ? swipe.dx - window.innerWidth : swipe.dx;
-    wheelIdle = setTimeout(() => finishSwipe(0), WHEEL_IDLE_MS);
+    wheelIdle = setTimeout(endWheelSwipe, WHEEL_IDLE_MS);
   }
 });
 callbackRouter.onFingersUp.addListener(() => {
@@ -6919,7 +7025,7 @@ callbackRouter.onFingersUp.addListener(() => {
   wheelLast = performance.now();
   if (swipe && !swipe.target) {
     clearTimeout(wheelIdle);
-    wheelIdle = setTimeout(() => finishSwipe(0), WHEEL_IDLE_MS);
+    wheelIdle = setTimeout(endWheelSwipe, WHEEL_IDLE_MS);
   }
 });
 // Past the threshold a touchpad's swipe switches at once, and locks.
@@ -6956,7 +7062,7 @@ function swipeAhead() {
   beginSwipe();
   setSwipe(wheelX);
   if (!swipeCrossed()) {
-    finishSwipe(0);
+    endWheelSwipe();
   }
 }
 document.addEventListener('wheel', e => {
@@ -7006,7 +7112,7 @@ document.addEventListener('wheel', e => {
   }
   if (!wheelGlide) {
     clearTimeout(wheelIdle);
-    wheelIdle = setTimeout(() => finishSwipe(0), WHEEL_IDLE_MS);
+    wheelIdle = setTimeout(endWheelSwipe, WHEEL_IDLE_MS);
   }
 }, {passive: false});
 

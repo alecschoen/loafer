@@ -294,7 +294,9 @@ verify-window-corners, verify-settings.
 - **A space's profile** shows beside the space's name in the header as an
   18 px circle in the profile's colour with its first letter in white, as
   Settings > Profiles has it, and only when it isn't the default (LOAF-597;
-  it was its name in a chip, which took the space's name its room). Its name
+  it was its name in a chip, which took the space's name its room). A theme
+  can have it as a tile, a ring or a letter, and in its own colour (LOAF-608,
+  "Themes" below). Its name
   is the tooltip. Settings > Profiles has a switch for it, on to start.
 - **A space's name that doesn't fit** is drawn smaller, by half pixels down to
   60% of its size, and only then ends in "…" (LOAF-597): in every theme, in a
@@ -547,7 +549,7 @@ doesn't know, a newer Loafer's, as Loafer's own.
 | `loafer_theme` | the format, 1 |
 | `id`, `name`, `description` | small letters, digits and dashes; what people see |
 | `made_by` | who made it, if they said so; never filled in by itself |
-| `parts` | the eight choices below |
+| `parts` | the ten choices below |
 | `values` | `font` (empty: the one chosen in Settings), `heading_font` for names (empty: the same), `text_size` (small, normal, large) of everything but names drawn large, `icon_lines` (normal, thin) of Loafer's own icons, `corners` 0-22 px, `lines` 0-4 px in halves, `shadow` 0-100 % and `shadow_kind` (soft, hard), `spacing` (tight, normal, roomy), `caps`, `pattern` (plain, gradient, dots, grid, lines), and beside a space's name `number` ("1 of 3") and `icon`, whichever size the name has. Left out, as in a theme from before them: the number beside a large name, the icon beside a small one |
 | `looks` | each an `id` that is the theme's or starts with it and a dash, a `name`, the colours `bg` (`bg2` for a gradient), `on`, `dim`, `line` and `accent`, `mark` for the pattern (left out: a faint shade of the text), `dark_text`, and a `heading_font` over the theme's. None: every space has its own colours |
 
@@ -613,6 +615,13 @@ Chromium's own pages have the colour without the pattern.
 | `spaces` at the bottom | icons, names | names | names |
 | `chosen`: what is chosen | soft, reversed, accent, bar (at the left, in the accent) | reversed | reversed |
 | `buttons`: the window's | dots, rings (11 px, a line of 1-1.5 px) | rings | dots |
+| `profile`: a space's, beside its name | circle (18 px), tile (18 px, up to 21 with a thick line round it), ring (19 px, a line of 1-2 px), letter (19 px, in the names' font) | ring | tile |
+| `profile_color`: what that is in | profile, theme (its accent; the text's colour in a banner, or in Loafer's look) | theme | theme |
+
+A profile's ring or letter stands on the space itself, so its colour is moved
+towards the text's until its contrast there is 3.6; on a circle or a tile the
+letter is white where that reads at 3, else `#111111` (`profileShades()`,
+LOAF-608).
 
 The menu's row under the window's buttons or beside them is no theme's: it is
 one choice for every space, "Top buttons" in Settings > Look and feel, two lines

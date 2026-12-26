@@ -31,8 +31,10 @@
       </label>
       <div class="groups" id="groups" role="tablist"></div>
     </nav>
+    <!-- The window's own, not the page's: a theme can set that further down
+         (LOAF-609). -->
+    <div class="drag content-drag"></div>
     <main class="content" id="content">
-      <div class="drag content-drag"></div>
       <div class="scroll" id="scroll">
         <h2 class="group-title" id="group-title"></h2>
         <div id="pages"></div>

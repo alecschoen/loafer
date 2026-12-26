@@ -80,7 +80,7 @@ function cdp(wsUrl) {
     const m = JSON.parse(ev.data);
     if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); }
   });
-  ws.addEventListener('close', () => { for (const r of pending.values()) r({}); pending.clear(); });
+  ws.addEventListener('close', () => { for (const r of pending.values()) r({}); pending.clear(); c.lost?.(); });
   const c = {ready: new Promise(r => ws.addEventListener('open', r)), close: () => ws.close(),
              send: (method, params = {}) => new Promise(res => { const i = ++id; pending.set(i, res); setTimeout(() => pending.delete(i) && res({timedOut: true}), 30000); ws.send(JSON.stringify({id: i, method, params})); })};
   c.eval = async expression =>
@@ -107,11 +107,15 @@ async function start() {
     check(false, 'the browser came up'); process.exit(1);
   }
   br = cdp((await (await fetch(`http://127.0.0.1:${PORT}/json/version`)).json()).webSocketDebuggerUrl); await br.ready;
+  // Gone before it's asked to quit: every step after would wait out its own
+  // limit, a quarter of an hour of them, and name nothing.
+  br.lost = () => { check(false, 'the connection to the browser held until it was asked to quit'); process.exit(1); };
   const t = await until(async () => (await targets()).find(isSidebar), 15000);
   if (!t) { check(false, 'the sidebar page is there'); process.exit(1); }
   sb = await attach(t);
   await until(() => sb.eval(`document.querySelectorAll('.sp').length === ${SPACES.length}`), 10000);
 }
+const quit = () => { br.lost = null; return br.send('Browser.close'); };
 const go = async (id, c = sb) => {
   await c.eval(`document.querySelector('.sp[data-space="${id}"]').click(), 1`);
   await until(() => c.eval(`document.querySelector('.sp.on')?.dataset.space === '${id}'`));
@@ -466,7 +470,7 @@ await sb.eval(`document.querySelector('#sheet-cancel').click(), 1`);
 console.log('>> after a restart');
 await closeSettingsWindow(s);
 sb.close();
-await quitCleanly(child, LOG, check, 'the first run', () => br.send('Browser.close'));
+await quitCleanly(child, LOG, check, 'the first run', quit);
 {
   const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
   const kept = state.loafer.shell.own_themes;
@@ -481,7 +485,7 @@ s = await openSettingsWindow(PORT, {group: 'look'});
 check((await own()).length === 24 && !await has('#theme-own-broken00'), 'they are all there, but for one that doesn\'t read');
 await closeSettingsWindow(s);
 sb.close();
-await quitCleanly(child, LOG, check, 'the second run', () => br.send('Browser.close'));
+await quitCleanly(child, LOG, check, 'the second run', quit);
 check(!!JSON.parse(fs.readFileSync(stateFile, 'utf8')).loafer.shell.own_themes['own-broken00'], 'which is kept');
 const space = JSON.parse(fs.readFileSync(path.join(profile, 'Default', 'Preferences'))).loafer.spaces.spaces.find(x => x.id === 4);
 check(space.theme === 'own-notheree' && space.look === 'own-notheree-2', 'as is the theme of the space whose theme isn\'t here');

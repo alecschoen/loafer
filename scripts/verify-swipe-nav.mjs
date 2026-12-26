@@ -164,12 +164,29 @@ async function swipe(c, dir, px, {speed = 700, fling = 1} = {}) {
 }
 
 // --- the window's frames --------------------------------------------------------
-// The newest dump of a browser window (popups and bubbles are narrower).
-function frame() {
-  const files = fs.readdirSync(DUMPS).filter(f => f.endsWith('.png'))
+const dumpFiles = () => fs.readdirSync(DUMPS).filter(f => f.endsWith('.png'));
+// One dump, read whole. The browser rewrites a window's file in place at every
+// frame it draws, so a read mid-slide can find it cut short: read it again,
+// until it's whole.
+function readDump(f) {
+  const end = Date.now() + 1000;
+  do {
+    try { return decodePng(fs.readFileSync(path.join(DUMPS, f))); } catch {}
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 3);
+  } while (Date.now() < end);
+  return null;
+}
+// The newest dump of a browser window (popups and bubbles are narrower), of
+// those |mine| takes: with two windows open, name the one meant. One that
+// can't be read is null, never another window's picture in its place: that
+// was the main window's page, taken for the private window's, on 1.1.1.
+function frame(mine = () => true) {
+  const files = dumpFiles().filter(mine)
       .map(f => ({f, t: fs.statSync(path.join(DUMPS, f)).mtimeMs})).sort((a, b) => b.t - a.t);
   for (const {f} of files) {
-    try { const img = decodePng(fs.readFileSync(path.join(DUMPS, f))); if (img.width >= 1000) return img; } catch {}
+    const img = readDump(f);
+    if (!img) return null;
+    if (img.width >= 1000) return img;
   }
   return null;
 }
@@ -331,6 +348,10 @@ await sleep(s.ms * 0.4 + 1500);
     return out;
   };
   const known = new Set((await targets()).map(t => t.id));
+  // The main window stays open beside it: only dumps that come from here on
+  // are the private window's.
+  const dumpsBefore = new Set(dumpFiles());
+  const privateDump = f => !dumpsBefore.has(f);
   for (const type of ['rawKeyDown', 'keyUp']) {
     await page.send('Input.dispatchKeyEvent', {type, modifiers: 2 | 8, key: 'N', code: 'KeyN', windowsVirtualKeyCode: 78, nativeVirtualKeyCode: 78});
   }
@@ -342,10 +363,10 @@ await sleep(s.ms * 0.4 + 1500);
     await go(priv, 'red');
     await go(priv, 'blue');
     // The private window's card, before anything moves.
-    const k = await until(() => { const i = frame(); return i && card(i, BLUE); });
+    const k = await until(() => { const i = frame(privateDump); return i && card(i, BLUE); });
     s = await swipe(priv, 'right', MID, {speed: 150});
     await sleep(s.ms * 0.6);
-    img = frame();
+    img = frame(privateDump);
     const l = img && k ? img.px(k.l + 8, Math.floor((k.t + k.b) / 2)) : null;
     check(l && near(l, RED), `in the private window, the previous page's picture under the slide (${l && hex(l)})`);
     await sleep(s.ms * 0.4 + 1500);

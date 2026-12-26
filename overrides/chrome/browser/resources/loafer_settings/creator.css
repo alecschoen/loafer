@@ -43,7 +43,7 @@
 
 /* Over the whole window, on the paint it has: the rest is still there, out of
    sight and out of reach, where it was scrolled to. */
-html.creating :is(.side, .content) {
+html.creating :is(.side, .content, .content-drag) {
   visibility: hidden;
 }
 

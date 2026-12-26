@@ -1,0 +1,63 @@
+--- a/content/browser/renderer_host/legacy_render_widget_host_win.cc
++++ b/content/browser/renderer_host/legacy_render_widget_host_win.cc
+@@ -36,9 +36,11 @@
+ #include "ui/accessibility/platform/browser_accessibility_manager_win.h"
+ #include "ui/accessibility/platform/browser_accessibility_win.h"
+ #include "ui/accessibility/platform/one_shot_accessibility_tree_search.h"
++#include "ui/aura/client/aura_constants.h"
+ #include "ui/aura/window.h"
+ #include "ui/aura/window_tree_host.h"
+ #include "ui/base/ui_base_features.h"
++#include "ui/base/ui_base_types.h"
+ #include "ui/base/view_prop.h"
+ #include "ui/base/win/hidden_window.h"
+ #include "ui/base/win/internal_constants.h"
+@@ -54,6 +56,30 @@
+ // accessibility support.
+ static constexpr int kIdScreenReaderHoneyPot = 1;
+ 
++// Loafer (LOAF-500): the page whose window stays above the others', the
++// sidebar's: its card is drawn over the page, and the touchpad goes to
++// the window on top.
++static constexpr wchar_t kLoaferStaysAbove[] = L"LoaferStaysAbove";
++
++// What a page's window goes below as it is placed: the marked one beside
++// it, or nothing, on top. Marks `hwnd` if it is the one.
++static HWND LoaferPlaceBelow(HWND hwnd, const aura::Window* page) {
++  for (const aura::Window* w = page; w; w = w->parent()) {
++    if (w->parent() && w->GetProperty(aura::client::kZOrderingKey) !=
++                           ui::ZOrderLevel::kNormal) {
++      ::SetProp(hwnd, kLoaferStaysAbove, reinterpret_cast<HANDLE>(1));
++      return HWND_TOP;
++    }
++  }
++  for (HWND w = ::GetWindow(hwnd, GW_HWNDFIRST); w;
++       w = ::GetWindow(w, GW_HWNDNEXT)) {
++    if (w != hwnd && ::GetProp(w, kLoaferStaysAbove)) {
++      return w;
++    }
++  }
++  return HWND_TOP;
++}
++
+ // static
+ LegacyRenderWidgetHostHWND* LegacyRenderWidgetHostHWND::Create(
+     HWND parent,
+@@ -217,7 +243,8 @@
+   // destroy `this`.
+   base::WeakPtr<LegacyRenderWidgetHostHWND> ref(
+       msg_handler_weak_factory_.GetWeakPtr());
+-  ::SetWindowPos(hwnd(), nullptr, bounds_in_pixel.x(), bounds_in_pixel.y(),
++  ::SetWindowPos(hwnd(), LoaferPlaceBelow(hwnd(), host_->GetNativeView()),
++                 bounds_in_pixel.x(), bounds_in_pixel.y(),
+                  bounds_in_pixel.width(), bounds_in_pixel.height(),
+                  SWP_NOREDRAW);
+   if (!ref) {
+@@ -840,6 +867,7 @@
+ LRESULT LegacyRenderWidgetHostHWND::OnNCDestroy(UINT message,
+                                                 WPARAM w_param,
+                                                 LPARAM l_param) {
++  ::RemoveProp(hwnd(), kLoaferStaysAbove);
+   if (host_) {
+     host_->OnLegacyWindowDestroyed();
+     host_ = nullptr;

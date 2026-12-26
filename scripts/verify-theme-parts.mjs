@@ -3,7 +3,7 @@
 // A theme is a choice for each part of the interface (LOAF-593), and each
 // part answers to its own choice only:
 //
-//   - a space in Loafer's look wears Loafer's eight choices, one in Oxford
+//   - a space in Loafer's look wears Loafer's ten choices, one in Oxford
 //     Oxford's, with its number and without its icon (LOAF-597);
 //   - in the sidebar, each other choice there is put on Loafer's look alone
 //     shows, changes none of the others, and leaves everything in its
@@ -57,14 +57,14 @@ const pin = (id, name, folder = 0, pos = 0) => ({id, url: site(name), title: nam
 const inside = n => ({folders: [{id: n + 5, name: 'Reading', parent: 0, pos: 2}],
                       pins: [pin(n, 'Wikipedia'), pin(n + 1, 'GitHub', 0, 1), pin(n + 2, 'arXiv', n + 5)]});
 const SPACES = [
-  {id: 1, name: 'Personal', emoji: 'icon:house', color: '#1e2b4a', color2: '', text: 'auto', theme: 'loafer', ...inside(10)},
-  {id: 2, name: 'Work', emoji: 'icon:briefcase', color: '#4fb286', color2: '', text: 'auto', theme: 'oxford', ...inside(20)},
+  {id: 1, name: 'Personal', emoji: 'icon:house', color: '#1e2b4a', color2: '', text: 'auto', theme: 'loafer', profile: 1, ...inside(10)},
+  {id: 2, name: 'Work', emoji: 'icon:briefcase', color: '#4fb286', color2: '', text: 'auto', theme: 'oxford', profile: 1, ...inside(20)},
 ];
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'loafer-parts-'));
 const LOG = path.join(TMP, 'chrome.log'), profile = path.join(TMP, 'p'), dumps = path.join(TMP, 'dumps');
 fs.mkdirSync(path.join(profile, 'Default'), {recursive: true});
 fs.writeFileSync(path.join(profile, 'Default', 'Preferences'), JSON.stringify({loafer: {spaces: {
-  folders_v2: true, next_id: 40, spaces: SPACES,
+  folders_v2: true, next_id: 40, spaces: SPACES, profiles: [{id: 1, name: 'Work account', color: '#c0504d'}], next_profile_id: 2,
   favorites: ['Wikipedia', 'GitHub', 'YouTube'].map(n => ({url: site(n), title: n}))}}}));
 // The build's, not this machine's: Windows' runs in its VM.
 const linux = !/loafer-vm\.mjs$|\.exe$/.test(BIN);
@@ -140,6 +140,12 @@ const HELP = `const cs = (s, p) => { const e = document.querySelector(s); return
   const CHOSEN = s => { const e = cs(s); return e.backgroundColor === on ? 'reversed' : e.backgroundColor === 'rgb(224, 138, 48)' ? 'accent' : /inset/.test(e.boxShadow) && /4px 0px 0px 0px/.test(e.boxShadow) ? 'bar' : 'soft'; };
   const FIELD = (s, line) => { const e = cs(s); return !none(e.backgroundColor) ? 'filled' : parseFloat(e.borderLeftWidth) > 0 ? 'box' : line ? 'lined' : '?'; };
   const BUTTONS = () => none(cs('.wincontrols .wc').backgroundColor) && /inset/.test(cs('.wincontrols .wc').boxShadow) ? 'rings' : 'dots';
+  // The profile's icon beside the name, and whose colour it is in.
+  const PROFILE = () => { const e = document.querySelector('#space-profile'), s = getComputedStyle(e);
+    if (!e.getClientRects().length) return {};
+    const line = none(s.backgroundColor), shape = !line ? (s.borderTopLeftRadius === '50%' ? 'circle' : 'tile') : parseFloat(s.borderTopWidth) > 0 ? 'ring' : 'letter';
+    const is = n => { const i = document.createElement('i'); i.style.color = e.style.getPropertyValue(n + (line ? '-line' : '')); document.body.append(i); const c = getComputedStyle(i).color; i.remove(); return c === (line ? s.color : s.backgroundColor); };
+    return {shape, colour: is('--profile-own') ? 'profile' : is('--profile-theme') ? 'theme' : '?'}; };
   const bad = []; const box = e => e.getBoundingClientRect();
   const label = e => (e.id ? '#' + e.id : '.' + [...e.classList].join('.')) + ' "' + e.textContent.trim().slice(0, 14) + '"';
   const row = list => { list = list.filter(e => e.getClientRects().length); list.forEach((e, i) => { const r = box(e);
@@ -158,6 +164,7 @@ const SIDEBAR = `(() => { ${HELP}
     if (beside !== (cs('.topbar').flexWrap === 'wrap')) bad.push('the menu row ' + (beside ? 'beside' : 'under') + ' the window\\'s buttons');
   } else if (box(nav[0]).left > 16 || box(nav[0]).top > 16) bad.push('the menu row starts at ' + Math.round(box(nav[0]).left) + ',' + Math.round(box(nav[0]).top) + ', nothing before it');
   if (innerWidth - box(nav.at(-1)).right > 18) bad.push('the menu row ends ' + Math.round(innerWidth - box(nav.at(-1)).right) + ' from the edge');
+  row([...document.querySelectorAll('#space-head > *')]);
   row([...document.querySelectorAll('.favs .fav')]); row([...document.querySelectorAll('footer .sp')]);
   if (document.body.scrollWidth > innerWidth) bad.push('the page is wider than the sidebar');
   // A site is its icon or its letter: the text its icon falls back on, in
@@ -176,6 +183,7 @@ const SIDEBAR = `(() => { ${HELP}
     fields: FIELD('.urlchip', seen('#address-key')),
     spaces: seen('footer .sp-name') ? 'names' : 'icons',
     buttons: BUTTONS(),
+    profile: PROFILE().shape, profile_color: PROFILE().colour,
     chosen: CHOSEN('.today-list .tab.active')}, number: seen('.space-head .space-count'), icon: seen('.space-head .space-dot'), bad}; })()`;
 const SETTINGS = `(() => { ${HELP}
   row([...document.querySelectorAll('.groups .group')]);
@@ -239,7 +247,7 @@ async function each(where, c, read, base, said) {
   await c.eval(`['--theme-accent', '--theme-on-accent', '--loafer-hard', '--loafer-chosen'].forEach(n => document.documentElement.style.removeProperty(n)), 1`);
 }
 
-check(Object.keys(LOAFER).length === 8 && Object.keys(LOAFER).every(p => OXFORD[p] && OXFORD[p] !== LOAFER[p]),
+check(Object.keys(LOAFER).length === 10 && Object.keys(LOAFER).every(p => OXFORD[p] && OXFORD[p] !== LOAFER[p]),
       `Oxford has another choice than Loafer for all ${Object.keys(LOAFER).length} parts`);
 await start();
 for (const [id, base, said] of [[1, LOAFER, 'Loafer\'s look'], [2, OXFORD, 'Oxford']]) {

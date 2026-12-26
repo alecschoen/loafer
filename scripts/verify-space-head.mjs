@@ -107,8 +107,26 @@ const NAME = s => `(() => { const e = document.querySelector('${s}'), t = docume
 // Everything on the name's line, and where, from the left of |root|.
 const LINE = root => `(() => { const r = ${root}, w = r === document ? 0 : r.getBoundingClientRect().left, h = r === document ? r.querySelector('#space-head') : r.querySelector('.space-head');
   return h ? [...h.children].filter(e => e.getClientRects().length).map(e => { const b = e.getBoundingClientRect(); return e.className.split(' ')[0] + ' ' + [b.left - w, b.top, b.width, b.height].map(v => Math.round(v * 2) / 2).join(' ') + ' ' + parseFloat(getComputedStyle(e).fontSize); }) : []; })()`;
-const CHIP = `(() => { const e = document.querySelector('#space-profile'), b = e.getBoundingClientRect(), s = getComputedStyle(e); return e.getClientRects().length ? {text: e.textContent, w: b.width, h: b.height, round: s.borderRadius, bg: s.backgroundColor} : null; })()`;
+const CHIP = `(() => { const e = document.querySelector('#space-profile'), b = e.getBoundingClientRect(), s = getComputedStyle(e); return e.getClientRects().length ? {text: e.textContent, w: b.width, h: b.height, round: s.borderRadius, bg: s.backgroundColor, ink: s.color, edge: parseFloat(s.borderTopWidth)} : null; })()`;
 const css = h => `rgb(${[1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(', ')})`;
+// The icon as |theme| has it (LOAF-608): its shape, its colour, and that it
+// can be seen on what is under it.
+const PARTS_OF = theme => ({profile: 'circle', profile_color: 'profile', ...theme.parts});
+const lum = c => { const [r, g, b] = c.match(/[\d.]+/g).slice(0, 3).map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+const apart = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+function drawnAs(chip, theme, own) {
+  const {profile, profile_color, names} = PARTS_OF(theme), look = theme.looks[0], accent = look && css(look.accent);
+  const under = names === 'banner' ? accent : css(look?.bg || '#1e2b4a');
+  const none = chip.bg === 'rgba(0, 0, 0, 0)', edge = Math.max(0, theme.values.lines - 1), size = 18 + 1.5 * edge;
+  if (profile === 'ring' || profile === 'letter') {
+    // A line's colour can be moved towards the text's to be seen.
+    return none && apart(chip.ink, under) >= 3.5 &&
+        (profile === 'ring' ? chip.w === 19 && chip.h === 19 && chip.round === '50%' && chip.edge >= 1 : chip.edge === 0 && chip.w >= 14 && chip.h > 10);
+  }
+  const fill = profile_color === 'theme' && accent && names !== 'banner' ? accent : css(own);
+  return chip.bg === fill && apart(chip.ink, fill) >= 3 && (profile === 'circle' ? chip.w === 18 && chip.h === 18 && chip.round === '50%' :
+      chip.w === size && chip.h === size && chip.edge === edge && chip.round !== '50%');
+}
 
 await start();
 for (const [n, theme] of THEMES.entries()) {
@@ -125,7 +143,7 @@ for (const [n, theme] of THEMES.entries()) {
     if (got.size < got.full * .6 - .01 || !got.clipped) bad.push(`${name} at ${got.size}`);
     if (i === 2 && got.whole) bad.push('the longest fits, so nothing is proven');
     const p = PROFILES.find(x => x.id === i);
-    if (p ? !chip || chip.text !== p.name[0] || chip.w !== 18 || chip.h !== 18 || chip.round !== '50%' || chip.bg !== css(p.color) : chip) bad.push(`${name}'s profile ${JSON.stringify(chip)}`);
+    if (p ? !chip || chip.text !== p.name[0] || !drawnAs(chip, theme, p.color) : chip) bad.push(`${name}'s profile ${JSON.stringify(chip)}`);
     if (SHOTS) {
       fs.mkdirSync(SHOTS, {recursive: true});
       const r = await sb.send('Page.captureScreenshot', {format: 'png', clip: {x: 0, y: 0, width: 240, height: 260, scale: 2}});

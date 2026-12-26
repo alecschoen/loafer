@@ -35,7 +35,7 @@ struct ThemePart {
   // A list written into the program: never freed.
   RAW_PTR_EXCLUSION base::span<const std::string_view> choices;
 };
-inline constexpr size_t kThemePartCount = 8;
+inline constexpr size_t kThemePartCount = 10;
 extern const std::array<ThemePart, kThemePartCount> kThemeParts;
 
 // One of a theme's looks: its colours. A space in it has |bg| (to |bg2|) as

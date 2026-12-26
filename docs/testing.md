@@ -212,7 +212,17 @@ libvirt.
   the command bar its own colour to its very edges with no dark
   frame or Windows border, and a gradient space's margins running from its
   first colour to its second; a screenshot of each in
-  `$LOAFER_LOG_DIR/win-look`).
+  `$LOAFER_LOG_DIR/win-look`), and the touchpad (`verify-win-touchpad.mjs`,
+  LOAF-500: two-finger swipes from Windows 11's imitated touchpad,
+  `scripts/win/touchpad.ps1`, with Windows' own glide after them, which
+  DevTools' gestures don't have -- on the sidebar and on its card when it's
+  hidden, one space per swipe, the way it was made, to and fro, two in a row
+  and quickly, a page open in every space; a flick past the last space or
+  past Downloads gives once and is back in its place, frame by frame,
+  LOAF-605, LOAF-606; and with the card away, two fingers up over the same
+  place scroll the page), and taking hold of the Settings window
+  (`verify-win-settings-drag.mjs`, LOAF-609: in every theme its top moves it,
+  up to Windows' buttons, and in Oxford it is pulled there with the pointer).
 - **Windows' side of a check** -- WM_NCHITTEST, the real pointer and
   keyboard, menus, the registry -- is a PowerShell script run in the session
   through the agent: `sessionRun()` in `scripts/win/vm-ssh.mjs`, with
@@ -399,12 +409,14 @@ launches and quits a browser of its own rather than sharing the suite's.
   the pointer had left, entered the hot zone. The peek clears its hover on
   the window's own leave and checks each real move's target, as on a
   two-screen desktop the card sliding in under the pointer was entered and
-  never left. Skipped, saying so, without kwin_wayland.
+  never left; LOAF-607: a space dragged on past the next one, to the window's
+  edge or well onto the page, keeps the card out until let go. Skipped, saying so, without kwin_wayland.
 - **`verify-window-buttons.mjs`**: LOAF-591, the window buttons with a real
   pointer, on a nested KWin as verify-peek-pointer's: over all three a pixel
   at a time they stay lit, in Loafer's look and in Oxford, in the sidebar
   and in the Settings window, and the strip beside them still moves the
-  window and maximises it when pressed twice.
+  window and maximises it when pressed twice; and the Settings window's top
+  edge over the settings moves that one (LOAF-609).
 - **`verify-peek-edge.mjs`**: LOAF-313: at 1.25 and 1.45, on a light page,
   the peek's card meets its shadow with no pale column between -- the page
   showed through one, the card and the shadow's hollow rounding to different
@@ -439,6 +451,9 @@ launches and quits a browser of its own rather than sharing the suite's.
 - **`verify-space-swipe.mjs`**: A sideways drag or touchpad swipe slides the
   neighbouring space in, in its own colours; threshold, flick, spring-back,
   the ends, one space per swipe; not from a row or with a menu open.
+  LOAF-607: a drag goes on past the next space, a space for each sidebar's
+  width, lands on the nearest and never switches to the ones gone past; held
+  at the window's left edge it goes on by itself, to the last.
   LOAF-500: a second swipe 50 ms after the first, inside the lock that
   swallows the momentum, moves one more space, each way -- the browser tells
   the sidebar when a new gesture begins after one that moved; DevTools'
@@ -465,8 +480,9 @@ launches and quits a browser of its own rather than sharing the suite's.
 - **`verify-space-head.mjs`**: LOAF-597, the line with the space's name, in
   every theme: a name that doesn't fit is drawn smaller, whole, down to 60%,
   and only then cut short, "Downloads" too; tails and accents are drawn
-  whole; the profile's first letter in a
-  circle of its colour, none on the default; a space sliding in has the whole
+  whole; the profile's first letter in the
+  shape and colour the theme has for it, seen on what is under it (LOAF-608),
+  none on the default; a space sliding in has the whole
   line exactly where it stays; and Settings > Profiles' switch takes the
   circle away at once, still after a restart. Its own browser, twice. A third
   argument is a folder for pictures.
@@ -1425,7 +1441,7 @@ launches and quits a browser of its own rather than sharing the suite's.
   the pages', pixel by pixel. Its own browser, three times. A third argument
   is a folder for pictures.
 - **`verify-theme-parts.mjs`**: LOAF-593, a theme as a choice per part. A
-  space wears its theme's eight choices; each other choice there is, put on
+  space wears its theme's ten choices; each other choice there is, put on
   Loafer's look alone and on Oxford's, shows, changes none of the others and
   leaves every row, tile and field in its place, in the sidebar and in
   Settings; so do spacing, hard shadows and capitals. LOAF-597: the number

@@ -44,6 +44,8 @@ const TEXT_FONTS = ['open-sans', 'inter-tight', 'atkinson-next', 'nunito', 'jetb
 
 const PARTS: Array<[string, string, Array<[string, string]>]> = [
   ['names', 'Space name', [['small', 'Small'], ['large', 'Large'], ['banner', 'Banner']]],
+  ['profile', 'Profile icon', [['circle', 'Circle'], ['tile', 'Tile'], ['ring', 'Ring'], ['letter', 'Letter']]],
+  ['profile_color', 'Its colour', [['profile', 'The profile\'s'], ['theme', 'The theme\'s']]],
   ['sites', 'Favourites and pins', [['icons', 'Icons'], ['letters', 'Letters']]],
   ['tiles', 'Favourite tiles', [['filled', 'Filled'], ['outlined', 'Outlined'], ['round', 'Round']]],
   ['rows', 'Pinned rows', [['plain', 'No lines'], ['lined', 'Lines']]],
@@ -63,6 +65,8 @@ const UNKNOWN: {[key: string]: string} = {
   spaces: 'the spaces at the bottom',
   chosen: 'the open tab',
   buttons: 'the window\'s buttons',
+  profile: 'the profile\'s icon',
+  profile_color: 'the profile icon\'s colour',
   font: 'its text',
   heading_font: 'its names',
   text_size: 'its text\'s size',
@@ -648,6 +652,9 @@ export async function openCreator(own?: Theme) {
       theme.parts[part] = v;
       changed();
     });
+    if (part === 'profile_color') {
+      s.el.setAttribute('aria-label', 'Colour of the profile icon');
+    }
     sets.push(() => s.set(theme.parts[part]!));
     return s.row;
   });
@@ -667,9 +674,9 @@ export async function openCreator(own?: Theme) {
   });
 
   const title = (text: string) => el('h2', 'creator-heading', text);
-  // The name's own two right after it.
-  const [nameRow, ...otherRows] = parts;
-  const partsCard = card(nameRow!, spaceIcon.row, number.row, ...otherRows);
+  // What is beside the name right after it.
+  const [nameRow, profileRow, profileColourRow, ...otherRows] = parts;
+  const partsCard = card(nameRow!, profileRow!, profileColourRow!, spaceIcon.row, number.row, ...otherRows);
   partsCard.classList.add('creator-parts');
   const controls = el('div', 'creator-controls');
   controls.append(
