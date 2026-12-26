@@ -68,6 +68,20 @@ std::optional<int> LoaferSidebarSlide::PageRoom(
 }
 
 // static
+int LoaferSidebarSlide::PageMargin(VerticalTabStripRegionView* region,
+                                   int docked_width,
+                                   int margin) {
+  const LoaferSidebarSlide* slide = Get(region);
+  if (!slide || !slide->sliding()) {
+    return docked_width > 0 ? 0 : margin;
+  }
+  // Reduced: the sidebar's room is kept, or made already (PageRoom).
+  return slide->reduced_
+             ? 0
+             : base::ClampRound((1.0 - slide->value_) * margin);
+}
+
+// static
 std::optional<gfx::Rect> LoaferSidebarSlide::RegionBounds(
     VerticalTabStripRegionView* region,
     const gfx::Rect& laid_out,
@@ -81,10 +95,10 @@ std::optional<gfx::Rect> LoaferSidebarSlide::RegionBounds(
     return std::nullopt;
   }
   const int width = slide->Width(docked_width);
-  // Its right edge where the page's room ends, the margin beside it as
-  // docked. A column of it stays in the window: a native view with nothing
-  // on screen is hidden (NativeViewHost::Layout), and has to draw afresh
-  // when it comes back (LOAF-207).
+  // Its right edge where the page's room ends. A column of it stays in the
+  // window: a native view with nothing on screen is hidden
+  // (NativeViewHost::Layout), and has to draw afresh when it comes back
+  // (LOAF-207).
   const int offset =
       slide->reduced_
           ? 0
@@ -136,7 +150,7 @@ int LoaferSidebarSlide::Width(int docked_width) const {
   if (docked_width > 0) {
     return docked_width;
   }
-  return width_ > 0 ? width_ : region_->uncollapsed_width();
+  return width_ > 0 ? width_ : region_->loafer_docked_width();
 }
 
 void LoaferSidebarSlide::AnimationProgressed(const gfx::Animation* animation) {

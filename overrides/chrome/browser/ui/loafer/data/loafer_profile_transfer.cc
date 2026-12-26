@@ -23,10 +23,12 @@
 #include "chrome/browser/history/history_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
+#include "chrome/browser/ui/color/loafer_themes.h"
 #include "chrome/browser/ui/loafer/adblock/adblock_service.h"
 #include "chrome/browser/ui/loafer/adblock/adblock_updater.h"
 #include "chrome/browser/ui/loafer/extensions/extension_access_prompt.h"
 #include "chrome/browser/ui/loafer/loafer_version.h"
+#include "chrome/browser/ui/loafer/shell/own_themes.h"
 #include "chrome/browser/ui/loafer/shell/shell_prefs.h"
 #include "chrome/browser/ui/loafer/spaces/spaces_service.h"
 #include "chrome/browser/ui/loafer/spaces/spaces_service_factory.h"
@@ -120,6 +122,7 @@ base::DictValue CollectSettings(Profile* profile) {
   l.Set("keep_window_on_last_tab_close",
         local->GetBoolean(shell::kKeepWindowOnLastTabClosePref));
   l.Set("link_window", local->GetBoolean(shell::kLinkWindowPref));
+  l.Set("top_one_line", local->GetBoolean(shell::kTopOneLinePref));
   l.Set("doh_mode", local->GetString(kDohModePref));
   l.Set("doh_templates", local->GetString(kDohTemplatesPref));
   l.Set("shortcuts", local->GetDict(kShortcutsPref).Clone());
@@ -157,6 +160,15 @@ base::DictValue CollectSettings(Profile* profile) {
             CONTENT_SETTING_SESSION_ONLY);
   settings.Set("profile", std::move(p));
   return settings;
+}
+
+// The person's own themes (LOAF-592), each as its file is.
+base::ListValue CollectThemes() {
+  base::ListValue themes;
+  for (const Theme* theme : OwnThemes()) {
+    themes.Append(ThemeToValue(*theme));
+  }
+  return themes;
 }
 
 bool IsCustomEngine(const TemplateURL* url) {
@@ -328,6 +340,7 @@ struct Applied {
   int pins = 0;
   int favorites = 0;
   int engines = 0;
+  int themes = 0;
   int sites = 0;
   int history = 0;
   int to_install = 0;
@@ -400,6 +413,10 @@ void ApplySpaces(Profile* profile,
         };
         target = service->CreateSpace(name, str("emoji"), str("color"),
                                       str("color2"), str("text"));
+        service->SetSpaceTheme(
+            target, IsThemeId(str("theme")) ? str("theme") : "",
+            SavedLookName(in->FindString("look"),
+                          in->FindBool("oxford_gold").value_or(false)));
         ++applied->spaces;
       }
       if (!target) {
@@ -552,6 +569,28 @@ void ApplySpaces(Profile* profile,
   }
 }
 
+// Those that aren't here. The file can come from anyone: ParseTheme() reads
+// each, and none can be one of Loafer's own.
+void ApplyThemes(const base::ListValue& themes, Applied* applied) {
+  std::vector<Theme> added;
+  for (const base::Value& value : themes) {
+    if (OwnThemes().size() + added.size() >= shell::kMostOwnThemes) {
+      break;
+    }
+    base::expected<Theme, std::string> theme =
+        ParseTheme(base::WriteJson(value).value_or(""));
+    if (theme.has_value() && shell::IsOwnThemeId(theme->id) &&
+        !FindTheme(theme->id) &&
+        !std::ranges::contains(added, theme->id, &Theme::id)) {
+      added.push_back(*std::move(theme));
+    }
+  }
+  if (!added.empty()) {
+    applied->themes = static_cast<int>(added.size());
+    shell::ChangeOwnThemes(std::move(added), {});
+  }
+}
+
 void ApplySettings(Profile* profile,
                    const base::DictValue& settings,
                    const std::string& made_by,
@@ -570,6 +609,9 @@ void ApplySettings(Profile* profile,
     }
     if (std::optional<bool> v = l->FindBool("link_window")) {
       local->SetBoolean(shell::kLinkWindowPref, *v);
+    }
+    if (std::optional<bool> v = l->FindBool("top_one_line")) {
+      local->SetBoolean(shell::kTopOneLinePref, *v);
     }
     if (const std::string* v = l->FindString("doh_mode")) {
       local->SetString(kDohModePref, *v);
@@ -858,6 +900,7 @@ std::string Describe(const Applied& a) {
   count(a.pins, "pin", "pins");
   count(a.favorites, "favourite", "favourites");
   count(a.engines, "search engine", "search engines");
+  count(a.themes, "theme", "themes");
   count(a.sites, "site setting", "site settings");
   count(a.history, "history entry", "history entries");
   if (a.settings) {
@@ -891,6 +934,10 @@ class ImportRun {
 
   void Start() {
     const std::string* made_by = data_.FindString("loafer");
+    // First: a space can have one, and so can everywhere.
+    if (const base::ListValue* themes = data_.FindList("themes")) {
+      ApplyThemes(*themes, &applied_);
+    }
     if (const base::DictValue* spaces = data_.FindDict("spaces")) {
       ApplySpaces(profile_, *spaces, replace_, &applied_);
     }
@@ -950,6 +997,7 @@ void BuildProfileExport(Profile* profile,
   data.Set("created", base::Time::Now().InMillisecondsFSinceUnixEpoch());
   data.Set("spaces", profile->GetPrefs()->GetDict(kSpacesPref).Clone());
   data.Set("settings", CollectSettings(profile));
+  data.Set("themes", CollectThemes());
   data.Set("search", CollectSearch(profile));
   data.Set("sites", CollectSites(profile));
   data.Set("extensions", CollectExtensions(profile));
@@ -1123,6 +1171,9 @@ ProfileSummary SummarizeProfileExport(const base::DictValue& data) {
   }
   if (const base::ListValue* l = data.FindList("history")) {
     s.history = static_cast<int>(l->size());
+  }
+  if (const base::ListValue* l = data.FindList("themes")) {
+    s.themes = static_cast<int>(l->size());
   }
   s.settings = !!data.FindDict("settings");
   if (const std::string* v = data.FindString("loafer")) {

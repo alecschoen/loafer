@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "base/callback_list.h"
 #include "base/containers/flat_map.h"
 
 #include "base/memory/raw_ptr.h"
@@ -74,6 +75,8 @@ class LoaferCommandBarPageHandler
   void QuickStartSetSpace(const std::string& name,
                           const std::string& color,
                           const std::string& icon) override;
+  void QuickStartSetTheme(const std::string& theme) override;
+  void QuickStartSetLook(const std::string& look) override;
   void QuickStartSetArchive(int32_t hours) override;
   void QuickStartSearch(QuickStartSearchCallback callback) override;
   void QuickStartSetSearch(const std::string& key) override;
@@ -122,6 +125,8 @@ class LoaferCommandBarPageHandler
 
   mojo::Receiver<loafer_commandbar::mojom::PageHandler> receiver_;
   mojo::Remote<loafer_commandbar::mojom::Page> page_;
+  // The person's own themes, for the page (LOAF-592).
+  base::CallbackListSubscription own_themes_;
   raw_ptr<BrowserWindowInterface> browser_;
   raw_ptr<LoaferCommandBarUI> ui_;
   std::unique_ptr<AutocompleteController> controller_;

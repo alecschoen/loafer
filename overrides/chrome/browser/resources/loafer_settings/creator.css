@@ -1,0 +1,346 @@
+/* Themes of one's own (LOAF-592): their cards' buttons in Look and feel, the
+   view one is made in, and the question before one from a file is added. */
+
+.theme-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.theme-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.theme-acts .btn {
+  padding: 0 12px;
+}
+
+.theme-maker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 4px 0;
+}
+
+.theme-maker .btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.theme-maker > .note {
+  margin: 0;
+}
+
+.theme-maker > .note:empty {
+  display: none;
+}
+
+/* --- the view --------------------------------------------------------------- */
+
+/* Over the whole window, on the paint it has: the rest is still there, out of
+   sight and out of reach, where it was scrolled to. */
+html.creating :is(.side, .content) {
+  visibility: hidden;
+}
+
+.creator {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+}
+
+.creator-top {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 72px;
+  padding: 0 28px;
+}
+
+.creator-top :is(input, .creator-status) {
+  app-region: no-drag;
+}
+
+.creator-back,
+.creator-add {
+  color: var(--text);
+}
+
+.creator-add {
+  background: var(--field);
+}
+
+.creator-top .field {
+  flex: 0 1 240px;
+  min-width: 120px;
+  height: 38px;
+  padding: 0 12px;
+  font-size: calc(17px * var(--loafer-text-scale, 1));
+  font-weight: 700;
+}
+
+.creator-status {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-dim);
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.creator-top .btn {
+  height: 32px;
+  font-weight: 600;
+}
+
+/* Windows' own buttons are over the top right (LOAF-481). */
+html.frame-buttons .creator-top {
+  margin-top: 32px;
+}
+
+.creator-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  container-type: size;
+}
+
+.creator-main {
+  display: grid;
+  grid-template-columns: minmax(0, 572fr) minmax(0, 584fr);
+  align-items: start;
+  gap: 28px;
+  padding: 0 28px;
+}
+
+.creator-controls {
+  padding-bottom: 28px;
+}
+
+.theme-preview {
+  position: sticky;
+  top: 0;
+  height: calc(100cqh - 28px);
+  border-radius: var(--loafer-radius-lg);
+  box-shadow: 0 0 0 1px rgba(128, 128, 128, .45);
+  overflow: hidden;
+}
+
+/* A narrow window: the preview over what it shows, and always in sight. */
+@container (max-width: 820px) {
+  .creator-main {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+
+  .theme-preview {
+    z-index: 2;
+    order: -1;
+    height: min(56cqh, 440px);
+  }
+}
+
+.creator-heading {
+  margin: 18px 0 8px;
+  font-family: var(--loafer-heading-font);
+  font-size: var(--loafer-text-large);
+  font-weight: 700;
+}
+
+.creator .card {
+  padding: 0 16px;
+}
+
+.creator .row {
+  min-height: 44px;
+  padding: 6px 0;
+}
+
+/* Never narrower than its label: the buttons beside it go on a second line. */
+.creator .row-text {
+  min-width: min-content;
+}
+
+.creator .row-label {
+  font-size: var(--loafer-text-row);
+  white-space: nowrap;
+}
+
+.creator-parts > .row {
+  min-height: 40px;
+  padding: 4px 0;
+}
+
+.creator .seg {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+}
+
+.creator .seg button {
+  height: 26px;
+  padding: 0 10px;
+  color: var(--text);
+}
+
+.creator .seg button.on {
+  background: var(--text);
+  color: var(--accent);
+}
+
+.creator-parts .seg button {
+  min-width: 72px;
+}
+
+.creator .creator-start {
+  gap: 10px;
+  padding: 12px 16px 14px;
+}
+
+.creator-start .seg {
+  justify-content: space-between;
+  max-height: 104px;
+  overflow-y: auto;
+}
+
+/* A field and a slider give way before their label does. */
+.creator .controls,
+.creator .range-control {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.creator .range {
+  width: min(210px, 24cqw);
+  min-width: 80px;
+}
+
+.creator .range-value {
+  min-width: 52px;
+}
+
+.creator #creator-look-name {
+  flex: 0 1 170px;
+  min-width: 90px;
+}
+
+.creator #creator-made-by {
+  flex: 0 1 200px;
+  min-width: 120px;
+}
+
+.creator .creator-colours {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  min-height: 52px;
+}
+
+.colour {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 34px;
+  /* Room for the focus ring, the sample still in line with the rows. */
+  margin: 0 -8px;
+  padding: 0 8px;
+}
+
+.colour-sample {
+  width: 30px;
+  height: 20px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 45%, transparent);
+}
+
+.creator .row.note {
+  margin: 0;
+}
+
+/* There for a screen reader to be told by, and nothing to see until then. */
+.creator .creator-warning:not(.shown) {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+}
+
+.creator-warning,
+.add-warning {
+  color: var(--warn);
+}
+
+.creator-warning > .ic,
+.add-warning > .ic {
+  color: inherit;
+}
+
+/* --- a colour's editor ------------------------------------------------------ */
+.colour-pop {
+  position: absolute;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 248px;
+  padding: 12px;
+  border-radius: var(--loafer-radius-lg);
+  background: var(--window);
+  box-shadow: var(--loafer-shadow-card), inset 0 0 0 var(--loafer-line-width) var(--line);
+}
+
+.colour-pop > [role='slider']:focus-visible {
+  outline-offset: 2px;
+}
+
+.colour-pop > .field {
+  width: 100%;
+}
+
+/* --- from a file ------------------------------------------------------------ */
+.add-theme {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-height: calc(100% - 32px);
+  overflow-y: auto;
+}
+
+.add-theme > .dialog-title,
+.add-theme > .dialog-buttons {
+  margin: 0;
+}
+
+.add-pics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.add-theme .card {
+  flex: none;
+  padding: 0 16px;
+}
+
+.add-theme .row {
+  min-height: 40px;
+  padding: 6px 0;
+}
+
+.add-value {
+  max-width: 65%;
+  color: var(--text-dim);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.add-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  line-height: 1.45;
+}

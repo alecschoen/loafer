@@ -25,6 +25,7 @@ export const LUCIDE: Readonly<Record<string, LucideShape[]>> = {
   "scan-text": [["path",{"d": "M3 7V5a2 2 0 0 1 2-2h2"}],["path",{"d": "M17 3h2a2 2 0 0 1 2 2v2"}],["path",{"d": "M21 17v2a2 2 0 0 1-2 2h-2"}],["path",{"d": "M7 21H5a2 2 0 0 1-2-2v-2"}],["path",{"d": "M7 8h8"}],["path",{"d": "M7 12h10"}],["path",{"d": "M7 16h6"}]],
   "app-window": [["rect",{"x": "2","y": "4","width": "20","height": "16","rx": "2"}],["path",{"d": "M10 4v4"}],["path",{"d": "M2 8h20"}],["path",{"d": "M6 4v4"}]],
   "circle-arrow-up": [["circle",{"cx": "12","cy": "12","r": "10"}],["path",{"d": "m16 12-4-4-4 4"}],["path",{"d": "M12 16V8"}]],
+  "message-square-warning": [["path",{"d": "M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"}],["path",{"d": "M12 15h.01"}],["path",{"d": "M12 7v4"}]],
   "link": [["path",{"d": "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"}],["path",{"d": "M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"}]],
   "check": [["path",{"d": "M20 6 9 17l-5-5"}]],
   "lock": [["rect",{"width": "18","height": "11","x": "3","y": "11","rx": "2","ry": "2"}],["path",{"d": "M7 11V7a5 5 0 0 1 10 0v4"}]],

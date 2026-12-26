@@ -40,7 +40,7 @@ Not Loafer's:
 |---|---|---|
 | `overrides/chrome/browser/ui/loafer/adblock/third_party/easylist/` | EasyList and EasyPrivacy | CC BY-SA 3.0 (or GPLv3), see its `LICENSE` |
 | `overrides/chrome/browser/ui/loafer/adblock/third_party/ublock/` | uBlock Origin's lists and scriptlets | GPLv3 or later, see its `LICENSE` and `README.chromium` |
-| `overrides/ui/webui/resources/fonts/loafer/` | Atkinson Hyperlegible Next, Inter, Nunito, Open Sans, Source Sans 3 | SIL Open Font License 1.1, `OFL.txt` beside each |
+| `overrides/ui/webui/resources/fonts/loafer/` | Archivo Black, Atkinson Hyperlegible Next, Caveat, DM Serif Display, Fredoka, Instrument Serif, Inter, Inter Tight, JetBrains Mono, Nunito, Open Sans, Source Sans 3 | SIL Open Font License 1.1, `OFL.txt` beside each |
 | `overrides/chrome/browser/resources/loafer_{commandbar,history,settings,sidebar,sitecontrols}/lucide_icons.ts`, `overrides/chrome/browser/ui/loafer/shell/lucide_icons.h`, `scripts/lib/devtools-panel-icons.json` | Lucide's icons, generated from lucide-static by `scripts/gen-space-icons.py` | ISC; the ones derived from Feather (about 115 of Lucide's, listed there) MIT. Both in the `LICENSE.lucide` beside each `.ts` file, which the `.h` points to; the JSON carries both |
 | `overrides/chrome/browser/resources/loafer_commandbar/engines/*.png` | the search engines' icons | their owners' trademarks, used only to identify each engine; see the `README.md` there |
 | `overrides/third_party/rust/chromium_crates_io/patches/*/0001-Add-upstream-LICENSE.patch` | the licence files of the flatbuffers and seahash crates | Apache-2.0 and MIT, their own |
@@ -91,9 +91,23 @@ Not Loafer's:
   `google-ima-dai.js` comes from
   [AdGuard Scriptlets](https://github.com/AdguardTeam/Scriptlets) (GPLv3).
 - **The interface fonts**, each under the SIL Open Font License 1.1:
+  - [Archivo Black](https://github.com/Omnibus-Type/ArchivoBlack) — © 2017
+    The Archivo Black Project Authors;
   - [Atkinson Hyperlegible Next](https://github.com/googlefonts/atkinson-hyperlegible-next) —
     © 2020-2024 The Atkinson Hyperlegible Next Project Authors;
+  - [Caveat](https://github.com/googlefonts/caveat) — © 2014 The Caveat
+    Project Authors;
+  - [DM Serif Display](https://github.com/googlefonts/dm-fonts) — © 2014-2017
+    Adobe, with Reserved Font Name "Source", and © 2019 Google LLC;
+  - [Fredoka](https://github.com/hafontia/Fredoka-One) — © 2016 The Fredoka
+    Project Authors;
+  - [Instrument Serif](https://github.com/Instrument/instrument-serif) — ©
+    2022 The Instrument Serif Project Authors;
   - [Inter](https://github.com/rsms/inter) — © The Inter Project Authors;
+  - [Inter Tight](https://github.com/rsms/inter-tight) — © 2022 The Inter
+    Project Authors;
+  - [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) — © 2020 The
+    JetBrains Mono Project Authors;
   - [Nunito](https://github.com/googlefonts/nunito) — © 2014 The Nunito
     Project Authors;
   - [Open Sans](https://github.com/googlefonts/opensans) — © 2020 The Open
@@ -124,8 +138,8 @@ profile (`scripts/screenshots.sh`). What they show belongs to others:
 - The news page in `adblock.png` is Loafer's own, written for it
   (`scripts/lib/demo-news.html`); the ad and tracker addresses it asks for
   are real services' names, never reached, and blocked.
-- The [Python documentation](https://docs.python.org/3/) (`dark-space.png`,
-  `split.png`), © Python Software Foundation, under the PSF License.
+- The [Python documentation](https://docs.python.org/3/) (`split.png`),
+  © Python Software Foundation, under the PSF License.
 - *Big Buck Bunny* (`pip.png`), © Blender Foundation,
   [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
 - In `media-player.png`, Satie's first Gymnopédie, Musopen's recording, and

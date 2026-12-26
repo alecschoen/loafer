@@ -75,6 +75,10 @@ PAGE_ICONS = {
         'rotate-ccw', 'x', 'text-cursor-input', 'pencil',
         # Profiles (LOAF-301): its group.
         'users',
+        # Making a theme (LOAF-592), and the sidebar its preview draws.
+        'arrow-left', 'plus', 'file', 'triangle-alert', 'ellipsis',
+        'panel-left', 'arrow-right', 'rotate-cw', 'lock', 'arrow-down',
+        'sliders-horizontal', 'house', 'briefcase', 'leaf',
     ],
     'loafer_sitecontrols': [
         'lock', 'triangle-alert', 'chevron-right', 'video', 'mic', 'map-pin',
@@ -98,6 +102,8 @@ PAGE_ICONS = {
         # "Check for updates" and "Restart to update" (LOAF-498), the
         # sidebar card's.
         'circle-arrow-up',
+        # "Report a problem" (LOAF-518, Alec's pick).
+        'message-square-warning',
         # The quick start's "Moving in" (LOAF-527): the default browser's
         # row, done, passwords, and the file card.
         'link', 'check', 'lock', 'file',

@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-// The resizable sidebar (LOAF-86): the handle in the gap between the sidebar
-// and the page. The width follows a drag of it and the page beside
-// it gives way; it stops at 150 and 500 (Zen's range) and never collapses;
-// a double-click goes back to 240. Narrower than its five buttons, the top
+// The resizable sidebar (LOAF-86): the handle on the sidebar's last 12 px, up
+// to the page. The width follows a drag of it and the page beside it gives
+// way; it stops at 150 and 500 (Zen's range) and never collapses; a
+// double-click goes back to 240. The widths here are 14 more, the room beside
+// the page that is the sidebar's (LOAF-597). Narrower than its five buttons, the top
 // row keeps ⋯ and ▯, and ← → ↻ are in the ⋯ menu. Each window has its own
 // width, and a new window opens at the width of the one changed last. A
 // restart brings a window back at its own width.
@@ -12,7 +13,7 @@
 //   node scripts/verify-resize.mjs <devtools-port> <ui-devtools-port> check <origin>
 // With a dump dir (--ozone-dump-file), the handle's line on hover is read
 // from a window dump too (LOAF-145).
-// The handle is a native view in the gap between the sidebar and the page;
+// The handle is a native view over the sidebar's page;
 // it is dragged with UI DevTools' synthetic mouse events (the setup launch
 // has them on).
 import fs from 'node:fs';
@@ -115,16 +116,16 @@ if (phase === 'setup') {
   const a = await page('?A');
   await sleep(800);
   const w0 = await width(main), p0 = await width(a);
-  check(w0 === 240, `the sidebar opens at 240 (${w0})`);
+  check(w0 === 254, `the sidebar opens at 254, up to the page (${w0})`);
 
-  // The handle: the gap between the sidebar and the page.
+  // The handle: the sidebar's last 12 pixels, up to the page.
   const gap = await ui(async ({all, bounds}) => ({
     handle: await bounds(all('LoaferResizeHandle')[0]),
     region: await bounds(all('VerticalTabStripRegionView')[0]),
     page: (await Promise.all(all('ContentsWebView').map(bounds))).find(b => b.width)}));
-  check(gap.handle && gap.handle.x === gap.region.x + gap.region.width && gap.handle.x + gap.handle.width === gap.page.x &&
+  check(gap.handle && gap.handle.width === 12 && gap.region.x + gap.region.width === gap.page.x && gap.handle.x + gap.handle.width === gap.page.x &&
         gap.handle.height === gap.region.height,
-        `the handle is the gap between the sidebar and the page (${JSON.stringify(gap)})`);
+        `the sidebar reaches the page, the handle its last 12 px (${JSON.stringify(gap)})`);
 
   // On hover, the split's grip (LOAF-175): a pill 48 px long in the middle
   // of the gap, in a selected row's colour -- not at rest, and only in the
@@ -174,22 +175,22 @@ if (phase === 'setup') {
 
   // Mid-drag: the width follows before the release.
   let mid = 0;
-  await drag(0, 100, async () => { mid = await until(async () => { const w = await width(main); return w === 290 && w; }, 2000); });
-  check(mid === 290, `while dragging, the sidebar follows the pointer (${mid || await width(main)}, for 290)`);
-  await until(async () => (await width(main)) === 340, 4000);
+  await drag(0, 100, async () => { mid = await until(async () => { const w = await width(main); return w === 304 && w; }, 2000); });
+  check(mid === 304, `while dragging, the sidebar follows the pointer (${mid || await width(main)}, for 304)`);
+  await until(async () => (await width(main)) === 354, 4000);
   const w1 = await width(main), p1 = await until(async () => { const p = await width(a); return p !== p0 && p; }, 3000);
-  check(w1 === 340, `dragged 100px right, the sidebar is 340 (${w1})`);
+  check(w1 === 354, `dragged 100px right, the sidebar is 354 (${w1})`);
   check(p1 === p0 - 100, `and the page beside it is 100px narrower (${p0} -> ${p1})`);
   const moved = await ui(async ({all, bounds}) => bounds(all('LoaferResizeHandle')[0]));
   check(moved.x === gap.handle.x + 100, `and the handle moved with it (${gap.handle.x} -> ${moved.x})`);
 
-  check(await dragTo(main, 400, 500) === 500, `dragged far right, it stops at 500 (${await width(main)})`);
-  const narrow = await dragTo(main, -800, 150);
-  check(narrow === 150, `dragged far left, it stops at 150 (${narrow})`);
+  check(await dragTo(main, 400, 514) === 514, `dragged far right, it stops at 514 (${await width(main)})`);
+  const narrow = await dragTo(main, -800, 164);
+  check(narrow === 164, `dragged far left, it stops at 164 (${narrow})`);
   check(await main.eval(`getComputedStyle(document.body).display !== 'none' && !!document.querySelector('.today-list')?.getBoundingClientRect().width`),
         'and doesn\'t collapse: the sidebar is still drawn');
 
-  // At 150: the top row fits, ← → ↻ in the ⋯ menu.
+  // At its narrowest: the top row fits, ← → ↻ in the ⋯ menu.
   const row = await main.eval(`(() => {
     const ids = ['menu', 'toggle-sidebar', 'back', 'fwd', 'reload'];
     const shown = ids.filter(id => getComputedStyle(document.getElementById(id)).display !== 'none');
@@ -199,7 +200,7 @@ if (phase === 'setup') {
     return {shown, overlap, inside};
   })()`);
   check(row.shown.join() === 'menu,toggle-sidebar' && !row.overlap && row.inside,
-        `at 150 the top row keeps ⋯ and ▯, not overlapping, inside (${JSON.stringify(row)})`);
+        `at its narrowest the top row keeps ⋯ and ▯, not overlapping, inside (${JSON.stringify(row)})`);
   await main.eval(`document.getElementById('menu').click(), 1`);
   await sleep(200);
   const items = await main.eval(`[...document.querySelectorAll('.ctx .ctx-item')].map(b => b.textContent)`);
@@ -209,7 +210,7 @@ if (phase === 'setup') {
   const wide = await main.eval(`[...document.querySelectorAll('body *')].filter(e => {
       const r = e.getBoundingClientRect(); return r.width && r.right > innerWidth + 0.5 && getComputedStyle(e).position !== 'fixed'; })
       .map(e => e.id || e.className).slice(0, 5)`);
-  check(wide?.length === 0, `nothing reaches past the sidebar's edge at 150 (${JSON.stringify(wide)})`);
+  check(wide?.length === 0, `nothing reaches past the sidebar's edge at its narrowest (${JSON.stringify(wide)})`);
 
   // Double-click: the default.
   await ui(async ({c, all, bounds}) => {
@@ -220,27 +221,27 @@ if (phase === 'setup') {
       await mouse(c, h, 'mouseReleased', b.width / 2, b.height / 2);
     }
   });
-  await until(async () => (await width(main)) === 240, 3000);
-  check(await width(main) === 240, `a double-click on the handle goes back to 240 (${await width(main)})`);
+  await until(async () => (await width(main)) === 254, 3000);
+  check(await width(main) === 254, `a double-click on the handle goes back to 254 (${await width(main)})`);
   check(await main.eval(`getComputedStyle(document.getElementById('back')).display !== 'none'`),
         'and the top row has ← → ↻ again');
 
   // Per window: a new one opens at the width changed last, and each keeps
   // its own.
-  await dragTo(main, 60, 300);
-  check(await width(main) === 300, `set to 300 (${await width(main)})`);
+  await dragTo(main, 60, 314);
+  check(await width(main) === 314, `set to 314 (${await width(main)})`);
   await br.send('Target.createTarget', {url: `${origin}/json/version?B`, newWindow: true});
   const second = await newSidebar();
   await until(async () => (await width(second)) > 0);
   await sleep(500);
-  check(await width(second) === 300, `a new window opens at 300, the width set last (${await width(second)})`);
-  await dragTo(second, -100, 200, -1);
-  check(await width(second) === 200, `that window resized to 200 (${await width(second)})`);
+  check(await width(second) === 314, `a new window opens at 314, the width set last (${await width(second)})`);
+  await dragTo(second, -100, 214, -1);
+  check(await width(second) === 214, `that window resized to 214 (${await width(second)})`);
   await sleep(300);
-  check(await width(main) === 300, `leaves the first at 300 (${await width(main)})`);
+  check(await width(main) === 314, `leaves the first at 314 (${await width(main)})`);
 
-  // For the restart: the first window alone, at 300, while the width set
-  // last (the pref) is 200.
+  // For the restart: the first window alone, at 314, while the width set
+  // last is 214.
   const b = (await targets()).find(t => t.type === 'page' && (t.url || '').endsWith('?B'));
   const bWindow = b && await windowOf(b.id);
   if (b) await br.send('Target.closeTarget', {targetId: b.id});
@@ -256,5 +257,5 @@ if (phase === 'setup') {
 // check: the window comes back at its own width, not the last one set.
 await until(async () => (await width(main)) > 0, 10000);
 await sleep(1500);
-check(await width(main) === 300, `after a restart the window is back at its own 300, not the 200 set last elsewhere (${await width(main)})`);
+check(await width(main) === 314, `after a restart the window is back at its own 314, not the 214 set last elsewhere (${await width(main)})`);
 process.exit(failures ? 1 : 0);

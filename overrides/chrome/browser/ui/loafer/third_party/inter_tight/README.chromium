@@ -1,0 +1,14 @@
+Name: Inter Tight
+URL: https://github.com/rsms/inter-tight
+Version: N/A
+Update Mechanism: Manual
+License: OFL-1.1
+License File: //ui/webui/resources/fonts/loafer/inter-tight/OFL.txt
+Security Critical: no
+Shipped: yes
+
+Description:
+The text of the Oxford theme (LOAF-589), bundled in
+chrome://resources: Google Fonts' release, its Latin letters. This directory
+holds only this credit; the font is in
+ui/webui/resources/fonts/loafer/inter-tight/.

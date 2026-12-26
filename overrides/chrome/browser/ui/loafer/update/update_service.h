@@ -15,16 +15,21 @@
 // next exits -- the sidebar's "Update ready" card restarts it with the
 // windows and tabs kept. Anything that fails a check is deleted unrun.
 //
-// Linux updates through its package (and this machine through the Release
-// chain), so there the service only runs for the checks: with
-// --loafer-update-url it checks, verifies and downloads as on Windows, and
-// stops before installing.
+// Linux installs nothing by itself. The Arch package on a GitHub release
+// carries a marker file beside the browser (kMarkerFile,
+// scripts/package-arch.sh --release), and only a Loafer with it checks at all
+// (LOAF-602): it tells its user that a newer package is out -- the sidebar's
+// card, Settings > About -- and downloads nothing. A build of one's own, or
+// one a package manager updates, has no marker and never asks. For the checks,
+// with --loafer-update-url and no marker named, Linux checks, verifies and
+// downloads as Windows does, and stops before installing.
 //
 // Tests: --loafer-update-url=<base> fetches <base>latest/download/latest.json
 // and <base>download/<tag>/<file> instead of GitHub; --loafer-update-key=
 // <base64 public key> verifies with a key made for the run (only with
 // --loafer-update-url); --loafer-update-delay=<seconds> shortens the first
-// look. With --test-type the service never checks without the first: the
+// look; --loafer-update-marker=<file> stands in for the package's marker (only
+// with --loafer-update-url, Linux). With --test-type the service never checks without the first: the
 // suite's browsers never reach GitHub.
 
 #ifndef CHROME_BROWSER_UI_LOAFER_UPDATE_UPDATE_SERVICE_H_
@@ -57,6 +62,13 @@ inline constexpr char kLastCheckPref[] = "loafer.update.last_check";
 // The version an installed update brings, kept across a restart that didn't
 // swap (a crash, a quit with another Loafer still running).
 inline constexpr char kReadyPref[] = "loafer.update.ready";
+// Where Loafer only tells (LOAF-602): the version last found, so a start
+// before the next check still says so, and the one whose card was put away.
+inline constexpr char kOutPref[] = "loafer.update.out";
+inline constexpr char kPutAwayPref[] = "loafer.update.put_away";
+
+// Beside the browser in a package from a GitHub release.
+inline constexpr char kMarkerFile[] = "loafer_from_github";
 
 enum Mode : int { kOff = 0, kOnRequest = 1, kAutomatic = 2 };
 
@@ -70,6 +82,7 @@ enum class State {
   kUnreachable,  // GitHub (or the stand-in) couldn't be reached.
   kRefused,      // A signature, hash, size or version check failed.
   kFailed,       // The installer ran and failed.
+  kOut,          // Linux: a newer package is out, to be fetched by hand.
 };
 
 class UpdateService {
@@ -85,9 +98,12 @@ class UpdateService {
   // installed in an earlier run is still waiting for a restart.
   void Start();
 
-  // Whether this build updates itself at all: Windows, or a check's stand-in
-  // server on any platform. Settings shows the Updates block only then.
+  // Whether this build looks for updates at all: Windows, a package from a
+  // GitHub release, or a check's stand-in server. Settings shows the Updates
+  // block only then.
   bool Available() const;
+  // Whether it only tells about a newer version, and downloads nothing.
+  bool Tells() const { return tells_; }
 
   int mode() const;
   void SetMode(int mode);
@@ -99,6 +115,9 @@ class UpdateService {
   void Restart();
 
   State state() const { return state_; }
+  // Telling: the page of the release found, for a tab.
+  std::string ReleasePage() const;
+
   // The version found, downloading or ready ("1.0.2"); empty when none.
   const std::string& version() const { return version_; }
   // Downloading: bytes so far and in all.
@@ -109,9 +128,14 @@ class UpdateService {
   // Why the last check failed, in a few plain words, for Settings.
   const std::string& reason() const { return reason_; }
 
-  // Whether the sidebar card should show: ready, and not dismissed this run.
-  bool card_shown() const { return state_ == State::kReady && !dismissed_; }
+  // Whether the sidebar card should show: ready, or telling with a newer
+  // version found -- a check under way or one that failed doesn't take it
+  // away -- and not dismissed.
+  bool card_shown() const;
+  // Its x: gone this run, and telling, until a version newer still.
   void DismissCard();
+  // Telling: the card's click, which opened the page. Gone this run.
+  void CardFollowed();
 
   // The running build's version as four numbers, as Windows' installer
   // compares them (1.0.0+47 is 1.0.0.47, 1.0.1 is 1.0.1.0).
@@ -129,6 +153,8 @@ class UpdateService {
   UpdateService();
   ~UpdateService();
 
+  // With what the marker says known.
+  void StartKnown(bool marked);
   void OnTimer();
   void Check();
   void Fetch(const std::string& url,
@@ -152,6 +178,7 @@ class UpdateService {
   int64_t received_ = 0;
   int64_t total_ = 0;
   bool dismissed_ = false;
+  bool tells_ = false;
   // The verified manifest's installer for this platform.
   std::string tag_;
   std::string file_;

@@ -5,7 +5,7 @@
 // readability hint and its Fix, and the text -- kept to the same rules, with
 // a preview in place of the sheet's live window.
 import {button, el} from './rows.js';
-import {autoDarkText, contrast, luminance, mixHex, spaceVars, TEXT_DARK, TEXT_LIGHT} from './space_colors.js';
+import {contrast, darkText, mixHex, spaceVars, takesDarkText, TEXT_DARK, TEXT_LIGHT} from '//resources/js/loafer_space_colors.js';
 
 export interface WindowLook {
   color: string;
@@ -13,7 +13,7 @@ export interface WindowLook {
   text: string;    // 'auto' | 'light' | 'dark'
 }
 
-interface Hsl {
+export interface Hsl {
   h: number;  // 0..360
   s: number;  // 0..1
   l: number;  // 0..1
@@ -32,7 +32,7 @@ const PRESET_PAGES = [
 const HINT_CONTRAST = 2.1;
 const FIX_CONTRAST = 3;
 
-function hslToHex(h: number, s: number, l: number): string {
+export function hslToHex(h: number, s: number, l: number): string {
   const a = s * Math.min(l, 1 - l);
   const f = (n: number) => {
     const k = (n + h / 30) % 12;
@@ -42,7 +42,7 @@ function hslToHex(h: number, s: number, l: number): string {
   return `#${f(0)}${f(8)}${f(4)}`;
 }
 
-function hexToHsl(hex: string): Hsl {
+export function hexToHsl(hex: string): Hsl {
   const c = [0, 1, 2].map(i => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255);
   const [r, g, b] = c as [number, number, number];
   const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
@@ -59,6 +59,34 @@ function hexToHsl(hex: string): Hsl {
 // Hue across, saturation down, drawn at middle lightness.
 function fieldColor(fx: number, fy: number): string {
   return hslToHex(fx * 360, 1 - fy, 0.5);
+}
+
+// Every hue across and every strength down, into |canvas| at |field|'s size.
+export function drawField(field: HTMLElement, canvas: HTMLCanvasElement) {
+  const w = field.clientWidth, h = field.clientHeight;
+  if (!w || !h) {
+    return;
+  }
+  const scale = window.devicePixelRatio || 1;
+  const cw = Math.round(w * scale), ch = Math.round(h * scale);
+  if (canvas.width === cw && canvas.height === ch) {
+    return;
+  }
+  canvas.width = cw;
+  canvas.height = ch;
+  const ctx = canvas.getContext('2d')!;
+  const img = ctx.createImageData(cw, ch);
+  for (let y = 0; y < ch; y++) {
+    for (let x = 0; x < cw; x++) {
+      const hex = fieldColor(x / (cw - 1), y / (ch - 1));
+      const i = (y * cw + x) * 4;
+      img.data[i] = parseInt(hex.slice(1, 3), 16);
+      img.data[i + 1] = parseInt(hex.slice(3, 5), 16);
+      img.data[i + 2] = parseInt(hex.slice(5, 7), 16);
+      img.data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
 }
 
 function seg(id: string, choices: Array<[string, string]>, attr: string): HTMLElement {
@@ -168,7 +196,7 @@ export function editWindowLook(start: WindowLook): Promise<WindowLook|null> {
       show();
     };
     const textColour = () =>
-        (d.text === 'dark' || (d.text !== 'light' && autoDarkText(d.color, d.color2)) ? TEXT_DARK : TEXT_LIGHT);
+        (darkText(d.color, d.text, d.color2) ? TEXT_DARK : TEXT_LIGHT);
     const worstEnd = (): {end: 1|2, contrast: number} => {
       const t = textColour();
       const one = contrast(t, d.color), two = contrast(t, d.color2), mid = contrast(t, mixHex(d.color, d.color2));
@@ -181,32 +209,6 @@ export function editWindowLook(start: WindowLook): Promise<WindowLook|null> {
         e.style.top = `${(1 - c.s) * 100}%`;
         e.style.background = hex;
       }
-    };
-    const drawField = () => {
-      const w = field.clientWidth, h = field.clientHeight;
-      if (!w || !h) {
-        return;
-      }
-      const scale = window.devicePixelRatio || 1;
-      const cw = Math.round(w * scale), ch = Math.round(h * scale);
-      if (canvas.width === cw && canvas.height === ch) {
-        return;
-      }
-      canvas.width = cw;
-      canvas.height = ch;
-      const ctx = canvas.getContext('2d')!;
-      const img = ctx.createImageData(cw, ch);
-      for (let y = 0; y < ch; y++) {
-        for (let x = 0; x < cw; x++) {
-          const hex = fieldColor(x / (cw - 1), y / (ch - 1));
-          const i = (y * cw + x) * 4;
-          img.data[i] = parseInt(hex.slice(1, 3), 16);
-          img.data[i + 1] = parseInt(hex.slice(3, 5), 16);
-          img.data[i + 2] = parseInt(hex.slice(5, 7), 16);
-          img.data[i + 3] = 255;
-        }
-      }
-      ctx.putImageData(img, 0, 0);
     };
     const renderPresets = () => {
       const current = (d.stop === 2 ? d.color2 : d.color).toLowerCase();
@@ -236,7 +238,7 @@ export function editWindowLook(start: WindowLook): Promise<WindowLook|null> {
         const two = e.dataset['stop'] === '2';
         const hex = two ? d.color2 : d.color;
         e.style.background = hex;
-        e.style.color = hex && luminance(hex) > 0.45 ? TEXT_DARK : TEXT_LIGHT;
+        e.style.color = hex && takesDarkText(hex) ? TEXT_DARK : TEXT_LIGHT;
         e.classList.toggle('on', (d.stop === 2) === two);
       }
       const weak = d.hsl2 ? worstEnd() : null;
@@ -375,7 +377,7 @@ export function editWindowLook(start: WindowLook): Promise<WindowLook|null> {
     (document.getElementById('win') || document.body).append(shade);
     // The field is drawn once it has a size, in the shown dialog.
     requestAnimationFrame(() => {
-      drawField();
+      drawField(field, canvas);
       show();
     });
     show();

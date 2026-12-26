@@ -23,8 +23,16 @@
 //   - The command bar's "update": "Check for updates" while nothing is
 //     ready, "Restart to update" once it is.
 //   - Linux without the switch: no Updates block in About.
+//   - Linux's package from a GitHub release (LOAF-602), its marker stood in
+//     for by --loafer-update-marker: a newer version is told and nothing is
+//     downloaded. The card says "Loafer 99.0.0 is out", "Get it from GitHub",
+//     About which one this is; clicked, the release's page opens in a tab and
+//     the card is back at the next start, before any check; put away by its x
+//     it stays away over a restart, until a version newer still. No card for a
+//     release without a package or signed by another key, nor when off; and
+//     without the marker nothing is asked for, and there is no card or block.
 //
-//   node scripts/verify-updates.mjs <chrome binary> <port>
+//   node scripts/verify-updates.mjs <chrome binary> <port> [folder for pictures]
 import {inProfile} from './lib/profile-file.mjs';
 import {spawn} from 'node:child_process';
 import fs from 'node:fs';
@@ -35,7 +43,7 @@ import {quitCleanly} from './lib/browser-exit.mjs';
 import {closeSettingsWindow, openSettingsWindow} from './lib/settings-window.mjs';
 import {fileEntry, makeKeyPair, manifestText, signManifest} from './sign-update.mjs';
 
-const [BIN, portArg] = process.argv.slice(2);
+const [BIN, portArg, SHOTS] = process.argv.slice(2);
 if (!BIN || !portArg) { console.error('usage: see the header'); process.exit(2); }
 const PORT = +portArg, SP = PORT + 1;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -59,12 +67,14 @@ const PLATFORM = 'linux-x64';
 
 let serve = 'newer';  // 'same' | 'newer' | 'other-key' | 'bad-hash'
 let running = '';     // the browser's own four numbers, read from About
+let newer = NEWER;    // what 'newer' serves
+let kind = PLATFORM;  // the file it names: 'arch-x64' is the package
 let asked = [];
 function release() {
-  const version = serve === 'same' ? running.split('.').slice(0, 3).join('.') : NEWER;
-  const windowsVersion = serve === 'same' ? running : `${NEWER}.0`;
+  const version = serve === 'same' ? running.split('.').slice(0, 3).join('.') : newer;
+  const windowsVersion = serve === 'same' ? running : `${newer}.0`;
   const file = serve === 'bad-hash' ? {...entry, sha256: '0'.repeat(64)} : entry;
-  const body = manifestText({version, windowsVersion, tag: `v${version}`, files: {[PLATFORM]: file}});
+  const body = manifestText({version, windowsVersion, tag: `v${version}`, files: {[kind]: file}});
   return {body, sig: signManifest(body, (serve === 'other-key' ? OTHER : KEY).privatePem)};
 }
 const server = http.createServer((req, res) => {
@@ -79,6 +89,9 @@ const server = http.createServer((req, res) => {
   } else if (req.url === `/download/v${NEWER}/${entry.name}`) {
     res.writeHead(200, {'content-type': 'application/octet-stream', 'content-length': entry.size});
     fs.createReadStream(INSTALLER).pipe(res);
+  } else if (req.url.startsWith('/tag/')) {
+    res.writeHead(200, {'content-type': 'text/html'});
+    res.end('<!doctype html><link rel="icon" href="data:,"><title>the release</title>');
   } else {
     res.writeHead(404);
     res.end();
@@ -103,7 +116,7 @@ function cdp(wsUrl) {
 }
 const targets = async () => (await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json());
 
-async function withBrowser(label, profile, local, body, {url = true} = {}) {
+async function withBrowser(label, profile, local, body, {url = true, marker = ''} = {}) {
   if (local) {
     fs.writeFileSync(path.join(profile, 'Local State'), JSON.stringify(local));
   }
@@ -117,6 +130,7 @@ async function withBrowser(label, profile, local, body, {url = true} = {}) {
     '--window-size=1400,900', '--ozone-override-screen-size=1920,1200',
     ...(url ? [`--loafer-update-url=http://127.0.0.1:${SP}/`, `--loafer-update-key=${KEY.publicBase64}`,
                '--loafer-update-delay=3'] : []),
+    ...(marker ? [`--loafer-update-marker=${marker}`] : []),
     'about:blank',
   ], {stdio: ['ignore', fs.openSync(log, 'w'), fs.openSync(log, 'a')]});
   let exited = false; child.on('exit', () => { exited = true; });
@@ -139,6 +153,12 @@ async function withBrowser(label, profile, local, body, {url = true} = {}) {
   }
 }
 
+const shot = async (c, name) => {
+  if (!SHOTS) return;
+  fs.mkdirSync(SHOTS, {recursive: true});
+  const png = (await c.send('Page.captureScreenshot', {format: 'png'})).result?.data;
+  if (png) fs.writeFileSync(path.join(SHOTS, `${name}.png`), Buffer.from(png, 'base64'));
+};
 const newProfile = () => {
   const p = fs.mkdtempSync(path.join(TMP, 'profile-'));
   fs.mkdirSync(path.join(p, 'Default'));
@@ -168,7 +188,7 @@ const fourOf = text => {
 };
 // The command bar opened from the sidebar's address chip, "update" typed:
 // the command rows, {main, kind}.
-async function barCommands(sb) {
+async function barCommands(sb, run = '') {
   await sb.eval(`document.querySelector('#urlopen').click(), 1`);
   const bar = await until(async () => {
     for (const t of (await targets()).filter(t => (t.url || '').startsWith('chrome://loafer-commandbar'))) {
@@ -184,11 +204,16 @@ async function barCommands(sb) {
   await bar.eval(`(() => { const i = document.getElementById('input'); i.value = 'update'; i.dispatchEvent(new Event('input', {bubbles: true})); return 1; })()`);
   await sleep(600);
   const rows = await bar.eval(`[...document.querySelectorAll('#results .match')].map(r => ({main: r.querySelector('.main').textContent, kind: r.querySelector('.kind').textContent}))`) || [];
-  await bar.eval(`document.getElementById('input').dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true})), 1`);
+  if (run) {
+    await bar.eval(`(() => { const r = [...document.querySelectorAll('#results .match')].find(r => r.querySelector('.main').textContent === ${JSON.stringify(run)}); for (const t of ['mousedown', 'mouseup', 'click']) r?.dispatchEvent(new MouseEvent(t, {bubbles: true, button: 0})); return 1; })()`);
+  } else {
+    await bar.eval(`document.getElementById('input').dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true})), 1`);
+  }
   bar.close();
   await sleep(600);
   return rows;
 }
+const runCheck = sb => barCommands(sb, 'Check for updates');
 const offers = (rows, main) => rows.find(r => r.main === main);
 
 console.log('>> on request');
@@ -306,6 +331,83 @@ console.log('>> refused');
     check(!st.shown, `no Updates block in About: Linux updates through its package (${JSON.stringify(st)})`);
     await closeSettingsWindow(s);
   }, {url: false});
+}
+
+console.log('>> Linux, the package from a GitHub release');
+{
+  const marker = path.join(TMP, 'loafer_from_github');
+  fs.writeFileSync(marker, 'x\n');
+  const p = newProfile();
+  const told = {marker};
+  const read = () => openSettingsWindow(PORT, {group: 'about'});
+  const texts = s => s.eval(`JSON.stringify([...document.querySelectorAll('#about-updates .radio-row')].map(r => r.querySelector('.row-label').textContent + ' / ' + r.querySelector('.row-sub').textContent))`).then(JSON.parse);
+  const tabs = async () => (await targets()).filter(t => t.type === 'page' && t.url === `http://127.0.0.1:${SP}/tag/v${NEWER}`).length;
+  asked = [];
+  serve = 'newer'; kind = 'arch-x64';
+  await withBrowser('told', p, null, async ({sb}) => {
+    const card = await until(async () => { const c = await updateCard(sb); return c.shown && c; }, 30000);
+    check(card?.title === `Loafer ${NEWER} is out` && card?.sub === 'Get it from GitHub', `the card: "Loafer ${NEWER} is out", "Get it from GitHub" (${JSON.stringify(card ?? await updateCard(sb))})`);
+    const cut = await sb.eval(`[...document.querySelectorAll('#up-card .wn-title, #up-card .wn-sub')].filter(e => e.scrollWidth > e.clientWidth).map(e => e.textContent).join()`);
+    await shot(sb, 'card');
+    check(cut === '', `both lines fit the sidebar's normal width${cut ? `, but not ${cut}` : ''}`);
+    await sleep(2000);
+    check(manifests() === 1 && downloads() === 0 && !fs.existsSync(path.join(p, 'Loafer Update')), `nothing downloaded (${asked.map(a => a.url)})`);
+    const h = asked[0]?.headers ?? {};
+    check(!h.cookie && !h['x-client-data'] && !h.authorization, 'and asked with no cookie or identifying header');
+    const s = await read(), st = await about(s);
+    check(st.shown && st.mode === 'updates-2' && st.title === `Loafer ${NEWER} is out` && /^You have \d+\.\d+\.\d+\S* · Checked/.test(st.sub) && st.action === 'Open the download page', `About: which is out and which this is (${JSON.stringify(st)})`);
+    await shot(s, 'about');
+    const t = await texts(s);
+    check(t.length === 3 && t[0] === 'Tell me about new versions / Checks twice a day. GitHub sees your IP address, nothing else.' && t[1].startsWith('Check when I ask / ') && t[2] === 'Off / Loafer never checks.', `its three choices say what Linux does (${t.join(' | ')})`);
+    await closeSettingsWindow(s);
+    const rows = await barCommands(sb);
+    check(offers(rows, 'Check for updates') && !offers(rows, 'Restart to update'), 'the command bar offers "Check for updates", nothing to restart for');
+    await sb.eval(`document.querySelector('#up-card').click(), 1`);
+    check(!!await until(async () => await tabs() === 1) && !(await updateCard(sb)).shown, 'clicked, the release\'s page is in a tab and the card is gone');
+  }, told);
+  asked = [];
+  await withBrowser('told, the next start', p, null, async ({sb}) => {
+    check(!!await until(async () => (await updateCard(sb)).shown), 'the card is back, as this is still the old version');
+    check(manifests() === 0, 'before any check');
+    await sb.eval(`document.querySelector('#up-card .wn-x').click(), 1`);
+    check(!(await updateCard(sb)).shown, 'its x puts it away');
+  }, told);
+  await withBrowser('told, put away', p, null, async ({sb}) => {
+    await sleep(3000);
+    check(!(await updateCard(sb)).shown, 'still away after a restart');
+    const s = await read(), st = await about(s);
+    check(st.title === `Loafer ${NEWER} is out`, `About still says it (${st.title})`);
+    newer = '99.0.1';
+    check(st.action === 'Open the download page', 'and opens the download page');
+    await closeSettingsWindow(s);
+    // The command bar's check, as About's button opens the page now.
+    await runCheck(sb);
+    const card = await until(async () => { const c = await updateCard(sb); return c.shown && c; });
+    check(card?.title === 'Loafer 99.0.1 is out', `a version newer still brings it back (${JSON.stringify(card ?? await updateCard(sb))})`);
+    const s2 = await read();
+    await s2.eval(`document.querySelector('#updates-0').click(), 1`);
+    const off = await until(async () => { const x = await about(s2); return x.title === 'Updates are off' && x; });
+    check(!!off && !(await updateCard(sb)).shown, 'switched off, About says so and the card goes');
+    await closeSettingsWindow(s2);
+  }, told);
+  newer = NEWER;
+  for (const [what, k, label, title] of [['newer', 'win-x64', 'a release without a package', 'Up to date'], ['other-key', 'arch-x64', 'signed by another key', 'The update didn\'t pass Loafer\'s check']]) {
+    serve = what; kind = k; asked = [];
+    await withBrowser(`told, ${label}`, newProfile(), null, async ({sb}) => {
+      check(!!await until(() => asked.length >= 2, 20000), `${label}: looked at`);
+      await sleep(1500);
+      const s = await read(), st = await about(s);
+      check(!(await updateCard(sb)).shown && st.title === title && downloads() === 0, `${label}: no card, "${title}" (${JSON.stringify(st)})`);
+      await closeSettingsWindow(s);
+    }, told);
+  }
+  serve = 'newer'; kind = 'arch-x64'; asked = [];
+  await withBrowser('no marker', newProfile(), null, async ({sb}) => {
+    await sleep(6000);
+    const s = await read(), st = await about(s);
+    check(asked.length === 0 && !st.shown && !(await updateCard(sb)).shown, `without the marker nothing is asked for, no card, no block in About (${asked.map(a => a.url)})`);
+    await closeSettingsWindow(s);
+  }, {marker: path.join(TMP, 'not-there')});
 }
 
 server.close();

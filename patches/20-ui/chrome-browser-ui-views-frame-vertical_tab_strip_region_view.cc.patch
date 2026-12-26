@@ -1,5 +1,5 @@
 diff --git a/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc b/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc
-index 6aab2644ff..15ed4da954 100644
+index 6aab2644ff..84f2f418c3 100644
 --- a/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc
 +++ b/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc
 @@ -4,6 +4,16 @@
@@ -167,7 +167,7 @@ index 6aab2644ff..15ed4da954 100644
 +    // shadow follows the card, not the menu's far edge.
 +    if (loafer_menu_overhang_ > 0) {
 +      shadow_bounds.set_width(
-+          std::min(shadow_bounds.width(), uncollapsed_width() - 1));
++          std::min(shadow_bounds.width(), loafer_docked_width() - 1));
 +    }
 +  }
 +  shadow_frame_->SetBoundsRect(shadow_bounds);
@@ -242,7 +242,18 @@ index 6aab2644ff..15ed4da954 100644
    auto size = BaseTabStripRegionView::CalculatePreferredSize(available_size);
    const auto* controller =
        BrowserAnimationController::From(browser_view()->browser());
-@@ -584,6 +743,11 @@ bool VerticalTabStripRegionView::OnKeyPressed(const ui::KeyEvent& event) {
+@@ -547,6 +706,10 @@ gfx::Size VerticalTabStripRegionView::CalculatePreferredSize(
+                  (motion == TabStripAnimations::kExpand
+                       ? std::floor<double>
+                       : std::ceil<double>)(expand_amount * expand_percent));
++  // Loafer (LOAF-597): and the room beside the page.
++  if (loafer_webview_) {
++    size.Enlarge(kLoaferPageRoom, 0);
++  }
+   return size;
+ }
+ 
+@@ -584,6 +747,11 @@ bool VerticalTabStripRegionView::OnKeyPressed(const ui::KeyEvent& event) {
  }
  
  void VerticalTabStripRegionView::OnMouseEntered(const ui::MouseEvent& event) {
@@ -254,7 +265,7 @@ index 6aab2644ff..15ed4da954 100644
    if (mouse_exit_timer_.IsRunning()) {
      mouse_exit_timer_.Stop();
      return;
-@@ -592,6 +756,10 @@ void VerticalTabStripRegionView::OnMouseEntered(const ui::MouseEvent& event) {
+@@ -592,6 +760,10 @@ void VerticalTabStripRegionView::OnMouseEntered(const ui::MouseEvent& event) {
  }
  
  void VerticalTabStripRegionView::OnMouseMoved(const ui::MouseEvent& event) {
@@ -265,7 +276,7 @@ index 6aab2644ff..15ed4da954 100644
    if (mouse_exit_timer_.IsRunning()) {
      mouse_exit_timer_.Stop();
    }
-@@ -599,6 +767,10 @@ void VerticalTabStripRegionView::OnMouseMoved(const ui::MouseEvent& event) {
+@@ -599,6 +771,10 @@ void VerticalTabStripRegionView::OnMouseMoved(const ui::MouseEvent& event) {
  }
  
  void VerticalTabStripRegionView::OnMouseExited(const ui::MouseEvent& event) {
@@ -276,7 +287,7 @@ index 6aab2644ff..15ed4da954 100644
    HandleMouseExited();
  }
  
-@@ -796,6 +968,40 @@ void VerticalTabStripRegionView::OnResize(int resize_amount,
+@@ -796,6 +972,47 @@ void VerticalTabStripRegionView::OnResize(int resize_amount,
    }
  }
  
@@ -314,10 +325,17 @@ index 6aab2644ff..15ed4da954 100644
 +  }
 +}
 +
++void VerticalTabStripRegionView::LoaferSetScrollbarShown(bool shown) {
++  if (shown != loafer_scrollbar_shown_) {
++    loafer_scrollbar_shown_ = shown;
++    InvalidateLayout();
++  }
++}
++
  void VerticalTabStripRegionView::SetCollapsedStateUpdatedCallback(
      base::RepeatingCallback<void(bool)> callback) {
    update_state_controller_collapsed_callback_ = std::move(callback);
-@@ -972,6 +1178,11 @@ gfx::Rect VerticalTabStripRegionView::GetTabStripDraggableBounds() const {
+@@ -972,6 +1189,11 @@ gfx::Rect VerticalTabStripRegionView::GetTabStripDraggableBounds() const {
  bool VerticalTabStripRegionView::ShouldShowResizeArea() const {
    CHECK(state_controller_);
    CHECK(resize_area_);

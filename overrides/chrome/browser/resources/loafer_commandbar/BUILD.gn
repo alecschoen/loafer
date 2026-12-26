@@ -6,6 +6,7 @@ build_webui("build") {
   static_files = [
     "commandbar.html",
     "commandbar.css",
+    "themes.css",
     "engines/brave.png",
     "engines/duckduckgo.png",
     "engines/ecosia.png",

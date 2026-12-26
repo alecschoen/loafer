@@ -26,6 +26,7 @@
 #include "chrome/browser/ui/webui/settings/system_handler.h"
 #include "chrome/grit/loafer_settings_resources.h"
 #include "chrome/grit/loafer_settings_resources_map.h"
+#include "chrome/grit/loafer_sidebar_resources.h"
 #include "content/public/browser/web_ui.h"
 #include "content/public/browser/web_ui_data_source.h"
 #include "ui/webui/webui_util.h"
@@ -39,6 +40,14 @@ LoaferSettingsUI::LoaferSettingsUI(content::WebUI* web_ui)
                               IDR_LOAFER_SETTINGS_SETTINGS_HTML);
   // The motion switches, for loafer_motion.js (LOAF-331).
   loafer::motion::AddToSource(source);
+  // The themes, for loafer_space_colors.ts (LOAF-594).
+  loafer::shell::AddThemesToSource(source);
+  // The sidebar's own style sheets, for the preview of a theme being made
+  // (LOAF-592).
+  source->AddResourcePath("preview/sidebar.css",
+                          IDR_LOAFER_SIDEBAR_SIDEBAR_CSS);
+  source->AddResourcePath("preview/themes.css",
+                          IDR_LOAFER_SIDEBAR_THEMES_CSS);
   // Windows' own buttons are drawn over the page's top right (LOAF-481), as
   // the main window's frame draws them (LOAF-471): the page's dots go.
   source->AddBoolean("loaferFrameButtons",

@@ -676,7 +676,7 @@ const favGap = () => ev(c, `(() => { const f = document.querySelector('#favs');
       document.querySelector('.sheet').style.maxHeight = '260px';
       const b = document.querySelector('.sheet-body'), cs = getComputedStyle(b);
       const out = {scrolls: b.scrollHeight > b.clientHeight,
-                   // The styled scrollbar is 8px; the default is about 15.
+                   // The styled scrollbar is 5px (LOAF-597); the default is about 15.
                    gutter: b.offsetWidth - b.clientWidth,
                    standard: cs.scrollbarWidth + ' / ' + cs.scrollbarColor,
                    name: Math.round(document.querySelector('#sheet-name').getBoundingClientRect().height)};
@@ -686,7 +686,7 @@ const favGap = () => ev(c, `(() => { const f = document.querySelector('#favs');
     check(sb.scrolls && sb.name === 36, `a short sheet scrolls and keeps its fields' size (name field ${sb.name}px)`);
     // The standard properties must stay unset: Chromium ignores the styled
     // scrollbar on an element that sets them.
-    check(sb.gutter === 8 && sb.standard === 'auto / auto',
+    check(sb.gutter === 5 && sb.standard === 'auto / auto',
           `its scrollbar is the slim themed one, not the default (${sb.gutter}px; standard properties ${sb.standard})`);
   }
   await sheet.fill({name: 'Base'});
@@ -1022,6 +1022,19 @@ if (bar) {
         `the whole top bar is a drag area, edge to edge from the top (${regions.bar} at ${regions.x},${regions.y}, ${regions.w} of ${regions.vw}px wide)`);
   check(regions.buttons.length > 0 && regions.buttons.every(v => v === 'no-drag'),
         `every button in it stays clickable: no-drag (${regions.buttons.length} buttons, ${JSON.stringify([...new Set(regions.buttons)])})`);
+  // The window buttons light up together, and stay lit between them (LOAF-591):
+  // a gap that belongs to the drag area gets no pointer, and put them out.
+  const near = await ev(c, `(() => {
+    const box = document.querySelector('#wincontrols');
+    if (!box.offsetWidth) return null;
+    const r = [...box.children].map(b => b.getBoundingClientRect());
+    const y = r[0].y + r[0].height / 2, end = r.at(-1).right;
+    const at = [[r[0].x - 7, y], [r[0].right + 4, y], [r[1].right + 4, y], [end + 5, y], [r[1].x + 5, r[0].y - 7], [r[1].x + 5, r[0].bottom + 7]];
+    return {region: getComputedStyle(box).getPropertyValue('app-region'), on: at.map(([x, y]) => box.contains(document.elementFromPoint(x, y)))};
+  })()`);
+  check(!near || (near.region === 'no-drag' && near.on.every(Boolean)),
+        near ? `the gaps between the window buttons, and just around them, are the buttons' (${near.region}, ${near.on})`
+             : 'the frame draws the window buttons here');
 }
 
 // --- ▯ hides the sidebar, and toggles it back (LOAF-76) ----------------------

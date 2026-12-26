@@ -15,6 +15,7 @@
 #include "chrome/browser/history/history_service_factory.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
+#include "chrome/browser/ui/loafer/report/report_problem.h"
 #include "chrome/browser/ui/loafer/search/site_searches.h"
 #include "chrome/browser/ui/loafer/update/update_service.h"
 #include "components/history/core/browser/history_service.h"
@@ -52,6 +53,8 @@
 #include "chrome/common/pref_names.h"
 #include "components/search_engines/choice_made_location.h"
 #include "components/search_engines/template_url_data.h"
+#include "chrome/browser/ui/loafer/shell/own_themes.h"
+#include "chrome/browser/ui/color/loafer_themes.h"
 #include "chrome/browser/ui/loafer/shell/shell_prefs.h"
 #include "chrome/browser/ui/loafer/shortcuts/shortcuts.h"
 #include "base/no_destructor.h"
@@ -86,6 +89,12 @@ LoaferCommandBarPageHandler::LoaferCommandBarPageHandler(
       AutocompleteControllerConfig{
           .provider_types = AutocompleteClassifier::DefaultOmniboxProviders()});
   controller_->AddObserver(this);
+  own_themes_ = loafer::shell::PushOwnThemes(base::BindRepeating(
+      [](LoaferCommandBarPageHandler* self, const std::string& themes) {
+        self->page_->OnThemes(themes);
+      },
+      // The subscription is ours and goes with us.
+      base::Unretained(this)));
 }
 
 LoaferCommandBarPageHandler::~LoaferCommandBarPageHandler() = default;
@@ -519,11 +528,40 @@ void LoaferCommandBarPageHandler::QuickStartSpace(
                    spaces->GetActiveSpace(browser_->GetSessionID().id()))
              : nullptr;
   if (!space) {
-    std::move(callback).Run(std::string(), std::string(), std::string(), 0);
+    std::move(callback).Run(std::string(), std::string(), std::string(), 0,
+                            std::string(), std::string());
     return;
   }
+  // Its own colour, not the one it shows in a theme: QuickStartSetSpace() has
+  // it back.
   std::move(callback).Run(space->name, space->color, space->emoji,
-                          spaces->archive_hours());
+                          spaces->archive_hours(),
+                          loafer::SpacesService::ShownTheme(*space),
+                          space->look);
+}
+
+void LoaferCommandBarPageHandler::QuickStartSetTheme(const std::string& theme) {
+  if (!loafer::FindTheme(theme)) {
+    return;
+  }
+  loafer::shell::SetTheme(theme);
+  if (loafer::SpacesService* spaces =
+          loafer::SpacesServiceFactory::GetForProfile(profile())) {
+    spaces->SetSpaceTheme(
+        spaces->GetActiveSpace(browser_->GetSessionID().id()), std::string(),
+        std::string());
+  }
+}
+
+void LoaferCommandBarPageHandler::QuickStartSetLook(const std::string& look) {
+  loafer::SpacesService* spaces =
+      loafer::SpacesServiceFactory::GetForProfile(profile());
+  const int32_t id =
+      spaces ? spaces->GetActiveSpace(browser_->GetSessionID().id()) : 0;
+  const loafer::Space* space = spaces ? spaces->GetSpace(id) : nullptr;
+  if (space) {
+    spaces->SetSpaceTheme(id, std::string(space->theme), look);
+  }
 }
 
 namespace {
@@ -725,8 +763,12 @@ void LoaferCommandBarPageHandler::QuickStartSetSpace(const std::string& name,
     spaces->RenameSpace(id, trimmed);
   }
   spaces->SetSpaceEmoji(id, icon);
-  // A solid colour: the first step offers the palette, no gradients.
-  spaces->SetSpaceColor(id, color, std::string());
+  // A solid colour: the guide offers the palette, no gradients. One the space
+  // has already is left as it is, its gradient too.
+  const loafer::Space* space = spaces->GetSpace(id);
+  if (space && space->color != color) {
+    spaces->SetSpaceColor(id, color, std::string());
+  }
 }
 
 void LoaferCommandBarPageHandler::LookChanged() {
@@ -1097,6 +1139,8 @@ void LoaferCommandBarPageHandler::RunCommand(const std::string& name) {
     loafer::update::UpdateService::Get().CheckNow();
   } else if (name == "restartUpdate") {
     loafer::update::UpdateService::Get().Restart();
+  } else if (name == "reportProblem") {
+    loafer::report::OpenProblemForm(window);
   } else if (name == "screenshot" || name == "screenshotFull") {
     loafer::TakeScreenshot(window, name == "screenshotFull");
   } else if (name == "unloadOthers" || name == "unloadSpace") {

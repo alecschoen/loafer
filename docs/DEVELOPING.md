@@ -357,8 +357,15 @@ Chromium's version: a made-up one would make Loafer stand out.
 Arch machine: `/opt/loafer`, the `loafer` command, the desktop entry, and the
 profile in `~/.config/loafer` (LOAF-156). It is versioned by Loafer's
 version, `loafer-1.0.1-1`, the build's own as `build.sh` recorded it, with
-Chromium's version and the commit in its description (LOAF-220). Packages
-for other people are milestone 8 (LOAF-132).
+Chromium's version and the commit in its description (LOAF-220).
+
+`--release` makes the package a GitHub release carries (LOAF-584): packed in
+an empty Arch container, as makepkg otherwise writes the folder it worked in
+and the machine's list of packages into it, and refused if it still names the
+home folder. It carries a small marker file, `/opt/loafer/loafer_from_github`,
+and only a Loafer with it looks for a newer release and says so in the sidebar
+(LOAF-602). A package without it, one of your own or a package manager's, never
+asks. Other ways to install Loafer on Linux are milestone 8 (LOAF-132).
 
 ### Signing the Windows build
 
@@ -411,6 +418,9 @@ above and its check in the VM, then:
 - `Loafer-<version>-win-x64.zip`, the same program to unpack and run from
   a folder: `scripts/win/make-zip.sh <out> <zip>`, the out dir's runtime
   files as GN lists them;
+- `loafer-<version>-1-x86_64.pkg.tar.zst`, the Arch package
+  (`scripts/package-arch.sh --release`), after it installed and started in a
+  second empty Arch;
 - `latest.json` and `latest.json.sig`, what an installed Loafer checks for
   updates (LOAF-498), from `node scripts/sign-update.mjs` with the release
   key, which is the maintainer's alone and never in a repository; `node

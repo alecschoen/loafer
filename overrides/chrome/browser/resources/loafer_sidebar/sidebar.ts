@@ -1,13 +1,16 @@
 // Loafer sidebar, phase B: live tabs over the Mojo pipe.
 // Favorites and spaces remain mock until phase C (SpacesService).
 import {DownloadAction, DownloadState, FooterCommand, PageCallbackRouter, PageHandlerFactory, PageHandlerRemote, UnloadScope} from './loafer_sidebar.mojom-webui.js';
-import type {Download, Favorite, Folder, MediaPlayer, Pin, PinnedExtension, Space, SpaceProfile, Tab} from './loafer_sidebar.mojom-webui.js';
+import type {Download, Favorite, Folder, MediaPlayer, PatternBlend, Pin, PinnedExtension, Space, SpaceProfile, Tab} from './loafer_sidebar.mojom-webui.js';
 import {getFaviconForPageURL} from '//resources/js/icon.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 // The motion timings and switches (LOAF-331); on import it marks the page
 // html.no-motion under --loafer-no-animations. Every animation here goes
 // through motion(), so the switches and reduced motion reach them all.
 import {MOTION, MOTION_FAST, MOTION_REDUCED, MOTION_TRAVEL, motion, motionMs, motionOn, reducedMotion} from '//resources/js/loafer_motion.js';
+// A space's colour turned into its shades, one rule for every page (LOAF-588).
+import {contrast, darkText, dressSample, mixHex, mixHexAt, onPixel, ownColorsText, setOwnThemes, shownThemeLook, spacePattern, spaceShades, takesDarkText, TEXT_DARK, TEXT_LIGHT, themeById, themeOf, THEMES, wears, wearTheme} from '//resources/js/loafer_space_colors.js';
+import type {SpaceVars, Theme} from '//resources/js/loafer_space_colors.js';
 
 import {fillLucide, lucideIcon} from './lucide_icons.js';
 import {SPACE_ICONS, UI_ICONS} from './space_icons.js';
@@ -19,6 +22,9 @@ if (loadTimeData.valueExists('loaferFrameButtons') &&
     loadTimeData.getBoolean('loaferFrameButtons')) {
   document.documentElement.classList.add('frame-buttons');
 }
+// The menu row on one line with those, for every space alike (LOAF-597).
+document.documentElement.classList.toggle(
+    'top-one', loadTimeData.valueExists('loaferTopOneLine') && loadTimeData.getBoolean('loaferTopOneLine'));
 
 const factory = PageHandlerFactory.getRemote();
 const callbackRouter = new PageCallbackRouter();
@@ -41,6 +47,7 @@ const spacesBar = document.querySelector<HTMLElement>('#spaces')!;
 const newSpaceButton = document.querySelector<HTMLElement>('#newspace')!;
 const spaceHead = document.querySelector<HTMLElement>('#space-head')!;
 const spaceName = spaceHead.querySelector<HTMLElement>('.space-name')!;
+const spaceCount = spaceHead.querySelector<HTMLElement>('.space-count')!;
 const favsEl = document.querySelector<HTMLElement>('#favs')!;
 const spaceProfileChip = document.querySelector<HTMLElement>('#space-profile')!;
 
@@ -142,6 +149,8 @@ let spaces: Space[] = [];
 // name and colour Alec's to change too.
 let spaceProfiles: SpaceProfile[] = [];
 const profileName = (id: number) => spaceProfiles.find(p => p.id === id)?.name || 'Default';
+// Settings > Profiles: a space's name with its profile beside it.
+let showProfile = true;
 let activeSpaceId = 0;
 // This window's own one space (LOAF-124): a dragged-out window's "New
 // window", which it cannot leave, edit or add to.
@@ -404,7 +413,8 @@ function gapFreeBox(r: HTMLElement, gap: HTMLElement|null, asTall = 0): {top: nu
 }
 
 // A row's height, which Today's slot used to have.
-const ROW_PX = 38;
+const rowPx = () => wears(document.documentElement, 'spacing-tight') ? 30 :
+    wears(document.documentElement, 'spacing-roomy') ? 45 : 38;
 
 function sectionRows(list: HTMLElement): HTMLElement[] {
   // A split's pill is one row; its two tabs inside it are not (LOAF-113).
@@ -449,6 +459,26 @@ function updateListEdges() {
   listsEl.classList.toggle('stuck', stuck);
   listsEl.classList.toggle('fade-top', top > 2 && !stuck);
   listsEl.classList.toggle('fade-bottom', top + listsEl.clientHeight < listsEl.scrollHeight - 2);
+  markScrolls(listsEl);
+  reportScrollbar();
+}
+
+// A list longer than its room has a scrollbar beside its rows.
+function markScrolls(lists: HTMLElement) {
+  lists.classList.toggle('scrolls', lists.scrollHeight > lists.clientHeight);
+}
+
+// The browser's resize handle lies over this page's last 12px, by the page,
+// and over 6 of them while there may be a scrollbar beside it (LOAF-597):
+// the list's, the space sheet's or the downloads'.
+let scrollbarReported: boolean|null = null;
+function reportScrollbar() {
+  const shown = listsEl.classList.contains('scrolls') ||
+      document.body.classList.contains('sheet-open') || document.body.classList.contains('dl-open');
+  if (shown !== scrollbarReported) {
+    scrollbarReported = shown;
+    handler.setScrollbarShown(shown);
+  }
 }
 listsEl.addEventListener('scroll', updateListEdges, {passive: true});
 new ResizeObserver(updateListEdges).observe(listsEl);
@@ -559,7 +589,7 @@ function placeSlot(list: HTMLElement, y: number) {
   for (const r of rows) {
     // The dragged row's own height (a split's pill is taller), from its
     // ghost: the row itself is hidden.
-    const rect = gapFreeBox(r, d.slot, d.ghost.offsetHeight || ROW_PX);
+    const rect = gapFreeBox(r, d.slot, d.ghost.offsetHeight || rowPx());
     if (y < rect.top + rect.height / 2) {
       before = r;
       break;
@@ -816,7 +846,7 @@ function placeDropSlot(y: number) {
   }
   let before: HTMLElement|null = null;
   for (const r of todayList.querySelectorAll<HTMLElement>(':scope > .tab:not(.drop-slot)')) {
-    const rect = gapFreeBox(r, dropSlot, ROW_PX);
+    const rect = gapFreeBox(r, dropSlot, rowPx());
     if (y < rect.top + rect.height / 2) {
       before = r;
       break;
@@ -1084,6 +1114,8 @@ function hopSwipeTo(target: Space, dx: number, done: () => void = () => {}) {
     swipe.ghost?.remove();
     swipe.ghost = stillSpace(target);
     document.body.appendChild(swipe.ghost);
+    markScrolls(swipe.ghost.querySelector('.lists')!);
+    fitNames();
     swipe.side = side;
     swipe.to = target;
   }
@@ -1400,6 +1432,7 @@ function setFavicon(el: HTMLElement, url: string, label: string, key = '') {
   el.dataset['iconKey'] = key;
   el.className = 'fi ' + tileClass(label);
   el.textContent = (label || '?').slice(0, 2);
+  el.dataset['letter'] = firstLetter(label);
   el.style.backgroundImage = '';
   if (/^https?:/.test(url)) {
     el.classList.add('has-icon');
@@ -1408,6 +1441,12 @@ function setFavicon(el: HTMLElement, url: string, label: string, key = '') {
     el.style.backgroundImage = key ?
         image.replaceAll('pageUrl=', `icon=${encodeURIComponent(key)}&pageUrl=`) : image;
   }
+}
+
+// What stands for a site where a theme has letters (LOAF-589): its name's first letter, past
+// any quote or bracket.
+function firstLetter(label: string): string {
+  return label.match(/[\p{L}\p{N}]/u)?.[0] ?? '?';
 }
 
 function setText(el: HTMLElement, text: string) {
@@ -1685,7 +1724,8 @@ let menuEl: HTMLElement|null = null;
 // report to it from the start.
 let pointerInside = false;
 let lastPeekState = '';
-let peekColors: [string, string] = ['', ''];
+let peekColors: [string, string, string] = ['', '', ''];  // and the text choice
+let peekTop = 0;  // how far the card is below the window's top
 
 function closeTabMenu() {
   closeSideMenu();
@@ -1717,6 +1757,10 @@ interface MenuItem {
   // and the zoom row.
   icon?: string;
   key?: string;
+  // A theme to pick (LOAF-594): "Aa" in it before the label, and a word at the
+  // row's end.
+  sample?: Theme;
+  note?: string;
   sub?: MenuItem[];
   sep?: boolean;
   strip?: MenuItem[];
@@ -1935,8 +1979,14 @@ function menuRow(it: MenuItem, depth: number): HTMLButtonElement {
   const b = document.createElement('button');
   b.className = 'ctx-item ' + (it.cls || '');
   b.disabled = !!it.disabled;
-  if (it.icon || it.key || it.sub) {
+  if (it.icon || it.key || it.sub || it.sample) {
     b.classList.add('ctx-rich');
+    if (it.sample) {
+      const aa = document.createElement('span');
+      aa.className = 'ctx-aa';
+      dressSample(aa, it.sample);
+      b.appendChild(aa);
+    }
     if (it.icon) {
       const svg = lucideIcon(it.icon);
       svg.classList.add('ctx-ic');
@@ -1946,6 +1996,12 @@ function menuRow(it: MenuItem, depth: number): HTMLButtonElement {
     label.className = 'ctx-label';
     label.textContent = it.label;
     b.appendChild(label);
+    if (it.note) {
+      const note = document.createElement('span');
+      note.className = 'ctx-also';
+      note.textContent = it.note;
+      b.appendChild(note);
+    }
     if (it.sub) {
       const chev = lucideIcon('chevron-right');
       chev.classList.add('ctx-chev');
@@ -2339,6 +2395,10 @@ interface Draft {
   emoji: string;    // the glyph: "icon:<name>", an emoji, or ''
   color: string;
   text: string;     // 'auto' | 'light' | 'dark'
+  // Its theme (LOAF-589) by id, '' the same as everywhere; and the look it
+  // takes in a theme that has some, '' the first.
+  theme: string;
+  look: string;
   // A gradient's second colour (LOAF-73), '' for a solid space.
   color2: string;
   // Each end as hue, saturation and lightness: where its dot sits on the
@@ -2413,75 +2473,26 @@ function choose(value: string) {
   }
 }
 
-// Relative luminance (sRGB, gamma-corrected) -- decides whether the sidebar's
-// text goes dark or light once the panel takes a bright colour.
-function luminance(hex: string): number {
-  const v = (i: number) => {
-    const c = parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255;
-    return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
-  };
-  return 0.2126 * v(0) + 0.7152 * v(1) + 0.0722 * v(2);
-}
-
-// --- text on a gradient (LOAF-73) ------------------------------------------------
-// Auto's rule for one colour: dark text once its luminance passes 0.45. It
-// favours light text on mid colours on purpose, and Alec likes it as it is.
-// A gradient used to be judged by its midpoint alone; when its two ends fall
-// on opposite sides of that line the midpoint says little about either end,
-// and the text could be unreadable at one of them (Alec, 2026-09-23). Now:
-// ends on the same side keep the one-colour rule; ends on opposite sides get
-// whichever text reads better at its worst spot, by contrast ratio.
-const TEXT_LIGHT = '#FFFFFF';
-const TEXT_DARK = '#0E1621';
 // Below this contrast the sheet warns: worse than solid Auto ever gives
 // (light text on a colour at the 0.45 line is 2.1:1). Fix aims higher.
 const HINT_CONTRAST = 2.1;
 const FIX_CONTRAST = 3;
 
-function contrast(a: string, b: string): number {
-  const la = luminance(a), lb = luminance(b);
-  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
-}
-
-// The colours text sits on: the one colour, or a gradient's two ends and its
-// middle.
-function stopsOf(color: string, color2: string): string[] {
-  return color2 ? [color, mixHex(color, color2), color2] : [color];
-}
-
-function worstContrast(text: string, color: string, color2: string): number {
-  return Math.min(...stopsOf(color, color2).map(c => contrast(text, c)));
-}
-
-function autoDarkText(color: string, color2: string): boolean {
-  const dark = (c: string) => luminance(c) > 0.45;
-  if (!color2 || dark(color) === dark(color2)) {
-    return dark(color2 ? mixHex(color, color2) : color);
-  }
-  return worstContrast(TEXT_DARK, color, color2) > worstContrast(TEXT_LIGHT, color, color2);
-}
-
 // A space's text as it shows once settled: "dark" or "light", Auto worked out
 // on the space's own colours. A blend between two spaces passes this, never
 // "auto": Auto judged on the colours part-way picked white between two spaces
 // that both show dark text, a flash of it on every switch (LOAF-483).
+// A theme's look stays named: its shades are its own.
 function settledText(color: string, text: string, color2: string): string {
-  if (text === 'dark' || text === 'light') {
+  if (themeOf(text)) {
     return text;
   }
-  return autoDarkText(color, color2) ? 'dark' : 'light';
+  return darkText(color, text, color2) ? 'dark' : 'light';
 }
 
 // The chosen colour IS the panel (Alec, 2026-09-22): the surfaces above it are
 // the same colour pushed towards the contrast end, so a bright space stays
 // bright instead of turning into another shade of navy.
-// The midpoint of two colours, as "#rrggbb".
-function mixHex(a: string, b: string): string {
-  const ch = (h: string, i: number) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16);
-  return '#' + [0, 1, 2].map(i => Math.round((ch(a, i) + ch(b, i)) / 2)
-                                      .toString(16).padStart(2, '0')).join('');
-}
-
 // |text| is the space's sidebar text (LOAF-73): "light" or "dark" forces it,
 // "auto" picks whichever reads on the colour. |color2| is a gradient's other
 // end: the sidebar itself is see-through and the window paints the gradient
@@ -2497,11 +2508,12 @@ window.addEventListener('resize', () => {
 });
 function setAccent(color: string, text = 'auto', color2 = '') {
   accentArgs = [color, text, color2];
-  peekColors = [color, color2];
+  peekColors = [color, color2, text];
   const root = document.documentElement.style;
   for (const [name, value] of accentVars(color, text, color2)) {
     root.setProperty(name, value);
   }
+  wear(text);
   // Peeking, the card paints its own background, and a gradient's is written
   // out colour by colour: set when the peek opened, it kept those while the
   // space was edited -- previewed, or saved (LOAF-136). A solid space's
@@ -2512,6 +2524,22 @@ function setAccent(color: string, text = 'auto', color2 = '') {
   // The command bar opens in these colours (LOAF-88); after this task, so a
   // run of changes -- a preview being dragged -- sends the last one.
   queueMicrotask(reportLook);
+}
+
+// The page in the theme |text| names (wearTheme). Another theme's shapes are
+// other sizes, so what is placed by them is placed again.
+function wear(text: string) {
+  const root = document.documentElement;
+  const was = root.getAttribute('data-parts');
+  const looked = root.className;
+  wearTheme(root, text);
+  if (root.getAttribute('data-parts') !== was || root.className !== looked) {
+    fitNames();
+  }
+  if (root.getAttribute('data-parts') !== was) {
+    showAddressKey();
+    window.dispatchEvent(new Event('resize'));
+  }
 }
 
 // A floating surface's background (LOAF-216): a solid space's colour, or a
@@ -2527,58 +2555,29 @@ function surfaceBackground(color: string, color2: string, lift: string): string 
          `${window.outerWidth}px ${window.outerHeight}px no-repeat fixed`;
 }
 
-// LOAF-356: a white glow can't show on a colour with no room left to get
-// whiter -- every channel at 240 or more, on either end of a gradient
-// (brightness is the wrong test: a lemon yellow is bright, its blue has
-// room). There the field and hover are a faint dark tint, and the pill a
-// white card lifted by a shadow, as Zen draws its selected tab.
-function nearWhite(hex: string): boolean {
-  const h = hex.replace('#', '');
-  return h.length === 6 && [0, 2, 4].every(i => parseInt(h.slice(i, i + 2), 16) >= 240);
-}
-
 // The colour variables a space's look sets, for the page (setAccent) or for
 // one element: the neighbour sliding in during a swipe wears its own space's
-// (LOAF-72).
-function accentVars(color: string, text = 'auto', color2 = ''): Array<[string, string]> {
-  const first = color;
+// (LOAF-72). The shades are every page's (loafer_space_colors.js); the rest is
+// the sidebar's own, for what floats over it.
+function accentVars(color: string, text = 'auto', color2 = ''): SpaceVars {
   const base = color2 ? mixHex(color, color2) : color;
-  // `light` is about the colour: a light colour takes dark text.
-  const light = text === 'dark' || (text !== 'light' && autoDarkText(color, color2));
-  const white = nearWhite(first) || (!!color2 && nearWhite(color2));
-  const on = light ? TEXT_DARK : TEXT_LIGHT;
-  color = base;
+  const on = darkText(color, text, color2) ? TEXT_DARK : TEXT_LIGHT;
   return [
-    ['--accent', color],
-    ['--navy', color],
-    ['--navy-2', `color-mix(in srgb, ${on} 10%, ${color})`],
-    ['--navy-3', `color-mix(in srgb, ${on} 20%, ${color})`],
+    ...spaceShades(color, text, color2),
+    // For the popups, which take their shapes from it too.
+    ['--theme', themeOf(text) ? text : ''],
+    ['--navy-2', `color-mix(in srgb, ${on} 10%, ${base})`],
+    ['--navy-3', `color-mix(in srgb, ${on} 20%, ${base})`],
     // The surfaces that float over the sidebar -- menus, the Undo bar, a
     // dragged row (LOAF-216): on a gradient space, the window's gradient as
     // the window paints it behind the see-through sidebar, pinned to the
     // window, so each one shows the slice it lies over wherever it opens. Its
     // midpoint alone, as before, was a block of one colour on the other end.
-    ['--surface', surfaceBackground(first, color2, '')],
+    ['--surface', surfaceBackground(color, color2, '')],
     // Its two ends, for the popups that paint their own slice of it.
-    ['--grad1', color2 ? first : ''],
+    ['--grad1', color2 ? color : ''],
     ['--grad2', color2],
-    ['--surface-2', surfaceBackground(first, color2, `color-mix(in srgb, ${on} 10%, transparent)`)],
-    ['--on', on],
-    ['--text', on],
-    ['--text-dim', `color-mix(in srgb, ${on} 62%, transparent)`],
-    // Zen's surfaces (LOAF-76): white laid over the colour, strong on a
-    // light space and faint on a dark one -- the active row is a soft pill,
-    // the search bar a field -- rather than the colour pushed towards black
-    // or white.
-    ['--pill', white ? '#ffffff' : light ? 'rgba(255, 255, 255, .72)' : 'rgba(255, 255, 255, .16)'],
-    ['--field', white ? 'rgba(14, 22, 33, .06)' : light ? 'rgba(255, 255, 255, .34)' : 'rgba(255, 255, 255, .08)'],
-    ['--hover', white ? 'rgba(14, 22, 33, .05)' : light ? 'rgba(255, 255, 255, .26)' : 'rgba(255, 255, 255, .07)'],
-    ['--line', light ? 'rgba(0, 0, 0, .14)' : 'rgba(255, 255, 255, .14)'],
-    ['--lift', white ? '0 1px 3px rgba(0, 0, 0, .18), 0 0 0 .5px rgba(0, 0, 0, .10)' :
-               light ? '0 1px 2px rgba(0, 0, 0, .12)' : '0 1px 2px rgba(0, 0, 0, .4)'],
-    // "Not secure" in the search bar and the site-controls panel: amber, dark
-    // on a light space and light on a dark one.
-    ['--warn', light ? '#8a4310' : '#ffd8a8'],
+    ['--surface-2', surfaceBackground(color, color2, `color-mix(in srgb, ${on} 10%, transparent)`)],
   ];
 }
 
@@ -2652,6 +2651,7 @@ function placeDot(dot: HTMLElement, c: Hsl|null, hex: string) {
   dot.hidden = !c;
   if (c) {
     dot.style.left = `${(c.h / 360) * 100}%`;
+    dot.style.setProperty('--at', `${c.h / 360}`);
     dot.style.top = `${(1 - c.s) * 100}%`;
     dot.style.background = hex;
   }
@@ -2802,8 +2802,7 @@ for (const b of endsEl.querySelectorAll<HTMLElement>('button')) {
 const hintEl = document.querySelector<HTMLElement>('#contrast-hint')!;
 
 function draftTextColour(d: Draft): string {
-  const dark = d.text === 'dark' || (d.text !== 'light' && autoDarkText(d.color, d.color2));
-  return dark ? TEXT_DARK : TEXT_LIGHT;
+  return darkText(d.color, d.text, d.color2) ? TEXT_DARK : TEXT_LIGHT;
 }
 
 // The end (1 or 2) where the text reads worst, and how well.
@@ -2857,11 +2856,22 @@ document.querySelector<HTMLElement>('#contrast-fix')!.addEventListener('click', 
 // across the field produces far more pointer moves than that.
 let previewQueued = false;
 
+// What the space being edited would show: its own colours, or a theme's look.
+function draftLook(d: Draft): Colours {
+  const id = d.theme || everywhereTheme, look = shownThemeLook(id, d.look);
+  if (look) {
+    return [look.bg, look.id, look.bg2 || ''];
+  }
+  const own = id !== 'loafer' && themeById(id)?.looks.length === 0;
+  return [d.color, own ? ownColorsText(id, d.color, d.color2, d.text) : d.text, d.color2];
+}
+
 function showDraft() {
   if (!draft) {
     return;
   }
-  setAccent(draft.color, draft.text, draft.color2);
+  setAccent(...draftLook(draft));
+  showDraftTheme(draft);
   placeDot(cdot, draft.hsl, draft.color);
   placeDot(cdot2, draft.hsl2, draft.color2);
   cdot.classList.toggle('active', !!draft.hsl2 && draft.stop === 1);
@@ -2871,6 +2881,7 @@ function showDraft() {
   lslider.style.background =
       `linear-gradient(to right, #000, ${hslToHex(end.h, end.s, 0.5)}, #fff)`;
   lknob.style.left = `${end.l * 100}%`;
+  lknob.style.setProperty('--at', `${end.l}`);
   lknob.style.background = draft.stop === 2 && draft.hsl2 ? draft.color2 : draft.color;
   endsEl.hidden = !draft.hsl2;
   showContrastHint();
@@ -2878,7 +2889,7 @@ function showDraft() {
     const two = b.dataset['stop'] === '2';
     const hex = two ? draft.color2 : draft.color;
     b.style.background = hex;
-    b.style.color = hex && luminance(hex) > 0.45 ? '#0E1621' : '#FFFFFF';
+    b.style.color = hex && takesDarkText(hex) ? TEXT_DARK : TEXT_LIGHT;
     b.classList.toggle('on', (draft.stop === 2) === two);
   }
   renderPresets();
@@ -2893,11 +2904,108 @@ function showDraft() {
     requestAnimationFrame(() => {
       previewQueued = false;
       if (draft) {
-        handler.previewSpaceColor(draft.color, draft.color2);
+        const [color, text, color2] = draftLook(draft);
+        handler.previewSpaceColor(color, color2, themeOf(text) ? text : '', null);
       }
     });
   }
 }
+
+// --- the theme (LOAF-589) ---------------------------------------------------
+// The one for everywhere is Settings' choice; a space takes that or its own.
+// In a theme with looks, as Oxford, it picks one of them instead of an icon
+// and colours, which it keeps for when it goes back.
+let everywhereTheme = 'loafer';
+// One this Loafer doesn't have shows as Loafer's look, and is said to.
+const themeName = (id: string) => (themeById(id) || themeById('loafer'))?.name || 'Loafer';
+const themeButton = document.querySelector<HTMLElement>('#sheet-theme')!;
+const looksEl = document.querySelector<HTMLElement>('#sheet-looks')!;
+const sheetThemeAway = document.querySelector<HTMLElement>('#sheet-theme-away')!;
+
+// The looks of |theme| to pick from, each its names' face on its colour.
+let looksShown = '';
+function buildLooks(theme: Theme|undefined) {
+  if (!theme?.looks.length || theme.id === looksShown) {
+    return;
+  }
+  looksShown = theme.id;
+  looksEl.replaceChildren(...theme.looks.map(look => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('role', 'radio');
+    b.dataset['look'] = look.id;
+    const sample = document.createElement('span');
+    sample.className = 'aa';
+    sample.textContent = 'Aa';
+    dressSample(sample, theme, look);
+    b.append(sample, look.name);
+    b.addEventListener('click', () => {
+      if (draft) {
+        draft.look = look.id;
+        showDraft();
+      }
+    });
+    return b;
+  }));
+}
+buildLooks(THEMES.find(t => t.looks.length));
+
+// The person's own themes changed (LOAF-592): what is drawn from them is drawn
+// again. The spaces come after, if any of them changed with it.
+callbackRouter.onThemes.addListener((themes: string) => {
+  setOwnThemes(themes);
+  looksShown = '';
+  if (draft) {
+    showDraft();
+  } else {
+    restoreAccent();
+  }
+});
+
+function showDraftTheme(d: Draft) {
+  // One made on another device (LOAF-592) stays the space's: it's back once
+  // sync or its file brings it.
+  const away = !!d.theme && !themeById(d.theme);
+  sheetThemeAway.hidden = !away;
+  themeButton.querySelector('.val')!.textContent =
+      away ? 'Not on this device' : d.theme ? themeName(d.theme) : 'Same as everywhere';
+  themeButton.querySelector('.now')!.textContent = d.theme ? '' : themeName(everywhereTheme);
+  const theme = d.theme || everywhereTheme;
+  buildLooks(themeById(theme));
+  sheet.classList.toggle('themed', !!themeById(theme)?.looks.length);
+  const shown = shownThemeLook(theme, d.look)?.id;
+  for (const b of looksEl.querySelectorAll<HTMLElement>('button')) {
+    const on = b.dataset['look'] === shown;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-checked', String(on));
+  }
+}
+
+themeButton.addEventListener('click', () => {
+  if (menuEl) {
+    closeTabMenu();
+    return;
+  }
+  const r = themeButton.getBoundingClientRect();
+  openMenu(['', ...THEMES.map(t => t.id)].map(theme => ({
+    label: theme ? themeName(theme) : 'Same as everywhere',
+    note: theme ? '' : themeName(everywhereTheme),
+    sample: themeById(theme || everywhereTheme) || THEMES[0]!,
+    cls: draft?.theme === theme ? 'ctx-on' : '',
+    fn: () => {
+      if (draft) {
+        draft.theme = theme;
+        showDraft();
+      }
+    },
+  })), r.left, r.bottom + 4);
+});
+// As the archive button's: a press doesn't close its open menu first.
+themeButton.addEventListener('pointerdown', e => {
+  if (menuEl) {
+    e.stopPropagation();
+  }
+});
 
 // --- open, save, cancel, delete ------------------------------------------------
 function openSheet(mode: 'new'|'edit') {
@@ -2912,12 +3020,14 @@ function openSheet(mode: 'new'|'edit') {
     spaceId: s ? s.id : 0,
     emoji: s ? s.emoji : '',
     // A new space starts on the next swatch, as the browser would pick.
-    color: s ? s.color : SWATCHES[spaces.length % SWATCHES.length]!,
-    color2: s ? (s.color2 || '') : '',
+    color: s ? s.ownColor : SWATCHES[spaces.length % SWATCHES.length]!,
+    color2: s ? (s.ownColor2 || '') : '',
     hsl: {h: 0, s: 0, l: 0},
     hsl2: null,
     stop: 1,
-    text: s ? (s.text || 'auto') : 'auto',
+    text: s ? (s.ownText || 'auto') : 'auto',
+    theme: s ? s.theme : '',
+    look: s ? s.look : '',
     profile: s ? s.profileId : 0,
     reopenNow: null,
   };
@@ -2942,6 +3052,7 @@ function openSheet(mode: 'new'|'edit') {
   presetPage = Math.max(0, PRESET_PAGES.findIndex(
       page => page.some(c => c.toLowerCase() === draft!.color.toLowerCase())));
   document.body.classList.add('sheet-open');
+  reportScrollbar();
   sheet.hidden = false;
   sheet.querySelector('.sheet-body')!.scrollTop = 0;
   buildPicker();
@@ -2961,6 +3072,7 @@ function closeSheet(restore = true) {
   draft = null;
   sheet.hidden = true;
   document.body.classList.remove('sheet-open');
+  reportScrollbar();
   disarmDelete();
   handler.endSpacePreview();
   if (restore) {
@@ -3137,7 +3249,8 @@ function saveSheet() {
     // Its profile once it's there: the browser switches to it, and the
     // spaces' update names it (onSpacesChanged).
     newSpaceProfile = d.profile ? {profile: d.profile, known: new Set(spaces.map(x => x.id))} : null;
-    handler.createSpace(name, d.emoji, d.color, d.color2, d.text);  // and switches to it
+    handler.createSpace(name, d.emoji, d.color, d.color2, d.text,
+                        d.theme, d.look);  // and switches to it
   } else {
     const s = spaces.find(x => x.id === d.spaceId);
     if (s) {
@@ -3147,12 +3260,15 @@ function saveSheet() {
       if (d.emoji !== s.emoji) {
         handler.setSpaceEmoji(s.id, d.emoji);
       }
-      if (d.color.toLowerCase() !== s.color.toLowerCase() ||
-          d.color2.toLowerCase() !== (s.color2 || '').toLowerCase()) {
+      if (d.color.toLowerCase() !== s.ownColor.toLowerCase() ||
+          d.color2.toLowerCase() !== (s.ownColor2 || '').toLowerCase()) {
         handler.setSpaceColor(s.id, d.color, d.color2);
       }
-      if (d.text !== (s.text || 'auto')) {
+      if (d.text !== (s.ownText || 'auto')) {
         handler.setSpaceText(s.id, d.text);
+      }
+      if (d.theme !== s.theme || d.look !== s.look) {
+        handler.setSpaceTheme(s.id, d.theme, d.look);
       }
       if (d.profile !== s.profileId) {
         handler.setSpaceProfile(s.id, d.profile, d.reopenNow === true);
@@ -3900,6 +4016,10 @@ function folderIcon(open: boolean): HTMLElement {
   i.className = 'ficon';
   i.dataset['open'] = String(open);
   i.appendChild(shapesIcon(UI_SHAPES.get(open ? 'folder-open' : 'folder')!));
+  // A theme's, for letters (LOAF-589).
+  const chevron = lucideIcon(open ? 'chevron-down' : 'chevron-right');
+  chevron.classList.add('ox');
+  i.appendChild(chevron);
   return i;
 }
 
@@ -4539,6 +4659,7 @@ function favTile(i: number, held = false): HTMLElement {
   b.dataset['key'] = f.url;
   b.title = label;
   b.textContent = label.slice(0, 1).toUpperCase();
+  b.dataset['letter'] = firstLetter(label).toUpperCase();
   if (/^https?:/.test(f.url)) {
     b.style.backgroundImage = getFaviconForPageURL(f.url, false, '', 32);
   }
@@ -4794,7 +4915,7 @@ const fullHeight = new WeakMap<HTMLElement, number>();
 // Set by the first render with tabs in it: until then rows only arrive.
 let rowsDrawn = false;
 // The flight's lift: the row's shadow at the top of its arc, and none.
-const LIFTED = '0 6px 14px rgba(0, 0, 0, .25)';
+const LIFTED = 'var(--loafer-shadow-flight)';
 const FLAT = '0 0 0 rgba(0, 0, 0, 0)';
 
 // The tab a row shows: a Today row's own, or an open pin's.
@@ -5168,6 +5289,52 @@ function render(tabs: Tab[]) {
   }
 }
 
+// "1 of 3", beside its name in a theme that shows it (LOAF-589); a window's only space has
+// no place.
+function spacePlace(s: Space): string {
+  return windowSpace || spaces.length < 2 ? '' : `${spaces.indexOf(s) + 1} of ${spaces.length}`;
+}
+
+// |chip| as |s|'s profile, unless it's the default (LOAF-301): its first letter
+// in its colour (LOAF-597).
+function showSpaceProfile(chip: HTMLElement, s: Space) {
+  const p = s.profileId && showProfile ? spaceProfiles.find(x => x.id === s.profileId) : undefined;
+  chip.hidden = !p;
+  chip.textContent = p ? [...p.name][0] || '' : '';
+  chip.style.background = p?.color || '';
+  chip.title = p ? `Signed in as ${p.name}` : '';
+}
+
+// A name too long for its place is drawn smaller, down to this much of its
+// size, and only then cut short with "…" (LOAF-597): the space's, the one
+// sliding in, and Downloads'.
+const NAME_LEAST = .6;
+const NAME_STEP = .5;  // px
+function fitNames() {
+  for (const e of document.querySelectorAll<HTMLElement>(':is(.space-head, .dl-head) > .space-name')) {
+    e.style.fontSize = '';
+    if (!e.clientWidth) {
+      continue;  // not shown: again when it is
+    }
+    const text = document.createRange();
+    text.selectNodeContents(e);
+    // To the fraction (layout's own is 1/64): half a pixel too long is a "…".
+    const tooLong = () => text.getBoundingClientRect().width >
+        e.getBoundingClientRect().width - parseFloat(getComputedStyle(e).paddingRight) + .02;
+    const full = parseFloat(getComputedStyle(e).fontSize);
+    for (let size = full - NAME_STEP; size >= full * NAME_LEAST && tooLong(); size -= NAME_STEP) {
+      e.style.fontSize = `${size}px`;
+    }
+  }
+}
+// The sidebar's width, the sheet opening, a font arriving.
+{
+  const heads = new ResizeObserver(fitNames);
+  heads.observe(spaceHead);
+  heads.observe(document.querySelector('.dl-head')!);
+  document.fonts.addEventListener('loadingdone', fitNames);
+}
+
 function renderSpaces() {
   // The row is made again: where it shows stays (LOAF-576).
   const shown = footRowShown();
@@ -5181,6 +5348,10 @@ function renderSpaces() {
     b.title = s.name;
     b.style.setProperty('--space-color', s.color);
     b.appendChild(glyph(s.emoji));
+    const label = document.createElement('span');
+    label.className = 'sp-name ox';  // where spaces go by name
+    label.textContent = s.name;
+    b.appendChild(label);
     b.addEventListener('click', () => {
       if (suppressClick) {
         return;
@@ -5200,18 +5371,23 @@ function renderSpaces() {
     spacesBar.appendChild(b);
   }
   spacesBar.scrollLeft = shown;
+  footNamesSized.disconnect();
+  for (const b of spacesBar.children) {
+    footNamesSized.observe(b);
+  }
+  footNames = footNamesWidth();
   if (active) {
     // The glyph sits in the header's dot, which still opens the editor; the
     // name is just the name. While a switch's colour spreads, the colours
     // wait for it (endSpread).
     spaceHead.querySelector<HTMLElement>('.space-dot')!.replaceChildren(glyph(active.emoji));
     spaceName.textContent = active.name;
-    // Its profile, unless it's the default (LOAF-301, Alec's M2).
-    spaceProfileChip.hidden = !active.profileId;
-    spaceProfileChip.textContent = active.profileId ? profileName(active.profileId) : '';
+    spaceCount.textContent = spacePlace(active);
+    showSpaceProfile(spaceProfileChip, active);
     if (!draft && !spread) {
       setAccent(active.color, active.text, active.color2);
     }
+    fitNames();
   }
   moveFootLit();
 }
@@ -5247,7 +5423,16 @@ function holdSpread() {
   const from = spread ? spread.to : accentArgs!;
   endSpread(false);
   const to = activeSpace();
+  if (to) {
+    wear(to.text);  // its shapes with its rows; the colours follow
+  }
   spread = to ? {from, to: [to.color, to.text, to.color2], frame: 0} : null;
+}
+
+// While two spaces blend the page wears one's theme, and keeps that one's
+// accent: half-way to a space without any, a banner went blank.
+function wornAccents(color: string, text: string, color2: string): SpaceVars {
+  return themeOf(text) ? spaceShades(color, text, color2).filter(([name]) => /^--theme-(on-)?accent/.test(name)) : [];
 }
 
 // Once the footer shows the new space: the blend, frame by frame -- the
@@ -5270,6 +5455,7 @@ function runSpread() {
   const text1 = settledText(c1, set1, g1);
   const text2 = settledText(c2, set2, g2);
   const gradient = !!(g1 || g2);
+  const accents = wornAccents(c2, set2, g2);
   const root = document.documentElement.style;
   const t0 = performance.now();
   const step = (now: number) => {
@@ -5280,13 +5466,11 @@ function runSpread() {
     const e = 1 - Math.pow(1 - k, 3);  // ease-out cubic, the window's own
     const colour = mixHexAt(c1, c2, e);
     const second = gradient ? mixHexAt(g1 || c1, g2 || c2, e) : '';
-    for (const [name, value] of accentVars(colour, e < 0.5 ? text1 : text2, second)) {
+    for (const [name, value] of [...accentVars(colour, e < 0.5 ? text1 : text2, second), ...accents]) {
       root.setProperty(name, value);
     }
     if (document.documentElement.classList.contains('peek')) {
-      root.setProperty('--peek-bg', second ?
-          `linear-gradient(165deg, ${colour}, ${second}) 0 0 / ${window.outerWidth}px ${window.outerHeight}px no-repeat` :
-          colour);
+      root.setProperty('--peek-bg', windowPaint(colour, second, windowPattern(set1, set2, e)));
     }
     if (k < 1) {
       s.frame = requestAnimationFrame(step);
@@ -5398,6 +5582,18 @@ function footRowTo(btn: HTMLElement|null, glide: boolean): () => void {
 }
 
 new ResizeObserver(() => footRowTo(footLitButton(footLit), false)()).observe(spacesBar);
+
+// Names get their width with their theme's font, which can come after the
+// switch that centred them, and the row's own size stays the same (LOAF-597).
+let footNames = 0;
+const footNamesWidth = () => [...spacesBar.children].reduce((sum, b) => sum + b.getBoundingClientRect().width, 0);
+const footNamesSized = new ResizeObserver(() => {
+  const now = footNamesWidth();
+  if (Math.abs(now - footNames) > .1) {
+    footNames = now;
+    footRowTo(footLitButton(footLit), true)();
+  }
+});
 
 function moveFootLit() {
   let was = footLit;
@@ -5661,7 +5857,7 @@ document.querySelector<HTMLElement>('#urlopen')!
 // preview included.
 // With a gradient's ends (LOAF-216): the popups paint the slice of the
 // window's gradient they lie over, from where their host says they are.
-const LOOK_VARS = ['--navy', '--text', '--text-dim', '--field', '--pill', '--hover', '--line', '--warn',
+const LOOK_VARS = ['--theme', '--theme-accent', '--navy', '--text', '--text-dim', '--field', '--pill', '--hover', '--line', '--warn',
                    '--grad1', '--grad2', '--loafer-ui-font'];
 function currentLook(): {[key: string]: string} {
   const style = document.documentElement.style;
@@ -5676,6 +5872,9 @@ callbackRouter.onUiFont.addListener((stack: string) => {
   document.documentElement.style.setProperty('--loafer-ui-font', stack);
   reportLook();
 });
+callbackRouter.onTopOneLine.addListener((oneLine: boolean) => {
+  document.documentElement.classList.toggle('top-one', oneLine);
+});
 // The command bar is opened by Ctrl+L and Ctrl+T, not from here, so the
 // browser keeps the look ahead of time (LOAF-88): sent whenever it changes.
 let lastLook = '';
@@ -5686,6 +5885,35 @@ function reportLook() {
     lastLook = key;
     handler.setLook(look);
   }
+}
+// The key that opens the command bar, at the address's end where that is a
+// line (LOAF-589), until it's pointed at: the user's own (Settings > Shortcuts),
+// read again as the pointer comes in, in case it was changed.
+const addressKey = document.querySelector<HTMLElement>('#address-key')!;
+async function showAddressKey() {
+  if (wears(document.documentElement, 'fields-lined')) {
+    addressKey.textContent = (readableKeys((await handler.getMenuKeys()).keys)['address'] || '').replaceAll('+', ' ');
+  }
+}
+document.documentElement.addEventListener('pointerenter', showAddressKey);
+
+// More spaces than fit in the footer, before or after what's shown: their
+// names fade out there (themes.css).
+{
+  const strip = document.querySelector<HTMLElement>('footer .spaces')!;
+  // By where the names are laid out, not the scroll's own length: a glide
+  // (footRowTo()) moves them past it, and the last one stayed faded with
+  // nothing after it (LOAF-597).
+  const mark = () => {
+    const first = strip.firstElementChild as HTMLElement | null;
+    const last = strip.lastElementChild as HTMLElement | null;
+    const length = first && last ? last.offsetLeft + last.offsetWidth - first.offsetLeft : 0;
+    strip.classList.toggle('more-before', strip.scrollLeft > 1);
+    strip.classList.toggle('more-after', strip.scrollLeft < length - strip.clientWidth - 1);
+  };
+  strip.addEventListener('scroll', mark, {passive: true});
+  new ResizeObserver(mark).observe(strip);
+  new MutationObserver(mark).observe(strip, {childList: true});
 }
 siteControlsButton.appendChild(icon('sliders'));
 siteControlsButton.addEventListener('click', () => {
@@ -5867,13 +6095,23 @@ new MutationObserver(reportPeekState).observe(document.body, {attributes: true, 
 // a gradient space's as its slice of the window's gradient, at the window's
 // size (SpacesService paints it at 165 degrees across the whole window).
 function peekBackground(): string {
-  const [c1, c2] = peekColors;
-  if (!c2) {
-    return 'var(--navy)';
-  }
-  return `linear-gradient(165deg, ${c1}, ${c2}) 0 0 / ${window.outerWidth}px ${window.outerHeight}px no-repeat`;
+  const [c1, c2, text] = peekColors;
+  return windowPaint(c2 ? c1 : 'var(--navy)', c2, windowPattern(text));
 }
-callbackRouter.onPeek.addListener((peeking: boolean, flush: boolean, parked: boolean) => {
+// A theme's pattern over it (LOAF-594), from the window's own top, which is
+// |peekTop| above the card: in one with the window's beside it.
+function windowPattern(text: string, to = text, at = 0): string {
+  const top = onPixel(peekTop);
+  return spacePattern(text, to, at, `0 ${-top}px`, `100% calc(100% + ${top}px)`);
+}
+function windowPaint(c1: string, c2: string, pattern: string): string {
+  const colour = c2 ?
+      `linear-gradient(165deg, ${c1}, ${c2}) 0 0 / ${window.outerWidth}px ${window.outerHeight}px no-repeat` :
+      c1;
+  return pattern ? `${pattern}, ${colour}` : colour;
+}
+callbackRouter.onPeek.addListener((peeking: boolean, flush: boolean, parked: boolean, top: number) => {
+  peekTop = top;
   const root = document.documentElement;
   root.classList.toggle('peek', peeking);
   // Parked out of sight, still drawn (LOAF-207): nothing moves meanwhile.
@@ -5963,9 +6201,11 @@ function swapFavorites(list: Favorite[]) {
 }
 
 callbackRouter.onSpacesChanged.addListener((list: Space[], active: number, hours: number, own: boolean, priv: boolean,
-                                             profiles: SpaceProfile[]) => {
+                                             profiles: SpaceProfile[], theme: string, shown: boolean) => {
   spaces = list;
+  everywhereTheme = theme;
   spaceProfiles = profiles;
+  showProfile = shown;
   // A space just created with a profile picked (LOAF-301): give it that now.
   if (newSpaceProfile && !newSpaceProfile.known.has(active) && list.some(s => s.id === active)) {
     handler.setSpaceProfile(active, newSpaceProfile.profile, false);
@@ -6121,7 +6361,7 @@ let swipeClickGuard = false;
 let swipeEnd = 0;
 let swipeFrame = 0;          // the settle's animation
 let previewFrame = 0;        // the window's colour, once per frame
-let pendingPreview: [string, string]|null = null;
+let pendingPreview: [string, string, string, PatternBlend|null]|null = null;
 
 // The space |offset| away from the active one in the footer's order, or none
 // past the ends.
@@ -6216,10 +6456,17 @@ function stillPinned(s: Space, parent: number, depth: number,
 function stillSpace(s: Space): HTMLElement {
   const ghost = document.createElement('div');
   ghost.className = 'swipe-ghost';
+  wearTheme(ghost, s.text);
+  // Its own fonts whichever this page is in: a themed page can have its fonts
+  // over the chosen one, which a space in Loafer's look would take from it.
+  ghost.style.setProperty('--loafer-ui-font',
+                          document.documentElement.style.getPropertyValue('--loafer-ui-font'));
   for (const [name, value] of accentVars(s.color, s.text, s.color2)) {
     ghost.style.setProperty(name, value);
   }
-  const top = spaceHead.getBoundingClientRect().top - 6;  // its margin
+  // Under the favourites: this space's name without the room its own theme
+  // leaves above it; the sliding one's head brings its own.
+  const top = spaceHead.getBoundingClientRect().top - parseFloat(getComputedStyle(spaceHead).marginTop);
   const band = document.createElement('div');
   band.className = 'swipe-band';
   band.style.top = `${top}px`;
@@ -6233,7 +6480,13 @@ function stillSpace(s: Space): HTMLElement {
   const name = document.createElement('span');
   name.className = 'space-name';
   name.textContent = s.name;
-  head.append(dot, name);
+  const count = document.createElement('span');
+  count.className = 'space-count ox';
+  count.textContent = spacePlace(s);
+  const profile = document.createElement('span');
+  profile.className = 'space-profile';
+  showSpaceProfile(profile, s);
+  head.append(dot, name, profile, count);
 
   const inSpace = lastTabs.filter(t => t.spaceId === s.id);
   const liveOf = (pin: Pin) => inSpace.find(t => t.pinId === pin.id);
@@ -6331,6 +6584,8 @@ function setSwipe(dx: number) {
     swipe.ghost = neighbour ? stillSpace(neighbour) : null;
     if (swipe.ghost) {
       document.body.appendChild(swipe.ghost);
+      markScrolls(swipe.ghost.querySelector('.lists')!);
+      fitNames();
     }
     if (swipe.sheet && !sheet) {
       hideDownloadsSheet();
@@ -6346,13 +6601,6 @@ function setSwipe(dx: number) {
   }
   swipe.dx = dx;
   placeSwipe(dx);
-}
-
-// "#rrggbb" |t| of the way from |a| to |b|.
-function mixHexAt(a: string, b: string, t: number): string {
-  const ch = (h: string, i: number) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16);
-  return '#' + [0, 1, 2].map(i => Math.round(ch(a, i) + (ch(b, i) - ch(a, i)) * t)
-                                      .toString(16).padStart(2, '0')).join('');
 }
 
 // Where the lists are, and the colours for how far along it is: the window's
@@ -6395,17 +6643,18 @@ function placeSwipe(dx: number) {
   const c2 = gradient ? mixHexAt(a.color2 || a.color, b.color2 || b.color, t) : '';
   const root = document.documentElement.style;
   // Each end's text from its own colours, as a click's blend (LOAF-483).
-  const text = t < 0.5 ? settledText(a.color, a.text, a.color2) :
-                         settledText(b.color, b.text, b.color2);
-  for (const [name, value] of accentVars(c1, text, c2)) {
+  const near = t < 0.5 ? a : b, text = settledText(near.color, near.text, near.color2);
+  for (const [name, value] of [...accentVars(c1, text, c2), ...wornAccents(a.color, a.text, a.color2)]) {
     root.setProperty(name, value);
   }
   if (document.documentElement.classList.contains('peek')) {
-    root.setProperty('--peek-bg', c2 ?
-        `linear-gradient(165deg, ${c1}, ${c2}) 0 0 / ${window.outerWidth}px ${window.outerHeight}px no-repeat` :
-        c1);
+    root.setProperty('--peek-bg', windowPaint(c1, c2, windowPattern(a.text, b.text, t)));
   }
-  pendingPreview = [c1, c2];
+  // The window's preview is in a theme's look only while the colours are its
+  // own: a blend of two is neither's, and has no line round the page.
+  const whole = themeOf(text) && near.color === c1 && near.color2 === c2;
+  pendingPreview = [c1, c2, whole ? text : '',
+                    spacePattern(a.text) || spacePattern(b.text) ? {from: a.text, to: b.text, at: t} : null];
   if (!previewFrame) {
     previewFrame = requestAnimationFrame(() => {
       previewFrame = 0;
@@ -7166,6 +7415,7 @@ function hideDownloadsSheet() {
 function setDownloadsOpen(open: boolean) {
   dlOpen = open;
   document.body.classList.toggle('dl-open', open);
+  reportScrollbar();
   if (open) {
     showDownloadsSheet();
     dlUnseen.clear();
@@ -7559,12 +7809,15 @@ wnCard.addEventListener('keydown', e => {
 });
 
 // Loafer's own update (LOAF-498): ready, the card until a restart or its x.
-// A click restarts into it, windows and tabs kept.
+// A click restarts into it, windows and tabs kept. |out| (Linux's package,
+// LOAF-602): a newer version to fetch, the click opening its page on GitHub.
 const upCard = document.querySelector<HTMLElement>('#up-card')!;
-callbackRouter.onUpdateReady.addListener((shown: boolean, version: string) => {
-  const sub = `Restart for Loafer ${version}`;
+callbackRouter.onUpdateReady.addListener((shown: boolean, version: string, out: boolean) => {
+  const title = out ? `Loafer ${version} is out` : 'Update ready';
+  const sub = out ? 'Get it from GitHub' : `Restart for Loafer ${version}`;
+  upCard.querySelector('.wn-title')!.textContent = title;
   upCard.querySelector('.wn-sub')!.textContent = sub;
-  upCard.setAttribute('aria-label', `Update ready. ${sub}`);
+  upCard.setAttribute('aria-label', `${title}. ${sub}`);
   if (shown && upCard.hidden) {
     upCard.hidden = false;
     upCard.classList.remove('pl-enter');

@@ -3,6 +3,7 @@
 #include <utility>
 
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/loafer/shell/shell_prefs.h"
 #include "chrome/browser/ui/webui/favicon_source.h"
 #include "chrome/browser/ui/webui/loafer_history/loafer_history_page_handler.h"
 #include "chrome/grit/loafer_history_resources.h"
@@ -20,6 +21,8 @@ LoaferHistoryUI::LoaferHistoryUI(content::WebUI* web_ui)
       profile, kChromeUILoaferHistoryHost);
   webui::SetupWebUIDataSource(source, kLoaferHistoryResources,
                               IDR_LOAFER_HISTORY_HISTORY_HTML);
+  // The themes, for loafer_space_colors.ts (LOAF-594).
+  loafer::shell::AddThemesToSource(source);
   // Each page's icon, as the sidebar's rows have theirs.
   content::URLDataSource::Add(
       profile, std::make_unique<FaviconSource>(

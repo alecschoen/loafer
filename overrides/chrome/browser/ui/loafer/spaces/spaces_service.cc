@@ -26,7 +26,9 @@
 
 #include "base/functional/bind.h"
 #include "base/no_destructor.h"
+#include "base/scoped_multi_source_observation.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/stringprintf.h"
 #include "base/command_line.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/performance_manager/policies/discard_eligibility_policy.h"
@@ -63,6 +65,7 @@
 #include "chrome/browser/ui/color/loafer_space_color_mixer.h"
 #include "chrome/browser/ui/loafer/shell/motion.h"
 #include "chrome/browser/ui/loafer/shell/placeholder_tab.h"
+#include "chrome/browser/ui/loafer/shell/own_themes.h"
 #include "chrome/browser/ui/loafer/shell/shell_prefs.h"
 #include "chrome/browser/ui/loafer/spaces/space_tab_data.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -92,6 +95,7 @@
 #include "ui/gfx/canvas.h"
 #include "ui/views/background.h"
 #include "ui/views/view.h"
+#include "ui/views/view_observer.h"
 #include "ui/views/widget/widget.h"
 #include "components/pref_registry/pref_registry_syncable.h"
 #include "components/prefs/pref_service.h"
@@ -109,7 +113,8 @@ namespace {
 constexpr char kPref[] = "loafer.spaces";
 constexpr char kArchiveHoursPref[] = "loafer.spaces_archive_hours";
 // A breakout window's look, from the last one edited (LOAF-127): "color",
-// "color2", "text". Empty: kWindowSpaceColor, text on auto.
+// "color2", "text", "theme", "look", "oxford". Empty: kWindowSpaceColor, text
+// on auto, the theme for everywhere.
 constexpr char kWindowLookPref[] = "loafer.window_space_look";
 // Tabs stay until they're cleared, unless the user picks a time (Alec,
 // 2026-10-15; it was 12 hours). 0 is never.
@@ -159,6 +164,16 @@ base::DictValue SpaceToDict(const Space& s) {
   d.Set("color", s.color);
   d.Set("color2", s.color2);
   d.Set("text", s.text);
+  if (!s.theme.empty()) {
+    d.Set("theme", s.theme);
+  }
+  if (!s.look.empty()) {
+    d.Set("look", s.look);
+  }
+  // For a Loafer from before looks had names (LOAF-594).
+  if (s.look == kLookOxfordGold) {
+    d.Set("oxford_gold", true);
+  }
   if (s.profile_id > 0) {
     d.Set("profile", s.profile_id);
   }
@@ -235,6 +250,7 @@ const char SpacesService::kSpaceUnloadMinutesPref[] =
     "loafer.spaces.unload_after_minutes";
 const char SpacesService::kAskBeforeMovingLivePref[] =
     "loafer.spaces.ask_before_moving_live";
+const char SpacesService::kShowProfilePref[] = "loafer.spaces.show_profile";
 const char SpacesService::kLoadTabsWhenOpenedPref[] =
     "loafer.tabs.load_when_opened";
 
@@ -254,6 +270,7 @@ void SpacesService::RegisterProfilePrefs(
   registry->RegisterIntegerPref(kSpaceUnloadMinutesPref, 0);
   registry->RegisterBooleanPref(kLoadTabsWhenOpenedPref, false);
   registry->RegisterBooleanPref(kAskBeforeMovingLivePref, true);
+  registry->RegisterBooleanPref(kShowProfilePref, true);
   registry->RegisterDictionaryPref(kWindowLookPref);
 }
 
@@ -279,17 +296,48 @@ namespace {
 // children, page and sidebar alike; one paint of the window's own background
 // per frame, for 200 ms, is the plainer cost. Mixing a gradient's two ends is
 // the same as fading one gradient over the other, the lines being the same.
+//
+// A theme's look has a line around the page, each half of a split its own
+// (LOAF-589): painted here, in the margin's first pixel, and not as a view
+// over the page, which would keep a playing video off the screen's own
+// overlays. The page moves without this view painting again, so its views'
+// bounds are watched while there is a line.
 class WindowBackground : public views::Background,
-                         public gfx::AnimationDelegate {
+                         public gfx::AnimationDelegate,
+                         public views::ViewObserver {
  public:
   DECLARE_SAFE_CAST_TARGET()
 
-  WindowBackground(SkColor from, std::optional<SkColor> to)
-      : from_(from), to_(to) {}
+  WindowBackground(SkColor from,
+                   std::optional<SkColor> to,
+                   std::optional<SkColor> line,
+                   float line_width,
+                   const loafer::shell::SpacePattern& pattern,
+                   BrowserView* browser_view)
+      : from_(from),
+        to_(to),
+        line_(line),
+        line_width_(line_width),
+        pattern_(pattern),
+        view_(browser_view) {
+    if (!line_ || !browser_view->multi_contents_view()) {
+      return;
+    }
+    pages_.AddObservation(browser_view->multi_contents_view());
+    for (ContentsContainerView* page :
+         browser_view->multi_contents_view()->contents_container_views()) {
+      pages_.AddObservation(page);
+    }
+  }
 
   // The new space's colours this paints once any fade is over.
-  bool Shows(SkColor from, std::optional<SkColor> to) const {
-    return from == from_ && to == to_;
+  bool Shows(SkColor from,
+             std::optional<SkColor> to,
+             std::optional<SkColor> line,
+             float line_width,
+             const loafer::shell::SpacePattern& pattern) const {
+    return from == from_ && to == to_ && line == line_ &&
+           line_width == line_width_ && pattern == pattern_;
   }
 
   // What it paints now: mid-fade, the mix it has reached.
@@ -309,18 +357,27 @@ class WindowBackground : public views::Background,
                                           old_to_.value_or(old_from_), a)};
   }
 
-  // Fades in from |old| -- what the window showed -- repainting |view| each
-  // frame. Nothing when animations are off.
+  loafer::shell::SpacePattern PatternNow() const {
+    return fade_.is_animating()
+               ? loafer::shell::MixPatterns(
+                     old_pattern_, pattern_,
+                     1.0 - std::pow(1.0 - fade_.GetCurrentValue(), 3))
+               : pattern_;
+  }
+
+  // Fades in from |old| and |old_pattern| -- what the window showed --
+  // repainting |view| each frame. Nothing when animations are off.
   void FadeFrom(std::pair<SkColor, std::optional<SkColor>> old,
-                views::View* view) {
+                const loafer::shell::SpacePattern& old_pattern) {
     const base::TimeDelta length =
         loafer::motion::Duration(loafer::motion::kStandard);
-    if (!length.is_positive() || Shows(old.first, old.second)) {
+    if (!length.is_positive() ||
+        Shows(old.first, old.second, line_, line_width_, old_pattern)) {
       return;
     }
     old_from_ = old.first;
     old_to_ = old.second;
-    view_ = view;
+    old_pattern_ = old_pattern;
     fade_.SetDuration(length);
     fade_.Start();
   }
@@ -333,7 +390,53 @@ class WindowBackground : public views::Background,
     view_->SchedulePaint();
   }
 
+  // views::ViewObserver:
+  void OnViewBoundsChanged(views::View* observed) override {
+    view_->SchedulePaint();
+  }
+  void OnViewVisibilityChanged(views::View* observed,
+                               views::View* starting_view,
+                               bool visible) override {
+    view_->SchedulePaint();
+  }
+  void OnViewIsDeleting(views::View* observed) override {
+    pages_.RemoveObservation(observed);
+  }
+
   void Paint(gfx::Canvas* canvas, views::View* view) const override {
+    PaintColours(canvas, view);
+    PaintLine(canvas, view);
+  }
+
+ private:
+  void PaintLine(gfx::Canvas* canvas, views::View* view) const {
+    auto* browser_view = views::AsViewClass<BrowserView>(view);
+    if (!line_ || !browser_view || !browser_view->multi_contents_view() ||
+        browser_view->IsFullscreen()) {
+      return;
+    }
+    cc::PaintFlags flags;
+    flags.setAntiAlias(true);
+    flags.setStyle(cc::PaintFlags::kStroke_Style);
+    flags.setStrokeWidth(line_width_);
+    // In with the colours, on a switch.
+    flags.setColor(SkColorSetA(
+        *line_, fade_.is_animating() ? std::lround(255 * fade_.GetCurrentValue())
+                                     : 255));
+    for (ContentsContainerView* page :
+         browser_view->multi_contents_view()->contents_container_views()) {
+      if (!page->IsDrawn() || page->bounds().IsEmpty()) {
+        continue;
+      }
+      gfx::RectF r(
+          views::View::ConvertRectToTarget(page, view, page->GetLocalBounds()));
+      r.Outset(line_width_ / 2);
+      canvas->DrawRoundRect(
+          r, loafer::shell::ContentCornerRadius() + line_width_ / 2, flags);
+    }
+  }
+
+  void PaintColours(gfx::Canvas* canvas, views::View* view) const {
     const auto [from_now, to_now] = Now();
     const gfx::Rect r = view->GetLocalBounds();
     gfx::RoundedCornersF corners;
@@ -364,6 +467,9 @@ class WindowBackground : public views::Background,
     }
     if (corners.IsEmpty()) {
       canvas->DrawRect(r, flags);
+      loafer::shell::PaintPattern(
+          PatternNow(), gfx::PointF(r.origin()), canvas->image_scale(),
+          [&](const cc::PaintFlags& over) { canvas->DrawRect(r, over); });
       return;
     }
     // The frame's own rounded shape, not this view's rect rounded: the view
@@ -389,17 +495,27 @@ class WindowBackground : public views::Background,
     }
 #endif
     canvas->sk_canvas()->drawRRect(rrect, flags);
+    loafer::shell::PaintPattern(PatternNow(), gfx::PointF(r.origin()),
+                                canvas->image_scale(),
+                                [&](const cc::PaintFlags& over) {
+                                  canvas->sk_canvas()->drawRRect(rrect, over);
+                                });
   }
 
- private:
   const SkColor from_;
   const std::optional<SkColor> to_;
+  const std::optional<SkColor> line_;
+  const float line_width_;
+  const loafer::shell::SpacePattern pattern_;
   // The cross-fade's start, while it runs (LOAF-341).
   SkColor old_from_ = SK_ColorBLACK;
   std::optional<SkColor> old_to_;
+  loafer::shell::SpacePattern old_pattern_;
   // The view this paints; this background is its, and goes with it.
   raw_ptr<views::View> view_ = nullptr;
   gfx::LinearAnimation fade_{this};
+  base::ScopedMultiSourceObservation<views::View, views::ViewObserver> pages_{
+      this};
 };
 
 DEFINE_SAFE_CAST_SUBCLASS(WindowBackground, views::Background)
@@ -450,13 +566,10 @@ SkColor GradientAt(SkColor from, SkColor to, const gfx::Rect& box,
 // 4 per channel: each colour is a ColorProvider of its own, kept.
 void AdjustChildColorKey(const views::Widget& widget,
                          ui::ColorProviderKey& key) {
-  if (!key.user_color) {
+  if (!LoaferSpaceDarkText(key) || LoaferIsPageKey(key)) {
     return;
   }
   const SkAlpha mark = SkColorGetA(*key.user_color);
-  if (mark != kLoaferDarkTextAlpha && mark != kLoaferLightTextAlpha) {
-    return;
-  }
   // The browser window it belongs to, through its logical parents: a menu
   // or bubble is a top-level window of its own on Linux, so its top-level
   // widget is itself.
@@ -586,6 +699,15 @@ SpacesService::SpacesService(Profile* profile) : profile_(profile) {
     prefs->SetInteger(shell::kQuickStartStatePref,
                       static_cast<int>(shell::QuickStartState::kSeen));
   }
+  shell::LoadOwnThemes();
+  own_themes_ = shell::OnOwnThemes(base::BindRepeating(
+      [](SpacesService* self, bool) { self->OnThemeChanged(); },
+      // The subscription is ours, and Shutdown() drops it.
+      base::Unretained(this)));
+  theme_prefs_.Init(g_browser_process->local_state());
+  theme_prefs_.Add(shell::kThemePref,
+                   base::BindRepeating(&SpacesService::OnThemeChanged,
+                                       base::Unretained(this)));
   tracker_ = std::make_unique<BrowserTabStripTracker>(this, this);
   tracker_->Init();
   browsers_observation_.Observe(GlobalBrowserCollection::GetInstance());
@@ -610,6 +732,8 @@ void SpacesService::Shutdown() {
   // soon after an automatic reopen (LOAF-89).
   loafer::shell::ClearCrashReopen();
   session_restored_subscription_ = {};
+  theme_prefs_.Reset();
+  own_themes_ = {};
   archive_timer_.Stop();
   unload_timer_.Stop();
   DropHeldTab();  // a tab held for a cross-profile move's undo (LOAF-301)
@@ -685,6 +809,12 @@ void SpacesService::Load() {
     if (const std::string* t = sd->FindString("text")) {
       s.text = *t;
     }
+    // One this Loafer doesn't have (a newer one's) is kept.
+    if (const std::string* t = sd->FindString("theme"); t && IsThemeId(*t)) {
+      s.theme = *t;
+    }
+    s.look = SavedLookName(sd->FindString("look"),
+                           sd->FindBool("oxford_gold").value_or(false));
     s.profile_id = std::max(0, sd->FindInt("profile").value_or(0));
     if (const base::ListValue* folders = sd->FindList("folders")) {
       for (const base::Value& fv : *folders) {
@@ -1750,6 +1880,8 @@ int32_t SpacesService::CreateWindowSpace(BrowserWindowInterface* window) {
     s.name = kPrivateSpaceName;
     s.color = kPrivateSpaceColor;
     s.emoji = kPrivateSpaceIcon;
+    // Always black, in Loafer's look, whatever the theme (LOAF-589).
+    s.theme = kThemeLoafer;
     private_space_ids_.insert(s.id);
   } else {
     s.name = kWindowSpaceName;
@@ -1769,6 +1901,12 @@ int32_t SpacesService::CreateWindowSpace(BrowserWindowInterface* window) {
     if (text && (*text == "auto" || *text == "light" || *text == "dark")) {
       s.text = *text;
     }
+    if (const std::string* theme = look.FindString("theme");
+        theme && IsThemeId(*theme)) {
+      s.theme = *theme;
+    }
+    const std::string* oxford = look.FindString("oxford");
+    s.look = SavedLookName(look.FindString("look"), oxford && *oxford == "gold");
   }
   window_spaces_[window_id] = std::move(s);
   // Put there as a restored window takes its space: painted, and the
@@ -2040,23 +2178,73 @@ bool SpacesService::SetSpaceText(int32_t id, const std::string& text) {
   return true;
 }
 
-void SpacesService::SaveWindowLook(
-    int32_t space_id,
-    std::initializer_list<std::pair<const char*, std::string>> values) {
-  if (private_space_ids_.contains(space_id)) {
-    return;
+bool SpacesService::SetSpaceTheme(int32_t id,
+                                  const std::string& theme,
+                                  const std::string& look) {
+  Space* s = FindSpace(id);
+  if (!s || private_space_ids_.contains(id) ||
+      (!theme.empty() && !IsThemeId(theme)) ||
+      (!look.empty() && !IsThemeId(look))) {
+    return false;
   }
-  bool breakout = false;
+  if (s->theme == theme && s->look == look) {
+    return true;
+  }
+  s->theme = theme;
+  s->look = look;
+  SaveWindowLook(id, {{"theme", theme},
+                      {"look", look},
+                      {"oxford", look == kLookOxfordGold ? "gold" : "dark"}});
+  NotifySpaces();
+  ApplySpaceOutlineEverywhere();
+  return true;
+}
+
+std::vector<int32_t> SpacesService::SpacesWearing(
+    const std::string& theme) const {
+  std::vector<int32_t> out;
+  for (const Space& s : spaces_) {
+    if (s.theme == theme) {
+      out.push_back(s.id);
+    }
+  }
   for (const auto& [window_id, s] : window_spaces_) {
-    breakout = breakout || s.id == space_id;
+    if (s.theme == theme) {
+      out.push_back(s.id);
+    }
   }
-  if (!breakout) {
-    return;  // a saved space: its own look only
+  return out;
+}
+
+void SpacesService::TakeOffTheme(const std::string& theme) {
+  for (const int32_t id : SpacesWearing(theme)) {
+    SetSpaceTheme(id, "", "");
   }
-  ScopedDictPrefUpdate update(profile_->GetPrefs(), kWindowLookPref);
-  for (const auto& [key, value] : values) {
-    update->Set(key, value);
+  // And off the next window pulled out of one.
+  const std::string* next =
+      profile_->GetPrefs()->GetDict(kWindowLookPref).FindString("theme");
+  if (next && *next == theme) {
+    ScopedDictPrefUpdate update(profile_->GetPrefs(), kWindowLookPref);
+    update->Remove("theme");
+    update->Remove("look");
+    update->Remove("oxford");
   }
+}
+
+void SpacesService::OnThemeChanged() {
+  // Nothing of a space's own changed, so nothing to save; what each shows did.
+  for (Observer& o : observers_) {
+    o.OnSpacesChanged();
+  }
+  ApplySpaceOutlineEverywhere();
+}
+
+// static
+std::string SpacesService::ShownTheme(const Space& space) {
+  if (space.theme.empty()) {
+    return shell::Theme();
+  }
+  return FindTheme(space.theme) ? space.theme : kThemeLoafer;
 }
 
 namespace {
@@ -2090,35 +2278,112 @@ double SidebarContrast(SkColor a, SkColor b) {
   return (std::max(la, lb) + 0.05) / (std::min(la, lb) + 0.05);
 }
 
-}  // namespace
-
-// static
-bool SpacesService::SidebarDarkText(const Space& space, const Look& look) {
-  if (space.text == "dark") {
-    return true;
+// |shown|: a space's text choice, or its theme's look (ShownLook()).
+bool DarkText(std::string_view shown,
+              SkColor from,
+              std::optional<SkColor> to) {
+  const ThemeLook* theme = FindThemeLook(shown);
+  if (theme && !theme->own_colors) {
+    return theme->dark_text;
   }
-  if (space.text == "light") {
-    return false;
+  const std::string_view mode = TextMode(shown);
+  if (mode == "dark" || mode == "light") {
+    return mode == "dark";
   }
   auto dark = [](SkColor c) { return SidebarLuminance(c) > 0.45; };
-  if (!look.to || dark(look.from) == dark(*look.to)) {
-    return dark(look.to ? SidebarMidpoint(look.from, *look.to) : look.from);
+  if (!to || dark(from) == dark(*to)) {
+    return dark(to ? SidebarMidpoint(from, *to) : from);
   }
   // The ends disagree: the text that reads better where it reads worst.
   auto worst = [&](SkColor text) {
-    return std::min({SidebarContrast(text, look.from),
-                     SidebarContrast(text, SidebarMidpoint(look.from, *look.to)),
-                     SidebarContrast(text, *look.to)});
+    return std::min({SidebarContrast(text, from),
+                     SidebarContrast(text, SidebarMidpoint(from, *to)),
+                     SidebarContrast(text, *to)});
   };
   return worst(kSidebarTextDark) > worst(kSidebarTextLight);
 }
 
+}  // namespace
+
+// static
+SpaceLook SpacesService::ShownLook(const Space& space) {
+  const ThemeLook* look = ShownThemeLook(ShownTheme(space), space.look);
+  if (!look) {
+    return {space.color, space.color2, space.text};
+  }
+  if (look->own_colors) {
+    const std::optional<SkColor> from = ParseHexColor(space.color);
+    const bool dark =
+        from && DarkText(space.text, *from, ParseHexColor(space.color2));
+    return {space.color, space.color2,
+            OwnColorsText(look->id, dark ? "dark" : "light")};
+  }
+  return {ThemeColorHex(look->bg), look->bg2 ? ThemeColorHex(*look->bg2) : "",
+          look->id};
+}
+
+void SpacesService::SaveWindowLook(
+    int32_t space_id,
+    std::initializer_list<std::pair<const char*, std::string>> values) {
+  if (private_space_ids_.contains(space_id)) {
+    return;
+  }
+  bool breakout = false;
+  for (const auto& [window_id, s] : window_spaces_) {
+    breakout = breakout || s.id == space_id;
+  }
+  if (!breakout) {
+    return;  // a saved space: its own look only
+  }
+  ScopedDictPrefUpdate update(profile_->GetPrefs(), kWindowLookPref);
+  for (const auto& [key, value] : values) {
+    update->Set(key, value);
+  }
+}
+
+// static
+bool SpacesService::SidebarDarkText(const Space& space, const Look& look) {
+  return DarkText(ShownLook(space).text, look.from, look.to);
+}
+
+// static
+SpacesService::Look SpacesService::MakeLook(SkColor from,
+                                            std::optional<SkColor> to,
+                                            const std::string& shown) {
+  Look look{from, to, FindThemeLook(shown)};
+  if (const Theme* theme = ThemeOfLook(look.theme)) {
+    const ThemeLook now =
+        LookOn(*look.theme, from, to, DarkText(shown, from, to));
+    look.pattern = shell::PatternOf(&now);
+    look.line_width = theme->lines;
+    if (theme->lines > 0) {
+      look.line = now.line;
+    }
+    if (theme->shadow_kind == "hard") {
+      // As themeValues() in loafer_space_colors.ts has them.
+      look.hard_shadow = static_cast<int>(std::lround(theme->shadow * 0.07));
+      look.shadow = now.on;
+    }
+  }
+  return look;
+}
+
 void SpacesService::PreviewWindowColor(int32_t window_id,
                                        const std::string& color,
-                                       const std::string& color2) {
+                                       const std::string& color2,
+                                       const std::string& look,
+                                       const std::optional<PatternBlend>& blend) {
   const std::optional<SkColor> parsed = ParseHexColor(color);
   if (parsed) {
-    preview_look_by_window_[window_id] = Look{*parsed, ParseHexColor(color2)};
+    const std::optional<SkColor> to = ParseHexColor(color2);
+    Look shown = MakeLook(*parsed, to, look);
+    if (blend) {
+      shown.pattern = shell::MixPatterns(
+          MakeLook(*parsed, to, blend->from).pattern,
+          MakeLook(*parsed, to, blend->to).pattern,
+          std::clamp(blend->at, 0.0, 1.0));
+    }
+    preview_look_by_window_[window_id] = shown;
   } else if (!preview_look_by_window_.erase(window_id)) {
     return;  // nothing was being previewed
   }
@@ -2131,11 +2396,12 @@ SkColor SpacesService::Look::Average() const {
 
 // static
 std::optional<SpacesService::Look> SpacesService::LookOf(const Space& space) {
-  const std::optional<SkColor> from = ParseHexColor(space.color);
+  const SpaceLook shown = ShownLook(space);
+  const std::optional<SkColor> from = ParseHexColor(shown.color);
   if (!from) {
     return std::nullopt;
   }
-  return Look{*from, ParseHexColor(space.color2)};
+  return MakeLook(*from, ParseHexColor(shown.color2), shown.text);
 }
 
 std::optional<SpacesService::Look> SpacesService::WindowLook(
@@ -2156,6 +2422,11 @@ int32_t SpacesService::LookSpace(int32_t window_id) const {
   return GetActiveSpace(window_id);
 }
 
+const ThemeLook* SpacesService::WindowThemeLook(int32_t window_id) const {
+  const std::optional<Look> look = WindowLook(window_id);
+  return look ? look->theme.get() : nullptr;
+}
+
 std::optional<std::pair<SkColor, std::optional<SkColor>>>
 SpacesService::WindowColors(int32_t window_id) const {
   const std::optional<Look> look = WindowLook(window_id);
@@ -2163,6 +2434,19 @@ SpacesService::WindowColors(int32_t window_id) const {
     return std::nullopt;
   }
   return std::make_pair(look->from, look->to);
+}
+
+shell::SpacePattern SpacesService::WindowPattern(int32_t window_id) const {
+  const std::optional<Look> look = WindowLook(window_id);
+  return look ? look->pattern : shell::SpacePattern();
+}
+
+SpacesService::Edge SpacesService::WindowEdge(int32_t window_id) const {
+  const std::optional<Look> look = WindowLook(window_id);
+  if (!look || !look->line) {
+    return {};
+  }
+  return {look->line, look->line_width, look->shadow, look->hard_shadow};
 }
 
 bool SpacesService::WindowDarkText(int32_t window_id) const {
@@ -2208,10 +2492,13 @@ void SpacesService::ApplySpaceOutline(int32_t window_id, bool cross_fade) {
       WindowBackground* current =
           view->background() ? view->background()->AsA<WindowBackground>()
                              : nullptr;
-      if (!current || !current->Shows(look->from, look->to)) {
-        auto next = std::make_unique<WindowBackground>(look->from, look->to);
+      if (!current || !current->Shows(look->from, look->to, look->line,
+                                      look->line_width, look->pattern)) {
+        auto next = std::make_unique<WindowBackground>(
+            look->from, look->to, look->line, look->line_width,
+            look->pattern, view);
         if (cross_fade && current) {
-          next->FadeFrom(current->Now(), view);
+          next->FadeFrom(current->Now(), current->PatternNow());
         }
         view->SetBackground(std::move(next));
       }
@@ -2235,16 +2522,19 @@ void SpacesService::ApplySpaceOutline(int32_t window_id, bool cross_fade) {
       const std::optional<Look> saved = active ? LookOf(*active) : std::nullopt;
       std::optional<SkColor> user_color;
       if (saved) {
-        // Marked with the sidebar's text choice (LOAF-166), which
-        // AddLoaferSpaceColorMixer reads back for the popups' text.
-        user_color = SkColorSetA(saved->Average(),
-                                 SidebarDarkText(*active, *saved)
-                                     ? kLoaferDarkTextAlpha
-                                     : kLoaferLightTextAlpha);
+        // Marked with the sidebar's text choice (LOAF-166) and the theme's
+        // look, which AddLoaferSpaceColorMixer reads back for the popups.
+        user_color = SkColorSetA(
+            saved->Average(),
+            LoaferSpaceMark(SidebarDarkText(*active, *saved), saved->theme));
       }
       if (widget->user_color_override() != user_color) {
         widget->SetUserColorOverride(user_color);
       }
+    }
+    // Out over the page, its edge is the theme's (LOAF-597).
+    if (LoaferSidebarPeek* peek = LoaferSidebarPeek::ForBrowser(window)) {
+      peek->LookChanged();
     }
     // The hairline is redundant now that the margin itself is the border.
     LoaferSpaceOutlineView::SetFor(view, std::nullopt);
@@ -2269,6 +2559,9 @@ std::optional<SpacesService::Look> SpacesService::PlaceholderTintFor(
   const std::optional<Look> look = WindowLook(window_id);
   if (!look) {
     return std::nullopt;
+  }
+  if (look->theme) {
+    return look;
   }
   const float lighten = loafer::shell::EmptyPageLighten();
   Look tint{color_utils::AlphaBlend(SK_ColorWHITE, look->from, lighten)};

@@ -8,7 +8,9 @@
   <title>Loafer</title>
   <link rel="stylesheet" href="chrome://resources/css/loafer_fonts.css">
   <link rel="stylesheet" href="chrome://resources/css/loafer_motion.css">
+  <link rel="stylesheet" href="chrome://resources/css/loafer_tokens.css">
   <link rel="stylesheet" href="sidebar.css">
+  <link rel="stylesheet" href="themes.css">
 </head>
 <body>
   <!-- The top bar moves the window (LOAF-61): the whole strip, padding and
@@ -40,6 +42,8 @@
     </button>
     <!-- Pinned extensions, up to three, then "+N" (LOAF-87). -->
     <span class="bar-exts" id="bar-exts"></span>
+    <!-- What is .ox shows with the part of a theme that uses it (themes.css). -->
+    <span class="key ox" id="address-key" aria-hidden="true"></span>
     <button class="sc-btn" id="site-controls" aria-label="Site controls" title="Site controls" aria-expanded="false"></button>
   </div>
   </header>
@@ -48,7 +52,7 @@
 
   <!-- Clicking the space's icon or name opens the space sheet (LOAF-73). -->
   <div class="space-head" id="space-head" title="Edit this space">
-    <span class="space-dot"></span><span class="space-name">Home</span><span class="space-profile" id="space-profile" hidden></span>
+    <span class="space-dot"></span><span class="space-name">Home</span><span class="space-profile" id="space-profile" hidden></span><span class="space-count ox"></span>
   </div>
 
   <!-- The space sheet (LOAF-73): creating a space ("+") and editing one (its
@@ -61,25 +65,33 @@
       <label class="sheet-label" for="sheet-name">Name</label>
       <input class="sheet-name" id="sheet-name" placeholder="New space" autocomplete="off">
 
-      <div class="sheet-label">Icon</div>
-      <!-- Icons first, emoji on the second tab (LOAF-74). -->
-      <div class="icon-picker" id="icon-picker"></div>
+      <!-- Its theme (LOAF-589), and that theme's looks (buildLooks()). The
+           rows marked .own-look are for Loafer's. -->
+      <div class="sheet-label">Theme</div>
+      <button class="sheet-pick" id="sheet-theme" type="button"><span class="val"></span><span class="now"></span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" data-lucide="chevron-down"></svg></button>
+      <p class="sheet-note" id="sheet-theme-away" hidden>This space has a theme from another device. It wears it once the theme is here.</p>
+      <div class="sheet-label ox-look">Look</div>
+      <div class="looks ox-look" id="sheet-looks" role="radiogroup" aria-label="Look"></div>
 
-      <div class="sheet-label">Colour</div>
-      <div class="cfield" id="cfield" title="Colour across, light to dark down">
+      <div class="own-look sheet-label">Icon</div>
+      <!-- Icons first, emoji on the second tab (LOAF-74). -->
+      <div class="own-look icon-picker" id="icon-picker"></div>
+
+      <div class="own-look sheet-label">Colour</div>
+      <div class="own-look cfield" id="cfield" title="Colour across, light to dark down">
         <span class="cdot" id="cdot"></span>
         <span class="cdot" id="cdot2" hidden></span>
       </div>
       <!-- Lightness, dark to light through the colour (LOAF-73). -->
-      <div class="lslider" id="lslider" title="Dark to light"><span class="lknob" id="lknob"></span></div>
-      <div class="presets">
+      <div class="own-look lslider" id="lslider" title="Dark to light"><span class="lknob" id="lknob"></span></div>
+      <div class="own-look presets">
         <button class="pg" id="preset-prev" aria-label="Previous colours" title="Previous colours">&#8249;</button>
         <div class="swatches" id="swatches"></div>
         <button class="pg" id="preset-next" aria-label="More colours" title="More colours">&#8250;</button>
       </div>
       <!-- A gradient runs across the whole window: sidebar, frame and an
            empty window alike (LOAF-73). -->
-      <div class="fill-row">
+      <div class="own-look fill-row">
         <div class="seg" id="fill-mode">
           <button data-fill="solid">Solid</button>
           <button data-fill="gradient">Gradient</button>
@@ -91,13 +103,13 @@
         </div>
       </div>
       <!-- A gradient whose text cannot read at one end says so (LOAF-73). -->
-      <div class="contrast-hint" id="contrast-hint" hidden>
+      <div class="own-look contrast-hint" id="contrast-hint" hidden>
         <span class="msg"></span>
         <button id="contrast-fix" title="Change that end's lightness just enough to read">Fix</button>
       </div>
 
-      <div class="sheet-label">Sidebar text</div>
-      <div class="seg" id="text-mode">
+      <div class="own-look sheet-label">Sidebar text</div>
+      <div class="own-look seg" id="text-mode">
         <button data-mode="auto">Auto</button>
         <button data-mode="light">Light</button>
         <button data-mode="dark">Dark</button>

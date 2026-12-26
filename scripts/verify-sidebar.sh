@@ -88,7 +88,8 @@ stop() {
   PID=""; PROFILE=""
 }
 # Stop any browser left running, and print the section times (above).
-trap 'stop; suite_time' EXIT
+WEB_PID=""
+trap '[[ -z "$WEB_PID" ]] || kill "$WEB_PID" 2>/dev/null; stop; suite_time' EXIT
 [[ -x "$BIN" ]] || { echo "error: no binary at $BIN" >&2; exit 1; }
 # --headless=new does not build the Views sidebar; the headless Ozone platform
 # runs the full browser UI without a display and does. The shell feature is
@@ -308,8 +309,8 @@ run_verifier scripts/verify-autofill-popup.mjs "$BIN" "$PORT" || RC=1
 section "verifying Chromium's pages are in the space's colours"
 run_verifier scripts/verify-webui-colors.mjs "$BIN" "$PORT" || RC=1
 
-# The quick start (LOAF-181): a new profile's card of twelve steps, the
-# first making the first space with the user; the ring, the live keys, every
+# The quick start (LOAF-181): a new profile's card of thirteen steps, the
+# first picking the theme, the second making the first space with the user; the ring, the live keys, every
 # way out, shown once, ⋯ > Quick start; never by itself on an existing
 # profile or under DevTools without --loafer-quick-start. Its own browsers.
 section "verifying the quick start"
@@ -375,6 +376,11 @@ section "verifying picture-in-picture"
 run_verifier scripts/verify-pip.mjs "$BIN" "$PORT" || RC=1
 run_verifier scripts/verify-screenshot.mjs "$BIN" "$PORT" || RC=1
 
+# "Report a problem" and "Suggest an idea" (LOAF-518), from the command bar and
+# Settings > About: GitHub's forms, a stand-in in its place. Its own browser.
+section "verifying reporting a problem"
+run_verifier scripts/verify-report-problem.mjs "$BIN" "$PORT" || RC=1
+
 # Resizing the small window keeps the video's shape (LOAF-116), on Wayland:
 # a nested, throwaway KWin of its own on a virtual output, driven by a
 # pointer through its fake-input protocol, as headless has no compositor.
@@ -388,6 +394,19 @@ run_verifier scripts/verify-pip-resize.mjs "$BIN" "$PORT" || RC=1
 # so, without kwin_wayland.
 section "verifying the peek with a real pointer"
 run_verifier scripts/verify-peek-pointer.mjs "$BIN" "$PORT" || RC=1
+
+# The window buttons with a real pointer (LOAF-591), on a nested KWin: lit all
+# the way from one to the next, in Loafer's look and in Oxford, and the strip
+# beside them still moves and maximises the window. Skipped, saying so,
+# without kwin_wayland.
+section "verifying the window buttons with a real pointer"
+run_verifier scripts/verify-window-buttons.mjs "$BIN" "$PORT" || RC=1
+
+# The sidebar resized with a real pointer (LOAF-597), on a nested KWin as
+# above: the pixels before the page that are the handle's, with a scrollbar
+# beside them and without. Skipped, saying so, without kwin_wayland.
+section "verifying resizing the sidebar with a real pointer"
+run_verifier scripts/verify-resize-pointer.mjs "$BIN" "$PORT" || RC=1
 
 # The Settings window's keys with a real keyboard (LOAF-408), on a nested
 # KWin as above: Ctrl+, opens it with its page focused and closes it, after
@@ -431,6 +450,53 @@ run_verifier scripts/verify-ui-font.mjs "$BIN" "$PORT" || RC=1
 # scale, --force-prefers-reduced-motion. Its own browser, four times.
 section "verifying the motion timings and switches"
 run_verifier scripts/verify-motion.mjs "$BIN" "$PORT" || RC=1
+
+# The shared look values (LOAF-586), the groundwork of themes: every corner
+# of Loafer's pages from loafer_tokens.css, each today's size, and
+# --loafer-corners reaching them all. Its own browser.
+section "verifying the shared look values"
+run_verifier scripts/verify-tokens.mjs "$BIN" "$PORT" || RC=1
+
+# A space's shades (LOAF-588): one rule for Loafer's pages, and the native
+# copy the same, over thirteen spaces. Its own browser.
+section "verifying a space's shades, on the pages and natively"
+run_verifier scripts/verify-space-colors.mjs "$BIN" "$PORT" || RC=1
+
+# Oxford, the second theme (LOAF-589): its two looks for one space and for
+# everywhere, in the sidebar, the window, Settings, history and the command
+# bar; a space in Loafer's look beside them untouched. Its own browser, twice.
+section "verifying Oxford, the second theme"
+run_verifier scripts/verify-oxford.mjs "$BIN" "$PORT" || RC=1
+
+# The themes as data (LOAF-594): the list the pages get, the strict reader of
+# theme files, and spaces saved by an older Loafer or in a theme this one
+# doesn't have. Then Brogue, the first that is only data: its values, the
+# lines on its background, its contrast, and the picker. Then every other
+# value a theme can have, with Slipper, Plimsoll and Clog. Each its own browser.
+section "verifying the themes' data"
+run_verifier scripts/verify-themes.mjs "$BIN" "$PORT" || RC=1
+run_verifier scripts/verify-terminal.mjs "$BIN" "$PORT" || RC=1
+run_verifier scripts/verify-theme-values.mjs "$BIN" "$PORT" || RC=1
+
+# A theme's parts (LOAF-593): each choice there is alone on Loafer's look, and
+# each alone on Oxford's, changes that part and no other, with
+# everything in its place, in the sidebar and in Settings. Its own browser.
+section "verifying a theme's parts, one at a time"
+run_verifier scripts/verify-theme-parts.mjs "$BIN" "$PORT" || RC=1
+
+# The space's name's line and the slid-out sidebar's edge, in each theme
+# (LOAF-597). Browsers of their own.
+section "verifying the space's name and the hidden sidebar's edge in each theme"
+run_verifier scripts/verify-space-head.mjs "$BIN" "$PORT" || RC=1
+run_verifier scripts/verify-peek-theme.mjs "$BIN" "$PORT" || RC=1
+
+# Themes of one's own (LOAF-592): made in Settings with a preview, worn,
+# changed while two windows wear one, exported, deleted, added from files, and
+# there after a restart. Its own browser, twice.
+section "verifying making a theme"
+run_verifier scripts/verify-theme-creator.mjs "$BIN" "$PORT" || RC=1
+run_verifier scripts/verify-theme-copies.mjs "$BIN" "$PORT" || RC=1
+run_verifier scripts/verify-top-buttons.mjs "$BIN" "$PORT" || RC=1
 
 # The animations (LOAF-332 to 344), each slowed with --loafer-motion-scale to
 # catch it part-way, under reduced motion (a fade), and with
@@ -860,7 +926,13 @@ rm -rf "$RESIZE_PROFILE" "$RESIZE_DUMP"
 # One profile, crashed for real (kill -9) between the phases.
 section "verifying a restart after a crash"
 CRASH_PROFILE="$(mktemp -d)"
-ORIGIN="http://127.0.0.1:$PORT"
+# The tabs' pages come from a server of their own. They were the browser's own
+# DevTools address, and a tab restored to that has no address for a moment,
+# which no website's does: 12 runs of 12 against a server have both.
+WEB_PORT=$((PORT + 2))
+node -e 'require("http").createServer((q, r) => { r.setHeader("content-type", "text/html"); r.end("<title>" + q.url + "</title>"); }).listen(+process.argv[1], "127.0.0.1")' "$WEB_PORT" &
+WEB_PID=$!
+ORIGIN="http://127.0.0.1:$WEB_PORT"
 # The one deliberate kill: reaped, and exempt from stop's clean-exit check.
 crash() {
   kill -9 "$PID" 2>/dev/null || true
@@ -913,5 +985,6 @@ PROFILE_DIR="$CRASH_PROFILE" stop
 relaunch
 crash_node nonewtab
 PROFILE_DIR="$CRASH_PROFILE" stop
+kill "$WEB_PID" 2>/dev/null || true; WEB_PID=""
 rm -rf "$CRASH_PROFILE"
 exit $RC

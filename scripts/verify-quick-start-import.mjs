@@ -190,6 +190,8 @@ const row = bar => bar.eval(`(() => { const r = document.querySelector('#qs-mi-d
 async function movingIn(bar) {
   await until(() => bar.eval(`document.body.classList.contains('guide') && !!document.querySelector('#qs-next')`), 10000);
   await click(bar, '#qs-next');
+  await until(async () => await title(bar) === 'Make your first space', 5000);
+  await click(bar, '#qs-next');
   return until(async () => await title(bar) === 'Moving in', 5000);
 }
 
@@ -198,7 +200,7 @@ console.log('>> 1. a new profile: the default browser as Windows asks, and Chrom
 const profile = path.join(TMP, 'profile');
 await launch('ask', profile, ['--loafer-default-browser=ask']);
 let bar = await attach('chrome://loafer-commandbar');
-check(bar && await movingIn(bar), 'the guide\'s second step is "Moving in"');
+check(bar && await movingIn(bar), 'the guide\'s third step is "Moving in"');
 
 // The default browser, as on Windows.
 const before = await until(async () => { const r = await row(bar); return r?.state ? r : null; });

@@ -403,8 +403,8 @@ const ask = await until(() => sb.eval(`(() => { const a = document.getElementByI
 check(/This space has \d+ tabs? open.*signed in as Default\. Switch (it|them) to Work when you save\?/.test(ask || ''), `giving Home Work asks about its open tabs (${ask})`);
 await sb.eval(`[...document.querySelectorAll('#profile-ask button')].find(b => b.textContent === 'As I open them').click(), 1`);
 await sb.eval(`document.getElementById('sheet-save').click(), 1`);
-check(!!await until(() => sb.eval(`document.getElementById('space-profile').textContent === 'Work' && !document.getElementById('space-profile').hidden`), 3000),
-      'Home\'s header now names Work');
+check(!!await until(() => sb.eval(`document.getElementById('space-profile').textContent === 'W' && document.getElementById('space-profile').title === 'Signed in as Work' && !document.getElementById('space-profile').hidden`), 3000),
+      'Home\'s header now has Work\'s circle, naming it');
 const dimmed = await until(() => sb.eval(`(() => { const r = ${rowOf('read:home')}; return r && r.classList.contains('unloaded'); })()`), 3000);
 check(!!dimmed, 'its tabs dim, to switch as each is opened');
 await sb.eval(`${rowOf('read:home')}.click(), 1`);

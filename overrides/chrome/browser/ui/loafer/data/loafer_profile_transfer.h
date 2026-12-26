@@ -62,6 +62,7 @@ struct ProfileSummary {
   int pins = 0;
   int favorites = 0;
   int engines = 0;
+  int themes = 0;
   int sites = 0;
   int extensions = 0;
   int history = 0;

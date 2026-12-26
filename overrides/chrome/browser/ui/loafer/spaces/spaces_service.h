@@ -31,12 +31,15 @@
 #include "base/observer_list_types.h"
 #include "base/scoped_observation.h"
 #include "base/timer/timer.h"
+#include "chrome/browser/ui/loafer/shell/space_pattern.h"
 #include "chrome/browser/ui/browser_tab_strip_tracker_delegate.h"
 #include "chrome/browser/ui/browser_window/public/browser_collection_observer.h"
+#include "chrome/browser/ui/color/loafer_themes.h"
 #include "chrome/browser/ui/tabs/split_tab_metrics.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
 #include "chrome/browser/ui/tabs/tab_strip_user_gesture_details.h"
 #include "components/keyed_service/core/keyed_service.h"
+#include "components/prefs/pref_change_registrar.h"
 #include "components/split_tabs/split_tab_visual_data.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "content/public/browser/render_widget_host_view.h"
@@ -112,6 +115,14 @@ struct Space {
   // The sidebar's text on this space (LOAF-73): "light", "dark", or "auto",
   // which picks whichever reads on the colour.
   std::string text = "auto";
+  // Its theme (LOAF-589): one of loafer_themes.h's by id, or empty, the same
+  // as everywhere (shell::Theme()). |look|: which of a theme's looks it takes,
+  // by id, or empty, the first. One this Loafer doesn't have, a newer one's,
+  // is kept and passed on, and shown as Loafer's look (LOAF-594). What it
+  // shows is ShownLook(); the colours, icon and text above are Loafer's look,
+  // kept meanwhile.
+  std::string theme;
+  std::string look;
   // Its profile (LOAF-301): whose cookies, site data and logins its tabs'
   // pages have -- a SpaceProfile's id, or 0 for the default, every space's
   // to start. Several spaces can share one.
@@ -127,6 +138,17 @@ struct SpaceProfile {
   std::string name;
   // "#rrggbb": its chip and its mark in the space editor and Settings.
   std::string color;
+};
+
+// What a space is drawn in: its own colours, or its theme's (LOAF-589).
+// |text| is the space's "auto", "light" or "dark", or a theme's look by its id
+// ("oxford", "oxford-gold") -- it goes with the colours everywhere they go, to
+// every page too (spaceShades() in loafer_space_colors.ts), so it's what says
+// which theme they are.
+struct SpaceLook {
+  std::string color;
+  std::string color2;
+  std::string text;
 };
 
 class SpacesService : public KeyedService,
@@ -180,6 +202,9 @@ class SpacesService : public KeyedService,
   // Whether moving a playing tab -- or one in a call, or sharing the screen
   // -- to a space on another profile asks first (LOAF-301). Default true.
   static const char kAskBeforeMovingLivePref[];
+  // Whether the sidebar shows a space's profile beside its name (LOAF-597).
+  // Default true.
+  static const char kShowProfilePref[];
 
   static void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry);
   // Called by tab restore before the tab is inserted anywhere.
@@ -213,13 +238,35 @@ class SpacesService : public KeyedService,
                      const std::string& color2);
   // "auto", "light" or "dark"; anything else is refused.
   bool SetSpaceText(int32_t id, const std::string& text);
+  // Its theme (LOAF-589) and the look it takes in it, by id; each empty for
+  // the same as everywhere and the first. Refused only if it couldn't be one
+  // (IsThemeId()): one this Loafer doesn't have, from another device, is kept.
+  bool SetSpaceTheme(int32_t id,
+                     const std::string& theme,
+                     const std::string& look);
+  // The spaces, a window's own one too, that have |theme| as theirs, and
+  // taking it off them all: they are the same as everywhere again (LOAF-592).
+  std::vector<int32_t> SpacesWearing(const std::string& theme) const;
+  void TakeOffTheme(const std::string& theme);
+  // The theme |space| wears: its own, else the one for everywhere. Loafer's
+  // for one this Loafer doesn't have.
+  static std::string ShownTheme(const Space& space);
+  static SpaceLook ShownLook(const Space& space);
   // Paint |window_id| as if its space were |color| (to |color2|, if that is
   // set) -- the frame around the page and an empty window's tint -- without
   // changing any space: the space sheet's live preview (LOAF-73). An empty
-  // |color| ends the preview and puts the space's own colour back.
+  // |color| ends the preview and puts the space's own colour back. |look|: the
+  // theme's look they are, by id, or empty, as a swipe's blend is. |blend|: the
+  // two looks that one is of, for their patterns.
+  struct PatternBlend {
+    std::string from, to;  // looks by id, or empty
+    double at = 0;         // of the way to |to|
+  };
   void PreviewWindowColor(int32_t window_id,
                           const std::string& color,
-                          const std::string& color2);
+                          const std::string& color2,
+                          const std::string& look,
+                          const std::optional<PatternBlend>& blend);
   // Tabs of a deleted space move to the default space. The last space
   // cannot be deleted.
   bool DeleteSpace(int32_t id);
@@ -367,14 +414,32 @@ class SpacesService : public KeyedService,
   // The colour standing for the window's space: its colour, or a gradient's
   // midpoint, a preview's while one runs. None without a space.
   std::optional<SkColor> WindowColor(int32_t window_id) const;
+  // The theme's look |window_id| is painted in (LOAF-594), or null: the
+  // space's own colours, or a blend of two.
+  const ThemeLook* WindowThemeLook(int32_t window_id) const;
   // Its colour and, for a gradient, the second end: what the window paints,
   // for the hidden sidebar's peek card (LOAF-172). None without a space.
   std::optional<std::pair<SkColor, std::optional<SkColor>>> WindowColors(
       int32_t window_id) const;
+  // The pattern over those (LOAF-594).
+  shell::SpacePattern WindowPattern(int32_t window_id) const;
   // Whether |window_id|'s sidebar draws its text dark (LOAF-376): the hidden
   // sidebar's edge mark takes the shade the sidebar's pill has, strong on a
   // light space and faint on a dark one. False without a space.
   bool WindowDarkText(int32_t window_id) const;
+  // What the theme |window_id| wears draws round the page, for what lies over
+  // it (LOAF-597): the hidden sidebar out, Windows' strip of buttons.
+  struct Edge {
+    // The line, in the page's margin; none in Loafer's own look.
+    std::optional<SkColor> line;
+    float width = 0;
+    // A hard shadow's colour, and how far down and right it falls; 0 for the
+    // soft one.
+    SkColor shadow = SK_ColorBLACK;
+    int drop = 0;
+    friend bool operator==(const Edge&, const Edge&) = default;
+  };
+  Edge WindowEdge(int32_t window_id) const;
   void ApplySpaceOutlineEverywhere();
   // A website's popup window (LOAF-268) wears the colours of the space it
   // was opened from: |opener|'s tab space, or its window's own space (a
@@ -681,6 +746,17 @@ class SpacesService : public KeyedService,
   struct Look {
     SkColor from = SK_ColorBLACK;
     std::optional<SkColor> to;
+    // The theme's look it is (LOAF-589), or null: a line around the page, and
+    // an empty window the same colour as the rest.
+    raw_ptr<const ThemeLook> theme = nullptr;
+    // Over the colours. A blend has one without being any theme's look.
+    shell::SpacePattern pattern;
+    // Around the page, in a theme whose lines are more than none.
+    std::optional<SkColor> line;
+    float line_width = 1;
+    // How far a theme's hard shadows fall, and their colour; 0 for soft ones.
+    int hard_shadow = 0;
+    SkColor shadow = SK_ColorBLACK;
     // One colour standing for the look: the midpoint of a gradient. For
     // what cannot be a gradient -- the window theme, the widget background.
     SkColor Average() const;
@@ -691,6 +767,10 @@ class SpacesService : public KeyedService,
   // What |window_id| is painted with: a preview if one is running, else its
   // active space's colours.
   std::optional<Look> WindowLook(int32_t window_id) const;
+  // |shown|: a space's text choice, or its theme's look (ShownLook()).
+  static Look MakeLook(SkColor from,
+                       std::optional<SkColor> to,
+                       const std::string& shown);
   // |space|'s colours, if its colour parses.
   static std::optional<Look> LookOf(const Space& space);
   // Whether the sidebar draws |space| (in |look|) with dark text: its text
@@ -816,9 +896,15 @@ class SpacesService : public KeyedService,
   std::set<int32_t> private_space_ids_;
   // A breakout window's space's look chosen in its editor: kept as the
   // default for the next ones (LOAF-127): keys "color", "color2", "text".
+  // And "theme" and "look", with "oxford" ("gold" or "dark") beside it for a
+  // Loafer from before looks had names.
   void SaveWindowLook(int32_t space_id,
                       std::initializer_list<std::pair<const char*, std::string>>
                           values);
+  // The theme for everywhere changed, or one of the person's own.
+  void OnThemeChanged();
+  PrefChangeRegistrar theme_prefs_;
+  base::CallbackListSubscription own_themes_;
   // Tabs on their way from one window to another: the window they left
   // (OnTabStripModelChanged, removed, then inserted).
   std::map<content::WebContents*, int32_t> moving_from_;

@@ -1,14 +1,20 @@
 --- a/ui/webui/resources/BUILD.gn
 +++ b/ui/webui/resources/BUILD.gn
-@@ -32,6 +32,34 @@
+@@ -32,6 +32,41 @@
      ]
    }
  
 +  # Loafer (LOAF-326): the interface fonts Settings offers, Open Sans by
 +  # default (css/loafer_fonts.css).
 +  input_files += [
++    "fonts/loafer/archivo-black/latin.woff2",
 +    "fonts/loafer/atkinson-hyperlegible-next/latin-ext.woff2",
 +    "fonts/loafer/atkinson-hyperlegible-next/latin.woff2",
++    "fonts/loafer/caveat/latin.woff2",
++    "fonts/loafer/dm-serif-display/latin.woff2",
++    "fonts/loafer/fredoka/latin.woff2",
++    "fonts/loafer/instrument-serif/latin.woff2",
++    "fonts/loafer/inter-tight/latin.woff2",
 +    "fonts/loafer/inter/cyrillic-ext.woff2",
 +    "fonts/loafer/inter/cyrillic.woff2",
 +    "fonts/loafer/inter/greek-ext.woff2",
@@ -16,6 +22,7 @@
 +    "fonts/loafer/inter/latin-ext.woff2",
 +    "fonts/loafer/inter/latin.woff2",
 +    "fonts/loafer/inter/vietnamese.woff2",
++    "fonts/loafer/jetbrains-mono/latin.woff2",
 +    "fonts/loafer/nunito/cyrillic-ext.woff2",
 +    "fonts/loafer/nunito/cyrillic.woff2",
 +    "fonts/loafer/nunito/latin-ext.woff2",

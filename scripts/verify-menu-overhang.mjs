@@ -5,7 +5,7 @@
 // as the menu needs, the page doesn't move, the sidebar page itself stays
 // 150px, and the menu's own colour is drawn over the page in a window dump.
 // Closing it takes the view back; a press in the overhang beside the menu
-// closes it. At 240, a menu that fits gets no overhang.
+// closes it. At the standard width, a menu that fits gets no overhang.
 //
 //   node scripts/verify-menu-overhang.mjs <devtools-port> <ui-devtools-port> <dump-dir> <origin>
 // Run by verify-sidebar.sh against a launch seeded with a 150px sidebar
@@ -104,32 +104,35 @@ const state = () => sidebar.eval(`(() => {
 })()`);
 const toRgb = css => (css.match(/\d+(\.\d+)?/g) || []).slice(0, 3).map(Number);
 
+// The sidebar at 150 and at its standard 240, and the 14 more it has up to
+// the page (LOAF-597).
+const W = 164, STANDARD = 254;
 const before = await views();
 const pageWidth0 = await page.eval('innerWidth');
 const s0 = await state();
-check(s0.view === 150 && before.region.width === 150, `the sidebar is 150px wide (view ${s0.view}, region ${before.region.width})`);
+check(s0.view === W && before.region.width === W, `the sidebar is 150px wide, ${W} up to the page (view ${s0.view}, region ${before.region.width})`);
 
-// ⋯: its menu, 180px at least, doesn't fit in 150.
+// ⋯: its menu, 180px at least, doesn't fit in that.
 await sidebar.eval(`document.getElementById('menu').click(), 1`);
-const open = await until(async () => { const s = await state(); return s.menu && s.menu.shown && s.view > 150 && s; });
+const open = await until(async () => { const s = await state(); return s.menu && s.menu.shown && s.view > W && s; });
 const s1 = open || await state();
 check(!!s1.menu && s1.menu.width >= 180, `the ⋯ menu keeps its own size (${s1.menu?.width}px)`);
-check(!!s1.menu && s1.menu.right > 150 && s1.view >= s1.menu.right + 12,
+check(!!s1.menu && s1.menu.right > W && s1.view >= s1.menu.right + 12,
       `it reaches past the sidebar's edge, the view grown to hold it (menu ${s1.menu?.left}..${s1.menu?.right}, view ${s1.view})`);
-check(s1.html === 150, `the sidebar page stays 150px wide (${s1.html})`);
+check(s1.html === W, `the sidebar page stays as wide as it was (${s1.html})`);
 const during = await views();
 check(during.region.width === s1.view && during.region.x === before.region.x,
       `the sidebar's region grows over the page by as much (${before.region.width} -> ${during.region.width})`);
 check(JSON.stringify(during.page) === JSON.stringify(before.page) && await page.eval('innerWidth') === pageWidth0,
       `the page doesn't move (${JSON.stringify(before.page)} -> ${JSON.stringify(during.page)})`);
 check(!!during.handle && JSON.stringify(during.handle) === JSON.stringify(before.handle) &&
-      during.handle.x === before.region.x + 150,
-      `the resize handle stays in the gap beside the sidebar (${JSON.stringify(before.handle)} -> ${JSON.stringify(during.handle)})`);
+      during.handle.x + during.handle.width === before.region.x + W,
+      `the resize handle stays on the sidebar's last pixels before the page (${JSON.stringify(before.handle)} -> ${JSON.stringify(during.handle)})`);
 
 // Drawn over the page: the menu's colour right of the sidebar's edge.
 const img = await frame();
 const ox = during.win ? during.win.x : 0, oy = during.win ? during.win.y : 0;
-const x = before.region.x - ox + Math.round((150 + s1.menu.right) / 2);
+const x = before.region.x - ox + Math.round((W + s1.menu.right) / 2);
 const y = before.region.y - oy + Math.round((s1.menu.top + s1.menu.bottom) / 2);
 const got = img.px(x, y), want = toRgb(s1.menu.bg);
 const pageSample = img.px(before.page.x - ox + 300, y);
@@ -138,10 +141,10 @@ check(diff(got, want) <= 24 && diff(got, pageSample) > 24,
 
 // Closed: the view back to the sidebar's width.
 await sidebar.eval(`document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'})), 1`);
-const closed = await until(async () => { const s = await state(); return !s.menu && s.view === 150 && s; });
-check(!!closed, `closed, the view is back to 150 (${JSON.stringify(await state())})`);
+const closed = await until(async () => { const s = await state(); return !s.menu && s.view === W && s; });
+check(!!closed, `closed, the view is back to ${W} (${JSON.stringify(await state())})`);
 const after = await views();
-check(after.region.width === 150, `and so is the region (${after.region.width})`);
+check(after.region.width === W, `and so is the region (${after.region.width})`);
 await sleep(600);
 check(await sidebar.eval(`!document.documentElement.style.getPropertyValue('--sidebar-w')`), 'and the page is no longer held at a width');
 
@@ -151,22 +154,22 @@ const tab = await sidebar.eval(`(() => { const r = document.querySelector('.toda
 if (tab) {
   await sidebar.send('Input.dispatchMouseEvent', {type: 'mousePressed', x: tab.x, y: tab.y, button: 'right', buttons: 2, clickCount: 1});
   await sidebar.send('Input.dispatchMouseEvent', {type: 'mouseReleased', x: tab.x, y: tab.y, button: 'right', buttons: 0, clickCount: 1});
-  const m = await until(async () => { const s = await state(); return s.menu && s.view > 150 && s; });
+  const m = await until(async () => { const s = await state(); return s.menu && s.view > W && s; });
   check(!!m && m.menu.width >= 180, `a tab's menu reaches over the page too (${m && JSON.stringify(m.menu)}, view ${m?.view})`);
   if (m) {
     const px = Math.min(m.view - 4, m.menu.right + 6), py = m.menu.top + 10;
     await sidebar.send('Input.dispatchMouseEvent', {type: 'mousePressed', x: px, y: py, button: 'left', buttons: 1, clickCount: 1});
     await sidebar.send('Input.dispatchMouseEvent', {type: 'mouseReleased', x: px, y: py, button: 'left', buttons: 0, clickCount: 1});
-    const gone = await until(async () => { const s = await state(); return !s.menu && s.view === 150; });
+    const gone = await until(async () => { const s = await state(); return !s.menu && s.view === W; });
     check(!!gone, `a press in the overhang beside it (x=${px}) closes it, and the view goes back`);
   }
 } else {
   check(false, 'a tab row to open a menu on');
 }
 
-// At 240, a menu that fits gets no overhang.
+// At the standard width, a menu that fits gets no overhang.
 await sidebar.eval(`window.__views = 0; addEventListener('resize', () => window.__views++); 1`);
-// A double-click on the resize handle, in the gap beside the sidebar, over
+// A double-click on the resize handle, the sidebar's last pixels, over
 // UI DevTools: the default width.
 {
   const ui = cdp(`ws://127.0.0.1:${uiPort}/0`); await ui.ready;
@@ -182,7 +185,7 @@ await sidebar.eval(`window.__views = 0; addEventListener('resize', () => window.
   }
   ui.close();
 }
-await until(async () => (await state()).view === 240);
+await until(async () => (await state()).view === STANDARD);
 await sleep(300);
 await sidebar.eval(`window.__views = 0; 1`);
 await sidebar.eval(`document.getElementById('menu').click(), 1`);
@@ -192,10 +195,10 @@ const fit = await state();
 // if its wider than the side bar"): inside, the view stays; past it, the view
 // grows to just hold it. Either way no side menu opens under a pointer that
 // hasn't moved.
-const inside = !!fit.menu && fit.menu.right <= 240 - 12;
-check(!!fit.menu && (inside ? fit.view === 240 && await sidebar.eval('window.__views') === 0
+const inside = !!fit.menu && fit.menu.right <= STANDARD - 12;
+check(!!fit.menu && (inside ? fit.view === STANDARD && await sidebar.eval('window.__views') === 0
                             : fit.view >= fit.menu.right + 12 && fit.view <= fit.menu.right + 14),
-      `at 240 the ⋯ menu fits, or the view grows to just hold it (menu ${fit.menu?.left}..${fit.menu?.right}, view ${fit.view})`);
+      `at ${STANDARD} the ⋯ menu fits, or the view grows to just hold it (menu ${fit.menu?.left}..${fit.menu?.right}, view ${fit.view})`);
 await sidebar.eval(`document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'})), 1`);
 
 process.exit(failures ? 1 : 0);

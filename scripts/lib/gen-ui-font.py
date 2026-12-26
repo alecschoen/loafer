@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Loafer's shared WebUI resources: the interface font in Chromium's own
-WebUI (LOAF-326), and the motion timings and helper (LOAF-331).
+WebUI (LOAF-326), the motion timings and helper (LOAF-331), and the shared
+look values (LOAF-586).
 
   gen-ui-font.py <chromium work tree>
 
@@ -25,7 +26,10 @@ picks (Open Sans by default):
 
 The motion timings, css/loafer_motion.css, and the helper that reads the
 browser's motion switches, js/loafer_motion.ts, are listed in the css and js
-BUILD.gn files too; Loafer's own pages load them (LOAF-331).
+BUILD.gn files too; Loafer's own pages load them (LOAF-331). So is
+css/loafer_tokens.css, the look values Loafer's pages share, the groundwork
+of themes (LOAF-586), css/loafer_theme_pic.css, a theme's drawing on a card
+(LOAF-597), and js/loafer_space_colors.ts, a space's shades (LOAF-588).
 
 Every edit is anchored on the post-ungoogled text; a missing anchor is an
 error, not a silent skip.
@@ -77,23 +81,27 @@ def main():
          '    in_files += [ "roboto.css" ]\n'
          '  }\n'
          '\n'
-         '  # Loafer: the interface fonts (LOAF-326) and the motion timings\n'
-         '  # (LOAF-331).\n'
+         '  # Loafer: the interface fonts (LOAF-326), the motion timings\n'
+         '  # (LOAF-331) and the shared look values (LOAF-586).\n'
          '  in_files += [\n'
          '    "loafer_fonts.css",\n'
          '    "loafer_motion.css",\n'
+         '    "loafer_theme_pic.css",\n'
+         '    "loafer_tokens.css",\n'
          '  ]\n',
-         "css/BUILD.gn: loafer_fonts.css, loafer_motion.css")
+         "css/BUILD.gn: loafer_fonts.css, loafer_motion.css, loafer_theme_pic.css, loafer_tokens.css")
 
     # The motion helper beside them (LOAF-331): chrome://resources/js/
     # loafer_motion.js, shared by the sidebar, the command bar and site
-    # controls.
+    # controls; and a space's colour turned into its shades (LOAF-588), shared
+    # by the sidebar, Settings and history.
     js = root + "/ui/webui/resources/js/BUILD.gn"
     edit(js,
          '    "load_time_data_deprecated.js",\n',
          '    "load_time_data_deprecated.js",\n'
-         '    "loafer_motion.ts",\n',
-         "js/BUILD.gn: loafer_motion.ts")
+         '    "loafer_motion.ts",\n'
+         '    "loafer_space_colors.ts",\n',
+         "js/BUILD.gn: loafer_motion.ts, loafer_space_colors.ts")
 
     defaults = root + "/ui/webui/resources/css/text_defaults_md.css"
     edit(defaults,

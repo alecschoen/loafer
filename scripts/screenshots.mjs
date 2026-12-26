@@ -3,7 +3,7 @@
 //
 //   node scripts/screenshots.mjs seed                 the demo profile's Preferences
 //   node scripts/screenshots.mjs warm <port>          visit the demo sites (their icons)
-//   node scripts/screenshots.mjs shoot <port> <ui-port> <work-dir> <out-dir>
+//   node scripts/screenshots.mjs shoot <port> <work-dir> <out-dir>
 //
 // Run on screenshots.sh's nested KWin (LOAF-318): each shot is Spectacle's
 // picture of the active window, as KWin draws it -- its shadow, its
@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import https from 'node:https';
 import {execFileSync, spawn} from 'node:child_process';
 import {decodePng} from './lib/png.mjs';
-import {fromPng, crop, half, sideBySide, paste, encodePng} from './lib/png-write.mjs';
+import {fromPng, blank, crop, half, sideBySide, paste, encodePng} from './lib/png-write.mjs';
 import {openSettingsWindow, closeSettingsWindow} from './lib/settings-window.mjs';
 
 const DEMO = {
@@ -57,7 +57,7 @@ const DEMO = {
   }},
 };
 
-const [mode, port, uiPort, workDir, outDir] = process.argv.slice(2);
+const [mode, port, workDir, outDir] = process.argv.slice(2);
 if (mode === 'seed') {
   // Downloads go to the run's own folder, unasked (the downloads sheet's shot).
   const dl = process.env.DL_DIR;
@@ -239,6 +239,45 @@ const wiki = await pageTab('wikipedia.org/wiki/Slip-on') || await pageTab('wikip
 if (wiki) await tidy(wiki);
 await shot('main');
 
+// 1b. The themes (LOAF-585): the same space and page in each of the six, set
+//     for everywhere from Settings' cards, the sidebar and a strip of the
+//     page of each window, three to a row. Then one being made (LOAF-592),
+//     from a copy of Slipper, and Loafer's look again for the rest.
+{
+  const before = await windowIds();
+  const s = await openSettingsWindow(port, {group: 'look'});
+  const cards = `[...document.querySelectorAll('.themes .row')]`;
+  await until(() => s.eval(`${cards}.length === 6`), 6000);
+  const wear = async i => { await s.eval(`${cards}[${i}].click(), 1`); await sleep(1800); };
+  const W = 470, H = 640, GAP = 30;
+  const sheet = blank(3 * W + 2 * GAP, 2 * H + GAP);
+  for (let i = 0; i < 6; i++) {
+    await wear(i);
+    await activate(mainWin.id);
+    await sleep(500);
+    const img = capture(), w = windowIn(img);
+    paste(sheet, crop(img, w.x, w.y, W, H), (i % 3) * (W + GAP), Math.floor(i / 3) * (H + GAP));
+  }
+  save('themes', sheet);
+  await wear(0);
+  const sw = await newWindow(before);
+  await s.eval(`document.querySelector('#make-theme').click(), 1`);
+  if (sw && await until(() => s.eval(`!!document.querySelector('#theme-creator')`), 6000)) {
+    await s.eval(`document.querySelector('#creator-start [data-value="pastel"]').click(), 1`);
+    await sleep(800);
+    await s.eval(`document.activeElement?.blur(), 1`);
+    await sleep(1200);
+    await shot('theme-creator', {win: sw.id});
+    await s.eval(`document.querySelector('#creator-back').click(), 1`);
+    await sleep(800);
+  } else console.log('   (the theme maker never opened)');
+  await closeSettingsWindow(s);
+  await sleep(1000);
+  await activate(mainWin.id);
+  await focusPage();
+  await parkPointer();
+}
+
 // 2. The site-controls panel: the connection, permissions and site data.
 // Waited for until its page shows: the panel's page can be loaded, hidden,
 // before it opens. Closed with Escape, as a second click on the button can
@@ -372,58 +411,14 @@ if (bar) {
   await sleep(1200);
 }
 
-// 5. A site asking for a permission: Loafer's prompt under the search bar,
-//    in the space's colour (--loafer-headless-prompts lets it show headless).
-{
-  const t = await pageTab('wikipedia.org');
-  const pc = await attach(t);
-  await ev(pc, `Notification.requestPermission(); 1`);
-  pc.close();
-  await sleep(2000);
-  await shot('permission-prompt', {box: [0, 0, 820, 460]});
-  // Answer it: Block, its leftmost button, pressed over UI DevTools (the
-  // prompt is a native window, as in verify-permission-prompt.mjs).
-  const ui = cdp(`ws://127.0.0.1:${uiPort}/0`); await ui.ready;
-  const doc = (await ui.send('DOM.getDocument', {depth: -1})).result.root;
-  const attr = (n, k) => { const a = n.attributes || []; const i = a.indexOf(k); return i >= 0 ? a[i + 1] : null; };
-  const buttons = [];
-  const walk = (n, inside) => {
-    const here = inside || (n.nodeName === 'Widget' && /PermissionPrompt/.test(attr(n, 'name') || ''));
-    if (here && attr(n, 'class') === 'MdTextButton') buttons.push(n);
-    (n.children || []).forEach(ch => walk(ch, here));
-  };
-  walk(doc, false);
-  const placed = [];
-  for (const b of buttons) placed.push({b, x: (await ui.send('DOM.getNodeBoundsInScreen', {nodeId: b.nodeId})).result?.boundsInScreen?.x ?? 0});
-  placed.sort((a, b) => a.x - b.x);
-  if (placed[0]) {
-    for (const type of ['mousePressed', 'mouseReleased']) {
-      await ui.send('DOM.dispatchMouseEvent', {nodeId: placed[0].b.nodeId, event: {type, x: 5, y: 5, button: 'left', wheelDirection: 'none'}});
-    }
-  }
-  ui.close();
-  await sleep(1000);
-}
-
-// 6. The empty window: a space with no tab open shows its own shade and
-//    nothing else; New Tab opens the command bar on it, empty. Work has no
-//    tab yet.
+// 5. A dark space: Work, with its pin open.
 await click('#spaces .sp[data-space="2"]');
 await sleep(1500);
-await click('.newtab');
-bar = await commandBar();
-await sleep(800);
-await shot('new-tab');
-if (bar) { await escape(bar); bar.close(); }
-await sleep(800);
-
-// 7. A dark space: Work, with its pin open.
 await click('.pinned-list .pin-slot');
 await until(() => pageTab('docs.python.org'), 15000);
 await sleep(3000);
-await shot('dark-space');
 
-// 7b. Split view: Alt+Shift+N on the Python documentation, and the tutorial
+// 6. Split view: Alt+Shift+N on the Python documentation, and the tutorial
 //     chosen in the command bar opens beside it, the two one row in the
 //     sidebar.
 {
@@ -602,19 +597,19 @@ await sleep(1200);
   await sleep(1000);
 }
 
-// 11c. What's new and the quick start, each from ⋯ > Help (LOAF-279,
-//      LOAF-181): both pages in the command bar's popup.
-for (const [item, name] of [['Quick start', 'quick-start'], ["What's new", 'whats-new']]) {
-  const picked = await menuPick('Help', item);
+// 11c. The quick start, from ⋯ > Help (LOAF-181): its first step, the
+//      themes, in the command bar's popup.
+{
+  const picked = await menuPick('Help', 'Quick start');
   const qb = picked && await barShowing();
-  if (!qb) {
-    console.log(`   (no ${item}${picked ? '' : ': no side menu'})`);
+  if (qb) {
+    await sleep(1500);
+    await shot('quick-start');
+    await escape(qb); await sleep(400); await escapeKey(qb); qb.close();
+  } else {
+    console.log(`   (no quick start${picked ? '' : ': no side menu'})`);
     await escapeKey(sb); await sleep(300); await escapeKey(sb);
-    continue;
   }
-  await sleep(1500);
-  await shot(name);
-  await escape(qb); await sleep(400); await escapeKey(qb); qb.close();
   await sleep(1000);
 }
 
@@ -804,6 +799,8 @@ await activate(mainWin.id);
       await until(() => ev(sc, `!document.getElementById('adblock').hidden`), 5000);
       await ev(sc, `document.getElementById('ab-row').click(), 1`);
       await until(() => ev(sc, `document.querySelectorAll('#ab-list .ab-host').length > 3`), 5000);
+      // The keyboard's focus can be on the window's close dot by now, ringed.
+      await ev(sb, `document.activeElement?.blur(), 1`);
       await sleep(1500);
       await shot('adblock', {box: [0, 0, 820, 760]});
       await key(sc, 'Escape', 'Escape', 27);

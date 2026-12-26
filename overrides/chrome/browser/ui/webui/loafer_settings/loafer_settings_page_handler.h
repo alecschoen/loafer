@@ -11,6 +11,7 @@
 #include "components/prefs/pref_change_registrar.h"
 #include "chrome/browser/ui/loafer/spaces/spaces_service.h"
 #include "chrome/browser/ui/loafer/sync/sync_service.h"
+#include "chrome/browser/ui/webui/loafer_settings/loafer_theme_files.h"
 #include "chrome/browser/ui/webui/loafer_settings/loafer_settings.mojom.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/extension_registry_observer.h"
@@ -58,6 +59,19 @@ class LoaferSettingsPageHandler : public loafer_settings::mojom::PageHandler,
   void SetSpaceUnloadMinutes(int32_t minutes) override;
   void SetContentMargin(int32_t margin) override;
   void SetUiFont(const std::string& id) override;
+  void SetTheme(const std::string& theme) override;
+  void CheckTheme(const std::string& json,
+                  CheckThemeCallback callback) override;
+  void SaveTheme(const std::string& id,
+                 const std::string& json,
+                 SaveThemeCallback callback) override;
+  void GetThemeUse(const std::string& id,
+                   GetThemeUseCallback callback) override;
+  void DeleteTheme(const std::string& id) override;
+  void ExportTheme(const std::string& json,
+                   ExportThemeCallback callback) override;
+  void ChooseThemeFile(ChooseThemeFileCallback callback) override;
+  void AddTheme(const std::string& json, AddThemeCallback callback) override;
   void SetPageColorScheme(int32_t scheme) override;
   void ResetSettings(ResetSettingsCallback callback) override;
   void SetBreakoutLook(loafer_settings::mojom::LookPtr look) override;
@@ -164,6 +178,9 @@ class LoaferSettingsPageHandler : public loafer_settings::mojom::PageHandler,
 
   mojo::Receiver<loafer_settings::mojom::PageHandler> receiver_;
   mojo::Remote<loafer_settings::mojom::Page> page_;
+  // The person's own themes, for the page (LOAF-592).
+  base::CallbackListSubscription own_themes_;
+  LoaferThemeFiles theme_files_;
   raw_ptr<content::WebContents> contents_;
   base::ScopedObservation<loafer::SpacesService, loafer::SpacesService::Observer>
       spaces_observation_{this};

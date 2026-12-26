@@ -13,6 +13,7 @@
 #include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/ui/loafer/shell/own_themes.h"
 #include "chrome/browser/ui/loafer/shell/shell_prefs.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/pref_service.h"
@@ -102,13 +103,7 @@ std::string LoadResource(std::string_view path) {
 // The chosen face as the CSS writes it, "'Open Sans'"; empty for the
 // system font.
 std::string ChosenCssFamily() {
-  const std::string id = UiFont();
-  for (const UiFontChoice& font : kUiFonts) {
-    if (id == font.id) {
-      return font.family;
-    }
-  }
-  return std::string();
+  return UiFontFamily();
 }
 
 // A woff2 file as a typeface, decoded here in the browser process: Skia's
@@ -162,6 +157,11 @@ std::unique_ptr<PrefChangeRegistrar>& Registrar() {
   return *registrar;
 }
 
+base::CallbackListSubscription& OwnThemesSubscription() {
+  static base::NoDestructor<base::CallbackListSubscription> subscription;
+  return *subscription;
+}
+
 }  // namespace
 
 void StartNativeUiFont() {
@@ -170,14 +170,23 @@ void StartNativeUiFont() {
   if (!local_state || Registrar()) {
     return;
   }
+  LoadOwnThemes();
   ApplyNativeUiFont();
   Registrar() = std::make_unique<PrefChangeRegistrar>();
   Registrar()->Init(local_state);
   Registrar()->Add(kUiFontPref, base::BindRepeating(&ApplyNativeUiFont));
+  Registrar()->Add(kThemePref, base::BindRepeating(&ApplyNativeUiFont));
+  // The theme for everywhere can be one of the person's own, and edited.
+  OwnThemesSubscription() = OnOwnThemes(base::BindRepeating([](bool ui_font) {
+    if (ui_font) {
+      ApplyNativeUiFont();
+    }
+  }));
 }
 
 void StopNativeUiFont() {
   Registrar().reset();
+  OwnThemesSubscription() = {};
 }
 
 std::string UiFontFaceCss() {

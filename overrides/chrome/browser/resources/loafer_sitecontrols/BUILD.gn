@@ -6,6 +6,7 @@ build_webui("build") {
   static_files = [
     "sitecontrols.html",
     "sitecontrols.css",
+    "themes.css",
   ]
   ts_files = [
     "lucide_icons.ts",

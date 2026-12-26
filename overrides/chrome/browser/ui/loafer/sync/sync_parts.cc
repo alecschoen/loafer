@@ -23,11 +23,13 @@
 #include "chrome/browser/ui/loafer/adblock/adblock_updater.h"
 #include "chrome/browser/ui/loafer/data/loafer_profile_transfer.h"
 #include "chrome/browser/ui/loafer/loafer_version.h"
+#include "chrome/browser/ui/loafer/shell/own_themes.h"
 #include "chrome/browser/ui/loafer/shell/placeholder_tab.h"
 #include "chrome/browser/ui/loafer/shell/shell_prefs.h"
 #include "chrome/browser/ui/loafer/spaces/space_tab_data.h"
 #include "chrome/browser/ui/loafer/spaces/spaces_service.h"
 #include "chrome/browser/ui/loafer/spaces/spaces_service_factory.h"
+#include "chrome/browser/ui/loafer/sync/own_themes_sync.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/common/pref_names.h"
@@ -98,6 +100,7 @@ constexpr char kShortcutsPref[] = "loafer.shortcuts";
 constexpr char kWindowLookPref[] = "loafer.window_space_look";
 constexpr char kArchiveHoursPref[] = "loafer.spaces_archive_hours";
 constexpr char kAskBeforeMovingLivePref[] = "loafer.spaces.ask_before_moving_live";
+constexpr char kShowProfilePref[] = "loafer.spaces.show_profile";
 constexpr char kDoNotTrackPref[] = "enable_do_not_track";
 constexpr char kHttpsOnlyPref[] = "https_only_mode_enabled";
 constexpr char kHttpsBalancedPref[] = "https_first_balanced_mode_enabled";
@@ -201,6 +204,7 @@ const Setting kSettings[] = {
     LOCAL_BOOL("keep_window_on_last_tab_close",
                shell::kKeepWindowOnLastTabClosePref),
     LOCAL_BOOL("link_window", shell::kLinkWindowPref),
+    LOCAL_BOOL("top_one_line", shell::kTopOneLinePref),
     {"ui_font", true, shell::kUiFontPref, nullptr, nullptr,
      [](Profile*) { return base::Value(shell::UiFont()); },
      [](Profile*, const base::Value& v) {
@@ -208,6 +212,15 @@ const Setting kSettings[] = {
          return false;
        }
        shell::SetUiFont(v.GetString());
+       return true;
+     }},
+    {"theme", true, shell::kThemePref, nullptr, nullptr,
+     [](Profile*) { return base::Value(shell::SavedTheme()); },
+     [](Profile*, const base::Value& v) {
+       if (!v.is_string() || !IsThemeId(v.GetString())) {
+         return false;
+       }
+       shell::SetTheme(v.GetString());
        return true;
      }},
     PROFILE_BOOL("middle_click_autoscroll", shell::kMiddleClickAutoscrollPref,
@@ -257,6 +270,7 @@ const Setting kSettings[] = {
        return true;
      }},
     PROFILE_BOOL("ask_before_moving_live", kAskBeforeMovingLivePref, nullptr),
+    PROFILE_BOOL("show_space_profile", kShowProfilePref, nullptr),
     // What protects: only ever towards the stronger.
     PROFILE_BOOL("do_not_track", kDoNotTrackPref, TrueStrong),
     {"https", false, kHttpsOnlyPref, kHttpsBalancedPref, HttpsStrength,
@@ -377,7 +391,9 @@ std::string LabelOf(std::string_view name) {
       {"new_tab_opens_command_bar", "New tab opens the command bar"},
       {"keep_window_on_last_tab_close", "Keep the window when the last tab closes"},
       {"link_window", "Links from other apps in a small window"},
+      {"top_one_line", "Top buttons on one line"},
       {"ui_font", "Interface font"},
+      {"theme", "Theme"},
       {"middle_click_autoscroll", "Middle-click autoscroll"},
       {"pip_on_tab_switch", "Picture-in-picture on switching tabs"},
       {"pip_when_covered", "Picture-in-picture when covered"},
@@ -386,6 +402,7 @@ std::string LabelOf(std::string_view name) {
       {"shortcuts", "Keyboard shortcuts"},
       {"adblock_update_mode", "Ad blocker list updates"},
       {"ask_before_moving_live", "Ask before moving a playing tab"},
+      {"show_space_profile", "The profile beside a space's name"},
       {"do_not_track", "Ask sites not to track you"},
       {"https", "Secure connections"},
       {"adblock_enabled", "Ad and tracker blocker"},
@@ -408,6 +425,12 @@ std::string LabelOf(std::string_view name) {
 std::string Describe(Profile* profile,
                      std::string_view name,
                      const base::Value& v) {
+  if (name == "theme" && v.is_string()) {
+    const Theme* theme = FindTheme(v.GetString());
+    return theme ? theme->name
+           : shell::IsOwnThemeId(v.GetString()) ? "one of your own"
+                                                : v.GetString();
+  }
   if (name == "ui_font" && v.is_string()) {
     for (const shell::UiFontChoice& f : shell::kUiFonts) {
       if (v.GetString() == f.id) {
@@ -481,6 +504,7 @@ void SettingsPart::RegisterProfilePrefs(PrefRegistrySimple* registry) {
   registry->RegisterDictionaryPref(kSettingsPref);
   registry->RegisterDictionaryPref(kEnginesPref);
   registry->RegisterDictionaryPref(kEngineTombsPref);
+  RegisterOwnThemesSyncPrefs(registry);
 }
 
 void SettingsPart::Start() {
@@ -507,12 +531,18 @@ void SettingsPart::Start() {
       }
     }
   }
+  RefreshOwnThemes(profile_->GetPrefs());
+  own_themes_ = shell::OnOwnThemes(
+      base::BindRepeating([](const base::RepeatingClosure& changed,
+                             bool) { changed.Run(); },
+                          cb));
 }
 
 void SettingsPart::Stop() {
   started_ = false;
   local_.RemoveAll();
   profile_prefs_.RemoveAll();
+  own_themes_ = {};
 }
 
 void SettingsPart::OnPrefChanged() {
@@ -520,6 +550,7 @@ void SettingsPart::OnPrefChanged() {
     return;
   }
   Refresh();
+  RefreshOwnThemes(profile_->GetPrefs());
   if (on_change_) {
     on_change_.Run();
   }
@@ -621,6 +652,7 @@ base::DictValue SettingsPart::Build() {
   out.Set("items", std::move(items));
   out.Set("engines", std::move(engines));
   out.Set("engine_tombs", prefs->GetDict(kEngineTombsPref).Clone());
+  out.Set("themes", BuildOwnThemes(prefs));
   return out;
 }
 
@@ -696,6 +728,11 @@ int SettingsPart::Apply(const base::DictValue& state,
       service->Remove(url);
       ++changed;
     }
+  }
+  // Before the theme for everywhere, which can be one of them. An older Loafer
+  // sends none, and has none to take away.
+  if (const base::DictValue* themes = state.FindDict("themes")) {
+    changed += ApplyOwnThemes(prefs, *themes, adopt, &changes_);
   }
   const base::DictValue* items = state.FindDict("items");
   for (const Setting& s : kSettings) {
@@ -793,6 +830,16 @@ std::vector<SettingChange> SettingsPart::Diff(const base::DictValue& state,
       c.added = true;
       out.push_back(std::move(c));
     }
+  }
+  const base::DictValue* themes = theirs_win ? state.FindDict("themes") : nullptr;
+  if (const std::vector<std::string> added =
+          themes ? OwnThemesMissingHere(*themes) : std::vector<std::string>();
+      !added.empty()) {
+    SettingChange c;
+    c.label = added.size() == 1 ? "Your theme" : "Your themes";
+    c.to = base::JoinString(added, ", ");
+    c.added = true;
+    out.push_back(std::move(c));
   }
   return out;
 }

@@ -5,8 +5,9 @@
 // (--force-device-scale-factor=1.5, Windows itself staying at 96 DPI, so the
 // check places its points in physical pixels itself).
 //
-// - A solid space: the sidebar's lower area, the margin beside the page, the
-//   right margin and the bottom margin are the space's colour (--accent);
+// - A solid space: the sidebar's lower area, its last
+//   pixels before the page, the right margin and the bottom margin are the
+//   space's colour (--accent);
 //   the page's card rounds at its bottom corners -- the space's colour just
 //   inside the corner, the page's white past the curve.
 // - A sidebar menu, a real right-click on a row: inside it its own
@@ -15,8 +16,8 @@
 //   bar's own colour, and its outermost pixels the bar's colour or what was
 //   under it, never a dark frame or a border of Windows' own; its corners
 //   the same.
-// - A gradient space ('Glow', #e06c75): the margins left and right of the
-//   page run from its first colour at the top to its second at the bottom,
+// - A gradient space ('Glow', #e06c75): the window left and right of the
+//   page runs from its first colour at the top to its second at the bottom,
 //   the sidebar's lower area nearer the second.
 //
 // Bounds from UI DevTools, in screen DIPs, mapped onto the window's client
@@ -196,7 +197,8 @@ async function run(scale) {
   const right = P.x + P.w, bottom = P.y + P.h, midY = P.y + P.h / 2, midX = P.x + P.w / 2;
   let px = await read({
     sidebarLow: [SB.x + Math.min(30, SB.w / 4), SB.y + SB.h * 0.7],
-    marginLeft: [(SB.x + SB.w + P.x) / 2, midY],
+    // Docked, the sidebar reaches the page (LOAF-597): its last pixels.
+    besidePage: [P.x - 4, midY],
     marginRight: [(right + R.x + R.w) / 2, midY],
     marginBottom: [midX, (bottom + R.y + R.h) / 2],
     cornerL: [P.x + 1.5, bottom - 1.5], cornerR: [right - 1.5, bottom - 1.5],
@@ -206,7 +208,7 @@ async function run(scale) {
   }, 'solid space');
   shot(`${tag}-solid`);
   const white = a => !!a && a.every(c => c >= 240);
-  for (const k of ['sidebarLow', 'marginLeft', 'marginRight', 'marginBottom']) {
+  for (const k of ['sidebarLow', 'besidePage', 'marginRight', 'marginBottom']) {
     check(diff(px[k], accent) <= 8, `${k}: the space's colour (${hex(px[k])}, space ${hex(accent)})`);
   }
   check(white(px.page), `the page is the page's white (${hex(px.page)})`);
@@ -316,7 +318,7 @@ async function run(scale) {
     const P2 = v.page, SB2 = v.sidebar, R2 = v.root;
     const r2 = P2.x + P2.w;
     const g = await read({
-      leftTop: [(SB2.x + SB2.w + P2.x) / 2, P2.y + 30], leftBottom: [(SB2.x + SB2.w + P2.x) / 2, P2.y + P2.h - 30],
+      leftTop: [P2.x - 4, P2.y + 30], leftBottom: [P2.x - 4, P2.y + P2.h - 30],
       rightTop: [(r2 + R2.x + R2.w) / 2, P2.y + 30], rightBottom: [(r2 + R2.x + R2.w) / 2, P2.y + P2.h - 30],
       sidebarLow: [SB2.x + Math.min(30, SB2.w / 4), SB2.y + SB2.h * 0.7],
     }, 'gradient');
@@ -324,7 +326,7 @@ async function run(scale) {
     for (const side_ of ['left', 'right']) {
       const t = g[`${side_}Top`], b = g[`${side_}Bottom`];
       check(!!from && !!to && nearer(t, from, to) && nearer(b, to, from) && diff(t, b) > 20,
-            `the ${side_} margin runs from ${hex(from)} at the top to ${hex(to)} at the bottom (${hex(t)} -> ${hex(b)})`);
+            `${side_} of the page the window runs from ${hex(from)} at the top to ${hex(to)} at the bottom (${hex(t)} -> ${hex(b)})`);
     }
     check(!!from && !!to && nearer(g.sidebarLow, to, from), `the sidebar's lower area nearer ${hex(to)} (${hex(g.sidebarLow)})`);
   }

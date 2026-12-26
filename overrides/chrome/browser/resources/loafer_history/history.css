@@ -1,5 +1,5 @@
 /* Loafer's history page (LOAF-283), in a tab. The colours are the tab's
-   space's, as the sidebar paints them (space_colors.ts, set by history.ts);
+   space's, as the sidebar paints them (loafer_space_colors.js, set by history.ts);
    the page a shade darker than the window, as Chromium's pages in a space
    are (LOAF-253); its cards, rows and pill switches are Settings'. */
 
@@ -12,9 +12,8 @@
   --field: rgba(255, 255, 255, .08);
   --hover: rgba(255, 255, 255, .07);
   --line: rgba(255, 255, 255, .14);
-  --lift: 0 1px 2px rgba(0, 0, 0, .4);
+  --lift: var(--loafer-shadow-lift);
   --warn: #ffd8a8;
-  --radius: 12px;
 }
 
 * {
@@ -40,7 +39,7 @@ html {
      pick), so the sizes hold whichever face is chosen. */
   font-family: var(--loafer-ui-font, 'Open Sans', system-ui, sans-serif);
   font-size-adjust: 0.556;
-  font-size: 13px;
+  font-size: var(--loafer-text-row);
 }
 
 /* Until the colours arrive: nothing in the first paint's navy. */
@@ -66,7 +65,7 @@ a {
   flex: none;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.5px;
+  stroke-width: var(--loafer-icon-width);
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -95,7 +94,8 @@ a {
 }
 
 h1 {
-  font-size: 26px;
+  font-family: var(--loafer-heading-font);
+  font-size: calc(26px * var(--loafer-text-scale, 1));
   font-weight: 700;
   margin-left: 4px;
 }
@@ -106,7 +106,7 @@ h1 {
   gap: 8px;
   height: 32px;
   padding: 0 12px;
-  border-radius: 10px;
+  border-radius: var(--loafer-radius-md);
   background: var(--field);
 }
 
@@ -132,7 +132,7 @@ h1 {
   height: 42px;
   margin-top: 18px;
   padding: 0 14px;
-  border-radius: var(--radius);
+  border-radius: var(--loafer-radius-lg);
   background: var(--field);
   color: var(--text-dim);
 }
@@ -140,7 +140,7 @@ h1 {
 .search input {
   flex: 1;
   min-width: 0;
-  font-size: 14px;
+  font-size: var(--loafer-text-large);
   color: var(--text);
   outline: none;
 }
@@ -154,7 +154,7 @@ h1 {
 }
 
 .search .key {
-  font-size: 11.5px;
+  font-size: var(--loafer-text-note);
 }
 
 .controls {
@@ -169,15 +169,15 @@ h1 {
   display: flex;
   gap: 2px;
   padding: 3px;
-  border-radius: 10px;
+  border-radius: var(--loafer-radius-md);
   background: var(--field);
 }
 
 .seg button {
   height: 28px;
   padding: 0 12px;
-  border-radius: 8px;
-  font-size: 12.5px;
+  border-radius: var(--loafer-radius-button);
+  font-size: var(--loafer-text-menu);
   color: var(--text-dim);
   white-space: nowrap;
 }
@@ -201,15 +201,15 @@ h1 {
   gap: 8px;
   margin-top: 14px;
   padding: 6px 6px 6px 16px;
-  border-radius: var(--radius);
+  border-radius: var(--loafer-radius-lg);
   background: var(--window);
-  box-shadow: 0 0 0 1px var(--line), 0 6px 18px rgba(0, 0, 0, .18);
+  box-shadow: 0 0 0 var(--loafer-line-width) var(--line), var(--loafer-shadow-bar);
 }
 
 .note {
   margin: 28px 4px;
   color: var(--text-dim);
-  font-size: 14px;
+  font-size: var(--loafer-text-large);
 }
 
 #more {
@@ -219,7 +219,7 @@ h1 {
 /* --- by day --------------------------------------------------------------- */
 .day-head {
   margin: 28px 4px 8px;
-  font-size: 11.5px;
+  font-size: var(--loafer-text-note);
   font-weight: 700;
   letter-spacing: .08em;
   text-transform: uppercase;
@@ -234,7 +234,7 @@ h1 {
 .card {
   display: flex;
   flex-direction: column;
-  border-radius: var(--radius);
+  border-radius: var(--loafer-radius-lg);
   background: var(--field);
   overflow: hidden;
 }
@@ -249,7 +249,7 @@ h1 {
 }
 
 .row + .row {
-  border-top: 1px solid var(--line);
+  border-top: var(--loafer-line-width) solid var(--line);
 }
 
 .row:hover,
@@ -273,7 +273,7 @@ h1 {
   flex: none;
   display: grid;
   place-items: center;
-  border-radius: 6px;
+  border-radius: var(--loafer-radius-xs);
 }
 
 .tile:hover {
@@ -283,7 +283,7 @@ h1 {
 .fi {
   width: 16px;
   height: 16px;
-  border-radius: 4px;
+  border-radius: calc(4px * var(--loafer-corners, 1));
   display: grid;
   place-items: center;
   font-size: 9.5px;
@@ -306,7 +306,7 @@ h1 {
   inset: 0;
   display: none;
   place-items: center;
-  border-radius: 6px;
+  border-radius: var(--loafer-radius-xs);
   background: var(--text);
   color: var(--window);
 }
@@ -332,7 +332,7 @@ h1 {
 }
 
 .link .t {
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--loafer-text-scale, 1));
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -342,7 +342,7 @@ h1 {
 .link .host {
   flex: none;
   max-width: 40%;
-  font-size: 12.5px;
+  font-size: var(--loafer-text-menu);
   color: var(--text-dim);
   white-space: nowrap;
   overflow: hidden;
@@ -360,9 +360,9 @@ h1 {
   gap: 3px;
   height: 24px;
   padding: 0 7px 0 9px;
-  border-radius: 12px;
+  border-radius: var(--loafer-radius-lg);
   background: var(--field);
-  font-size: 12px;
+  font-size: var(--loafer-text-small);
   color: var(--text);
 }
 
@@ -380,7 +380,7 @@ h1 {
   flex: none;
   min-width: 44px;
   text-align: right;
-  font-size: 12.5px;
+  font-size: var(--loafer-text-menu);
   color: var(--text-dim);
   font-variant-numeric: tabular-nums;
 }
@@ -406,7 +406,7 @@ h1 {
   height: 28px;
   display: grid;
   place-items: center;
-  border-radius: 8px;
+  border-radius: var(--loafer-radius-button);
   color: var(--text-dim);
 }
 
@@ -434,7 +434,7 @@ h1 {
   flex-direction: column;
   gap: 8px;
   padding: 14px 14px 10px;
-  border-radius: var(--radius);
+  border-radius: var(--loafer-radius-lg);
   background: var(--field);
 }
 
@@ -447,7 +447,7 @@ h1 {
 .site-head .fi {
   width: 28px;
   height: 28px;
-  border-radius: 8px;
+  border-radius: var(--loafer-radius-button);
   font-size: 13px;
   background-size: 20px 20px;
 }
@@ -460,7 +460,8 @@ h1 {
 }
 
 .site-name b {
-  font-size: 14.5px;
+  font-family: var(--loafer-heading-font);
+  font-size: calc(14.5px * var(--loafer-text-scale, 1));
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
@@ -468,7 +469,7 @@ h1 {
 }
 
 .site-name span {
-  font-size: 12px;
+  font-size: var(--loafer-text-small);
   color: var(--text-dim);
 }
 
@@ -484,7 +485,7 @@ h1 {
 .site-pages {
   display: flex;
   flex-direction: column;
-  border-top: 1px solid var(--line);
+  border-top: var(--loafer-line-width) solid var(--line);
   padding-top: 4px;
 }
 
@@ -495,7 +496,7 @@ h1 {
   height: 28px;
   padding: 0 6px;
   margin: 0 -6px;
-  border-radius: 7px;
+  border-radius: var(--loafer-radius-sm);
 }
 
 .site-page:hover {
@@ -512,7 +513,7 @@ h1 {
 
 .site-page .when {
   min-width: 0;
-  font-size: 11.5px;
+  font-size: var(--loafer-text-note);
 }
 
 .site-all {
@@ -522,8 +523,8 @@ h1 {
   gap: 3px;
   margin: 0 -6px;
   padding: 3px 6px;
-  border-radius: 7px;
-  font-size: 12px;
+  border-radius: var(--loafer-radius-sm);
+  font-size: var(--loafer-text-small);
   color: var(--text-dim);
 }
 
@@ -543,8 +544,8 @@ h1 {
   align-items: center;
   gap: 8px;
   padding-top: 6px;
-  border-top: 1px solid var(--line);
-  font-size: 12.5px;
+  border-top: var(--loafer-line-width) solid var(--line);
+  font-size: var(--loafer-text-menu);
 }
 
 .site-ask .btn {

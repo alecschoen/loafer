@@ -44,7 +44,7 @@ OUT="${LOAFER_OUT:-$(sed -n 's/.*LOAFER_OUT="\([^"]*\)".*/\1/p' "$HOME/.local/bi
 OUT="${OUT:-$OUT_DIR}"
 BIN="$(loafer_bin "$CHROMIUM_SRC/out/$OUT")"
 [[ -x "$BIN" ]] || { echo "error: no binary at $BIN" >&2; exit 1; }
-PORT="${PORT:-9391}"; UI_PORT=$((PORT + 1))
+PORT="${PORT:-9391}"
 DEST="${DEST:-docs/screenshots}"; mkdir -p "$DEST"
 WORK="$(mktemp -d)"; PID=""; KWIN=""
 trap '[[ -n "$PID" ]] && kill "$PID" 2>/dev/null; [[ -n "$KWIN" ]] && kill "$KWIN" 2>/dev/null; sleep 1; rm -rf "$WORK"' EXIT
@@ -77,15 +77,13 @@ KWIN=$!
 for _ in $(seq 1 75); do [[ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]] && break; sleep 0.2; done
 [[ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]] || { echo "error: the nested KWin never came up" >&2; tail -20 "$WORK/kwin.log" >&2; exit 1; }
 
-# The synthetic-events feature lets UI DevTools press the permission
-# prompt's button. The media player and picture-in-picture shots play real
-# media: silent, as every test browser is (--disable-audio-output still
-# counts the tab as audible, where --mute-audio wouldn't), and without a
-# gesture.
+# The media player and picture-in-picture shots play real media: silent, as
+# every test browser is (--disable-audio-output still counts the tab as
+# audible, where --mute-audio wouldn't), and without a gesture.
 launch() {
   "$BIN" --ozone-platform=wayland --password-store=basic --loafer-no-animations --test-type \
-    --enable-features=LoaferShell,ui-debug-tools-enable-synthetic-events \
-    --user-data-dir="$WORK/profile" --remote-debugging-port="$PORT" --enable-ui-devtools="$UI_PORT" \
+    --enable-features=LoaferShell \
+    --user-data-dir="$WORK/profile" --remote-debugging-port="$PORT" \
     --no-first-run --no-default-browser-check --window-size=1600,1000 \
     --disable-features=OptimizationHints,MediaRouter \
     --disable-audio-output --autoplay-policy=no-user-gesture-required \
@@ -109,7 +107,7 @@ echo ">> screenshots from out/$OUT ($("$BIN" --version))"
 FAKE_INPUT_XML="$CHROMIUM_SRC/third_party/wayland-protocols/kde/src/src/protocols/fake-input.xml" \
   LOAFER_BIN="$BIN" SHOTS_PROFILE="$WORK/profile" DEMO_PORT="$DEMO_PORT" SYNC_LAN_PORT="$SYNC_LAN_PORT" \
   DEMO_CERT="$WORK/demo.crt" DEMO_KEY="$WORK/demo.key" SPKI="$SPKI" \
-  node scripts/screenshots.mjs shoot "$PORT" "$UI_PORT" "$WORK" "$DEST"
+  node scripts/screenshots.mjs shoot "$PORT" "$WORK" "$DEST"
 # Smaller files for the repo, when pngquant is installed (sudo pacman -S pngquant):
 # a palette of 256 colours per image, invisible at this size.
 if command -v pngquant >/dev/null; then

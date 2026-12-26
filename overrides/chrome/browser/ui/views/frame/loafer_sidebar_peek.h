@@ -22,6 +22,7 @@
 #include "base/timer/timer.h"
 #include "ui/aura/window_observer.h"
 #include "ui/events/event_handler.h"
+#include "chrome/browser/ui/loafer/shell/space_pattern.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
 #include "ui/gfx/animation/animation_delegate.h"
 #include "ui/gfx/animation/slide_animation.h"
@@ -144,23 +145,41 @@ class LoaferSidebarPeek : public gfx::AnimationDelegate,
   // it is flush with the screen's edge (F11: no margin), where its left
   // corners stay square and its window buttons go.
   // |parked|: hidden and slid away, the page kept drawn out of sight, which
-  // pauses its animations meanwhile (LOAF-207).
+  // pauses its animations meanwhile (LOAF-207). |top|: how far below the
+  // window's top the card is, for a theme's pattern (LOAF-594).
   void SetPeekCallback(
-      base::RepeatingCallback<void(bool peeking, bool flush, bool parked)>
-          callback);
+      base::RepeatingCallback<
+          void(bool peeking, bool flush, bool parked, int top)> callback);
 
   // What the card's native background paints (LOAF-172), or none while it
   // isn't peeking: the window's space colour or gradient, the card's width,
   // whether it's flush with the screen (F11), and the window's size, which a
-  // gradient is laid out over.
+  // gradient is laid out over, and a theme's pattern (LOAF-594).
   struct CardLook {
     SkColor from;
     std::optional<SkColor> to;
     int width;
     bool flush;
     gfx::Size window;
+    loafer::shell::SpacePattern pattern;
+    int top;
+    int grow;
   };
   std::optional<CardLook> CardLookNow() const;
+  // How far below the window's top the card floats, out.
+  int CardTop() const;
+
+  // The window's colours or its theme changed (LOAF-597): out, the card's
+  // edge is the theme's -- the line it has round the page, and its hard
+  // shadow where it has those.
+  void LookChanged();
+  // The card stands on a theme's hard shadow, not in the soft one.
+  bool HasHardShadow() const;
+  // Out for as long as the window is empty (LOAF-119), wherever the pointer
+  // is: Windows' strip of buttons comes out beside it (LOAF-507).
+  bool HeldByEmptyWindow() const { return shown_ && empty_hold_; }
+  // The region's view, the card while it's out.
+  views::View* region() const { return region_; }
 
   // gfx::AnimationDelegate:
   void AnimationProgressed(const gfx::Animation* animation) override;
@@ -180,6 +199,8 @@ class LoaferSidebarPeek : public gfx::AnimationDelegate,
 
   // views::ViewObserver: the region moved (the slide) or resized.
   void OnViewBoundsChanged(views::View* observed_view) override;
+  // Its layer placed: the hard shadow's goes along.
+  void OnViewLayerBoundsSet(views::View* observed_view) override;
   // The region in its window: watch the window from here on.
   void OnViewAddedToWidget(views::View* observed_view) override;
 
@@ -346,7 +367,16 @@ class LoaferSidebarPeek : public gfx::AnimationDelegate,
   std::unique_ptr<ui::Layer> behind_mark_;
   base::OneShotTimer behind_timer_;
   void HideBehindMark(bool at_once);
-  base::RepeatingCallback<void(bool, bool, bool)> on_peek_;
+  // How much larger than the page the card is at the left, top and bottom: a
+  // pixel, or the whole of a theme's line round the page, whose place the
+  // card's own line takes.
+  int Grow() const;
+  // The card again as a theme's hard shadow, under the region's layer; none
+  // while the sidebar isn't out or the theme has soft ones.
+  void UpdateHardShadow();
+  std::unique_ptr<ui::Layer> hard_shadow_;
+  base::RepeatingCallback<void(bool, bool, bool, int)> on_peek_;
+  int notified_top_ = 0;
   bool notified_parked_ = false;
   bool notified_flush_ = false;
   // Hidden() when last seen, to notice F11 coming and going.

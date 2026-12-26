@@ -1,5 +1,6 @@
 // About: the version, as Chromium's About page shows it (LOAF-170), and on
-// Windows how Loafer updates itself (LOAF-498).
+// Windows how Loafer updates itself (LOAF-498); and where to report a problem
+// or suggest an idea (LOAF-518).
 import {callbackRouter, handler} from '../browser_proxy.js';
 import type {UpdateStatus} from '../loafer_settings.mojom-webui.js';
 import {button, card, el, note, radios, row} from '../rows.js';
@@ -26,7 +27,7 @@ function mb(bytes: number): number {
 }
 
 function updatesBlock(versionText: string): HTMLElement[] {
-  let state: UpdateStatus = {available: false, mode: 2, state: 'idle', version: '',
+  let state: UpdateStatus = {available: false, tells: false, mode: 2, state: 'idle', version: '',
                              received: 0, total: 0, lastCheck: 0, reason: ''};
   const modes = radios<number>('updates', [
     {value: 2, label: 'Automatic updates',
@@ -45,9 +46,19 @@ function updatesBlock(versionText: string): HTMLElement[] {
   for (const r of modes.rows) {
     r.dataset['search'] += ' updates update new version github automatic';
   }
+  // Where Loafer only tells (Linux's package, LOAF-602).
+  const TOLD: Array<[string, string]> = [
+    ['Tell me about new versions', 'Checks twice a day. GitHub sees your IP address, nothing else.'],
+    ['Check when I ask', 'GitHub is only contacted when you check for a new version.'],
+    ['Off', 'Loafer never checks.'],
+  ];
   const action = button('Check for updates', () => {
     if (state.state === 'ready') {
       handler.restartToUpdate();
+      return;
+    }
+    if (state.state === 'out') {
+      handler.openPage('release');
       return;
     }
     state = {...state, state: 'checking'};
@@ -76,8 +87,16 @@ function updatesBlock(versionText: string): HTMLElement[] {
 
   const checked = () => state.lastCheck ? `Checked ${ago(state.lastCheck)}` : 'Not checked yet';
   const draw = () => {
-    // Windows updates itself; Linux through its package, so nothing here.
+    // Windows updates itself. On Linux only a package from GitHub looks for a
+    // newer one; any other is updated by what installed it.
     c.hidden = intro.hidden = !state.available;
+    if (state.tells) {
+      intro.textContent = 'On Linux, Loafer tells you about a new version. You download and install it yourself:';
+      modes.rows.forEach((r, i) => {
+        r.querySelector('.row-label')!.textContent = TOLD[i]![0];
+        r.querySelector('.row-sub')!.textContent = TOLD[i]![1];
+      });
+    }
     modes.set(state.mode);
     let title = 'Up to date';
     let detail = checked();
@@ -105,6 +124,11 @@ function updatesBlock(versionText: string): HTMLElement[] {
         title = `Loafer ${state.version} is ready`;
         detail = 'Restart to finish. Your windows and tabs stay open.';
         act = 'Restart';
+        break;
+      case 'out':
+        title = `Loafer ${state.version} is out`;
+        detail = `You have ${versionText.split(' ')[0]} · ${checked()}`;
+        act = 'Open the download page';
         break;
       case 'unreachable':
         title = 'Couldn\'t reach GitHub';
@@ -167,5 +191,15 @@ export async function buildAbout(): Promise<HTMLElement> {
   // are off".
   const short = version.replace(/^Loafer /, '').split(' ')[0] ?? '';
   page.append(...updatesBlock(short));
+  const report = card(
+      row({label: 'Report a problem', keywords: 'bug issue feedback github',
+           sub: 'Opens a form on GitHub with Loafer\'s version and your system filled in. You check it and send it yourself.',
+           onClick: () => handler.openPage('problem'), id: 'about-report-problem'}),
+      row({label: 'Suggest an idea', keywords: 'feature request feedback github',
+           sub: 'Opens the form for ideas on GitHub.',
+           onClick: () => handler.openPage('idea'), id: 'about-suggest-idea'}));
+  report.id = 'about-report';
+  page.append(note('Reports and ideas are public, on Loafer\'s GitHub page. Sending one needs a GitHub account.'),
+              report);
   return page;
 }

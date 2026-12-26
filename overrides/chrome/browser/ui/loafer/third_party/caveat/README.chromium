@@ -1,0 +1,14 @@
+Name: Caveat
+URL: https://github.com/googlefonts/caveat
+Version: N/A
+Update Mechanism: Manual
+License: OFL-1.1
+License File: //ui/webui/resources/fonts/loafer/caveat/OFL.txt
+Security Critical: no
+Shipped: yes
+
+Description:
+A font for a theme's names (LOAF-594), bundled in chrome://resources:
+Google Fonts' variable release, its Latin letters. This directory
+holds only this credit; the font is in
+ui/webui/resources/fonts/loafer/caveat/.

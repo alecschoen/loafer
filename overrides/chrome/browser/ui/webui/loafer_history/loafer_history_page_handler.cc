@@ -10,6 +10,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/loafer/shell/own_themes.h"
 #include "chrome/browser/ui/loafer/shell/shell_prefs.h"
 #include "chrome/browser/ui/loafer/spaces/spaces_service_factory.h"
 #include "chrome/browser/ui/navigator/browser_navigator.h"
@@ -40,6 +41,12 @@ LoaferHistoryPageHandler::LoaferHistoryPageHandler(
           loafer::SpacesServiceFactory::GetForProfile(profile)) {
     spaces_observation_.Observe(spaces);
   }
+  own_themes_ = loafer::shell::PushOwnThemes(base::BindRepeating(
+      [](LoaferHistoryPageHandler* self, const std::string& themes) {
+        self->page_->OnThemes(themes);
+      },
+      // The subscription is ours and goes with us.
+      base::Unretained(this)));
   if (profile->IsOffTheRecord()) {
     page_->OnPrivate();
   }
@@ -53,9 +60,12 @@ LoaferHistoryPageHandler::LoaferHistoryPageHandler(
           base::Unretained(this)));
   if (PrefService* local_state = g_browser_process->local_state()) {
     local_prefs_.Init(local_state);
-    local_prefs_.Add(loafer::shell::kUiFontPref,
-                     base::BindRepeating(&LoaferHistoryPageHandler::PushLook,
-                                         base::Unretained(this)));
+    for (const char* pref :
+         {loafer::shell::kUiFontPref, loafer::shell::kThemePref}) {
+      local_prefs_.Add(pref,
+                       base::BindRepeating(&LoaferHistoryPageHandler::PushLook,
+                                           base::Unretained(this)));
+    }
   }
   PushLook();
 }
@@ -155,17 +165,18 @@ void LoaferHistoryPageHandler::PushLook() {
   if (!space) {
     return;
   }
-  const std::string font = loafer::shell::UiFontStack();
+  const std::string font = loafer::shell::ChosenUiFontStack();
+  const loafer::SpaceLook shown = loafer::SpacesService::ShownLook(*space);
   const std::string key = base::StrCat(
-      {space->color, "|", space->color2, "|", space->text, "|", font});
+      {shown.color, "|", shown.color2, "|", shown.text, "|", font});
   if (key == last_look_) {
     return;
   }
   last_look_ = key;
   auto look = loafer_history::mojom::Look::New();
-  look->color = space->color;
-  look->color2 = space->color2;
-  look->text = space->text;
+  look->color = shown.color;
+  look->color2 = shown.color2;
+  look->text = shown.text;
   look->font = font;
   page_->OnLook(std::move(look));
 }

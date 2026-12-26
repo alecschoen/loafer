@@ -158,6 +158,9 @@ function openSealed(bytes, password) {
   return {header, data: JSON.parse(plain.toString('utf8'))};
 }
 
+// A theme of one's own (LOAF-592), and what a file could say it is.
+const MOSS = {loafer_theme: 1, id: 'own-aaaaaaaa', name: 'Moss', values: {corners: 16}, looks: [
+  {id: 'own-aaaaaaaa', name: 'Day', bg: '#dfe8d4', on: '#111111', dim: '#444444', line: '#99a08f', accent: '#2f6b4a', dark_text: true}]};
 // --- Profile A ---------------------------------------------------------------------
 const A = await launch('a', PORT, {
   // Favourites of each profile's own (LOAF-380): Work's list beside the
@@ -165,13 +168,15 @@ const A = await launch('a', PORT, {
   loafer: {spaces: {folders_v2: true, next_id: 20, favorites: [{url: `${SITE}/fav`, title: 'Fav'}],
     separate_favorites: true, favorites_by_profile: {1: [{url: `${SITE}/workfav`, title: 'Work fav'}]},
     next_profile_id: 2, profiles: [{id: 1, name: 'Work', color: '#4ea6dc'}], spaces: [
-    {id: 1, name: 'Home', emoji: '', color: '#2fda85', color2: '', text: 'auto',
+    // Home's theme as a Loafer from before looks had names saved it, Work's
+    // one this Loafer doesn't have (LOAF-594).
+    {id: 1, name: 'Home', emoji: '', color: '#2fda85', color2: '', text: 'auto', theme: 'oxford', oxford_gold: true,
      folders: [{id: 5, name: 'Reading', parent: 0, color: '', collapsed: false, pos: 0}],
      pins: [{id: 6, url: `${SITE}/pinned`, title: 'Pinned', folder: 5, pos: 0, name: 'My renamed pin'}]},
-    {id: 2, name: 'Work', emoji: '', color: '#1e2b4a', color2: '', text: 'auto', profile: 1, folders: [], pins: []}]},
+    {id: 2, name: 'Work', emoji: '', color: '#1e2b4a', color2: '', text: 'auto', theme: 'terminal', look: 'terminal-amber', profile: 1, folders: [], pins: []}]},
     pip_when_covered: true},
   profile: {content_settings: {exceptions: {media_stream_camera: {'https://camera.test:443,*': {setting: 1}}}}},
-}, {}, `${SITE}/one`);
+}, {loafer: {shell: {theme: 'own-aaaaaaaa', own_themes: {'own-aaaaaaaa': MOSS}}}}, `${SITE}/one`);
 {
   // Two pages in A's history.
   const page = cdp((await (await fetch(`http://127.0.0.1:${A.port}/json/list`)).json())
@@ -219,6 +224,8 @@ check(plain.spaces.separate_favorites === true &&
       'and separate favourites, with Work\'s own list (LOAF-380)');
 check(plain.search?.engines?.some(e => e.name === 'YouTube') && plain.search.default,
       `and the search engines -- Loafer's site searches -- and the default (${plain.search?.engines?.length} engines, default ${plain.search?.default})`);
+check(plain.themes?.length === 1 && plain.themes[0].name === 'Moss' && plain.themes[0].values.corners === 16 && !('made_by' in plain.themes[0]),
+      'and the theme A made (LOAF-592)');
 check(!('history' in plain) && !/"(cookies|passwords|password_value|encrypted_value)"/.test(plainText),
       'no history (not asked for, and not unlocked), nothing of cookies or passwords');
 
@@ -239,7 +246,10 @@ let wrongOpens = true;
 try { openSealed(sealedText, 'not-the-password'); } catch { wrongOpens = false; }
 check(!wrongOpens, 'a wrong password doesn\'t open it');
 fs.copyFileSync(A.file, path.join(TMP, 'sealed.loafer'));
-fs.writeFileSync(path.join(TMP, 'plain.loafer'), plainText);
+// As an older Loafer would have written it: no look by name.
+const older = JSON.parse(plainText);
+for (const x of older.spaces.spaces) if (x.name === 'Home') delete x.look;
+fs.writeFileSync(path.join(TMP, 'plain.loafer'), JSON.stringify(older));
 await closeSettingsWindow(s);
 {
   const br = cdp((await (await fetch(`http://127.0.0.1:${A.port}/json/version`)).json()).webSocketDebuggerUrl); await br.ready;
@@ -285,6 +295,10 @@ const bHome = b.spaces.spaces.find(x => x.name === 'Home');
 check(bHome?.pins?.some(p => p.name === 'My renamed pin' && p.url === `${SITE}/pinned`) &&
       bHome?.folders?.some(f => f.name === 'Reading') && b.spaces.favorites?.some(f => f.url === `${SITE}/fav`),
       'with the folder, the renamed pin in it, and the favourite');
+check(b.themes?.length === 1 && b.themes[0].name === 'Moss' && /1 theme\b/.test(st.list) && /1 theme\b/.test(result), `and the theme A made, which the preview names too (${b.themes?.map(t => t.name)})`);
+const themes = st => ['Home', 'Work'].map(n => { const x = st.spaces?.spaces?.find(s => s.name === n) || {}; return [x.theme, x.look, x.oxford_gold].join(' ').trim(); }).join(', ');
+const THEMED = 'oxford oxford-gold true, terminal terminal-amber';
+check(themes(b) === THEMED, `their themes and looks, the one B doesn't have too (${themes(b)})`);
 check(b.sites?.some(x => x.type === 'media-stream-camera' && x.primary.includes('camera.test')) &&
       b.settings?.profile?.pip_when_covered === true,
       'the camera permission and the setting');
@@ -310,12 +324,23 @@ await apply(s, 'replace');
 b = await readBack();
 names = (b.spaces?.spaces || []).map(x => x.name);
 check(names.join() === 'Home,Work', `replaced: A's spaces alone (${names.join(', ')})`);
+check(themes(b) === THEMED, `their looks from an older Loafer's file as well (${themes(b)})`);
 {
   const work = (b.spaces?.profiles || []).find(p => p.name === 'Work');
   const own = work && b.spaces.favorites_by_profile?.[String(work.id)];
   check(b.spaces?.separate_favorites === true && favPaths(b.spaces.favorites) === '/fav' && favPaths(own) === '/workfav',
         `replaced: A's separate favourites, the default's and Work's each its own (${favPaths(b.spaces?.favorites)} / ${favPaths(own)})`);
 }
+
+// Themes in a file anyone could have made.
+fs.writeFileSync(B.file, JSON.stringify({...plain, themes: [
+  {...MOSS, name: 'Not Moss'}, {...MOSS, id: 'poster', looks: []}, {...MOSS, id: 'meadow', looks: []}, 'x', {...MOSS, id: 'own-bbbbbbbb'},
+  {...MOSS, id: 'own-cccccccc', looks: [], css: 'a{}'}]}));
+st = await chooseImport(s);
+await apply(s, 'merge');
+b = await readBack();
+check(b.themes?.map(t => `${t.id} ${t.name}`).sort().join() === 'own-aaaaaaaa Moss,own-cccccccc Moss' && !JSON.stringify(b.themes).includes('css'),
+      `one that is here stays as it is, and a wrong one or a built-in's id doesn't come (${b.themes?.map(t => t.id)})`);
 
 // Too new, and not an export.
 fs.writeFileSync(B.file, JSON.stringify({...plain, version: 99}));

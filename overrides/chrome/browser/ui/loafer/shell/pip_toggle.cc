@@ -331,16 +331,22 @@ class PipToggleWatcher : public content::WebContentsObserver,
     if (SpacesService* spaces = SpacesServiceFactory::GetForProfile(profile)) {
       if (const Space* s = spaces->GetSpace(spaces->GetTabSpace(web_contents()))) {
         int rgb = 0;
-        if (s->color.size() == 7 && s->color[0] == '#' &&
-            base::HexStringToInt(s->color.substr(1), &rgb)) {
+        const SpaceLook shown = SpacesService::ShownLook(*s);
+        if (shown.color.size() == 7 && shown.color[0] == '#' &&
+            base::HexStringToInt(shown.color.substr(1), &rgb)) {
           space = SkColorSetRGB((rgb >> 16) & 0xff, (rgb >> 8) & 0xff,
                                 rgb & 0xff);
         }
-        text_mode = s->text;
+        text_mode = shown.text;
       }
     }
-    const bool dark_text = text_mode == "dark" ||
-                           (text_mode == "auto" && !color_utils::IsDark(space));
+    const ThemeLook* look = FindThemeLook(text_mode);
+    const std::string_view mode = TextMode(text_mode);
+    const bool dark_text =
+        look && !look->own_colors
+            ? look->dark_text
+            : mode == "dark" ||
+                  (mode == "auto" && !color_utils::IsDark(space));
     c.Set("space", Hex(space));
     c.Set("text", dark_text ? "#1d1d1f" : "#ffffff");
     base::ListValue paths;

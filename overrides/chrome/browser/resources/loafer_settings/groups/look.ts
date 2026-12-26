@@ -9,9 +9,11 @@ import {card, el, heading, note, radios, row, segmented, toggleRow} from '../row
 import {isLocked, setPref, watchPref} from '../settings_prefs.js';
 import {sendWithPromise} from '../chromium_handlers.js';
 import type {Toggle} from '../rows.js';
-import {spaceVars} from '../space_colors.js';
+import {dressSample, isOwnTheme, spaceVars, themeById, themeDots, themePicture, THEMES} from '//resources/js/loafer_space_colors.js';
 import {editWindowLook} from '../window_look.js';
+import {madeBy, ownThemeButtons, themeMaker} from './themes.js';
 import type {WindowLook} from '../window_look.js';
+import type {Theme} from '//resources/js/loafer_space_colors.js';
 
 const ARCHIVE_CHOICES: Array<[number, string]> = [
   [0, 'Never'], [6, '6 hours'], [12, '12 hours'], [24, 'A day'], [72, '3 days'],
@@ -33,6 +35,71 @@ const UI_FONTS: Array<{value: string, label: string, sub: string, family: string
   {value: 'source-sans-3', label: 'Source Sans 3', family: "'Source Sans 3'",
    sub: 'Like Open Sans, a little more compact.'},
 ];
+
+// Loafer's themes (LOAF-589), as loafer::shell::SetTheme takes them, each
+// with a small drawing of a sidebar in its first look, by the same data and
+// parts as the sidebar's own (loafer_theme_pic.css), and its looks as dots:
+// Loafer's are a few of the colours a space can have.
+function themeCards() {
+  // One choice, in two cards: those Loafer came with, and the person's own
+  // (LOAF-592), drawn again as those change.
+  const box = el('div', 'theme-choice');
+  box.setAttribute('role', 'radiogroup');
+  box.setAttribute('aria-label', 'Theme');
+  const maker = themeMaker();
+  let chosen = '', ownFont = '';
+  let cards = radios<string>('theme', [], () => {});
+  const show = () => {
+    cards.set(chosen);
+    for (const pic of box.querySelectorAll<HTMLElement>('.theme-pic')) {
+      pic.style.setProperty('--loafer-ui-font', ownFont);
+    }
+  };
+  const draw = () => {
+    cards = radios<string>(
+        'theme', THEMES.map(t => ({value: t.id, label: t.name, sub: isOwnTheme(t) ? madeBy(t) : t.description})),
+        theme => handler.setTheme(theme));
+    const builtIn = card(), own = card();
+    cards.rows.forEach((r, i) => {
+      const theme = THEMES[i]!;
+      drawThemeCard(r, theme);
+      if (isOwnTheme(theme)) {
+        const cell = el('div', 'own-theme');
+        cell.append(r, ownThemeButtons(theme, maker.say));
+        own.append(cell);
+      } else {
+        builtIn.append(r);
+      }
+    });
+    builtIn.classList.add('themes');
+    own.classList.add('themes');
+    box.replaceChildren(builtIn, ...own.childElementCount ? [heading('Your themes'), own] : []);
+    maker.update();
+    show();
+  };
+  draw();
+  window.addEventListener('loafer-themes', draw);
+  return {
+    el: box,
+    maker: maker.el,
+    // |font|: the chosen one, which the themes without their own have.
+    set: (theme: string, font: string) => {
+      chosen = theme;
+      ownFont = font;
+      show();
+    },
+  };
+}
+
+function drawThemeCard(r: HTMLElement, theme: Theme) {
+  const {looks} = theme;
+  const pic = themePicture();
+  dressSample(pic, theme);
+  r.prepend(pic);
+  r.appendChild(themeDots(theme));
+  r.dataset['search'] += ' theme look appearance style skin ' +
+      looks.map(l => l.name.toLowerCase()).join(' ');
+}
 
 export function buildLook(): HTMLElement {
   const page = el('div');
@@ -69,13 +136,30 @@ export function buildLook(): HTMLElement {
                          control: marginControl});
   marginRow.classList.add('wide');
 
+  // One choice for every space (LOAF-597): by theme, everything under those
+  // buttons moved with each switch between two.
+  const topButtons = segmented<string>('top-buttons', [['two', 'Two lines'], ['one', 'One line']],
+                                       lines => setBool('topOneLine', lines === 'one'));
+  topButtons.el.setAttribute('aria-label', 'Top buttons');
+  const topRow = row({label: 'Top buttons', control: topButtons.el, id: 'top-buttons-row',
+                      sub: 'The menu, back and reload: under the window buttons, or beside them. The same in every space, whatever its theme.',
+                      keywords: 'toolbar menu back forward reload one line two lines row compact'});
+
+  const theme = themeCards();
+  page.append(
+      heading('Theme'),
+      theme.el,
+      theme.maker,
+      note('The dots are a theme\'s looks. Each space picks its own look, and can have its own theme: click its name in the sidebar. Private windows stay black.'));
+
   page.append(
       heading('Window'),
       card(
           sw('sidebarHidden', 'Show the sidebar',
              'In this window; new windows open the same way. Hidden, it slides out when the pointer rests on the window\'s left edge. Ctrl+S shows and hides it.',
              'hide collapse peek'),
-          marginRow));
+          marginRow,
+          topRow));
 
   const archive = segmented<number>('archive-hours', ARCHIVE_CHOICES,
                                     hours => handler.setArchiveHours(hours));
@@ -90,10 +174,17 @@ export function buildLook(): HTMLElement {
     r.style.fontFamily = `${UI_FONTS[i]!.family}, system-ui, sans-serif`;
     r.dataset['search'] += ' font typeface text letters';
   });
-  page.append(
-      heading('Text'),
-      card(...font.rows),
-      note('The font Loafer\'s sidebar, Settings, command bar and pages are drawn in. Web pages keep their own.'));
+  // A theme can have its own, as Oxford (LOAF-589); the choice is for spaces in Loafer's look.
+  const fontNote = note('');
+  let everywhereId = '';
+  const noteFont = () => {
+    const everywhere = themeById(everywhereId);
+    fontNote.textContent = everywhere?.values.font ?
+        `${everywhere.name} has its own font. This choice shows with other themes.` :
+        'The font Loafer\'s sidebar, Settings, command bar and pages are drawn in. Web pages keep their own.';
+  };
+  window.addEventListener('loafer-themes', noteFont);
+  page.append(heading('Text'), card(...font.rows), fontNote);
 
   page.append(
       heading('Tabs'),
@@ -199,7 +290,11 @@ export function buildLook(): HTMLElement {
       margin.value = String(prefs.contentMargin);
     }
     marginValue.textContent = `${prefs.contentMargin} px`;
+    topButtons.set(prefs.topOneLine ? 'one' : 'two');
     font.set(prefs.uiFont);
+    theme.set(prefs.theme, prefs.uiFontStack);
+    everywhereId = prefs.theme;
+    noteFont();
     const look = prefs.breakoutLook;
     breakout = {color: look.color, color2: look.color2, text: look.text};
     const vars = new Map(spaceVars(look.color, look.text, look.color2));

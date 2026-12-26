@@ -7,7 +7,9 @@
 // colour, gradient and text chosen there become the look of every breakout
 // window made after, also after a restart; one already open keeps its own,
 // and the main window's spaces are untouched. Nothing chosen: the dark blue
-// (#1e2b4a) as before. A private window's space is still fixed. The window's
+// (#1e2b4a) as before. A theme's look kept by an older Loafer is still read,
+// and saved again by its name (LOAF-594). A private window's space is still
+// fixed. The window's
 // own paint follows the space's colour by the same path as any space's
 // (verify-window-colour.mjs); this checks the space the browser gives it.
 //
@@ -237,7 +239,31 @@ await quitCleanly(child, LOG, check, 'window look (first run)', () => br.send('B
   check(l3?.accent === PICK, `after a restart, a new one is still ${PICK} (${JSON.stringify(l3)})`);
 }
 
-console.log('>> 5. a private window is still fixed');
+console.log('>> 5. a theme, as an older Loafer kept it (LOAF-594)');
+await quitCleanly(child, LOG, check, 'window look (second run)', () => br.send('Browser.close'));
+{
+  const file = path.join(PROFILE, 'Default', 'Preferences');
+  const prefs = JSON.parse(fs.readFileSync(file, 'utf8'));
+  Object.assign(prefs.loafer.window_space_look, {theme: 'oxford', oxford: 'gold'});
+  delete prefs.loafer.window_space_look.look;
+  fs.writeFileSync(file, JSON.stringify(prefs));
+  await up();
+  await open('e'); await open('f');
+  const w4 = await tearOut('e');
+  const l4 = w4 && await look(w4);
+  check(l4?.accent === '#d8c194', `a new window is in Oxford's gold look (${JSON.stringify(l4)})`);
+  if (w4) {
+    await w4.eval(`document.querySelector('#space-head').click(), 1`);
+    await w4.eval(`document.querySelector('[data-look="oxford"]').click(), 1`);
+    await w4.eval(`document.querySelector('#sheet-save').click(), 1`);
+    check(!!await until(async () => (await look(w4)).accent === '#0b0b0c'), 'and its editor gives it the dark one');
+  }
+  const w5 = await tearOut('f');
+  const l5 = w5 && await look(w5);
+  check(l5?.accent === '#0b0b0c', `as the next one is (${JSON.stringify(l5)})`);
+}
+
+console.log('>> 6. a private window is still fixed');
 {
   const t = await (await fetch(`http://127.0.0.1:${PORT}/json/new?${SITE}/p`, {method: 'PUT'})).json();
   await sleep(800);

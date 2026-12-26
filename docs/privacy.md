@@ -52,9 +52,11 @@ maintenance burden you do not want to own.
   keys built into Loafer before anything is downloaded; the installer is
   then checked against the size and SHA-256 the signed file names, and only
   then run. Automatic by default, on request or off in Settings > About;
-  off, Loafer never contacts GitHub by itself. Not on Linux, which updates
-  through its package. The setting is the machine's: not exported, not
-  synced.
+  off, Loafer never contacts GitHub by itself. On Linux only the Arch package
+  from a GitHub release asks (LOAF-602), told apart by a marker file in it:
+  the same request, checked the same way, but Loafer then only says that a
+  newer version is out and downloads nothing. Any other Linux build never
+  asks. The setting is the machine's: not exported, not synced.
 - **Storage partitioning** on by default.
 - **Sync**: Loafer's own, device to device, end-to-end encrypted; a
   self-hosted meeting point is optional (docs/sync-server.md).

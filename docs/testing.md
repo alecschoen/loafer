@@ -191,7 +191,9 @@ libvirt.
   win`; none means Linux only. Mark a new one for Windows when it doesn't
   need Linux's own (window dumps, KWin, /proc, Docker, a local download
   path). `verify-win-*.mjs` are Windows' own (`// Platforms: win`): the
-  frame's strip and buttons, the names Windows sees, the installer's card
+  frame's strip and buttons -- in an empty window with the sidebar hidden too,
+  LOAF-507, and with a theme's line along the strip --, the names Windows
+  sees, the installer's card
   (`verify-win-installer.mjs`, LOAF-512: the out dir's real
   mini_installer.exe run in the session, first install, repair, an update
   while Loafer runs, a newer one installed, --silent, and over a Loafer
@@ -215,6 +217,9 @@ libvirt.
   keyboard, menus, the registry -- is a PowerShell script run in the session
   through the agent: `sessionRun()` in `scripts/win/vm-ssh.mjs`, with
   `scripts/win/probe.ps1`'s `[LoaferProbe]` prepended.
+- **A file a check and a running Loafer both use** -- a theme it exports, say
+  -- goes through `scripts/lib/browser-file.mjs`: on Linux a file beside the
+  profile, for the VM one on its own disk, read and written over SSH.
 - **Setting the VM up again** (agent.ps1 changed): `scripts/win/vm.sh
   setup`, then `scripts/win/vm.sh snapshot` for a new `clean`.
 
@@ -296,13 +301,20 @@ launches and quits a browser of its own rather than sharing the suite's.
 
 ### The sidebar itself: width, menus, per window
 
-- **`verify-resize.mjs`**: The resize handle in the gap beside the sidebar,
-  LOAF-86: the width follows a drag, stops at 150 and 500 and never
-  collapses, double-click gives 240; below 190 the top row keeps ⋯ ▯ and ← →
+- **`verify-resize.mjs`**: The resize handle, the sidebar's last 12 px up to
+  the page, LOAF-86: the width follows a drag, stops at 150 and 500 (164 and
+  514 up to the page, LOAF-597) and never collapses, double-click gives the
+  standard 254; below 190 the top row keeps ⋯ ▯ and ← →
   ↻ move into ⋯; a width per window, a new window at the width set last, and
   a window's own width across a restart; on hover a 48 px pill in the middle
-  of the gap, as a split's grip is, in a selected row's colour, from a
+  of the handle, as a split's grip is, in a selected row's colour, from a
   window dump, LOAF-145 and LOAF-175.
+- **`verify-resize-pointer.mjs`**: LOAF-597, the same handle with a real
+  pointer, on a nested KWin as verify-peek-pointer's: pressed and carried from
+  each pixel near the page, the last 12 resize and no other, the last 6 where
+  a list scrolls, in Loafer's look and in Oxford; the scrollbar beside them
+  scrolls and a row's x closes its tab; at the top it resizes and doesn't move
+  the window; pressed twice the width is the standard one again.
 - **`verify-sidebar-per-window.mjs`**: LOAF-378: the sidebar shown or hidden
   is each window's own. With two windows, ▯ in one hides that window's
   sidebar -- its page grows -- and leaves the other's; the other's ▯ hides
@@ -388,11 +400,24 @@ launches and quits a browser of its own rather than sharing the suite's.
   the window's own leave and checks each real move's target, as on a
   two-screen desktop the card sliding in under the pointer was entered and
   never left. Skipped, saying so, without kwin_wayland.
+- **`verify-window-buttons.mjs`**: LOAF-591, the window buttons with a real
+  pointer, on a nested KWin as verify-peek-pointer's: over all three a pixel
+  at a time they stay lit, in Loafer's look and in Oxford, in the sidebar
+  and in the Settings window, and the strip beside them still moves the
+  window and maximises it when pressed twice.
 - **`verify-peek-edge.mjs`**: LOAF-313: at 1.25 and 1.45, on a light page,
   the peek's card meets its shadow with no pale column between -- the page
   showed through one, the card and the shadow's hollow rounding to different
   pixels; the shadow now lies under the card, its hollow 1 DIP inside the
   card's right edge. Window dumps, its own browser, twice.
+- **`verify-peek-theme.mjs`**: LOAF-597: the card out over a white page has
+  its theme's edge, in the window as painted: Oxford's thin line all round
+  with the soft shadow, Clog's 3 px and its hard shadow, neither in
+  Loafer's look or Slipper but the soft shadow; changed as the space is while
+  it's out, nothing of it left once it's away, and flush with the screen in
+  F11 at its right alone, where the top row starts in the window buttons'
+  place. Its own browser, window dumps. A third argument is a folder for
+  pictures.
 - **`verify-empty-peek.mjs`**: With the sidebar hidden, the empty window
   holds the peek out: at launch, after the last tab closes, in a space with
   no tabs, and in F11; a page from the command bar or a tab lets it go;
@@ -433,8 +458,18 @@ launches and quits a browser of its own rather than sharing the suite's.
   Left, and a click; once settled the icon wholly in view, every frame the
   drop inside the row (from the fifth space on it ran on over the +), the
   icons gliding with each switch; a narrower row and wide again keep it in
-  the middle; with --loafer-no-animations there at once, no glide. Its own
-  browser, twice.
+  the middle; with the spaces' names there, a name fades only where more
+  follows, after a glide too (LOAF-597: the last one stayed faded); with
+  --loafer-no-animations there at once, no glide. Its own browser, three
+  times.
+- **`verify-space-head.mjs`**: LOAF-597, the line with the space's name, in
+  every theme: a name that doesn't fit is drawn smaller, whole, down to 60%,
+  and only then cut short, "Downloads" too; tails and accents are drawn
+  whole; the profile's first letter in a
+  circle of its colour, none on the default; a space sliding in has the whole
+  line exactly where it stays; and Settings > Profiles' switch takes the
+  circle away at once, still after a restart. Its own browser, twice. A third
+  argument is a folder for pictures.
 - **`verify-space-profiles.mjs`**: LOAF-301: Home on the default profile,
   Work and Lab on one of their own; a cookie set in one isn't sent in the
   other. Tabs opened in Work stay in Work's storage, by every way there is:
@@ -619,7 +654,8 @@ launches and quits a browser of its own rather than sharing the suite's.
   bottom each match the sidebar beside them, and differ.
 - **`verify-margin-slider.mjs`**: LOAF-250: Settings > Look and feel's
   "Space around the page" at 14 px on a fresh profile, the card 14 from
-  every edge (UI DevTools bounds); dragged to 24 the card moves at once, a
+  every edge but the left, where the sidebar reaches it (LOAF-597; UI
+  DevTools bounds); dragged to 24 the card moves at once, a
   split's gap and divider 24 too -- the divider keeps its width as a set
   preferred size, refreshed by BrowserView::LoaferContentMarginChanged --
   then 6 the same; a restart keeps it. ContentMargin() reads
@@ -875,10 +911,12 @@ launches and quits a browser of its own rather than sharing the suite's.
 
 - **`verify-quick-start.mjs`**: LOAF-181: a new profile, with
   `--loafer-quick-start`, shows the guide over its first window, in the
-  space's colours (window dump); its first step makes the first space with
-  the user -- name, colour and icon reach the sidebar and the window at once
-  and are saved -- the ring in the sidebar follows the steps, the twelve
-  titles match its `STEPS`, the chips read the keys as bound; LOAF-527's
+  space's colours (window dump); its first step has the six themes and puts
+  the one clicked on the whole window at once (LOAF-597), the second makes
+  the first space with the user -- name, colour and icon, or in a theme its
+  looks, reach the sidebar and the window at once and are saved -- the card
+  the same size on both; the ring in the sidebar follows the steps, the
+  thirteen titles match its `STEPS`, the chips read the keys as bound; LOAF-527's
   "Moving in" makes the stand-in default browser the default and, with no
   other browser in its import root, offers a bookmarks and a passwords file,
   "Import your Loafer" at its bottom; Back, the dots, "Open Privacy
@@ -1219,6 +1257,15 @@ launches and quits a browser of its own rather than sharing the suite's.
   "Allow ads". A launch with `--test-type` never checks without that switch,
   so the suite never reaches the lists' hosts. Its own browsers.
 
+- **`verify-report-problem.mjs`**: LOAF-518, the forms for a problem and an
+  idea on Loafer's GitHub page, with a stand-in answering for every host. The
+  command bar offers "Report a problem" for report, bug, problem, issue and
+  feedback, over a page and an empty tab, and About has it and "Suggest an
+  idea" in a card, last on the page. Each opens one new tab: the problem's with
+  the version as About shows it and the system by name in its address and
+  nothing else, the idea's with nothing filled in. The stand-in sees those
+  four pages asked for and nothing more. Its own browser. A third argument is
+  a folder for pictures.
 - **`verify-updates.mjs`**: Loafer's own updates, LOAF-498, against a
   stand-in for its GitHub releases -- `--loafer-update-url`, a key made for
   the run passed with `--loafer-update-key` (scripts/sign-update.mjs signs
@@ -1233,8 +1280,14 @@ launches and quits a browser of its own rather than sharing the suite's.
   place of "Check for updates"; relaunched, not asked again within the
   twelve hours; a latest.json signed by another key refused before any
   download, an installer that doesn't match it refused and deleted; on
-  Linux without the switch, no Updates block. Its own browsers; Linux
-  only -- the install on Windows is `verify-win-update.mjs`'s.
+  Linux without the switch, no Updates block. LOAF-602, Linux's package from
+  a GitHub release, its marker stood in for by `--loafer-update-marker`: the
+  card says which version is out and nothing is downloaded; clicked, the
+  release's page opens and the card is back at the next start; its x lasts
+  until a version newer still; no card for a release without a package, and
+  nothing asked for without the marker. Its own browsers; Linux
+  only -- the install on Windows is `verify-win-update.mjs`'s. A third argument
+  is a folder for pictures.
 
 ### Chromium's own surfaces in the space's colours
 
@@ -1295,6 +1348,118 @@ launches and quits a browser of its own rather than sharing the suite's.
   read from the popup's own window dump; it was white on Material's white.
   The drop-down is closed before quitting: quitting with it open crashes
   Chromium itself, LOAF-254. Its own browsers.
+
+### Shared look values
+
+- **`verify-tokens.mjs`**: LOAF-586, the groundwork of themes: every corner
+  Loafer's five pages draw (the sidebar, the command bar, site controls,
+  Settings, history) is one of chrome://resources/css/loafer_tokens.css's
+  values, a size scaled by `--loafer-corners`, or a round shape or thin
+  bar's end -- none written in, read from the source; the sidebar loads the
+  sheet and each value is today's size (rows 10, the field 11, buttons 8,
+  small 7, cards 12, chips 6, icons 5, the page 10); New Tab, the address
+  field, the top bar's and the footer's buttons wear them; `--loafer-corners`
+  at 0 leaves nothing in the sidebar rounded but its round shapes, at 2
+  doubles them, and the peek's card stays on the page's own corners; the
+  Settings window loads the sheet and its card is 12. The same for text
+  sizes, lines and shadows (LOAF-587): none written into a page, each text
+  value today's size; the text scale, the heading font, the line width and
+  `--loafer-shadows` at 0 each reach what they should. Its own browser.
+
+### A space's shades
+
+- **`verify-space-colors.mjs`**: LOAF-588: a space's colour becomes its
+  shades by one rule, in `loafer_space_colors.js` for Loafer's pages and in
+  C++ for native menus and Chromium's own pages. Thirteen spaces -- solid,
+  gradient, nearly white, black, the text forced -- through both: the
+  sidebar wears what the module works out, and Chromium's history page, in
+  each space, has the same text, field, pill, hover and line. In the source,
+  no page has a copy of the rule. Every theme's looks go through both as well
+  (LOAF-589), taken from the source (`scripts/lib/themes.mjs`). Its own
+  browser.
+
+### Oxford
+
+- **`verify-oxford.mjs`**: LOAF-589, the second theme. A space in its dark
+  look and one in its gold: colours, both faces loaded from Loafer's files,
+  letters for favourites and pinned sites, a real icon on an open tab, the
+  chosen row turned round, the footer's names, the address's key and site
+  controls in its place from the keyboard, and in the window as painted the
+  colour and the line round the page. A space in Loafer's look has none of
+  it. Settings sets it for everywhere, which a space with its own theme
+  ignores; the space's editor previews, cancels and saves it with the
+  space's own colours untouched; Settings, history and the command bar wear
+  it; a private window doesn't; and it is all there after a restart. Its own
+  browser, twice. A third argument is a folder for pictures.
+- **`verify-themes.mjs`**: LOAF-594, the themes as data. The pages have the
+  list as the source has it, and each theme read as a file comes back whole.
+  The reader keeps a full theme, drops what it doesn't know, takes an unknown
+  choice as Loafer's and refuses over forty wrong files, saying what is wrong.
+  Spaces saved by an older Loafer (`oxford_gold`), by this one, by an older
+  one after this one, and in a theme or look this one doesn't have show what
+  they should, in the sidebar and natively, and are all still there on disk
+  after an edit. Its own browser. The same goes from device to device in
+  `verify-sync.mjs`, through a file in `verify-profile-transfer.mjs`, and for
+  a window pulled out in `verify-window-look.mjs`.
+- **`verify-terminal.mjs`**: LOAF-594, a theme that is only data, and with it
+  what every such theme needs. Its colours by contrast, on the background, on
+  the lines over it and under a hovered row. No theme's font is fetched until
+  something wears it. Its font, corners, lines, shadows and spacing in both
+  looks, and none of them in Loafer's look or Oxford beside it, a sliding one
+  too. The lines on the background in the window as painted, from its top edge
+  down, under the page as well; the command bar's, history's and Settings' at
+  the same height; and halfway four swipes, where they fade as far as the
+  colour has. The picker: Settings' cards three to a row, each in its own
+  theme, and the space editor's menu and looks. Its own browser, twice. A third
+  argument is a folder for pictures.
+- **`verify-theme-values.mjs`**: LOAF-594, everything else a theme's data can
+  say, with Slipper, Plimsoll and Clog and two themes made for the check
+  (`--loafer-themes`, a list of theme files added at launch). Every look's
+  text, quiet text and text on its accent by contrast. Fonts, corners, lines
+  up to 3 px, all three spacings, hard shadows, capitals and the banner as
+  each theme has them, nothing past the sidebar's edge. Between every two
+  themes, a space slides in exactly where it stays. A theme without looks
+  keeps each space's own colours. A theme that isn't registered, drawn in a
+  sample, is what it would be if it were. Settings' line under the font
+  choice. Then, at 100% and 145%, the window's fade, grid and dots against
+  the pages', pixel by pixel. Its own browser, three times. A third argument
+  is a folder for pictures.
+- **`verify-theme-parts.mjs`**: LOAF-593, a theme as a choice per part. A
+  space wears its theme's eight choices; each other choice there is, put on
+  Loafer's look alone and on Oxford's, shows, changes none of the others and
+  leaves every row, tile and field in its place, in the sidebar and in
+  Settings; so do spacing, hard shadows and capitals. LOAF-597: the number
+  and the icon beside a space's name by themselves, at each size of it, and
+  the top row on one line, Settings' choice, and in the window buttons'
+  place where the sidebar has none. Its own browser.
+- **`verify-theme-copies.mjs`**: LOAF-597, no theme has anything the ones
+  people make can't. Each theme Loafer comes with beside an exact copy under
+  another name: everything drawn in the sidebar, the space's editor, the
+  command bar and Settings has the same place, size, font, colours, lines,
+  corners and shadow in both. Two browsers of its own at once.
+- **`verify-top-buttons.mjs`**: LOAF-597, the menu's row beside the window's
+  buttons or under them, one setting for every space. Two lines on a new
+  profile, the address at one height in every theme; "One line" in Settings
+  takes it up in both windows at once, again at one height; still so after a
+  restart, known before the first paint; and the preview of a theme being made
+  follows it. Its own browser, twice.
+- **`verify-theme-creator.mjs`**: LOAF-592, themes of one's own. One made in
+  Settings from a copy of Clog: every control named and reached by Tab, no
+  label running into what is beside it at seven widths of the window, the
+  preview following, nothing outside it changing; text that is hard to read
+  said and made readable; a font for each look's names, a colour for its lines
+  that stays when the others change, text sizes and thin icons; saved, worn
+  nowhere until chosen; worn by a space and
+  for everywhere, and changed while two windows wear it, both on the new
+  colours at once, natively too; with its colours from each space instead; and
+  changed sixty times in a row. The file it exports says nothing of who made
+  it; deleting names the spaces; added back it is the same, again it asks to
+  replace, a part or an id this Loafer can't take is handled, code in a name is
+  text, and wrong files are refused in words. Leaving unsaved asks. 24 fit.
+  After a restart all are there, one that doesn't read left out and kept. Its
+  own browser, twice. A third argument is a folder for pictures. Between
+  devices they are in `verify-sync.mjs`, through an export in
+  `verify-profile-transfer.mjs`.
 
 ### Motion
 

@@ -1,3 +1,4 @@
+#include "chrome/browser/ui/color/loafer_space_color_mixer.h"
 #include "chrome/browser/ui/views/frame/loafer_sidebar_peek.h"
 
 #include <algorithm>
@@ -120,9 +121,9 @@ class LoaferPeekCardBackground : public views::Background {
       return;
     }
     const float right = std::max(0, loafer::shell::ContentCornerRadius() - 1);
-    // The left corners are 1px rounder than the page's (HiddenBounds), and
-    // square flush with the screen in F11.
-    const float left = look->flush ? 0 : right + 1;
+    // The left corners are rounder than the page's by what the card is
+    // larger (HiddenBounds), and square flush with the screen in F11.
+    const float left = look->flush ? 0 : right + look->grow;
     cc::PaintFlags flags;
     flags.setAntiAlias(true);
     if (look->to) {
@@ -142,9 +143,16 @@ class LoaferPeekCardBackground : public views::Background {
     } else {
       flags.setColor(look->from);
     }
-    canvas->sk_canvas()->drawRRect(
-        SkRRect(gfx::RRectF(r, gfx::RoundedCornersF(left, right, right, left))),
-        flags);
+    const SkRRect card(
+        gfx::RRectF(r, gfx::RoundedCornersF(left, right, right, left)));
+    canvas->sk_canvas()->drawRRect(card, flags);
+    // A theme's pattern from the window's top, in one with the window's own
+    // beside the card (LOAF-594).
+    loafer::shell::PaintPattern(look->pattern, gfx::PointF(0, -look->top),
+                                canvas->image_scale(),
+                                [&](const cc::PaintFlags& over) {
+                                  canvas->sk_canvas()->drawRRect(card, over);
+                                });
   }
 
  private:
@@ -168,7 +176,83 @@ std::optional<LoaferSidebarPeek::CardLook> LoaferSidebarPeek::CardLookNow()
   return CardLook{colors->first, colors->second, card_width_,
                   loafer::shell::InBrowserFullscreen(browser_.get()),
                   widget ? widget->GetWindowBoundsInScreen().size()
-                         : gfx::Size()};
+                         : gfx::Size(),
+                  spaces->WindowPattern(browser_->GetSessionID().id()),
+                  CardTop(), Grow()};
+}
+
+int LoaferSidebarPeek::Grow() const {
+  loafer::SpacesService* spaces =
+      loafer::SpacesServiceFactory::GetForProfile(browser_->GetProfile());
+  if (!spaces) {
+    return 1;
+  }
+  const loafer::SpacesService::Edge edge =
+      spaces->WindowEdge(browser_->GetSessionID().id());
+  return edge.line ? std::max(1, base::ClampCeil(edge.width)) : 1;
+}
+
+bool LoaferSidebarPeek::HasHardShadow() const {
+  loafer::SpacesService* spaces =
+      loafer::SpacesServiceFactory::GetForProfile(browser_->GetProfile());
+  return spaces && spaces->WindowEdge(browser_->GetSessionID().id()).drop > 0;
+}
+
+void LoaferSidebarPeek::LookChanged() {
+  if (!Hidden() || !IsPeeking()) {
+    return;  // looked up when it next comes out
+  }
+  Relayout();
+  UpdateHardShadow();
+  if (notified_ && CardTop() != notified_top_) {
+    Notify(true);
+  }
+}
+
+void LoaferSidebarPeek::UpdateHardShadow() {
+  loafer::SpacesService* spaces =
+      loafer::SpacesServiceFactory::GetForProfile(browser_->GetProfile());
+  const loafer::SpacesService::Edge edge =
+      spaces && Hidden() && IsPeeking()
+          ? spaces->WindowEdge(browser_->GetSessionID().id())
+          : loafer::SpacesService::Edge();
+  if (edge.drop <= 0 || card_width_ <= 0 || !region_->layer()) {
+    if (hard_shadow_) {
+      region_->RemoveLayerFromRegions(hard_shadow_.get());
+      hard_shadow_.reset();
+    }
+    return;
+  }
+  if (!hard_shadow_) {
+    hard_shadow_ = ui::Layer::Create(ui::LAYER_SOLID_COLOR);
+    hard_shadow_->SetName("LoaferPeekHardShadow");
+    region_->AddLayerToRegion(hard_shadow_.get(), views::LayerRegion::kBelow);
+  }
+  hard_shadow_->AsSolidColor()->SetColor(SkColor4f::FromColor(edge.shadow));
+  hard_shadow_->SetOpacity(region_->layer()->opacity());
+  gfx::Rect card = region_->layer()->bounds();
+  // A menu reaching over the page widens the region, not the card.
+  card.set_width(std::min(card.width(), card_width_));
+  card.Offset(edge.drop, edge.drop);
+  hard_shadow_->SetBounds(card);
+  const float right = loafer::shell::ContentCornerRadius();
+  const float left =
+      loafer::shell::InBrowserFullscreen(browser_.get()) ? 0 : right + Grow();
+  hard_shadow_->SetRoundedCornerRadius(
+      gfx::RoundedCornersF(left, right, right, left));
+  // Clipped where the card is, at the window's edge.
+  gfx::Rect clip = region_->layer()->clip_rect();
+  if (!clip.IsEmpty()) {
+    clip.Offset(-edge.drop, -edge.drop);
+  }
+  hard_shadow_->SetClipRect(clip);
+}
+
+int LoaferSidebarPeek::CardTop() const {
+  const int margin = loafer::shell::InBrowserFullscreen(browser_.get())
+                         ? 0
+                         : loafer::shell::ContentMargin();
+  return margin > 0 ? std::max(0, margin - Grow()) : 0;
 }
 
 // The window's own leave, on its root window: the platform's exit, aimed at
@@ -292,7 +376,7 @@ gfx::Rect LoaferSidebarPeek::HiddenBounds(const gfx::Rect& docked,
                                           int margin) const {
   {
     // The card's size out, for the parked page (LOAF-207): as below.
-    const int g = margin > 0 ? 1 : 0;
+    const int g = margin > 0 ? std::min(margin, Grow()) : 0;
     card_size_ = gfx::Size(docked.width(),
                            std::max(0, docked.height() - 2 * (margin - g)));
     card_top_ = margin - g;
@@ -315,8 +399,9 @@ gfx::Rect LoaferSidebarPeek::HiddenBounds(const gfx::Rect& docked,
   // along the card's left corners as a faint arch. So the card reaches 1px
   // past the page there, its left corners 1px rounder (sidebar.css): grown
   // by 1 with its radius grown by 1, it encloses the page's corner whole, and
-  // its own soft edge falls on the margin instead.
-  const int grow = margin > 0 ? 1 : 0;
+  // its own soft edge falls on the margin instead. By a theme's whole line
+  // round the page (LOAF-597), so the card's own lies on that, not beside it.
+  const int grow = margin > 0 ? std::min(margin, Grow()) : 0;
   // The card's own width, for its native background: the sidebar page may be
   // wider, reaching over the page for a menu (LOAF-142).
   card_width_ = docked.width();
@@ -475,14 +560,14 @@ void LoaferSidebarPeek::SidebarHiddenChanged() {
 }
 
 void LoaferSidebarPeek::SetPeekCallback(
-    base::RepeatingCallback<void(bool, bool, bool)> callback) {
+    base::RepeatingCallback<void(bool, bool, bool, int)> callback) {
   on_peek_ = std::move(callback);
   // A page connecting mid-peek is told at once: Notify() only speaks on a
   // change, and a new window held out from the start -- a private window
   // opened with the sidebar hidden -- peeked before its page was there. Its
   // card was never painted, the page's grey behind it (LOAF-172).
   if (on_peek_ && (notified_ || notified_parked_)) {
-    on_peek_.Run(notified_, notified_flush_, notified_parked_);
+    on_peek_.Run(notified_, notified_flush_, notified_parked_, notified_top_);
   }
 }
 
@@ -682,16 +767,18 @@ void LoaferSidebarPeek::Relayout() {
 void LoaferSidebarPeek::Notify(bool peeking) {
   const bool flush = loafer::shell::InBrowserFullscreen(browser_.get());
   const bool parked = !peeking && Parked();
+  const int top = CardTop();
   if (peeking == notified_ && flush == notified_flush_ &&
-      parked == notified_parked_) {
+      parked == notified_parked_ && top == notified_top_) {
     return;
   }
   notified_ = peeking;
   notified_flush_ = flush;
   notified_parked_ = parked;
+  notified_top_ = top;
   sidebar_->SchedulePaint();  // its native card (LOAF-172)
   if (on_peek_) {
-    on_peek_.Run(peeking, flush, parked);
+    on_peek_.Run(peeking, flush, parked, top);
   }
 }
 
@@ -722,8 +809,19 @@ void LoaferSidebarPeek::NoteTabOpenedBehind() {
       loafer::SpacesServiceFactory::GetForProfile(browser_->GetProfile());
   const bool dark_text =
       spaces && spaces->WindowDarkText(browser_->GetSessionID().id());
-  behind_mark_->AsSolidColor()->SetColor(
-      SkColor4f::FromColor(SkColorSetA(SK_ColorWHITE, dark_text ? 184 : 41)));
+  SkColor mark = SkColorSetA(SK_ColorWHITE, dark_text ? 184 : 41);
+  if (const loafer::ThemeLook* look =
+          spaces ? spaces->WindowThemeLook(browser_->GetSessionID().id())
+                 : nullptr) {
+    // A theme's chosen row (LOAF-589), in what marks it there.
+    const loafer::ThemeLook now = loafer::LookOn(
+        *look, spaces->WindowColor(browser_->GetSessionID().id()).value_or(mark),
+        std::nullopt, dark_text);
+    const loafer::Theme* theme = loafer::ThemeOfLook(look);
+    const std::string_view chosen = theme ? theme->Part("chosen") : "";
+    mark = chosen == "accent" || chosen == "bar" ? now.accent : now.on;
+  }
+  behind_mark_->AsSolidColor()->SetColor(SkColor4f::FromColor(mark));
   // In the middle of the hot zone: the margin, or the 3 px edge in F11.
   const gfx::Rect zone = region_->GetLocalBounds();
   const int width = std::min(4, zone.width());
@@ -784,11 +882,22 @@ void LoaferSidebarPeek::ApplyFade(float opacity) {
   if (window && window->layer()) {
     window->layer()->SetOpacity(opacity);
   }
+  if (hard_shadow_) {
+    hard_shadow_->SetOpacity(opacity);
+  }
+}
+
+void LoaferSidebarPeek::OnViewLayerBoundsSet(views::View* observed_view) {
+  UpdateHardShadow();
 }
 
 void LoaferSidebarPeek::OnViewBoundsChanged(views::View* observed_view) {
   UpdateClip();
   UpdateKeeper();
+  // The margin changed in Settings while the card is out (LOAF-594).
+  if (notified_ && CardTop() != notified_top_) {
+    Notify(true);
+  }
 }
 
 void LoaferSidebarPeek::OnViewAddedToWidget(views::View* observed_view) {
@@ -847,7 +956,7 @@ void LoaferSidebarPeek::ApplyKeeper() {
     keeper_hovered_ = false;
   }
 
-  // The resize handle, in the gap beside the docked sidebar: laid out, and
+  // The resize handle, over the docked sidebar's end by the page: laid out, and
   // shown or not, by the browser view's layout (the tabbed layout's "peek
   // bounds"), with the region.
   auto* region = views::AsViewClass<VerticalTabStripRegionView>(region_);
@@ -856,7 +965,7 @@ void LoaferSidebarPeek::ApplyKeeper() {
     const std::optional<size_t> at = parent->GetIndexOf(region_);
     handle_.SetView(parent->AddChildViewAt(
         std::make_unique<LoaferResizeHandle>(browser_view, region),
-        at.value_or(0)));
+        at ? *at + 1 : 0));
   }
 }
 
@@ -886,6 +995,7 @@ void LoaferSidebarPeek::UpdateClip() {
   }
   if (!Hidden() || !IsPeeking()) {
     layer->SetClipRect(gfx::Rect());  // empty: no clip
+    UpdateHardShadow();
     return;
   }
   // In the region's own coordinates. Room around the rest for its shadow:
@@ -932,6 +1042,7 @@ void LoaferSidebarPeek::UpdateClip() {
   layer->SetClipRect(gfx::Rect(left, top,
                                bounds.width() + kShadowRoom - left,
                                bottom - top));
+  UpdateHardShadow();
 }
 
 void LoaferSidebarPeek::HandFocusToPage() {

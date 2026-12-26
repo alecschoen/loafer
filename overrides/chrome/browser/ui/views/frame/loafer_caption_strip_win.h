@@ -6,9 +6,10 @@
 // (shell::CaptionStripExtra()). With the sidebar hidden the page has the
 // window as on Linux and the strip is gone: the window's top edge slides it
 // out over the page, at once, and it goes shortly after the pointer leaves
-// it. The left edge is the sidebar's peek; never both, and in the top left
-// corner the sidebar wins -- the strip and its hot zone start right of the
-// sidebar's.
+// it. The left edge is the sidebar's peek; in the top left corner the sidebar
+// wins -- the strip and its hot zone start right of the sidebar's. Never both,
+// but in an empty window, which holds the peek out (LOAF-119): there the strip
+// slides out under the sidebar, which stays (LOAF-507).
 //
 // Owned by BrowserFrameViewWin, which lays the buttons out where this says
 // and asks it first in its hit test: BrowserView covers the frame and
@@ -24,11 +25,14 @@
 #include "base/memory/raw_ptr.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
+#include "chrome/browser/ui/loafer/shell/space_pattern.h"
+#include "chrome/browser/ui/loafer/spaces/spaces_service.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/gfx/animation/animation_delegate.h"
 #include "ui/gfx/animation/slide_animation.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/views/view_tracker.h"
 
 class BrowserView;
 class BrowserWindowInterface;
@@ -46,8 +50,8 @@ class LoaferCaptionStrip : public gfx::AnimationDelegate {
   static constexpr base::TimeDelta kHideGrace = base::Milliseconds(300);
   static constexpr base::TimeDelta kSlide = base::Milliseconds(180);
 
-  // |frame| is the frame view the strip and its hot zone are children of,
-  // |buttons| the caption button container, already its child.
+  // |frame| is the frame view its hot zone is a child of, |buttons| the
+  // caption button container, already its child.
   LoaferCaptionStrip(views::View* frame,
                      views::View* buttons,
                      BrowserView* browser_view);
@@ -81,10 +85,26 @@ class LoaferCaptionStrip : public gfx::AnimationDelegate {
   // The window's space colour, and its gradient's other end if it has one.
   std::optional<std::pair<SkColor, std::optional<SkColor>>> SpaceColors()
       const;
+  // The pattern over them (LOAF-594).
+  loafer::shell::SpacePattern Pattern() const;
+  // What the theme draws round the page (LOAF-597): the strip's edge too.
+  loafer::SpacesService::Edge Edge() const;
 
   LoaferSidebarPeek* Peek() const;
   bool Docked() const;
   bool Fullscreen() const;
+  // The sidebar's peek, out, keeps the strip away -- but not one an empty
+  // window holds out.
+  bool PeekInTheWay() const;
+  // The sidebar's card lies over |point| of the frame's.
+  bool UnderPeek(const gfx::Point& point) const;
+  // The strip's view: BrowserView's child just behind the sidebar's region,
+  // which lies over it. Made when it first comes out; null before, or once
+  // BrowserView is gone.
+  views::View* strip() const {
+    return const_cast<views::ViewTracker&>(strip_).view();
+  }
+  void MakeStrip();
   void Show();
   void Hide(bool at_once);
   // While out: away when the sidebar's peek comes out, the sidebar docks,
@@ -101,7 +121,12 @@ class LoaferCaptionStrip : public gfx::AnimationDelegate {
   raw_ptr<views::View> frame_;
   raw_ptr<views::View> buttons_;
   raw_ptr<BrowserView> browser_view_;
-  raw_ptr<views::View> strip_ = nullptr;
+  views::ViewTracker strip_;
+  // Where it is, in the frame's coordinates.
+  gfx::Rect strip_bounds_;
+  // What it was last painted in, to paint it again when that changes.
+  std::optional<std::pair<SkColor, std::optional<SkColor>>> painted_colors_;
+  loafer::SpacesService::Edge painted_edge_;
   raw_ptr<HotZone> hot_zone_ = nullptr;
   bool shown_ = false;
   gfx::SlideAnimation slide_{this};

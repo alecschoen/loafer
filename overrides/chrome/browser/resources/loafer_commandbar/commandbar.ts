@@ -13,6 +13,7 @@ import type {Match, ScopeItem, SiteSearch} from './loafer_commandbar.mojom-webui
 // The motion timings and switches (LOAF-331); on import it marks the page
 // html.no-motion under --loafer-no-animations.
 import {motion, MOTION_FAST, motionMs, motionOn, reducedMotion} from '//resources/js/loafer_motion.js';
+import {accentShades, onPixel, setOwnThemes, spacePattern, wearTheme} from '//resources/js/loafer_space_colors.js';
 
 import {LUCIDE} from './lucide_icons.js';
 import {quickStartImportChanged, startQuickStart} from './quickstart.js';
@@ -142,6 +143,9 @@ const COMMANDS: Command[] = [
   {name: 'restartUpdate', title: 'Restart to update', hint: 'Your windows and tabs stay open',
    icon: 'circle-arrow-up', words: ['restart to update', 'updates', 'upgrade', 'new version', 'relaunch'],
    update: 'restart'},
+  // LOAF-518: as Settings > About's.
+  {name: 'reportProblem', title: 'Report a problem', hint: 'Opens GitHub\'s form, filled in',
+   icon: 'message-square-warning', words: ['report a problem', 'problem', 'bug', 'issue', 'feedback']},
 ];
 // Which update command is offered now, and the version ready.
 let updates = {check: false, restart: false, version: ''};
@@ -711,7 +715,9 @@ const LOOK_MAP: Array<[string, string]> = [
   // The interface font (LOAF-326), as the sidebar draws in it.
   ['--loafer-ui-font', '--loafer-ui-font'],
 ];
+let lastLook: {[key: string]: string}|null = null;
 function applyLook(look: {[key: string]: string}) {
+  lastLook = look;
   const root = document.documentElement.style;
   for (const [mine, theirs] of LOOK_MAP) {
     const value = look[theirs];
@@ -721,14 +727,23 @@ function applyLook(look: {[key: string]: string}) {
       root.removeProperty(mine);  // back to the first-paint default
     }
   }
+  for (const [name, value] of accentShades(look['--theme-accent'] || '')) {
+    root.setProperty(name, value);
+  }
+  wearTheme(document.documentElement, look['--theme'] || '');
   // A gradient space (LOAF-216): the slice of the window's gradient behind
   // the bar, from where it hangs in the window -- centred on --pop-cx.
   const g1 = look['--grad1'], g2 = look['--grad2'];
   const w = Number(look['--win-w']), h = Number(look['--win-h']);
-  if (g1 && g2 && w && h) {
-    const x = Number(look['--pop-cx']) - document.body.offsetWidth / 2;
-    const y = Number(look['--pop-y']);
-    root.setProperty('--pop-bg', `linear-gradient(165deg, ${g1}, ${g2}) ${-x}px ${-y}px / ${w}px ${h}px no-repeat`);
+  // A theme's pattern (LOAF-594) is laid over it in the same way.
+  const x = Number(look['--pop-cx']) - document.body.offsetWidth / 2;
+  const at = `${-onPixel(x)}px ${-onPixel(Number(look['--pop-y']))}px`, size = `${w}px ${h}px`;
+  const text = look['--theme'] || '', pattern = spacePattern(text, text, 0, at, size);
+  if (((g1 && g2) || pattern) && w && h) {
+    root.setProperty('--pop-bg', [
+      pattern,
+      g1 && g2 ? `linear-gradient(165deg, ${g1}, ${g2}) ${at} / ${size} no-repeat` : 'var(--navy)',
+    ].filter(Boolean).join(', '));
   } else {
     root.removeProperty('--pop-bg');
   }
@@ -960,6 +975,13 @@ document.addEventListener('keyup', e => {
 
 // The window's colours changed while open (LOAF-181).
 callbackRouter.onLook.addListener((look: {[key: string]: string}) => applyLook(look));
+// A theme of the person's own changed (LOAF-592), maybe this one.
+callbackRouter.onThemes.addListener((themes: string) => {
+  setOwnThemes(themes);
+  if (lastLook) {
+    applyLook(lastLook);
+  }
+});
 // The quick start's "Moving in": how bringing things over goes (LOAF-527).
 callbackRouter.onImport.addListener(quickStartImportChanged);
 

@@ -87,9 +87,9 @@ const sidebarWidth = await ev(c, 'innerWidth');
 
 // One row across the lower half of the window, where the sidebar shows
 // nothing: from the window's left edge to where the page starts. The page is
-// the first sharp step; everything before it -- the sidebar and the margin
-// beside it -- must be one smooth paint, so a seam at the sidebar's edge
-// would show up as that step, early.
+// the first sharp step, and starts where the sidebar ends (LOAF-597);
+// everything before it must be one smooth paint, and the margin on the page's
+// other side the same one.
 function row(img) {
   const y = Math.round(img.height * 0.8);
   let edge = -1;
@@ -98,7 +98,7 @@ function row(img) {
   }
   let step = 0;
   for (let x = 12; x < edge - 1; x++) step = Math.max(step, diff(img.px(x, y), img.px(x - 1, y)));
-  return {y, edge, step, left: img.px(20, y), margin: img.px(edge - 5, y)};
+  return {y, edge, step, left: img.px(20, y), margin: img.px(img.width - 6, y)};
 }
 const dotColour = sel => ev(c, `(() => { const m = getComputedStyle(document.querySelector(${JSON.stringify(sel)})).backgroundColor.match(/\\d+/g);
     return '#' + m.slice(0, 3).map(n => (+n).toString(16).padStart(2, '0')).join(''); })()`);
@@ -110,8 +110,8 @@ const nearer = (px, a, b) => diff(px, rgb(a)) < diff(px, rgb(b));
   const img = await frame();
   const r = row(img);
   const want = await accent();
-  check(r.edge >= sidebarWidth + 8 && r.step <= 2,
-        `sidebar and margin are one paint: no step until the page at x=${r.edge} (sidebar ${sidebarWidth}px wide, largest step ${r.step})`);
+  check(r.edge >= sidebarWidth && r.edge <= sidebarWidth + 6 && r.step <= 2,
+        `the sidebar is one paint, no step until the page at x=${r.edge} (sidebar ${sidebarWidth}px wide, largest step ${r.step})`);
   check(diff(r.left, rgb(want)) <= 2 && diff(r.margin, rgb(want)) <= 2,
         `behind the sidebar and in the margin is the space's colour (${hex(r.left)}, ${hex(r.margin)}; space ${want})`);
   const top = img.px(20, 12);
@@ -130,8 +130,8 @@ let from = '', to = '';
   await settle();
   const img = await frame();
   const r = row(img);
-  check(r.edge >= sidebarWidth + 8 && r.step <= 3,
-        `a gradient runs through the sidebar into the margin without a seam (page at x=${r.edge}, largest step ${r.step})`);
+  check(r.edge >= sidebarWidth && r.edge <= sidebarWidth + 6 && r.step <= 3,
+        `a gradient runs through the sidebar to the page without a seam (page at x=${r.edge}, largest step ${r.step})`);
   const x = img.width - 6;
   const top = img.px(x, EDGE), bottom = img.px(x, img.height - EDGE);
   check(nearer(top, from, to) && nearer(bottom, to, from) && diff(top, bottom) > 20,

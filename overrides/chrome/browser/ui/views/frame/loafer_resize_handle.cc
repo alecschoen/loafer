@@ -14,6 +14,7 @@
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/color/color_id.h"
 #include "ui/color/color_provider.h"
+#include "ui/compositor/layer.h"
 #include "ui/events/event.h"
 #include "ui/gfx/canvas.h"
 #include "ui/gfx/color_utils.h"
@@ -42,9 +43,23 @@ LoaferResizeHandle::LoaferResizeHandle(BrowserView* browser_view,
     : browser_view_(browser_view), region_(region) {
   GetViewAccessibility().SetRole(ax::mojom::Role::kSplitter);
   GetViewAccessibility().SetName(u"Sidebar width");
+  // Over the sidebar page, a native view with a layer of its own.
+  SetPaintToLayer();
+  layer()->SetFillsBoundsOpaquely(false);
 }
 
 LoaferResizeHandle::~LoaferResizeHandle() = default;
+
+// static
+bool LoaferResizeHandle::IsAt(const views::View* browser_view,
+                              const gfx::Point& point) {
+  for (const views::View* child : browser_view->children()) {
+    if (views::IsViewClass<LoaferResizeHandle>(child)) {
+      return child->GetVisible() && child->bounds().Contains(point);
+    }
+  }
+  return false;
+}
 
 VerticalTabStripRegionView* LoaferResizeHandle::region() {
   return views::AsViewClass<VerticalTabStripRegionView>(region_.view());
@@ -150,7 +165,7 @@ void LoaferResizeHandle::OnPaint(gfx::Canvas* canvas) {
     return;
   }
   // The split's grip (LOAF-175, Alec prefers it): a short pill in the
-  // middle of the gap. It was a line the height of the page's edge.
+  // handle's middle. It was a line the height of the page's edge.
   const gfx::RectF line((width() - kLineWidth) / 2.0f,
                         (height() - kLineHeight) / 2.0f, kLineWidth,
                         kLineHeight);

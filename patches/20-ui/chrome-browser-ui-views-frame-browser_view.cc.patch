@@ -139,12 +139,19 @@
    // Executing the command may cause |this| object to be destroyed.
    if (controller->IsReservedCommandOrKey(id, event)) {
      UpdateAcceleratorMetrics(accelerator, id);
-@@ -4607,6 +4674,18 @@
+@@ -4607,6 +4674,25 @@
  bool BrowserView::ShouldDescendIntoChildForEventHandling(
      gfx::NativeView child,
      const gfx::Point& location) {
-+  // Loafer: the sidebar's drag strip is window caption, not page.
++  // Loafer: the sidebar's drag strip is window caption, not page; and
++  // its resize handle lies over the page (LOAF-597).
 +  if (loafer::shell::AlwaysCustomFrame()) {
++    gfx::Point in_view(location);
++    views::View::ConvertPointToTarget(GetWidget()->GetRootView(), this,
++                                      &in_view);
++    if (LoaferResizeHandle::IsAt(this, in_view)) {
++      return false;
++    }
 +    if (LoaferSidebarWebView* sidebar =
 +            LoaferSidebarWebView::FindIn(vertical_tab_strip_region_view_)) {
 +      gfx::Point in_sidebar(location);
@@ -158,7 +165,7 @@
    // Window for PWAs with window-controls-overlay display override should claim
    // mouse events that fall within the draggable region.
    web_app::AppBrowserController* controller =
-@@ -4704,6 +4783,102 @@
+@@ -4704,6 +4790,97 @@
  }
  
  int BrowserView::NonClientHitTest(const gfx::Point& point) {
@@ -224,9 +231,12 @@
 +        views::View::ConvertPointToTarget(
 +            this, vertical_tab_strip_region_view_, &in_side);
 +        over = vertical_tab_strip_region_view_->HitTestPoint(in_side);
++        // The resize handle lies over it (LOAF-86, LOAF-597): its own,
++        // not the window's to move.
++        const bool on_handle = LoaferResizeHandle::IsAt(this, in_bv);
 +        // The sidebar's own top strip drags too (LOAF-61): its page
 +        // marks it app-region: drag, buttons excepted.
-+        if (over) {
++        if (over && !on_handle) {
 +          if (LoaferSidebarWebView* sidebar = LoaferSidebarWebView::FindIn(
 +                  vertical_tab_strip_region_view_)) {
 +            gfx::Point in_sidebar(in_bv);
@@ -235,14 +245,6 @@
 +              return HTCAPTION;
 +            }
 +          }
-+        }
-+      }
-+      // The sidebar's resize handle, in the gap beside it (LOAF-86):
-+      // its own, not the window's to move.
-+      for (views::View* child : children()) {
-+        if (!over && views::IsViewClass<LoaferResizeHandle>(child) &&
-+            child->GetVisible() && child->bounds().Contains(in_bv)) {
-+          over = true;
 +        }
 +      }
 +      // A popup's bar drags the window too, its buttons excepted
@@ -261,7 +263,7 @@
  #if BUILDFLAG(IS_MAC)
    // The top container while in immersive fullscreen on macOS lives in another
    // Widget (OverlayWidgetMac). This means that BrowserView does not need to
-@@ -5785,6 +5960,23 @@
+@@ -5785,6 +5962,23 @@
  void BrowserView::LoadAccelerators() {
    views::FocusManager* focus_manager = GetFocusManager();
    CHECK(focus_manager, base::NotFatalUntil::M162);
@@ -285,7 +287,7 @@
  
    // Let's fill our own accelerator table.
    const bool is_app_mode = IsRunningInForcedAppMode();
-@@ -5855,6 +6047,128 @@
+@@ -5855,6 +6049,128 @@
  #endif
  }
  
@@ -414,7 +416,7 @@
  int BrowserView::GetCommandIDForAppCommandID(int app_command_id) const {
  #if BUILDFLAG(IS_WIN)
    switch (app_command_id) {
-@@ -6234,7 +6548,11 @@
+@@ -6234,7 +6550,11 @@
      web_app_window_title_->SetBackgroundColor(frame_color);
      web_app_window_title_->SetEnabledColor(caption_color);
    }

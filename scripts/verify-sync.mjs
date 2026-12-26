@@ -405,6 +405,52 @@ if (!lanOnly) {
   check(w.ok, `a pin added on B reaches A (${pinsOf(w.st, 'Home')})`);
   w = await waitState(B, st => !spaceNames(st).includes('Office'), 3000);
   check(w.ok, 'and the deleted space stays deleted');
+  {
+    // Themes (LOAF-594): Oxford's look as an older Loafer's file has it, and a
+    // theme neither device has, which is passed on as it is. A space A makes.
+    const themed = (name, more) => ({...space(name, '#5b8def'), ...more});
+    await importMerge(A, {spaces: {favorites: [], spaces: [
+      themed('Velvet', {theme: 'oxford', oxford_gold: true}), themed('Glow', {theme: 'terminal', look: 'terminal-amber'})]}});
+    const worn = (st, name) => { const x = (st.spaces?.spaces || []).find(s => s.name === name) || {}; return [x.theme, x.look, x.oxford_gold].join(' ').trim(); };
+    w = await waitState(B, st => worn(st, 'Velvet') === 'oxford oxford-gold true' && worn(st, 'Glow') === 'terminal terminal-amber');
+    check(w.ok, `a space's theme and look reach B, a newer Loafer's too (${worn(w.st, 'Velvet')}, ${worn(w.st, 'Glow')})`);
+    await B.sidebar.eval(`document.querySelector('#spaces .sp[title="Velvet"]').click(), 1`);
+    await B.sheet.until(`document.querySelector('#space-head .space-name')?.textContent.trim() === 'Velvet'`);
+    await B.sidebar.eval(`document.querySelector('#space-head').click(), 1`);
+    await B.sidebar.eval(`document.querySelector('[data-look="oxford"]').click(), 1`);
+    await B.sidebar.eval(`document.querySelector('#sheet-save').click(), 1`);
+    w = await waitState(A, st => /^oxford( oxford)?$/.test(worn(st, 'Velvet')));
+    check(w.ok, `the other look picked on B reaches A (${worn(w.st, 'Velvet')})`);
+    check(worn(w.st, 'Glow') === 'terminal terminal-amber', 'and the unknown one is still as it was');
+  }
+
+  {
+    // Themes of one's own (LOAF-592), each device's its own until they meet.
+    const look = (id, bg) => ({id, name: 'Day', bg, on: '#111111', dim: '#444444', line: '#999999', accent: '#2f6b4a', dark_text: true});
+    const mine = (id, name, bg = '#dfe8d4') => ({loafer_theme: 1, id, name, looks: [look(id, bg)]});
+    const names = st => (st.themes || []).map(t => t.name).sort().join();
+    // What the Settings window asks the browser, as its own buttons do.
+    const ask = (d, code) => ev(d, `import('./browser_proxy.js').then(async m => { const h = m.handler; ${code} })`);
+    await importMerge(A, {themes: [mine('own-aaaaaaaa', 'Moss')]});
+    await importMerge(B, {themes: [mine('own-bbbbbbbb', 'Brick')]});
+    w = await waitState(A, st => names(st) === 'Brick,Moss');
+    const both = await waitState(B, st => names(st) === 'Brick,Moss');
+    check(w.ok && both.ok, `a theme made on each is on both (${names(w.st)} / ${names(both.st)})`);
+    // On a space without a theme of its own, which would keep it.
+    await B.sidebar.eval(`document.querySelector('#spaces .sp[title="Home"]').click(), 1`);
+    await B.sheet.until(`document.querySelector('#space-head .space-name')?.textContent.trim() === 'Home'`);
+    await ask(A, `h.setTheme('own-aaaaaaaa'); return 1;`);
+    const wears = d => d.sidebar.eval(`document.documentElement.className`);
+    check(!!await until(async () => (await wears(B)).includes('wears-own-aaaaaaaa')), 'chosen for everywhere on A, B wears it too');
+    await ask(B, `return h.saveTheme('own-aaaaaaaa', ${JSON.stringify(JSON.stringify(mine('own-aaaaaaaa', 'Moss, later', '#c0d8f0')))});`);
+    w = await waitState(A, st => names(st) === 'Brick,Moss, later');
+    check(w.ok && !!await until(() => A.sidebar.eval(`getComputedStyle(document.documentElement).getPropertyValue('--navy').trim() === '#c0d8f0'`)), `changed on B, A is in its new colour (${names(w.st)})`);
+    await ask(A, `h.deleteTheme('own-aaaaaaaa'); return 1;`);
+    w = await waitState(B, st => names(st) === 'Brick');
+    check(w.ok && !!await until(async () => !(await wears(B)).includes('wears-')), `deleted on A, it goes on B, which is in Loafer's look (${names(w.st)})`);
+    w = await waitState(A, st => names(st) !== 'Brick', 3000);
+    check(!w.ok, 'and it stays gone');
+  }
 
   console.log('>> settings');
   await importMerge(A, {settings: {profile: {pip_when_covered: true, sidebar_width: 333}}});

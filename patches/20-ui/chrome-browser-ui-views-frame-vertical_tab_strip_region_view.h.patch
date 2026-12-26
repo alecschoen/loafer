@@ -1,5 +1,5 @@
 diff --git a/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.h b/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.h
-index 52ee4b9479..426756b4ed 100644
+index 6abb5907ca..f16a21df7e 100644
 --- a/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.h
 +++ b/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.h
 @@ -7,6 +7,7 @@
@@ -37,7 +37,7 @@ index 52ee4b9479..426756b4ed 100644
  class VerticalTabStripRegionView final
      : public BaseTabStripRegionView,
        public views::ResizeAreaDelegate,
-@@ -151,9 +158,27 @@ class VerticalTabStripRegionView final
+@@ -139,9 +146,43 @@ class VerticalTabStripRegionView final
  
    bool is_expanded_on_hover() const { return is_expanded_on_hover_; }
    ShadowFrameView* shadow_frame() { return shadow_frame_; }
@@ -53,6 +53,22 @@ index 52ee4b9479..426756b4ed 100644
 +  static constexpr int kLoaferMinWidth = 150;
 +  static constexpr int kLoaferMaxWidth = 500;
 +  void LoaferSetWidth(int width, bool done);
++  // Loafer (LOAF-597): the room between the sidebar and the page is the
++  // sidebar's: it is this much wider than its width as set and saved, which
++  // go on meaning what they did.
++  static constexpr int kLoaferPageRoom = 14;
++  int loafer_docked_width() const {
++    return uncollapsed_width() + kLoaferPageRoom;
++  }
++  // ...where the resize handle lies (LOAF-86), over the empty end of the
++  // rows; narrower while the page shows a scrollbar there, beside it.
++  static constexpr int kLoaferHandleWidth = 12;
++  static constexpr int kLoaferHandleWidthByScrollbar = 6;
++  void LoaferSetScrollbarShown(bool shown);
++  int loafer_handle_width() const {
++    return loafer_scrollbar_shown_ ? kLoaferHandleWidthByScrollbar
++                                   : kLoaferHandleWidth;
++  }
 +  // Loafer (LOAF-142): how far a menu open in the sidebar page reaches past
 +  // the region's right edge, over the page; 0 for none. The browser view's
 +  // layout makes the region that much wider without moving the page.
@@ -65,7 +81,7 @@ index 52ee4b9479..426756b4ed 100644
  
    views::ResizeArea* resize_area_for_testing() { return resize_area_; }
    tabs::VerticalTabStripState target_collapse_state_for_testing() {
-@@ -263,6 +288,15 @@ class VerticalTabStripRegionView final
+@@ -234,6 +275,16 @@ class VerticalTabStripRegionView final
    raw_ptr<views::View> gemini_button_ = nullptr;
    raw_ptr<views::ResizeArea> resize_area_ = nullptr;
    raw_ptr<ShadowFrameView> shadow_frame_ = nullptr;
@@ -76,6 +92,7 @@ index 52ee4b9479..426756b4ed 100644
 +  // Declared after the WebView it shows and hides, so it goes first.
 +  std::unique_ptr<LoaferSidebarPeek> loafer_peek_;
 +  int loafer_menu_overhang_ = 0;
++  bool loafer_scrollbar_shown_ = false;
 +  std::vector<gfx::Rect> loafer_menu_shapes_;
 +  int loafer_menu_radius_ = 0;
    int resize_area_width_;

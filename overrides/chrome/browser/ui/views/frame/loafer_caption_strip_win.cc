@@ -25,8 +25,11 @@
 #include "ui/display/screen.h"
 #include "ui/events/event.h"
 #include "ui/gfx/canvas.h"
+#include "ui/gfx/geometry/rect_conversions.h"
+#include "ui/gfx/geometry/rect_f.h"
 #include "ui/views/background.h"
 #include "ui/views/view.h"
+#include "ui/views/view_class_properties.h"
 #include "ui/views/widget/widget.h"
 #include "third_party/skia/include/core/SkPathBuilder.h"
 
@@ -83,14 +86,23 @@ class LoaferCaptionStrip::StripBackground : public views::Background {
       canvas->DrawPath(Shape(view), flags);
       return;
     }
-    if (!colors->second) {
-      flags.setColor(colors->first);
-      canvas->DrawPath(Shape(view), flags);
-      return;
-    }
     // The window's corner, in the strip's own coordinates.
     gfx::Point origin;
     views::View::ConvertPointToWidget(view, &origin);
+    const auto paint = [&](const cc::PaintFlags& colour) {
+      const SkPath shape = Shape(view);
+      canvas->DrawPath(shape, colour);
+      loafer::shell::PaintPattern(
+          strip_->Pattern(), gfx::PointF(-origin.x(), -origin.y()),
+          canvas->image_scale(),
+          [&](const cc::PaintFlags& over) { canvas->DrawPath(shape, over); });
+    };
+    if (!colors->second) {
+      flags.setColor(colors->first);
+      paint(flags);
+      PaintLine(canvas, view);
+      return;
+    }
     const gfx::Size window = widget->GetWindowBoundsInScreen().size();
     constexpr float kRadians = 165.0f * 3.14159265f / 180.0f;
     const float dx = std::sin(kRadians), dy = -std::cos(kRadians);
@@ -105,10 +117,38 @@ class LoaferCaptionStrip::StripBackground : public views::Background {
                                 SkColor4f::FromColor(*colors->second)};
     flags.setShader(cc::PaintShader::MakeLinearGradient(
         points, stops, nullptr, 2, SkTileMode::kClamp));
-    canvas->DrawPath(Shape(view), flags);
+    paint(flags);
+    PaintLine(canvas, view);
   }
 
  private:
+  // The theme's line round the page (LOAF-597), where the page has it itself
+  // while the strip is away: along the band's bottom and round the corners.
+  void PaintLine(gfx::Canvas* canvas, views::View* view) const {
+    const loafer::SpacesService::Edge edge = strip_->Edge();
+    if (!edge.line) {
+      return;
+    }
+    const auto [left, right, r] = Card(view);
+    const float band = loafer::shell::CaptionStripHeight();
+    const float o = edge.width / 2;
+    constexpr float kQuarter = 0.70710678f;
+    SkPathBuilder path;
+    path.moveTo(right + o, band + r)
+        .conicTo(right + o, band - o, right - r, band - o, kQuarter)
+        .lineTo(left + r, band - o)
+        .conicTo(left - o, band - o, left - o, band + r, kQuarter);
+    cc::PaintFlags flags;
+    flags.setAntiAlias(true);
+    flags.setStyle(cc::PaintFlags::kStroke_Style);
+    flags.setStrokeWidth(edge.width);
+    flags.setColor(*edge.line);
+    canvas->DrawPath(path.detach(), flags);
+  }
+
+  struct CardSides {
+    float left, right, radius;
+  };
   // The band, then down the window's side to the corners' foot, in to the
   // card's right side, round its top right corner, along its top, round its
   // top left corner and out to the strip's left end. A conic of weight
@@ -116,21 +156,7 @@ class LoaferCaptionStrip::StripBackground : public views::Background {
   SkPath Shape(views::View* view) const {
     const float w = view->width();
     const float band = loafer::shell::CaptionStripHeight();
-    // The card's sides, in the strip's coordinates: the page's own view
-    // where there is one, else a margin in from the window's right edge.
-    float left = 0, right = w - loafer::shell::ContentMargin();
-    if (BrowserView* browser = strip_->browser_view_.get();
-        browser && browser->multi_contents_view()) {
-      const gfx::RectF page = views::View::ConvertRectToTarget(
-          browser->multi_contents_view(), view,
-          gfx::RectF(browser->multi_contents_view()->GetLocalBounds()));
-      left = page.x();
-      right = page.right();
-    }
-    left = std::clamp<float>(left, 0, w);
-    right = std::clamp<float>(right, left, w);
-    const float r = std::min<float>(loafer::shell::ContentCornerRadius(),
-                                    (right - left) / 2);
+    const auto [left, right, r] = Card(view);
     constexpr float kQuarter = 0.70710678f;
     SkPathBuilder path;
     path.moveTo(0, 0)
@@ -145,6 +171,26 @@ class LoaferCaptionStrip::StripBackground : public views::Background {
     return path.detach();
   }
 
+  // The card's sides, in the strip's coordinates: the page's own view
+  // where there is one, else a margin in from the window's right edge.
+  CardSides Card(views::View* view) const {
+    const float w = view->width();
+    float left = 0, right = w - loafer::shell::ContentMargin();
+    if (BrowserView* browser = strip_->browser_view_.get();
+        browser && browser->multi_contents_view()) {
+      const gfx::RectF page = views::View::ConvertRectToTarget(
+          browser->multi_contents_view(), view,
+          gfx::RectF(browser->multi_contents_view()->GetLocalBounds()));
+      left = page.x();
+      right = page.right();
+    }
+    left = std::clamp<float>(left, 0, w);
+    right = std::clamp<float>(right, left, w);
+    return {left, right,
+            std::min<float>(loafer::shell::ContentCornerRadius(),
+                            (right - left) / 2)};
+  }
+
   const raw_ptr<LoaferCaptionStrip> strip_;
 };
 
@@ -152,20 +198,6 @@ LoaferCaptionStrip::LoaferCaptionStrip(views::View* frame,
                                        views::View* buttons,
                                        BrowserView* browser_view)
     : frame_(frame), buttons_(buttons), browser_view_(browser_view) {
-  // The strip: the window's space, slid in over the page. Below the
-  // buttons, both on layers above BrowserView's (which paints to one; the
-  // frame puts its client view first in its z-order).
-  auto strip = std::make_unique<views::View>();
-  strip->SetBackground(std::make_unique<StripBackground>(this));
-  strip->SetPaintToLayer();
-  // Clear past the corners' curves: the page shows there.
-  strip->layer()->SetFillsBoundsOpaquely(false);
-  strip->SetVisible(false);
-  strip_ = frame_->AddChildView(std::move(strip));
-  if (const std::optional<size_t> index = frame_->GetIndexOf(buttons_)) {
-    frame_->ReorderChildView(strip_, *index);
-  }
-
   auto hot_zone = std::make_unique<HotZone>(this);
   hot_zone->SetVisible(false);
   hot_zone_ = frame_->AddChildView(std::move(hot_zone));
@@ -178,7 +210,57 @@ LoaferCaptionStrip::LoaferCaptionStrip(views::View* frame,
 LoaferCaptionStrip::~LoaferCaptionStrip() {
   // The frame outlives this: its views go first, so neither points back.
   frame_->RemoveChildViewT(std::exchange(hot_zone_, nullptr).get());
-  frame_->RemoveChildViewT(std::exchange(strip_, nullptr).get());
+  if (views::View* view = strip(); view && view->parent()) {
+    view->parent()->RemoveChildViewT(view);
+  }
+}
+
+// The window's space, slid in over the page and under the sidebar, which an
+// empty window has out (LOAF-507). The buttons are on it, on a layer of the
+// frame's: the frame puts BrowserView, its client view, first in its z-order.
+void LoaferCaptionStrip::MakeStrip() {
+  LoaferSidebarPeek* peek = Peek();
+  if (strip() || !peek) {
+    return;
+  }
+  auto view = std::make_unique<views::View>();
+  view->SetProperty(views::kViewIgnoredByLayoutKey, true);
+  view->SetCanProcessEventsWithinSubtree(false);
+  view->SetBackground(std::make_unique<StripBackground>(this));
+  view->SetPaintToLayer();
+  // Clear past the corners' curves: the page shows there.
+  view->layer()->SetFillsBoundsOpaquely(false);
+  view->SetVisible(false);
+  views::View* parent = peek->region()->parent();
+  const std::optional<size_t> at = parent->GetIndexOf(peek->region());
+  strip_.SetView(parent->AddChildViewAt(std::move(view), at.value_or(0)));
+}
+
+bool LoaferCaptionStrip::PeekInTheWay() const {
+  LoaferSidebarPeek* peek = Peek();
+  return peek && peek->IsPeeking() && !peek->HeldByEmptyWindow();
+}
+
+bool LoaferCaptionStrip::UnderPeek(const gfx::Point& point) const {
+  LoaferSidebarPeek* peek = Peek();
+  if (!peek || !peek->IsPeeking() || !frame_->GetWidget() ||
+      peek->region()->GetWidget() != frame_->GetWidget()) {
+    return false;
+  }
+  return views::View::ConvertRectToTarget(
+             peek->region(), frame_, gfx::RectF(peek->region()->GetLocalBounds()))
+      .Contains(gfx::PointF(point));
+}
+
+loafer::SpacesService::Edge LoaferCaptionStrip::Edge() const {
+  if (!browser_view_) {
+    return {};
+  }
+  BrowserWindowInterface* browser = browser_view_->browser();
+  loafer::SpacesService* spaces =
+      loafer::SpacesServiceFactory::GetForProfile(browser->GetProfile());
+  return spaces ? spaces->WindowEdge(browser->GetSessionID().id())
+                : loafer::SpacesService::Edge();
 }
 
 LoaferSidebarPeek* LoaferCaptionStrip::Peek() const {
@@ -196,6 +278,17 @@ LoaferCaptionStrip::SpaceColors() const {
       loafer::SpacesServiceFactory::GetForProfile(browser->GetProfile());
   return spaces ? spaces->WindowColors(browser->GetSessionID().id())
                 : std::nullopt;
+}
+
+loafer::shell::SpacePattern LoaferCaptionStrip::Pattern() const {
+  if (!browser_view_) {
+    return {};
+  }
+  BrowserWindowInterface* browser = browser_view_->browser();
+  loafer::SpacesService* spaces =
+      loafer::SpacesServiceFactory::GetForProfile(browser->GetProfile());
+  return spaces ? spaces->WindowPattern(browser->GetSessionID().id())
+                : loafer::shell::SpacePattern();
 }
 
 bool LoaferCaptionStrip::Applies() const {
@@ -238,23 +331,27 @@ void LoaferCaptionStrip::Layout(int left) {
   hot_zone_->SetBounds(left, 0, width, kHotZone);
 
   const bool strip_visible = hidden_sidebar && slide_.GetCurrentValue() > 0.0;
-  strip_->SetVisible(strip_visible);
-  strip_->SetBounds(left, Offset(), width,
-                    loafer::shell::CaptionStripHeight() +
-                        loafer::shell::ContentCornerRadius());
+  strip_bounds_ = gfx::Rect(left, Offset(), width,
+                            loafer::shell::CaptionStripHeight() +
+                                loafer::shell::ContentCornerRadius());
   // Reduced motion: a fade in place, the buttons with it.
   const float opacity =
       strip_visible && loafer::motion::Reduced()
           ? static_cast<float>(slide_.GetCurrentValue())
           : 1.0f;
-  strip_->layer()->SetOpacity(opacity);
+  if (views::View* view = strip(); view && view->GetWidget()) {
+    view->SetVisible(strip_visible);
+    view->SetBoundsRect(gfx::ToRoundedRect(views::View::ConvertRectToTarget(
+        frame_, view->parent(), gfx::RectF(strip_bounds_))));
+    view->layer()->SetOpacity(opacity);
+  }
   if (buttons_->layer()) {
     buttons_->layer()->SetOpacity(Docked() ? 1.0f : opacity);
   }
 }
 
 gfx::Rect LoaferCaptionStrip::Band() const {
-  gfx::Rect band = strip_->bounds();
+  gfx::Rect band = strip_bounds_;
   band.set_height(loafer::shell::CaptionStripHeight());
   return band;
 }
@@ -262,17 +359,18 @@ gfx::Rect LoaferCaptionStrip::Band() const {
 bool LoaferCaptionStrip::IsOnStrip(const gfx::Point& point) const {
   // The band alone: the corners under it are the page's, a press there
   // the page's (LOAF-490).
-  return strip_->GetVisible() && shown_ && Band().Contains(point);
+  return strip() && strip()->GetVisible() && shown_ &&
+         Band().Contains(point) && !UnderPeek(point);
 }
 
 void LoaferCaptionStrip::Show() {
   if (shown_ || !Applies() || Docked() || Fullscreen()) {
     return;
   }
-  // One or the other: the sidebar's peek, out, keeps the strip away.
-  if (LoaferSidebarPeek* peek = Peek(); peek && peek->IsPeeking()) {
+  if (PeekInTheWay()) {
     return;
   }
+  MakeStrip();
   shown_ = true;
   grace_.Stop();
   slide_.SetSlideDuration(loafer::motion::Duration(kSlide));
@@ -310,9 +408,16 @@ void LoaferCaptionStrip::Check() {
   }
   // The sidebar's peek came out -- the top left corner, or the left edge
   // reached from the strip: it wins.
-  if (LoaferSidebarPeek* peek = Peek(); peek && peek->IsPeeking()) {
+  if (PeekInTheWay()) {
     Hide(/*at_once=*/false);
     return;
+  }
+  // Another space, or its colours edited, while it's out.
+  if (strip() &&
+      (painted_colors_ != SpaceColors() || painted_edge_ != Edge())) {
+    painted_colors_ = SpaceColors();
+    painted_edge_ = Edge();
+    strip()->SchedulePaint();
   }
   // Polled rather than told: the pointer over the strip is in Windows'
   // non-client area (HTCAPTION, HTTOP, the buttons), whose moves and leaves
@@ -330,19 +435,21 @@ void LoaferCaptionStrip::Check() {
 
 bool LoaferCaptionStrip::OverBand() const {
   views::Widget* widget = frame_->GetWidget();
-  if (!strip_->GetVisible() || !widget) {
+  if (!strip() || !strip()->GetVisible() || !widget) {
     return false;
   }
   gfx::Point point = display::Screen::Get()->GetCursorScreenPoint();
   views::View::ConvertPointFromScreen(frame_, &point);
-  return Band().Contains(point);
+  return Band().Contains(point) && !UnderPeek(point);
 }
 
 void LoaferCaptionStrip::Relayout() {
   frame_->InvalidateLayout();
   frame_->SchedulePaint();
   // Its own layer: the gradient's slice moves as it slides.
-  strip_->SchedulePaint();
+  if (strip()) {
+    strip()->SchedulePaint();
+  }
 }
 
 void LoaferCaptionStrip::OnHiddenChanged(BrowserWindowInterface* browser) {

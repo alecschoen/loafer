@@ -7,10 +7,14 @@ build_webui("build") {
   static_files = [
     "settings.html",
     "settings.css",
+    "creator.css",
+    "preview.css",
+    "themes.css",
   ]
   ts_files = [
     "browser_proxy.ts",
     "chromium_handlers.ts",
+    "colour_button.ts",
     "groups/about.ts",
     "groups/data.ts",
     "groups/downloads.ts",
@@ -31,12 +35,13 @@ build_webui("build") {
     "groups/site_settings.ts",
     "groups/startup.ts",
     "groups/sync.ts",
+    "groups/themes.ts",
     "loafer_prefs.ts",
     "lucide_icons.ts",
     "rows.ts",
     "settings.ts",
     "settings_prefs.ts",
-    "space_colors.ts",
+    "theme_preview.ts",
     "window_look.ts",
   ]
   ts_definitions = [

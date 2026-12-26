@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
 #include "chrome/browser/ui/loafer/spaces/spaces_service.h"
@@ -56,6 +57,8 @@ class LoaferHistoryPageHandler : public loafer_history::mojom::PageHandler,
 
   mojo::Receiver<loafer_history::mojom::PageHandler> receiver_;
   mojo::Remote<loafer_history::mojom::Page> page_;
+  // The person's own themes, for the page (LOAF-592).
+  base::CallbackListSubscription own_themes_;
   raw_ptr<content::WebContents> contents_;
   std::unique_ptr<loafer::LoaferHistoryBridge> history_;
   std::string last_look_;

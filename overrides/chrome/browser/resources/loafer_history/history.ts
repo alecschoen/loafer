@@ -7,7 +7,7 @@ import {getFaviconForPageURL} from '//resources/js/icon.js';
 import type {Entry, Look} from './loafer_history.mojom-webui.js';
 import {PageCallbackRouter, PageHandlerFactory, PageHandlerRemote} from './loafer_history.mojom-webui.js';
 import {fillLucide, lucideIcon} from './lucide_icons.js';
-import {spaceVars} from './space_colors.js';
+import {setOwnThemes, spaceVars, wearTheme} from '//resources/js/loafer_space_colors.js';
 
 const callbackRouter = new PageCallbackRouter();
 const handler = new PageHandlerRemote();
@@ -47,13 +47,24 @@ let asking = '';             // the site whose removal is being asked about
 let isPrivate = false;
 
 // --- the colours -----------------------------------------------------------
-callbackRouter.onLook.addListener((look: Look) => {
+let lastLook: Look|null = null;
+function applyLook(look: Look) {
+  lastLook = look;
   const root = document.documentElement.style;
   for (const [name, value] of spaceVars(look.color, look.text, look.color2)) {
     root.setProperty(name, value);
   }
   root.setProperty('--loafer-ui-font', look.font);  // LOAF-326
+  wearTheme(document.documentElement, look.text);
   document.documentElement.classList.add('ready');
+}
+callbackRouter.onLook.addListener(applyLook);
+// A theme of the person's own changed (LOAF-592), maybe this one.
+callbackRouter.onThemes.addListener((themes: string) => {
+  setOwnThemes(themes);
+  if (lastLook) {
+    applyLook(lastLook);
+  }
 });
 // A window with no space (or none yet): shown anyway, after a moment.
 setTimeout(() => document.documentElement.classList.add('ready'), 400);

@@ -1,0 +1,85 @@
+/* What makes the sidebar's page a picture of the whole window, for a theme's
+   preview (LOAF-592, theme_preview.ts): over the sidebar's own two sheets, in
+   the preview's shadow root alone. */
+:host {
+  display: block;
+  position: relative;
+  /* What the sidebar fixes to its window is fixed to this. */
+  contain: strict;
+  transform: translateZ(0);
+  container-type: size;
+}
+
+html.pv {
+  --sidebar-w: min(268px, 52%);
+  display: flex;
+  width: 100%;
+  height: 100%;
+}
+
+html.pv > body {
+  flex: none;
+  width: var(--sidebar-w);
+}
+
+/* The page's card, with the line some themes have round it. */
+.pv-page {
+  flex: 1;
+  min-width: 0;
+  margin: 10px 10px 10px 0;
+  padding: 40px 32px;
+  border-radius: var(--loafer-radius-page);
+  background: #fff;
+  overflow: hidden;
+}
+
+html.pv.lined .pv-page {
+  outline: var(--loafer-line-width) solid var(--line);
+}
+
+.pv-page > span {
+  display: block;
+  height: 10px;
+  margin-bottom: 14px;
+  border-radius: 999px;
+  background: #e6e7ec;
+}
+
+.pv-page > .big {
+  height: 22px;
+  background: #d5d8e0;
+}
+
+/* What the pointer would bring out, on the open tab. */
+html.pv .tab.active {
+  --fade: 24px;
+}
+
+html.pv .tab.active .acts,
+html.pv .tab.active .acts .x {
+  opacity: 1;
+}
+
+html.pv .wn-time {
+  width: 64%;
+  animation: none;
+}
+
+html.pv .ctx {
+  top: 430px;
+  left: calc(var(--sidebar-w) - 40px);
+  z-index: 2;
+}
+
+/* Little room, over the controls in a narrow window: one of each. */
+@container (max-height: 480px) {
+  html.pv :is(.wincontrols, .wn-card, .ctx, .newtab, .pinned-list > :nth-child(n + 2),
+              .today-list > .tab:not(.active)) {
+    display: none;
+  }
+
+  /* The dots gone, the row starts in their place. */
+  html.pv .navrow .gap {
+    order: 0;
+  }
+}

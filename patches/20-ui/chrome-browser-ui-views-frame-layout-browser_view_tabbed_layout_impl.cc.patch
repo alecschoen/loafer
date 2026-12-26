@@ -57,7 +57,7 @@
  
        // Let the vertical tab strip animate out over the content.
        if (vertical_tab_strip_animation.current_motion) {
-@@ -984,9 +1008,61 @@
+@@ -984,9 +1008,65 @@
              0, horizontal_layout.vertical_tab_strip_width, 0, 0));
        }
      }
@@ -70,7 +70,7 @@
 +      vertical_tab_strip_bounds = peek->HiddenBounds(
 +          gfx::Rect(vertical_tab_strip_bounds.x(),
 +                    params.visual_client_area.y(),
-+                    views().vertical_tab_strip_region_view->uncollapsed_width(),
++                    views().vertical_tab_strip_region_view->loafer_docked_width(),
 +                    params.visual_client_area.height()),
 +          is_fullscreen(layout_data_->window_state)
 +              ? 0
@@ -103,24 +103,28 @@
 -                    vertical_tab_strip_bounds,
 +                    loafer_region_bounds,
                      layout_data_->tab_strip_type == TabStripType::kVertical);
-+    // The sidebar's resize handle, in the gap beside it (LOAF-86): laid
++    // The sidebar's resize handle, over its end by the page (LOAF-86,
++    // LOAF-597); away while a menu reaches over the page there. Laid
 +    // out with the region, in the same pass, so it keeps up with a drag.
 +    // Placed a task later, it trailed the sidebar's edge (Alec's test).
 +    if (LoaferSidebarPeek* peek =
 +            views().vertical_tab_strip_region_view->loafer_peek();
 +        peek && peek->resize_handle()) {
++      const int loafer_handle =
++          views().vertical_tab_strip_region_view->loafer_handle_width();
 +      layout.AddChild(
 +          peek->resize_handle(),
-+          gfx::Rect(vertical_tab_strip_bounds.right(),
-+                    vertical_tab_strip_bounds.y(),
-+                    loafer::shell::ContentMargin(),
++          gfx::Rect(vertical_tab_strip_bounds.right() - loafer_handle,
++                    vertical_tab_strip_bounds.y(), loafer_handle,
 +                    vertical_tab_strip_bounds.height()),
-+          !peek->Hidden() && !is_fullscreen(layout_data_->window_state));
++          !peek->Hidden() && !is_fullscreen(layout_data_->window_state) &&
++              !views()
++                   .vertical_tab_strip_region_view->loafer_menu_overhang());
 +    }
    }
  
    if (IsParentedTo(views().vertical_tab_strip_background_blur_backdrop,
-@@ -1005,6 +1081,7 @@
+@@ -1005,6 +1085,7 @@
      gfx::Rect corner_bounds;
      const double top_corner = layout_data_->vertical_tabs_top_corner();
      const bool top_corner_visible =
@@ -128,7 +132,7 @@
          layout_data_->tab_strip_type == TabStripType::kVertical &&
          top_corner > 0.0;
  
-@@ -1028,6 +1105,7 @@
+@@ -1028,6 +1109,7 @@
      gfx::Rect corner_bounds;
      const double bottom_corner = layout_data_->vertical_tabs_bottom_corner();
      const bool bottom_corner_visible =
@@ -136,7 +140,7 @@
          layout_data_->tab_strip_type == TabStripType::kVertical &&
          bottom_corner > 0.0;
      if (bottom_corner_visible) {
-@@ -1217,7 +1295,36 @@
+@@ -1217,7 +1299,45 @@
            gfx::Rect(params.visual_client_area.x(),
                      params.visual_client_area.y() + additional_offset,
                      params.visual_client_area.width(), infobar_height);
@@ -147,6 +151,14 @@
 +        // Loafer (LOAF-62): the top of the page's card, inset as the
 +        // page is (12f) -- the page then starts at its bottom.
 +        const int m = loafer::shell::ContentMargin();
++        const int loafer_left =
++            layout_data_->tab_strip_type == TabStripType::kVertical &&
++                    IsParentedTo(views().vertical_tab_strip_region_view,
++                                 views().browser_view)
++                ? LoaferSidebarSlide::PageMargin(
++                      views().vertical_tab_strip_region_view,
++                      horizontal_layout.vertical_tab_strip_width, m)
++                : m;
 +        const int overlap =
 +            layout_data_->tab_strip_type == TabStripType::kVertical &&
 +                    IsParentedTo(views().vertical_tab_strip_region_view,
@@ -166,7 +178,8 @@
 +            (loafer_strip_peek && !loafer_strip_peek->Hidden()
 +                 ? loafer::shell::CaptionStripExtra()
 +                 : 0);
-+        infobar_bounds.Inset(gfx::Insets::TLBR(0, m + overlap, 0, m));
++        infobar_bounds.Inset(
++            gfx::Insets::TLBR(0, loafer_left + overlap, 0, m));
 +        infobar_bounds.Offset(0, loafer_infobar_top);
 +      }
 +      params.SetTop(params.visual_client_area.y() + loafer_infobar_top +
@@ -174,7 +187,7 @@
      }
      layout.AddChild(views().infobar_container, infobar_bounds, infobar_visible);
    }
-@@ -1250,7 +1357,9 @@
+@@ -1250,7 +1370,9 @@
          include_leading_inset ? default_inset : panel_side_inset, default_inset,
          include_trailing_inset ? default_inset : panel_side_inset);
  
@@ -185,7 +198,7 @@
    }
  
    // Update the multi-contents view about if we will be animating content
-@@ -1286,11 +1395,71 @@
+@@ -1286,11 +1408,80 @@
      content_right =
          std::min(content_right, browser_params.visual_client_area.right());
    }
@@ -196,6 +209,15 @@
 +  if (loafer::shell::AlwaysCustomFrame() &&
 +      !is_fullscreen(layout_data_->window_state)) {
 +    const int m = loafer::shell::ContentMargin();
++    // The docked sidebar has the room beside the page (LOAF-597).
++    const int loafer_left =
++        layout_data_->tab_strip_type == TabStripType::kVertical &&
++                IsParentedTo(views().vertical_tab_strip_region_view,
++                             views().browser_view)
++            ? LoaferSidebarSlide::PageMargin(
++                  views().vertical_tab_strip_region_view,
++                  horizontal_layout.vertical_tab_strip_width, m)
++            : m;
 +    // Upstream slides the page 1 DIP under the sidebar on fractional
 +    // scales to hide a seam; with a margin there is no seam, and the
 +    // overlap would only make the left margin 1 DIP short.
@@ -224,7 +246,7 @@
 +    // Under an infobar the page joins it: the infobar took the top
 +    // margin (LOAF-62).
 +    loafer_contents_rect.Inset(gfx::Insets::TLBR(
-+        infobar_visible ? 0 : loafer_top, m + overlap, m, m));
++        infobar_visible ? 0 : loafer_top, loafer_left + overlap, m, m));
 +  }
 +  // ...with rounded corners, decided here with the margin on every pass:
 +  // square in fullscreen, where the page meets the screen's edges. Set
@@ -261,7 +283,7 @@
  
    // Maybe expand and clip the web contents to avoid issues during animation.
    if (browser_animations::GetPanelAnimationType() ==
-@@ -1633,7 +1802,15 @@
+@@ -1633,7 +1824,15 @@
      CHECK(vertical_tabs_background)
          << "Expected vertical tab strip to have a CustomCornersBackground.";
  
@@ -278,7 +300,7 @@
        if (!is_fullscreen(layout_data_->window_state)) {
          frame_color.opacity = 0.0f;
        }
-@@ -1696,7 +1873,21 @@
+@@ -1696,7 +1895,23 @@
      // Apply shadow for expand-on-hover.
      auto* const shadow_frame =
          views().vertical_tab_strip_region_view->shadow_frame();
@@ -295,7 +317,9 @@
 +          is_fullscreen(layout_data_->window_state)
 +              ? 0
 +              : loafer::shell::ContentCornerRadius());
-+      shadow_frame->SetShadowOpacity(1.0);
++      // A theme's hard shadow is the peek's own (LOAF-597).
++      shadow_frame->SetShadowOpacity(
++          loafer_peek->HasHardShadow() ? 0.0 : 1.0);
 +      shadow_frame->SetShadowVisible(true);
 +    } else if (vertical_tabs_bottom_corner_amount > 0.0) {
        shadow_frame->SetShadowCornerRadius(vertical_tabs_bottom_corner_size);

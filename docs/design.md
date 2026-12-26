@@ -32,11 +32,11 @@ optional second colour for a gradient, and its text ("auto", "light" or
 - **Text.** "auto" gives dark text (`#0E1621`) once the colour's luminance
   is above 0.45, so mid colours get white. On a gradient whose
   ends fall either side of 0.45, auto picks whichever text has the better
-  worst-case contrast. "light" and "dark" force it (`accentVars()` in
-  loafer_sidebar/sidebar.ts; `SidebarDarkText()` in spaces_service.cc). The
+  worst-case contrast. "light" and "dark" force it (`darkText()` in
+  loafer_space_colors.ts; `SidebarDarkText()` in spaces_service.cc). The
   colour sheet warns below 2.1:1 and its fix aims for 3:1.
 - **Shades are white laid over the colour, never the colour pushed towards
-  black** (LOAF-76, "Zen surfaces"). The tokens, set by `accentVars()`:
+  black** (LOAF-76, "Zen surfaces"). The tokens, set by `spaceShades()`:
 
   | Token | Dark space | Light space | Use |
   |---|---|---|---|
@@ -56,8 +56,11 @@ optional second colour for a gradient, and its text ("auto", "light" or
 
   The same derivation exists natively in `AddLoaferSpaceColorMixer`
   (loafer_space_color_mixer.cc) for menus, dialogs, buttons, fields, tables,
-  the infobar and the find bar. **Three TS copies must change together**:
-  loafer_sidebar, loafer_settings and loafer_history's `space_colors.ts`.
+  the infobar and the find bar. Loafer's pages have **one copy**,
+  `spaceShades()` in chrome://resources' `loafer_space_colors.js`
+  (LOAF-588); `verify-space-colors.mjs` feeds it and the native one the same
+  spaces and compares them, so change both together. Natively, a page's
+  second-line text is the text at 70%.
 - **Gradients.** The window paints both colours at 165°. A floating surface
   (menu, Undo bar, dragged row) paints the same gradient with
   `background-attachment: fixed`, so it shows the slice it lies over
@@ -87,17 +90,43 @@ verify-commandbar (gradient ends), verify-devtools.
 
 - **The page is a card in a margin.**
   - The margin is 14 px by default, 4–24 in Settings (step 2), and 0 in
-    fullscreen (`kDefaultContentMargin`, shell_prefs.h).
+    fullscreen (`kDefaultContentMargin`, shell_prefs.h). It is at the top,
+    the right and the bottom; at the left the sidebar itself reaches the page
+    (LOAF-597), and only with the sidebar hidden is the margin there too.
   - The page's corners are **10 px** (`ContentCornerRadius()`). The window's
     are the page's plus the margin, and square when maximised, tiled or
     fullscreen.
   - A split's gap equals the margin, and is its divider.
-- **Radii in the UI:**
-  - **10 px** for rows, folders, cards in the sidebar and menus;
-  - **11 px** for the URL chip and favourites;
-  - **8 px** for 30 px buttons;
-  - **7 px** for small buttons and menu items;
-  - **12 px** for the Settings window and its cards (`--radius`).
+- **Radii in the UI** come from one shared sheet, `loafer_tokens.css` in
+  chrome://resources (LOAF-586), never written into a page:
+  - **10 px** for rows, folders, cards in the sidebar and menus
+    (`--loafer-radius-md`);
+  - **11 px** for the URL chip and favourites (`--loafer-radius-field`);
+  - **8 px** for 30 px buttons (`--loafer-radius-button`);
+  - **7 px** for small buttons and menu items (`--loafer-radius-sm`);
+  - **12 px** for the Settings window and its cards (`--loafer-radius-lg`);
+  - 6 px for chips and a field inside a row (`--loafer-radius-xs`), 5 px
+    for a site's icon in a row (`--loafer-radius-icon`).
+
+  Each is its size times `--loafer-corners` (1), which a theme can set
+  (LOAF-585); a rare size with no name scales the same way where it is.
+  Round things -- dots, knobs, the drop line -- and the thin bars' 1-2 px
+  ends are written as they are. The peek's corners follow the page's own
+  (`--loafer-radius-page`), which doesn't scale until the native card does.
+- **Type, lines and shadows** come from the same sheet (LOAF-587):
+  - Text is 10, 11, 11.5, 12, 12.5, 13, 14, 15 or 16 px, named by what it
+    is mostly for (`--loafer-text-row` is 13), times `--loafer-text-scale`
+    (1). A rare size scales where it is. A letter or symbol drawn as a
+    picture -- a site's initial, an emoji -- keeps its own size: it fits
+    its box.
+  - Headings -- the space's name, a sheet's, dialog's or page's title -- are
+    in `--loafer-heading-font`, which is the interface font.
+  - A line that separates or outlines is `--loafer-line-width` (1 px).
+    Marks that say something (the focus ring, what's chosen, a wrong entry,
+    a swatch's edge) are written as they are, so no theme can hide them.
+  - Every soft shadow is a `--loafer-shadow-*`, its darkness times
+    `--loafer-shadows` (1; 0 is none). A white space's lift keeps its hair
+    edge, which is what shows the pill there.
 - **The sidebar's rows** are 38 px high (tabs, folders, New tab),
   favourites 44, downloads 46 at least, buttons 30×30 and small ones 24–26.
 - **Where a dragged row lands** is one look everywhere (LOAF-354): a 14 px
@@ -111,8 +140,9 @@ verify-commandbar (gradient ends), verify-devtools.
   scroller (`.lists`); rows never shrink, they run on past the bottom. Scrolled
   past the pins, the divider and New Tab stick at the top, in `--surface`.
   A 22 px fade at an edge with more beyond it (not under the stuck ones).
-  The scrollbar is the shared one, in the sidebar's right margin with its
-  gutter kept, so rows line up with the search bar either way. Dragging
+  The scrollbar is the shared one, 5 px wide between the rows and the resize
+  handle, its gutter kept, so rows line up with the search bar either way; in
+  a theme with lined rows, which run nearly to the page, the rows give way. Dragging
   within 32 px of an edge scrolls; the tab on screen is scrolled into view
   when it changes; a space switched to starts at its top.
 - **Favourites** (LOAF-357): at most two rows, each filling the width -- 1,
@@ -125,11 +155,21 @@ verify-commandbar (gradient ends), verify-devtools.
   "3 playing"; hovered, their strips show above it.
   - The body has 10/12 px padding with an 8 px gap.
   - Text is 13 px `Segoe UI, system-ui`; menu items 12.5 px.
-- **The sidebar's width** is 150–500 px; a double-click resets it to 240.
-  Below 190, ← → ↻ move into ⋯ (a container query).
+- **The sidebar's width** is 150–500 px, and 14 more up to the page
+  (`kLoaferPageRoom`, LOAF-597); a double-click resets it to 240 + 14. The
+  room is the same whatever the page's margin is, and the width that is saved
+  leaves it out. Below 190, ← → ↻ move into ⋯ (a container query).
+  - Its text and buttons end 12 px before the page, with lined rows 4 px.
+  - What fills a bar across it, a banner, runs to the page, or to the line
+    round it.
+- **The resize handle** lies on the sidebar's last 12 px; on its last 6 while
+  a list, the downloads or an editor in it scrolls, the scrollbar beside it.
 - **The peek** is a card inset by the margin, reaching 1 px past the page to
   cover its corners (`border-radius: 11px 10px 10px 11px`). In F11 it is
-  flush with the screen, square on that side.
+  flush with the screen, square on that side. In a theme with a line round
+  the page the card has that line too, on the page's own: it reaches past the
+  page by the line's width instead of 1 px (LOAF-597). A theme's hard shadow
+  takes the soft one's place, moved down and right as its tiles' are.
 - **Fixed sizes:**
   - the command bar is 640 px wide, its field 30% down the page;
   - the Settings window has 36 px of shadow room;
@@ -144,7 +184,10 @@ verify-commandbar (gradient ends), verify-devtools.
   with no margin between them whatever the margin is (`CaptionStripExtra()`,
   2026-12-01); hidden, the
   page has the window and the strip slides out over it from a 6 px top
-  edge, never together with the peek; under its two ends it curves into
+  edge, never together with the peek -- but in an empty window, which holds
+  the peek out: there it slides out under the sidebar's card, which stays
+  (LOAF-507). A theme's line round the page follows its bottom and its
+  corners. Under its two ends it curves into
   the page, the card's 10 px corners (`ContentCornerRadius()`) drawn in
   the strip's colour, so the page reads as a card with rounded top corners
   while the strip is out (LOAF-490, 2026-12-02). Only the band is
@@ -204,8 +247,8 @@ verify-window-corners, verify-settings.
   - A row's × and Pin float over its title's end in an `.acts` cluster, and
     the title fades under them by `--fade` (LOAF-227). A folder's + and ×
     the same, its name the row's whole width (LOAF-501).
-  - The resize pill shows after 200 ms in the gap, in a selected row's
-    colour; DevTools' gap pill the same.
+  - The resize pill shows after 200 ms in the middle of the handle, in a
+    selected row's colour; DevTools' gap pill the same.
   - Window controls are neutral until the cluster is hovered, then red,
     yellow and green.
   - The media player unfolds on hover; folded, the strips show above the
@@ -248,9 +291,18 @@ verify-window-corners, verify-settings.
   asks about a profile change inside itself, a move to another profile asks
   where the undo bar goes -- in the undo bar's card, its answers small
   buttons, the one that goes ahead in `--pill`.
-- **A space's profile** shows as its name in a `--field` chip beside the
-  space's name in the header, and only when it isn't the default (pick M2):
-  the space bar stays as it is.
+- **A space's profile** shows beside the space's name in the header as an
+  18 px circle in the profile's colour with its first letter in white, as
+  Settings > Profiles has it, and only when it isn't the default (LOAF-597;
+  it was its name in a chip, which took the space's name its room). Its name
+  is the tooltip. Settings > Profiles has a switch for it, on to start.
+- **A space's name that doesn't fit** is drawn smaller, by half pixels down to
+  60% of its size, and only then ends in "…" (LOAF-597): in every theme, in a
+  sliding space too, and "Downloads" as well.
+- **The top row** (LOAF-597) goes by whether the sidebar has the window's
+  buttons at that moment, not by theme or system: where it has none -- on
+  Windows, and in F11 -- ⋯ and ▯ start in their place, with nothing empty
+  before or above them.
 - **Scrollbars** are 8 px with a transparent track, the thumb `--field` and
   `--pill` on hover (LOAF-81). Web pages get the overlay scrollbar, its
   thumb at least 3:1.
@@ -407,5 +459,202 @@ maintainer's picks:
   asks. Done: every animation's reduced form is in the Motion table's
   "Reduced motion" column.
 
-Still open: the sidebar's `--r` is used by three elements, and the rest
-hard-code their radius. That's a tidy-up, not a design question.
+Done (LOAF-586, LOAF-587): every corner, text size, line and soft shadow
+of Loafer's pages -- the sidebar, the command bar, site controls, Settings
+and history -- comes from the shared values; `verify-tokens.mjs` keeps it so.
+
+## Oxford, the second theme
+
+LOAF-589. Everything above is Loafer's own look; Oxford is the second, set
+for everywhere in Settings > Look and feel or for one space in its editor.
+A space without a theme of its own follows everywhere's. A private window
+stays black, in Loafer's look.
+
+- **Two looks**, and each space picks one: dark (`#0b0b0c`, text `#efe9dc`,
+  quieter text `#a9a397`, lines `#45413a`) and gold (`#d8c194`, `#17120a`,
+  `#544730`, `#8f7c55`). The space's own colour, icon and text are kept
+  underneath and come back with Loafer's look.
+- **Lines, not fills.** No shadows and no cards: a hairline under each row but
+  the last, one round the page's card (painted by the window), outlines for
+  favourites. Fills are for what the pointer is on (9% of the text colour).
+  Loafer's own icons are drawn thinner, 1.1 px, and all text is a step larger.
+- **What is chosen is the look turned round**: the page's colour on the text's,
+  for a row, a menu item, the main button (`--loafer-chosen-text` on
+  `--loafer-chosen`).
+- **Names are serif**: DM Serif Display in the dark look, Instrument Serif
+  italic in the gold one, a fifth larger because it is drawn small. The rest
+  is Inter Tight. A space's name is 35 px, with its place ("1 of 3") beside
+  it; the footer lists the spaces by name.
+- **Letters for favourites and pinned sites, real icons on open tabs** -- and
+  on a pin's tab that is on another page.
+- **Corners** are 6 px (rows, fields, buttons), 5 px (menu items) and 8 px
+  (menus and cards).
+- **The address** is a line of text with its shortcut at the end; site
+  controls take the shortcut's place when they are pointed at, focused, open
+  or have something to say.
+
+## Brogue
+
+LOAF-594, `terminal` in the code. One typeface, JetBrains Mono, for everything; square, thin lines, no
+shadows, rows 30 px instead of 38. Its parts are Oxford's but for two: names
+are small and rows have no lines.
+
+- **Two looks**: green (`#050a06`, text `#5df28a`, quieter text `#48ba6b`,
+  lines `#215430`) and amber (`#0b0703`, `#ffb347`, `#d1923a`, `#593e19`). The
+  quieter text is 76% of the text over the background, 81% in amber, and the
+  lines 32%, so the least contrast text has anywhere, on the pattern under a
+  hovered row, is over 4.5.
+- **Lines on the background**: two pixels in `mark` (`#0d1c11`, `#1f1407`), two
+  clear, from the window's top. Menus and dialogs are plain, so they stand out.
+
+## Slipper, Plimsoll and Clog
+
+LOAF-594; `pastel`, `notebook` and `poster` in the code and in what is saved.
+Three light themes, each only data, each with two looks. All the themes are
+named after shoes, in the order Settings and the quick start show them: Loafer,
+Oxford, Slipper, Plimsoll, Clog, Brogue.
+
+| | Slipper | Plimsoll | Clog |
+|---|---|---|---|
+| Looks | Candy (pink to blue), Sea (green to blue) | Paper, Kraft | Yellow, Pink |
+| Font, names | Nunito, Fredoka | Atkinson Hyperlegible, Caveat | Inter Tight, Archivo Black in capitals |
+| Shape | corners 20 px, no lines, soft shadows, roomy | corners 3 px, thin lines, a fine grid | square, 3 px lines, hard shadows, roomy |
+| Names | large | large | banner |
+| Favourites | round | outlined, letters | outlined, icons |
+| Address | filled | lined | box |
+| Open tab | accent | bar | accent |
+
+- **Quiet text** is the text at 76% over the background where that reads at
+  4.5 everywhere it can lie (the pattern, both ends of a fade, a hovered
+  row), and more where it doesn't: 84% in Candy, 87% in Sea, 79% in Paper,
+  86% in Kraft.
+- **Text on an accent** is `#111111` or white, whichever reads better, black
+  if neither reaches 4.5.
+- **Lines** are the text's own colour above 2 px, else 32% of it.
+
+## How a theme is made
+
+A theme is data (LOAF-594): a choice for each part of the interface, a set of
+values, and the looks a space can pick from. The built-in ones are JSON in
+`chrome/browser/ui/color/loafer_themes.cc`, in the shape a theme's file
+has, read by the same strict reader (`ParseTheme()`): right types, colours as
+`#rrggbb`, limits on lengths, numbers and looks (4). It drops what it doesn't
+know, so a file can't bring code, addresses or fonts, and reads a choice it
+doesn't know, a newer Loafer's, as Loafer's own.
+
+| In the JSON | What |
+|---|---|
+| `loafer_theme` | the format, 1 |
+| `id`, `name`, `description` | small letters, digits and dashes; what people see |
+| `made_by` | who made it, if they said so; never filled in by itself |
+| `parts` | the eight choices below |
+| `values` | `font` (empty: the one chosen in Settings), `heading_font` for names (empty: the same), `text_size` (small, normal, large) of everything but names drawn large, `icon_lines` (normal, thin) of Loafer's own icons, `corners` 0-22 px, `lines` 0-4 px in halves, `shadow` 0-100 % and `shadow_kind` (soft, hard), `spacing` (tight, normal, roomy), `caps`, `pattern` (plain, gradient, dots, grid, lines), and beside a space's name `number` ("1 of 3") and `icon`, whichever size the name has. Left out, as in a theme from before them: the number beside a large name, the icon beside a small one |
+| `looks` | each an `id` that is the theme's or starts with it and a dash, a `name`, the colours `bg` (`bg2` for a gradient), `on`, `dim`, `line` and `accent`, `mark` for the pattern (left out: a faint shade of the text), `dark_text`, and a `heading_font` over the theme's. None: every space has its own colours |
+
+A font is one of `kFonts` in the same file, Loafer's own files
+(`loafer_fonts.css`), with how large and heavy to draw it: faces of one size
+aren't equally large. A page fetches one only once something on it wears it.
+
+What the values do:
+
+- **Rows** are 30, 38 or 45 px (tight, normal, roomy), 36 with lines between
+  them; a favourite's circle is 44 px.
+- **Text** is a row's 13 px, 12 small and 14 large, and everything beside it in
+  proportion. **Icons** are drawn with 1.5 px, 1.1 thin.
+- **A hard shadow** has no blur and the text's colour, and is moved right and
+  down by 7% of `shadow` in px, 7 at most. Outlined tiles, cards and an open
+  tab that isn't soft have it.
+- **Patterns** are painted in `mark` over `bg`: lines two pixels in four, a
+  grid of 1 px lines every 20 px, dots of 3 px every 14 px. A gradient runs
+  from `bg` to `bg2`, corner to corner, as a space's own does.
+- **Capitals** are for names and headings, drawn at 80% of their size.
+
+No theme has a rule of its own, Oxford neither since LOAF-597: what a theme
+Loafer comes with has, one made in Settings can have. `verify-theme-copies.mjs`
+keeps it so, by comparing each with an exact copy of it.
+
+Everything reads that one list. Loafer's pages have it in their load-time data
+(`THEMES` in `loafer_space_colors.ts`). A space keeps its theme and its look by
+id; the look's id is its `text` wherever its colours go, and in the window's
+colour key a mark of its own (`LoaferSpaceMark()`), so nothing works a theme out
+from a colour. `oxford_gold` is saved beside the look for a Loafer from before
+looks had names. A theme or look this Loafer doesn't have, from a newer one on
+another device, shows as Loafer's look and is kept and passed on; the space's
+editor says it isn't on this device.
+
+`wearTheme()` names the choices in `data-parts` on a page, from the space's
+look, and puts a class on it for the values, `wears-<look>`. Those rules are
+written from the data once, as the page loads (`themeRules()`), over the
+values of `loafer_tokens.css`: changing theme is a class, and nothing is set
+again while two spaces blend. A value that changes what is drawn is a word in
+`data-parts` too, where it isn't Loafer's: `spacing-tight`, `caps-on`,
+`number-on`, `icon-off`.
+
+A theme without looks has one of its own making for each space: its colours,
+with the text light or dark as the space says, and the quiet text, line and
+accent worked out from them. Its text in the colour key is `<theme>:light` or
+`<theme>:dark`.
+
+The pattern is painted with the space's colour, by whoever paints that: the
+window, the hidden sidebar's card and Windows' caption strip natively
+(`loafer/shell/space_pattern`), and the command bar, site controls, Settings and
+history from `spacePattern()`. Both start at the window's top left, so they meet.
+While two spaces blend it goes as far as the colour has: from one colour to the
+other, or in or out; the accent stays the one of the theme the page wears.
+Chromium's own pages have the colour without the pattern.
+
+| Part | Its choices, Loafer's first | Oxford | Brogue |
+|---|---|---|---|
+| `names` | small, large, banner (across the sidebar, on the accent) | large | small |
+| `sites`: favourites and pinned sites | icons, letters | letters | letters |
+| `tiles`: favourites, cards, buttons | filled, outlined, round (favourites as circles) | outlined | outlined |
+| `rows` | plain, lined (36 px and against each other, their text and lines on the address's edges, what is chosen reaching 8 px further each side; a line round the page in Settings) | lined | plain |
+| `fields`: address, search | filled, lined, box (on white or black, with a line all round) | lined | lined |
+| `spaces` at the bottom | icons, names | names | names |
+| `chosen`: what is chosen | soft, reversed, accent, bar (at the left, in the accent) | reversed | reversed |
+| `buttons`: the window's | dots, rings (11 px, a line of 1-1.5 px) | rings | dots |
+
+The menu's row under the window's buttons or beside them is no theme's: it is
+one choice for every space, "Top buttons" in Settings > Look and feel, two lines
+to start (`loafer.shell.top_one_line`, the class `top-one` on the sidebar). By
+theme, everything under it moved with each switch between two (LOAF-597). One
+line is two where the sidebar is too narrow.
+
+Where a theme is picked, it is drawn from the same data (`dressSample()`):
+Settings' cards and the quick start's, one drawing with a dot for each look
+(`themePicture()`, `loafer_theme_pic.css`), and the space editor's "Aa". It
+takes a theme that isn't registered as well, one still being made.
+
+### Themes of one's own
+
+LOAF-592. Settings > Look and feel has them under "Your themes", at most 24,
+each with Edit, Export and Delete; "Make a theme" and "Add from a file" are
+under the cards. They are in Local State (`loafer/shell/own_themes`), read by
+`ParseTheme()` again at every start, and every page is told when they change.
+Their ids start with `own-` and are made up, never from the name.
+
+- **Making one** takes the whole Settings window: 72 px of header, the
+  controls 572 wide at the left, the preview at the right, or above them under
+  820 px. The preview has the sidebar's own stylesheets over a still copy of
+  its markup (`theme_preview.ts`): a new part of the sidebar that a theme can
+  change belongs in it too. Nothing outside it changes before Save.
+- **Picked for each look** are its name, the font of the names, and its
+  colours: the background, a second one for a fade or a pattern, the text, the
+  lines and the accent. Loafer works out the rest: quiet text from 62% of the
+  text over the background, more where that is under 4.5; and whether the text
+  is dark. Lines nobody picked are at 32%, or the text's own colour above 2 px.
+- **Text under 4.5** is said to be hard to read, with "Make it readable"
+  beside it: white or `#111111`, and the background only as far from it as it
+  takes. It never keeps a theme from being saved.
+- **A file** ends in `.loafer-theme`, is JSON to be read, and 32 KB at most.
+  It is shown before it is added, with what this Loafer doesn't have named.
+  Everything in it is only ever text or a value the reader checked.
+
+Loafer's choices are the pages' own stylesheets. Every other choice is one
+block in that page's `themes.css`, under `@scope ([data-parts~='rows-lined'])`
+and so on, and answers to nothing else, so any of them go together.
+`.plain` is a part in Loafer's look inside a page in a theme, as the
+next space is during a swipe, `.worn` one in any other theme, and a
+block stops at whatever wears choices of its own. Nothing in a page's own
+stylesheet knows about a theme. Natively the look comes from
+`SpacesService::ShownLook()` and `loafer_space_color_mixer`.

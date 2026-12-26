@@ -1,0 +1,119 @@
+/* A theme on a card, in Settings and in the quick start: a small drawing of a
+ * sidebar in its first look, and its looks as dots. themePicture() and
+ * themeDots() in loafer_space_colors.ts make them, dressSample() dresses the
+ * drawing, and its parts are as the sidebar's own themes.css has them. */
+.theme-dots {
+  display: flex;
+  gap: 4px;
+}
+
+.theme-dots > span {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 35%, transparent);
+}
+
+.theme-pic {
+  display: flex;
+  flex-direction: column;
+  height: 126px;
+  padding: 11px 14px;
+  border-radius: var(--loafer-radius-page);
+  box-shadow: 0 0 0 1px rgba(128, 128, 128, .5);
+  overflow: hidden;
+  font-family: var(--loafer-ui-font, 'Open Sans', system-ui, sans-serif);
+  font-size: var(--loafer-text-caption);
+  font-size-adjust: .556;
+  font-weight: 400;
+  letter-spacing: normal;
+  white-space: nowrap;
+}
+
+.theme-pic > span {
+  flex: none;
+}
+
+.theme-pic > .pic-field {
+  height: 17px;
+  border-radius: var(--loafer-radius-field);
+  background: var(--field);
+}
+
+.theme-pic > .pic-name {
+  margin: 9px 0 4px;
+  font-family: var(--loafer-heading-font);
+  font-size: var(--loafer-text-small);
+  font-style: var(--loafer-heading-style);
+  font-weight: var(--loafer-heading-weight);
+  line-height: 17px;
+}
+
+.theme-pic > .pic-row {
+  height: 20px;
+  line-height: 20px;
+}
+
+.theme-pic > .pic-on {
+  height: 24px;
+  margin: 3px -6px 0;
+  padding: 0 6px;
+  border-radius: calc(6px * var(--loafer-corners, 1));
+  background: var(--pill);
+  line-height: 24px;
+}
+
+/* Its parts, as the sidebar's themes.css has them. */
+.theme-pic[data-parts~='names-large'] > .pic-name {
+  margin: 5px 0 2px;
+  font-size: calc(22px * var(--loafer-heading-scale));
+  font-size-adjust: none;
+  line-height: 26px;
+}
+
+.theme-pic[data-parts~='names-banner'] > .pic-name {
+  --text: var(--theme-on-accent, var(--navy));
+  margin: 7px -14px 3px;
+  padding: 2px 14px;
+  border-block: var(--loafer-line-width) solid var(--line);
+  background: var(--theme-accent, var(--on));
+  color: var(--text);
+  font-size: calc(17px * var(--loafer-heading-scale));
+  font-size-adjust: none;
+  line-height: 18px;
+}
+
+.theme-pic[data-parts~='caps-on'] > .pic-name {
+  text-transform: uppercase;
+}
+
+.theme-pic[data-parts~='fields-lined'] > .pic-field {
+  border-bottom: var(--loafer-line-part) solid var(--line);
+  border-radius: 0;
+  background: none;
+}
+
+.theme-pic[data-parts~='fields-box'] > .pic-field {
+  border: var(--loafer-line-part) solid var(--line);
+  background: none;
+}
+
+.theme-pic[data-parts~='fields-box'][data-parts~='shadow-hard'] > .pic-field {
+  background: var(--theme-paper);
+}
+
+.theme-pic[data-parts~='rows-lined'] > .pic-row {
+  border-bottom: var(--loafer-line-part) solid var(--line);
+}
+
+.theme-pic:is([data-parts~='chosen-reversed'], [data-parts~='chosen-accent']) > .pic-on {
+  background: var(--loafer-chosen);
+  box-shadow: var(--loafer-chosen-shadow, none);
+  color: var(--loafer-chosen-text);
+}
+
+.theme-pic[data-parts~='chosen-bar'] > .pic-on {
+  border-radius: 0;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  box-shadow: inset 3px 0 0 var(--theme-accent, var(--text));
+}

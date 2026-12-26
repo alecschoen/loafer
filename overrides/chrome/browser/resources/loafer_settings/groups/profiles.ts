@@ -101,6 +101,12 @@ export function buildProfiles(): HTMLElement {
        keywords: 'profile move playing ask call video reopen'},
       on => setBool('askBeforeMovingLive', on));
 
+  const {row: shownRow, toggle: shown} = toggleRow(
+      {id: 'pref-showSpaceProfile', label: 'Show the profile beside a space\'s name',
+       sub: 'Its first letter in its colour, for a space on another profile than the default.',
+       keywords: 'profile space name circle letter hide show sidebar'},
+      on => setBool('showSpaceProfile', on));
+
   let profiles: SpaceProfile[] = [];
   let separate = false;
 
@@ -124,7 +130,8 @@ export function buildProfiles(): HTMLElement {
 
   page.append(
       note('A profile keeps its own logins, cookies and site data, so spaces on different profiles can be signed in to different accounts. History and saved passwords are shared. Pick a space\'s profile in its editor.'),
-      card(favouritesRow), layout, heading('Moving tabs'), card(askRow));
+      card(favouritesRow), layout, heading('In the sidebar'), card(shownRow),
+      heading('Moving tabs'), card(askRow));
 
   let picked = 0;
   let naming = false;
@@ -354,7 +361,10 @@ export function buildProfiles(): HTMLElement {
       }
     });
   });
-  watchPrefs(prefs => ask.set(prefs.askBeforeMovingLive));
+  watchPrefs(prefs => {
+    ask.set(prefs.askBeforeMovingLive);
+    shown.set(prefs.showSpaceProfile);
+  });
   void load();
   return page;
 }

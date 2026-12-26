@@ -4,6 +4,7 @@
 
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/loafer/shell/motion.h"
+#include "chrome/browser/ui/loafer/shell/shell_prefs.h"
 #include "chrome/browser/ui/webui/favicon_source.h"
 #include "chrome/browser/ui/webui/loafer_sitecontrols/loafer_sitecontrols_page_handler.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
@@ -23,6 +24,8 @@ LoaferSiteControlsUI::LoaferSiteControlsUI(content::WebUI* web_ui)
                               IDR_LOAFER_SITECONTROLS_SITECONTROLS_HTML);
   // The motion switches, for loafer_motion.js (LOAF-331).
   loafer::motion::AddToSource(source);
+  // The themes, for loafer_space_colors.ts (LOAF-594).
+  loafer::shell::AddThemesToSource(source);
   // The site's favicon at the top of the panel.
   content::URLDataSource::Add(
       Profile::FromWebUI(web_ui),

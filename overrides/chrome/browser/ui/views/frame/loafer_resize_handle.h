@@ -28,7 +28,7 @@ class LoaferResizeHandle : public views::View {
   METADATA_HEADER(LoaferResizeHandle, views::View)
 
  public:
-  // The line: a pill this wide, in the gap against the page's edge.
+  // The line: a pill this wide, in the middle of the handle.
   static constexpr int kLineWidth = 4;
   // As a split's grip (MultiContentsResizeHandle): 4 x 48 (LOAF-175).
   static constexpr int kLineHeight = 48;
@@ -38,6 +38,11 @@ class LoaferResizeHandle : public views::View {
   LoaferResizeHandle(const LoaferResizeHandle&) = delete;
   LoaferResizeHandle& operator=(const LoaferResizeHandle&) = delete;
   ~LoaferResizeHandle() override;
+
+  // Whether |browser_view| has its handle at |point|, in its coordinates. The
+  // handle lies over the sidebar page (LOAF-597), whose native window would
+  // take the pointer first.
+  static bool IsAt(const views::View* browser_view, const gfx::Point& point);
 
   // views::View:
   ui::Cursor GetCursor(const ui::MouseEvent& event) override;

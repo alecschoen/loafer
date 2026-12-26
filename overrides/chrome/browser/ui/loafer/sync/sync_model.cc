@@ -58,6 +58,18 @@ std::string TextOr(const base::DictValue& d, const char* key) {
   return s ? *s : std::string();
 }
 
+// The theme another device's space has (LOAF-589). A Loafer from before
+// themes sends none: this one's stays as it is.
+void ApplyTheme(SpacesService* service, int32_t space_id,
+                const base::DictValue& d) {
+  if (const std::string* theme = d.FindString("theme")) {
+    service->SetSpaceTheme(
+        space_id, *theme,
+        SavedLookName(d.FindString("look"),
+                      d.FindBool("oxford_gold").value_or(false)));
+  }
+}
+
 // A folder path from the state: names, at most 16 deep.
 bool Path(const base::DictValue& d, std::vector<std::string>* out) {
   const base::ListValue* list = d.FindList("path");
@@ -202,8 +214,26 @@ std::vector<SpacesModel::Item> SpacesModel::Collect() const {
     props.Set("color2", space.color2);
     props.Set("text", space.text);
     props.Set("profile", profile_name(space.profile_id));
+    // The theme (LOAF-589) counts as a change only once there is one: hashed
+    // always, the update that brought it would mark every space as just
+    // changed. Sent always, so going back to none arrives too.
+    // The look by name likewise: only where |oxford_gold|, all an older
+    // Loafer reads, doesn't already say it (LOAF-594).
+    const bool gold = space.look == kLookOxfordGold;
+    const bool named =
+        !space.look.empty() && !gold && space.look != kThemeOxford;
+    if (!space.theme.empty() || gold || named) {
+      props.Set("theme", space.theme);
+      props.Set("oxford_gold", gold);
+    }
+    if (named) {
+      props.Set("look", space.look);
+    }
     s.hash = Hash(props);
     s.data = props.Clone();
+    s.data.Set("theme", space.theme);
+    s.data.Set("oxford_gold", gold);
+    s.data.Set("look", space.look);
     s.data.Set("name", space.name);
     items.push_back(std::move(s));
 
@@ -616,6 +646,7 @@ int SpacesModel::Apply(const base::DictValue& state,
           service->SetSpaceEmoji(item.space_id, emoji);
           service->SetSpaceColor(item.space_id, color, color2);
           service->SetSpaceText(item.space_id, text);
+          ApplyTheme(service, item.space_id, d);
           service->SetSpaceProfile(item.space_id,
                                    ProfileByName(TextOr(d, "profile"), true));
           applied = true;
@@ -682,6 +713,7 @@ int SpacesModel::Apply(const base::DictValue& state,
         const int32_t id = service->CreateSpace(name, TextOr(d, "emoji"), color,
                                                 color2, TextOr(d, "text"));
         if (id) {
+          ApplyTheme(service, id, d);
           service->SetSpaceProfile(id, ProfileByName(TextOr(d, "profile"), true));
           made = true;
         }

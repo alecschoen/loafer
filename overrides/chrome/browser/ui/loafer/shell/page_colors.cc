@@ -8,6 +8,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/json/string_escape.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
@@ -19,6 +20,8 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/color/loafer_space_color_mixer.h"
+#include "chrome/browser/ui/color/loafer_themes.h"
+#include "chrome/browser/ui/loafer/shell/own_themes.h"
 #include "chrome/browser/ui/loafer/shell/shell_prefs.h"
 #include "chrome/browser/ui/loafer/shell/ui_font.h"
 #include "chrome/browser/ui/loafer/spaces/spaces_service.h"
@@ -205,9 +208,19 @@ class UiFontWatcher : public content::WebContentsUserData<UiFontWatcher> {
       : content::WebContentsUserData<UiFontWatcher>(*contents) {
     if (PrefService* local_state = g_browser_process->local_state()) {
       registrar_.Init(local_state);
-      registrar_.Add(kUiFontPref, base::BindRepeating(&UiFontWatcher::Refresh,
-                                                      base::Unretained(this)));
+      for (const char* pref : {kUiFontPref, kThemePref}) {
+        registrar_.Add(pref, base::BindRepeating(&UiFontWatcher::Refresh,
+                                                 base::Unretained(this)));
+      }
     }
+    own_themes_ = OnOwnThemes(base::BindRepeating(
+        [](UiFontWatcher* self, bool ui_font) {
+          if (ui_font) {
+            self->Refresh();
+          }
+        },
+        // The subscription is ours and goes with us.
+        base::Unretained(this)));
   }
 
   void Refresh() {
@@ -221,6 +234,7 @@ class UiFontWatcher : public content::WebContentsUserData<UiFontWatcher> {
   }
 
   PrefChangeRegistrar registrar_;
+  base::CallbackListSubscription own_themes_;
 
   WEB_CONTENTS_USER_DATA_KEY_DECL();
 };
@@ -435,18 +449,29 @@ void PageGradientCss(const ui::ColorProvider& page,
   auto hex = Hex;
   const SkColor solid = page.GetColor(ui::kColorSysSurface);
   // The page's own colours, as the mixer made them over the midpoint, and
-  // what each becomes over a gradient: Loafer Settings' overlays.
+  // what each becomes over a gradient: Loafer Settings' overlays. In a theme's
+  // look, its text's colour thinly, as PaletteOf() has them on one colour.
+  const std::optional<ui::ColorProviderKey> key = WindowKey(contents);
+  const ThemeLook* look = key ? LoaferThemeLookOf(*key) : nullptr;
+  if (look && look->own_colors) {
+    look = nullptr;
+  }
+  auto over = [&](float theirs, U8CPU glow) {
+    return look ? SkColorSetA(look->on, base::ClampRound(theirs * 255))
+                : SkColorSetA(SK_ColorWHITE, glow);
+  };
   const std::pair<SkColor, SkColor> swaps[] = {
       {solid, SK_ColorTRANSPARENT},
       {page.GetColor(ui::kColorSysBase),
-       SkColorSetA(SK_ColorWHITE, light ? 0x57 : 0x14)},  // field, .34 / .08
+       over(0.06f, light ? 0x57 : 0x14)},  // field, .34 / .08
       {page.GetColor(ui::kColorSysTonalContainer),
-       SkColorSetA(SK_ColorWHITE, light ? 0xB8 : 0x29)},  // pill, .72 / .16
+       over(0.16f, light ? 0xB8 : 0x29)},  // pill, .72 / .16
       {page.GetColor(ui::kColorSysStateHeaderHover),
-       SkColorSetA(SK_ColorWHITE, light ? 0x42 : 0x12)},  // hover, .26 / .07
+       over(0.09f, light ? 0x42 : 0x12)},  // hover, .26 / .07
       {page.GetColor(ui::kColorSysDivider),
-       light ? SkColorSetA(SK_ColorBLACK, 0x24)            // line, .14
-             : SkColorSetA(SK_ColorWHITE, 0x24)},
+       look    ? look->line
+       : light ? SkColorSetA(SK_ColorBLACK, 0x24)          // line, .14
+               : SkColorSetA(SK_ColorWHITE, 0x24)},
   };
   // By value, so every colour id the mixer resolved to these shades goes --
   // but not a text or icon colour that happens to be the page's shade (a
@@ -660,10 +685,20 @@ class ErrorPageColorsWatcher
         content::WebContentsUserData<ErrorPageColorsWatcher>(*contents) {
     if (PrefService* local_state = g_browser_process->local_state()) {
       font_prefs_.Init(local_state);
-      font_prefs_.Add(kUiFontPref,
-                      base::BindRepeating(&ErrorPageColorsWatcher::OnUiFont,
-                                          base::Unretained(this)));
+      for (const char* pref : {kUiFontPref, kThemePref}) {
+        font_prefs_.Add(pref,
+                        base::BindRepeating(&ErrorPageColorsWatcher::OnUiFont,
+                                            base::Unretained(this)));
+      }
     }
+    own_themes_ = OnOwnThemes(base::BindRepeating(
+        [](ErrorPageColorsWatcher* self, bool ui_font) {
+          if (ui_font) {
+            self->OnUiFont();
+          }
+        },
+        // The subscription is ours and goes with us.
+        base::Unretained(this)));
   }
 
   void OnUiFont() {
@@ -675,6 +710,7 @@ class ErrorPageColorsWatcher
   }
 
   PrefChangeRegistrar font_prefs_;
+  base::CallbackListSubscription own_themes_;
 
   WEB_CONTENTS_USER_DATA_KEY_DECL();
 };

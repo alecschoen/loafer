@@ -32,6 +32,10 @@ const ICON_NAMES: Record<string, string> = {
   autofill: 'text-cursor-input',
   edit: 'pencil',
   profiles: 'users',  // LOAF-301
+  'arrow-left': 'arrow-left',  // Making a theme, LOAF-592
+  plus: 'plus',
+  file: 'file',
+  warning: 'triangle-alert',
 };
 
 export function icon(name: string): SVGSVGElement {

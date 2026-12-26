@@ -225,7 +225,7 @@ const thrown = await priv.c.eval(`(() => {
   const h = window.__h, thrown = [];
   const calls = {
     addFavorite: () => h.addFavorite('${SITE}/leaked-favourite', 'Leaked favourite'),
-    createSpace: () => h.createSpace('Leaked space', '', '#ff0000', '', 'auto'),
+    createSpace: () => h.createSpace('Leaked space', '', '#ff0000', '', 'auto', '', ''),
     createFolder: () => h.createFolder(${privSpace}, 'Leaked folder', 0, 0),
     pinTab: () => h.pinTab(${privSpace}, ${privTab?.id || 0}, 0, 0),
     renameSpace: () => h.renameSpace(${privSpace}, 'Leaked name'),

@@ -13,6 +13,7 @@
 //     change at once; Chromium's history page too, its colors.css fetched
 //     again (it carries --loafer-ui-font);
 //   - "System font": none of the bundled faces;
+//   - Brogue's own font over the chosen one, natively too (LOAF-594);
 //   - after a restart the choice holds;
 //   - a tab title in Japanese: the Latin in the chosen face, the Japanese in
 //     a system font (skipped when the system has no Japanese font).
@@ -371,6 +372,17 @@ if (devtools) await expectFaceOf(devtools, WORDS, 'system', 'DevTools\' interfac
 await checkNative('system', 'the system font');
 await settings.eval(`document.querySelector('#ui-font-inter').click(), 1`);
 await expectFace(sidebar, '.tab .t', 'Inter', 'back to Inter');
+
+// --- 3b: a theme's own font (LOAF-594) -----------------------------------------------
+console.log('>> Brogue for everywhere: its font over the chosen one');
+await settings.eval(`document.querySelector('#theme-terminal').click(), 1`);
+await expectFace(sidebar, '.tab .t', 'JetBrains Mono', 'the sidebar');
+await expectFace(settings, '.group[data-group="look"]', 'JetBrains Mono', 'Settings');
+await expectFace(chromiumHistory, WORDS, 'JetBrains Mono', 'Chromium\'s history page', 8000);
+await expectFaceOf(errorPage, WORDS, 'JetBrains Mono', 'the error page');
+await checkNative('JetBrains Mono', 'in Brogue');
+await settings.eval(`document.querySelector('#theme-loafer').click(), 1`);
+await expectFace(sidebar, '.tab .t', 'Inter', 'back in Loafer\'s look, in Inter');
 
 // --- 4: a character the face hasn't got ---------------------------------------------------
 if (hasJapanese) {

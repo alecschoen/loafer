@@ -1,0 +1,174 @@
+/* History in a theme (LOAF-589, LOAF-593), over history.css, whose
+   rules and numbers are Loafer's own look. A theme is a choice per part, named
+   in data-parts by wearTheme() (loafer_space_colors.ts); each part here
+   answers to its own choice and to nothing else. The values are in
+   loafer_tokens.css. */
+
+/* In a theme whose values are data (LOAF-594): the window's own
+   paint, no shade of it, and the theme's pattern over that. */
+html.worn {
+  background: var(--window);
+}
+
+html.worn.patterned {
+  background: var(--pattern) 0 0 / var(--pattern-size) fixed, var(--window) fixed;
+}
+
+/* Names, large: the space's and the pages' headings, in the headings' font. */
+@scope (html:is([data-parts~='names-large'], [data-parts~='names-banner'])) {
+  h1 {
+    font-family: var(--loafer-heading-font);
+    font-style: var(--loafer-heading-style);
+    font-size-adjust: none;
+    font-weight: var(--loafer-heading-weight);
+    letter-spacing: -.015em;
+    font-size: calc(40px * var(--loafer-heading-scale) * var(--loafer-caps-scale, 1));
+  }
+
+  .day-head {
+    font-family: var(--loafer-heading-font);
+    font-style: var(--loafer-heading-style);
+    font-size-adjust: none;
+    font-weight: var(--loafer-heading-weight);
+    letter-spacing: -.015em;
+    font-size: calc(24px * var(--loafer-heading-scale) * var(--loafer-caps-scale, 1));
+    text-transform: none;
+  }
+
+  .day-head .sub {
+    font-family: var(--loafer-ui-font);
+    font-size: var(--loafer-text-small);
+    font-style: normal;
+    font-weight: 400;
+    letter-spacing: 0;
+  }
+}
+
+/* Names, small, in the headings' font of a theme that has one. */
+@scope (html.worn[data-parts~='names-small']) {
+  h1,
+  .day-head {
+    font-style: var(--loafer-heading-style);
+    font-weight: var(--loafer-heading-weight);
+  }
+}
+
+/* Names in capitals. */
+@scope (html[data-parts~='caps-on']) {
+  h1,
+  .day-head {
+    text-transform: uppercase;
+  }
+}
+
+/* Tiles outlined instead of filled: favourites, cards, buttons. */
+@scope (html[data-parts~='tiles-outlined']) {
+  .btn {
+    background: none;
+    box-shadow: inset 0 0 0 var(--loafer-line-part) var(--line);
+  }
+
+  .btn:hover {
+    background: var(--hover);
+  }
+
+  .seg {
+    background: none;
+    box-shadow: inset 0 0 0 var(--loafer-line-part) var(--line);
+  }
+}
+
+/* Rows with a hairline between them. */
+@scope (html[data-parts~='rows-lined']) {
+  /* Lists: hairlines on the page itself, no cards. */
+  .card {
+    border-radius: 0;
+    background: none;
+    overflow: visible;
+  }
+
+  /* A row's text lines up with the headings; what is pointed at or picked
+     reaches 12px further. */
+  .row {
+    padding-inline: 0;
+  }
+
+  .row.sub {
+    padding-left: 32px;
+  }
+
+  .row:is(:hover, :focus-within, .selected) {
+    margin-inline: -12px;
+    padding-inline: 12px;
+    border-radius: var(--loafer-radius-md);
+  }
+
+  .row.sub:is(:hover, :focus-within, .selected) {
+    padding-left: 44px;
+  }
+
+  .day-head {
+    margin-inline: 0;
+  }
+}
+
+/* Fields as a line of text with a hairline under it. */
+@scope (html[data-parts~='fields-lined']) {
+  .search {
+    padding: 0;
+    border-bottom: var(--loafer-line-part) solid var(--line);
+    border-radius: 0;
+    background: none;
+  }
+}
+
+/* Fields in a box. */
+@scope (html[data-parts~='fields-box']) {
+  .search {
+    border: var(--loafer-line-part) solid var(--line);
+    background: none;
+  }
+}
+
+@scope (html[data-parts~='fields-box'][data-parts~='shadow-hard']) {
+  .search {
+    background: var(--theme-paper);
+  }
+}
+
+/* What is chosen, the look the other way round or in the theme's accent. */
+@scope (html:is([data-parts~='chosen-reversed'], [data-parts~='chosen-accent'])) {
+  .btn.strong {
+    background: var(--loafer-chosen);
+    color: var(--loafer-chosen-text);
+  }
+
+  .seg button.on {
+    background: var(--loafer-chosen);
+    color: var(--loafer-chosen-text);
+  }
+}
+
+/* Hard shadows: a card stands on one, filled, with the line round it. */
+@scope (html[data-parts~='shadow-hard']:not([data-parts~='rows-lined'])) {
+  .card,
+  .site {
+    border: var(--loafer-line-width) solid var(--line);
+    background: var(--navy);
+    box-shadow: var(--loafer-shadow-card);
+  }
+}
+
+/* Rows closer together (LOAF-594). */
+@scope (html[data-parts~='spacing-tight']) {
+  .row {
+    min-height: 38px;
+  }
+}
+
+/* Rows further apart. */
+@scope (html[data-parts~='spacing-roomy']) {
+  .row {
+    min-height: 54px;
+  }
+}

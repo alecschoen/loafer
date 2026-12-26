@@ -87,7 +87,8 @@ async function views() {
   out.sidebar = out.all.find(v => v.cls === 'LoaferSidebarWebView');
   return out;
 }
-// The card's margins: top, right, bottom, and left from the sidebar's edge.
+// The card's margins: top, right, bottom, and left from the sidebar's edge,
+// which it starts at whatever the margin is (LOAF-597).
 async function margins() {
   const v = await views();
   if (!v?.card) return null;
@@ -139,7 +140,7 @@ const aT = await until(async () => (await targets()).find(t => t.url === `${SITE
 const pa = await attach(aT);
 await sleep(800);
 let m = await until(async () => { const x = await margins(); return all(x, 14) ? x : null; }, 6000) || await margins();
-check(all(m, 14) && m.left === 14, `a fresh profile: the page's card 14 from every edge (${JSON.stringify(m)})`);
+check(all(m, 14) && m.left === 0, `a fresh profile: the page's card 14 from every edge, beside the sidebar at the left (${JSON.stringify(m)})`);
 
 await key(pa, ',', 'Comma', 188, 2);
 const st = await attach(await until(async () => (await targets()).find(t => (t.url || '').startsWith('chrome://loafer-settings'))));
@@ -155,7 +156,7 @@ const drag = n => st.eval(`(() => { const r = document.getElementById('content-m
 
 await drag(24);
 m = await until(async () => { const x = await margins(); return all(x, 24) ? x : null; }, 5000) || await margins();
-check(all(m, 24) && m.left === 24, `dragged to 24: the card moves to 24 from every edge at once (${JSON.stringify(m)})`);
+check(all(m, 24) && m.left === 0, `dragged to 24: the card moves to 24 from the other edges at once, the sidebar as it was (${JSON.stringify(m)})`);
 check((await slider()).label === '24 px', 'and the slider says 24 px');
 
 // A split: Alt+Shift+N, an address. To the page, its window in front again:
@@ -177,7 +178,7 @@ check(!!v && gapOf(v) === 24 && v.divider?.w === 24, `a split: its gap and divid
 await drag(6);
 m = await until(async () => { const x = await margins(); return all(x, 6) ? x : null; }, 5000) || await margins();
 v = await views();
-check(all(m, 6) && m.left === 6, `dragged to 6: the card 6 from every edge (${JSON.stringify(m)})`);
+check(all(m, 6) && m.left === 0, `dragged to 6: the card 6 from those edges (${JSON.stringify(m)})`);
 check(!!v && gapOf(v) === 6 && v.divider?.w === 6, `and the split's gap and divider 6 (${v ? `gap ${gapOf(v)}, divider ${v.divider?.w}` : 'no split'})`);
 await quitCleanly(child, LOG, check, 'margin slider (first)', () => br.send('Browser.close'));
 

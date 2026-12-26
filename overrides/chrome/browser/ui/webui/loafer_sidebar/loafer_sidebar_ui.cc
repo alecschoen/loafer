@@ -29,10 +29,15 @@ LoaferSidebarUI::LoaferSidebarUI(content::WebUI* web_ui)
                               IDR_LOAFER_SIDEBAR_SIDEBAR_HTML);
   // The motion switches, for loafer_motion.js (LOAF-331).
   loafer::motion::AddToSource(source);
+  // The themes, for loafer_space_colors.ts (LOAF-594).
+  loafer::shell::AddThemesToSource(source);
   // The frame draws the window's buttons itself -- Windows' own, in a strip
   // above the page (LOAF-471) -- so the sidebar's dots go.
   source->AddBoolean("loaferFrameButtons",
                      !loafer::shell::HideFrameCaptionButtons());
+  // The menu row beside those buttons, or under them (LOAF-597): here from the
+  // first paint, then OnTopOneLine().
+  source->AddBoolean("loaferTopOneLine", loafer::shell::TopOneLine());
   // chrome://favicon2/ for tab, pin and favorite icons (phase F).
   content::URLDataSource::Add(
       Profile::FromWebUI(web_ui),

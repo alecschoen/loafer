@@ -53,6 +53,9 @@ namespace {
 constexpr char kUrlSwitch[] = "loafer-update-url";
 constexpr char kKeySwitch[] = "loafer-update-key";
 constexpr char kDelaySwitch[] = "loafer-update-delay";
+#if !BUILDFLAG(IS_WIN)
+constexpr char kMarkerSwitch[] = "loafer-update-marker";
+#endif
 
 constexpr char kReleasesUrl[] = "https://github.com/alecschoen/loafer/releases/";
 
@@ -85,6 +88,8 @@ constexpr char kPlatform[] = "win-x64";
 #else
 constexpr char kPlatform[] = "linux-x64";
 #endif
+// The package a telling Loafer came from.
+constexpr char kArchPackage[] = "arch-x64";
 
 constexpr net::NetworkTrafficAnnotationTag kAnnotation =
     net::DefineNetworkTrafficAnnotation("loafer_update", R"(
@@ -92,8 +97,9 @@ constexpr net::NetworkTrafficAnnotationTag kAnnotation =
         sender: "Loafer updates"
         description:
           "Asks Loafer's public repository on GitHub whether a newer release "
-          "is out (a small signed file naming it), and if so downloads its "
-          "installer, checked against that file before it runs."
+          "is out (a small signed file naming it). On Windows it then "
+          "downloads its installer, checked against that file before it runs; "
+          "on Linux it only says so."
         trigger:
           "Automatic mode, the default: some minutes after launch, then "
           "about twice a day. On request: when the user checks in Settings "
@@ -193,6 +199,19 @@ void DeleteDir() {
   base::DeletePathRecursively(DownloadDir());
 }
 
+#if !BUILDFLAG(IS_WIN)
+// On a worker: whether this Loafer is a GitHub release's package.
+bool HasMarker(base::FilePath path) {
+  if (path.empty()) {
+    if (!base::PathService::Get(base::DIR_EXE, &path)) {
+      return false;
+    }
+    path = path.AppendASCII(kMarkerFile);
+  }
+  return base::PathExists(path);
+}
+#endif
+
 #if BUILDFLAG(IS_WIN)
 // On a worker: Chromium's setup, hidden, per user, without launching the
 // browser; --silent keeps Loafer's installer card away. Its exit code, or
@@ -228,6 +247,8 @@ void UpdateService::RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
   registry->RegisterIntegerPref(kModePref, kAutomatic);
   registry->RegisterDoublePref(kLastCheckPref, 0);
   registry->RegisterStringPref(kReadyPref, std::string());
+  registry->RegisterStringPref(kOutPref, std::string());
+  registry->RegisterStringPref(kPutAwayPref, std::string());
 }
 
 UpdateService::UpdateService() = default;
@@ -237,7 +258,8 @@ bool UpdateService::Available() const {
 #if BUILDFLAG(IS_WIN)
   return true;
 #else
-  return Cmd().HasSwitch(kUrlSwitch);
+  return tells_ ||
+         (Cmd().HasSwitch(kUrlSwitch) && !Cmd().HasSwitch(kMarkerSwitch));
 #endif
 }
 
@@ -253,6 +275,26 @@ base::Time UpdateService::last_check() const {
 }
 
 void UpdateService::Start() {
+#if BUILDFLAG(IS_WIN)
+  StartKnown(false);
+#else
+  // A check's own file only with a check's own server.
+  const base::FilePath marker = Cmd().HasSwitch(kUrlSwitch)
+                                    ? Cmd().GetSwitchValuePath(kMarkerSwitch)
+                                    : base::FilePath();
+  if (Cmd().HasSwitch(kUrlSwitch) && marker.empty()) {
+    StartKnown(false);
+    return;
+  }
+  base::ThreadPool::PostTaskAndReplyWithResult(
+      FROM_HERE, {base::MayBlock(), base::TaskPriority::BEST_EFFORT},
+      base::BindOnce(&HasMarker, marker),
+      base::BindOnce(&UpdateService::StartKnown, base::Unretained(this)));
+#endif
+}
+
+void UpdateService::StartKnown(bool marked) {
+  tells_ = marked;
   if (!Available()) {
     return;
   }
@@ -269,6 +311,17 @@ void UpdateService::Start() {
 #else
   if (local) {
     local->ClearPref(kReadyPref);
+  }
+  if (local && tells_) {
+    // Found in an earlier run, and still newer than this one.
+    const std::string out = local->GetString(kOutPref);
+    if (mode() != kOff && CompareVersions(out, RunningVersion()) > 0) {
+      version_ = out;
+      state_ = State::kOut;
+    } else {
+      local->ClearPref(kOutPref);
+    }
+    changed_.Notify();
   }
 #endif
   // The suite's browsers never reach GitHub: only a check that points them
@@ -321,6 +374,7 @@ void UpdateService::SetMode(int mode) {
     version_.clear();
     reason_.clear();
     state_ = State::kIdle;
+    local->ClearPref(kOutPref);
   }
   changed_.Notify();
 }
@@ -338,7 +392,32 @@ void UpdateService::Restart() {
   }
 }
 
+std::string UpdateService::ReleasePage() const {
+  return tells_ && !version_.empty() ? Base() + "tag/v" + version_
+                                     : std::string();
+}
+
+bool UpdateService::card_shown() const {
+  if (dismissed_) {
+    return false;
+  }
+  if (!tells_) {
+    return state_ == State::kReady;
+  }
+  PrefService* local = LocalState();
+  return !version_.empty() && local &&
+         local->GetString(kPutAwayPref) != version_;
+}
+
 void UpdateService::DismissCard() {
+  dismissed_ = true;
+  if (PrefService* local = LocalState(); local && tells_) {
+    local->SetString(kPutAwayPref, version_);
+  }
+  changed_.Notify();
+}
+
+void UpdateService::CardFollowed() {
   dismissed_ = true;
   changed_.Notify();
 }
@@ -419,8 +498,15 @@ void UpdateService::OnSignature(std::string manifest,
   const std::string* full = dict ? dict->FindString("windows_version") : nullptr;
   const std::string* tag = dict ? dict->FindString("tag") : nullptr;
   const base::DictValue* file =
-      dict ? dict->FindDictByDottedPath(std::string("files.") + kPlatform)
+      dict ? dict->FindDictByDottedPath(std::string("files.") +
+                                        (tells_ ? kArchPackage : kPlatform))
            : nullptr;
+  if (tells_ && version && !file) {
+    // A release without a package for this Loafer: nothing to tell.
+    version_.clear();
+    SetState(State::kIdle);
+    return;
+  }
   const std::string* name = file ? file->FindString("name") : nullptr;
   const std::string* sha256 = file ? file->FindString("sha256") : nullptr;
   const std::optional<double> size = file ? file->FindDouble("size")
@@ -434,9 +520,22 @@ void UpdateService::OnSignature(std::string manifest,
     Fail(State::kRefused, "manifest");
     return;
   }
-  if (CompareVersions(*full, RunningVersion()) <= 0) {
+  // "windows_version" is Windows' four numbers; the package goes by Loafer's.
+  if (CompareVersions(tells_ ? *version : *full, RunningVersion()) <= 0) {
     version_.clear();
     SetState(State::kIdle);
+    return;
+  }
+  if (tells_) {
+    if (version_ != *version) {
+      // Newer than the one a card was put away or followed for.
+      dismissed_ = false;
+    }
+    version_ = *version;
+    if (PrefService* local = LocalState()) {
+      local->SetString(kOutPref, version_);
+    }
+    SetState(State::kOut);
     return;
   }
   version_ = *version;

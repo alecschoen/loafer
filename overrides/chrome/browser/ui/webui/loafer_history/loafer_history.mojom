@@ -11,10 +11,11 @@ struct Entry {
   double time;
 };
 
-// The colours of the tab's space, as the sidebar paints them (space_colors.ts).
+// The colours of the tab's space, as the sidebar paints them (loafer_space_colors.js).
 struct Look {
   string color;
   string color2;
+  // As the space's, or the id of its theme's look (loafer::SpaceLook).
   string text;
   // The interface font's CSS stack (LOAF-326), loafer::shell::UiFontStack().
   string font;
@@ -44,6 +45,9 @@ interface PageHandler {
 
 // Renderer-side (the page).
 interface Page {
+  // The person's own themes (LOAF-592), all of them, as they change: a JSON
+  // list of theme files' shapes. Before anything that names one.
+  OnThemes(string themes);
   // On connect, and when the tab's space or its colours change.
   OnLook(Look look);
   // A page was visited or history removed: the list is to be read again.

@@ -9,8 +9,9 @@
 // across the card's right edge, at three heights, the first pixel past the
 // card is the shadow's darkest -- no lighter than the next ones out, and well
 // darker than the bare page.
-// At 1.25 the sidebar is 150 wide, and the ⋯ menu, which doesn't fit it,
-// reaches over the page (LOAF-142): the region grows by as much, but the
+// At 1.25 the sidebar is 150 wide (164 with its room up to the page), and the
+// ⋯ menu, which doesn't fit it, reaches over the page (LOAF-142): the region
+// grows by as much, but the
 // shadow stays round the card (LOAF-359) -- it had followed the region out
 // to the menu's far edge, apart from the card.
 // Then under --force-prefers-reduced-motion, slowed (LOAF-328): the card
@@ -218,14 +219,14 @@ async function run(scale, narrow, reduced = false) {
       const py = Math.round((out.y - hidden.y + row.y) * scale);
       const at = x => img2.px(Math.round((out.x - hidden.x + x) * scale), py);
       const ref = at(row.right - 12);
-      const near = [1, 2, 3, 4, 6, 10, 16].map(d => at(150 + d));
+      const near = [1, 2, 3, 4, 6, 10, 16].map(d => at(164 + d));
       check(near.every(p => Math.abs(luma(p) - luma(ref)) <= 6),
             `no shadow across the menu past the card's edge (${near.map(hex).join(' ')}; the menu ${hex(ref)})`);
       // Below the menu the card keeps its shadow: only the menu is cut out
       // of it, not the card's whole right side.
       const below = Math.round((out.y - hidden.y + row.bottom + 80) * scale);
       // The first pixel past the card's colour there: the shadow's.
-      let x = Math.round((out.x - hidden.x + 140) * scale);
+      let x = Math.round((out.x - hidden.x + 154) * scale);
       while (x < img2.width - 1 && img2.px(x, below).every((v, i) => Math.abs(v - SPACE[i]) <= 12)) x++;
       const first = img2.px(x, below);
       check(luma(first) < luma(PAGE) - 25,

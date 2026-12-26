@@ -60,7 +60,7 @@ being older or redrawn shapes (LOAF-294).
 
 ## The quick start stays current
 
-A new profile's first window shows the quick start (LOAF-181): twelve steps in
+A new profile's first window shows the quick start (LOAF-181): thirteen steps in
 the command bar's popup, its texts in
 `overrides/chrome/browser/resources/loafer_commandbar/quickstart.ts`. It
 must always cover what Loafer can do:

@@ -1,4 +1,5 @@
 // Loafer (LOAF-268): a popup window's bar. See the header.
+#include "chrome/browser/ui/color/loafer_space_color_mixer.h"
 #include "chrome/browser/ui/views/frame/loafer_popup_bar.h"
 
 #include <algorithm>
@@ -105,7 +106,25 @@ struct BarColors {
   SkColor dot = SK_ColorGRAY;
 };
 
-BarColors ColorsFor(const ui::ColorProvider* cp) {
+// The theme's look the window |view| is in shows, or null.
+const loafer::ThemeLook* ThemeLookFor(const views::View* view) {
+  const views::Widget* widget = view->GetWidget();
+  BrowserView* browser_view =
+      widget ? BrowserView::GetBrowserViewForNativeWindow(
+                   widget->GetNativeWindow())
+             : nullptr;
+  if (!browser_view || !browser_view->browser()) {
+    return nullptr;
+  }
+  BrowserWindowInterface* browser = browser_view->browser();
+  auto* spaces =
+      loafer::SpacesServiceFactory::GetForProfile(browser->GetProfile());
+  return spaces ? spaces->WindowThemeLook(browser->GetSessionID().id())
+                : nullptr;
+}
+
+BarColors ColorsOf(const views::View* view) {
+  const ui::ColorProvider* cp = view->GetColorProvider();
   BarColors c;
   if (!cp) {
     return c;
@@ -119,11 +138,14 @@ BarColors ColorsFor(const ui::ColorProvider* cp) {
   c.hover = Over(SK_ColorWHITE, light ? 0.55f : 0.14f, c.bg);
   c.pressed = Over(SK_ColorWHITE, light ? 0.72f : 0.20f, c.bg);
   c.dot = Over(c.text, 0.28f, c.bg);
+  if (const loafer::ThemeLook* look = ThemeLookFor(view);
+      look && !look->own_colors) {
+    // A theme's shades are its text's, not white (LOAF-589).
+    c.field = Over(c.text, 0.06f, c.bg);
+    c.hover = Over(c.text, 0.09f, c.bg);
+    c.pressed = Over(c.text, 0.16f, c.bg);
+  }
   return c;
-}
-
-BarColors ColorsOf(const views::View* view) {
-  return ColorsFor(view->GetColorProvider());
 }
 
 // A Lucide icon (lucide_icons.h, generated) as SkPaths, in its 24 px box.
@@ -164,8 +186,9 @@ void PaintLucide(gfx::Canvas* canvas,
 
 SkColor SpaceSwatch(const loafer::Space& space) {
   int rgb = 0;
-  if (space.color.size() == 7 && space.color[0] == '#' &&
-      base::HexStringToInt(space.color.substr(1), &rgb)) {
+  const std::string color = loafer::SpacesService::ShownLook(space).color;
+  if (color.size() == 7 && color[0] == '#' &&
+      base::HexStringToInt(color.substr(1), &rgb)) {
     return SkColorSetRGB((rgb >> 16) & 0xff, (rgb >> 8) & 0xff, rgb & 0xff);
   }
   return SkColorSetRGB(0x1e, 0x2b, 0x4a);
@@ -1100,6 +1123,24 @@ LoaferSiteControlsHost::Look LoaferPopupBar::SiteControlsLook() const {
   look["--hover"] = light ? "rgba(255, 255, 255, .26)" : "rgba(255, 255, 255, .07)";
   look["--line"] = light ? "rgba(0, 0, 0, .14)" : "rgba(255, 255, 255, .14)";
   look["--warn"] = light ? "#8a4310" : "#ffd8a8";
+  if (const loafer::ThemeLook* shown = ThemeLookFor(this)) {
+    // A theme's (themeShades() in loafer_space_colors.ts); the page takes
+    // its shapes from --theme.
+    const loafer::ThemeLook theme =
+        loafer::LookOn(*shown, c.bg, std::nullopt, light);
+    if (!theme.own_colors) {
+      look["--text-dim"] = css(theme.dim);
+      look["--pill"] = "color-mix(in srgb, " + on + " 16%, transparent)";
+      look["--field"] = "color-mix(in srgb, " + on + " 6%, transparent)";
+      look["--hover"] = "color-mix(in srgb, " + on + " 9%, transparent)";
+    }
+    look["--line"] = css(theme.line);
+    look["--theme-accent"] = css(theme.accent);
+    look["--theme"] =
+        theme.own_colors
+            ? loafer::OwnColorsText(theme.id, light ? "dark" : "light")
+            : theme.id;
+  }
   look["--grad1"] = "";
   look["--grad2"] = "";
   BrowserWindowInterface* browser = browser_view_->browser();

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Loafer's update manifest (LOAF-498): latest.json, naming a release's
-// installers with their sizes and SHA-256, and latest.json.sig, its Ed25519
+// installer and its Arch package (LOAF-602) with their sizes and SHA-256, and latest.json.sig, its Ed25519
 // signature. Both go on the release beside the installer; Loafer on Windows
 // fetches them from the latest release, checks the signature against the
 // keys built into it (overrides/chrome/browser/ui/loafer/update/
@@ -12,7 +12,9 @@
 //       public half's line for kPublicKeys.
 //   node scripts/sign-update.mjs --key <private.pem> --out <dir>
 //       --version 1.0.1 --windows-version 1.0.1.0 --tag v1.0.1
-//       --win-x64 <Loafer-1.0.1-setup.exe> [--chromium 159.0.8154.59]
+//       --win-x64 <Loafer-1.0.1-setup.exe>
+//       [--arch-x64 <loafer-1.0.1-1-x86_64.pkg.tar.zst>]
+//       [--chromium 159.0.8154.59]
 //       [--notes <text>]
 //       writes <dir>/latest.json and <dir>/latest.json.sig.
 //   node scripts/sign-update.mjs --check <dir> --keys-from <update_service.cc>
@@ -150,7 +152,8 @@ async function main() {
   const body = manifestText({
     version: a['version'], windowsVersion: a['windows-version'], tag: a['tag'],
     chromium: a['chromium'] || '', notes: a['notes'] || '',
-    files: {'win-x64': await fileEntry(a['win-x64'])},
+    files: {'win-x64': await fileEntry(a['win-x64']),
+            ...(a['arch-x64'] ? {'arch-x64': await fileEntry(a['arch-x64'])} : {})},
   });
   writeFileSync(join(a['out'], 'latest.json'), body);
   writeFileSync(join(a['out'], 'latest.json.sig'), signManifest(body, privatePem) + '\n');

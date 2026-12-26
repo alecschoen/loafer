@@ -8,6 +8,9 @@
 
 class BrowserWindowInterface;
 class PrefRegistrySimple;
+namespace content {
+class WebUIDataSource;
+}
 namespace user_prefs {
 class PrefRegistrySyncable;
 }
@@ -92,6 +95,11 @@ extern const char kLinkWindowPref[];
 extern const char kLinkWindowSizePref[];
 bool LinkWindowEnabled();
 bool KeepWindowOnLastTabClose();
+// The sidebar's menu row beside the window's buttons, one line for both, in
+// place of under them (LOAF-597). Local State, off by default: one choice for
+// every space, whatever its theme, so nothing under it moves with a switch.
+extern const char kTopOneLinePref[];
+bool TopOneLine();
 // The shell draws its own frame on normal windows regardless of the profile's
 // stored "use system title bar" preference.
 bool AlwaysCustomFrame();
@@ -119,9 +127,33 @@ inline constexpr char kDefaultUiFont[] = "open-sans";
 // The chosen id, a known one (the default for anything else).
 std::string UiFont();
 void SetUiFont(const std::string& id);
-// The CSS font-family stack for the chosen font: "'Open Sans', system-ui,
-// sans-serif", or "system-ui, sans-serif" for the system font.
+// The CSS family Loafer is drawn in, quoted, empty for the system font: the
+// chosen one, or that of the theme for everywhere if it has its own
+// (LOAF-589).
+std::string UiFontFamily();
+// Its font-family stack: "'Open Sans', system-ui, sans-serif", or
+// "system-ui, sans-serif" for the system font.
 std::string UiFontStack();
+// The chosen font's stack whatever the theme: for Loafer's own pages, each in
+// its space's theme, which put its own face over it themselves
+// (loafer_space_colors.ts).
+std::string ChosenUiFontStack();
+// The theme every space wears unless it has one of its own (LOAF-589), Local
+// State: the id of one in loafer_themes.h, by default Loafer's own look. What
+// a space in it shows: SpacesService::ShownLook(). The font can change with
+// it, so what follows kUiFontPref follows this too.
+extern const char kThemePref[];
+// Loafer's for one this Loafer doesn't have.
+std::string Theme();
+// The one saved, whichever: a newer Loafer's, from another device, is kept
+// and passed on (LOAF-594). SetTheme() refuses only what couldn't be a
+// theme's id.
+std::string SavedTheme();
+void SetTheme(const std::string& theme);
+// loafer_themes.h's themes for a page's loadTimeData, "loaferThemes" and the
+// person's own, "loaferOwnThemes": every Loafer page draws spaces from them (loafer_space_colors.ts), from its first
+// paint.
+void AddThemesToSource(content::WebUIDataSource* source);
 // Pixels of window colour around the page, so the content floats inside the
 // window instead of filling it (Arc/Zen framing). 0 in fullscreen. The
 // slider's kContentMarginPref (LOAF-250).

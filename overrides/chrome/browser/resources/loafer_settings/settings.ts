@@ -15,7 +15,7 @@ import type {Look} from './loafer_settings.mojom-webui.js';
 import {fillLucide} from './lucide_icons.js';
 import {watchPrefs} from './loafer_prefs.js';
 import {icon, lucideName} from './rows.js';
-import {spaceVars} from './space_colors.js';
+import {setOwnThemes, spaceVars, wearTheme} from '//resources/js/loafer_space_colors.js';
 import {buildAbout} from './groups/about.js';
 import {buildAutofill} from './groups/autofill.js';
 import {openClearDataDialog} from './groups/clear_data.js';
@@ -32,6 +32,7 @@ import {buildSearch} from './groups/search.js';
 import {buildShortcuts} from './groups/shortcuts.js';
 import {buildSiteSettings} from './groups/site_settings.js';
 import {buildStartup} from './groups/startup.js';
+import {leaveCreator} from './groups/themes.js';
 
 // The icons settings.html names (<svg data-lucide>), Lucide's (LOAF-294).
 fillLucide(document);
@@ -362,8 +363,9 @@ document.addEventListener('keydown', e => {
   // Ctrl+W closes the window, as it would a tab; Ctrl+F finds a setting.
   if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'w') {
     e.preventDefault();
-    handler.close();
-  } else if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'f') {
+    void leaveCreator().then(left => left && handler.close());
+  } else if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'f' &&
+             !document.documentElement.classList.contains('creating')) {
     e.preventDefault();
     searchEl.focus();
     searchEl.select();
@@ -376,7 +378,9 @@ watchPrefs(prefs => {
   document.documentElement.style.setProperty('--loafer-ui-font', prefs.uiFontStack);
 });
 
-callbackRouter.onLook.addListener((look: Look) => {
+let lastLook: Look|null = null;
+function applyLook(look: Look) {
+  lastLook = look;
   const root = document.documentElement.style;
   for (const [name, value] of spaceVars(look.color, look.text, look.color2)) {
     root.setProperty(name, value);
@@ -385,16 +389,32 @@ callbackRouter.onLook.addListener((look: Look) => {
       handler.setButtonsColor(value);
     }
   }
+  wearTheme(document.documentElement, look.text);
   // Drawn in the space's colours from here on: the window, held back until
   // now, shows (LOAF-407).
   if (!document.documentElement.classList.contains('ready')) {
     document.documentElement.classList.add('ready');
     handler.showUI();
   }
+}
+callbackRouter.onLook.addListener(applyLook);
+// The person's own themes changed (LOAF-592), here or on another device: the
+// window may be in one, and Look and feel lists them.
+callbackRouter.onThemes.addListener((themes: string) => {
+  setOwnThemes(themes);
+  if (lastLook) {
+    applyLook(lastLook);
+  }
+  window.dispatchEvent(new Event('loafer-themes'));
 });
 // Opened for somewhere: the menu's Extensions, an extension's Manage, the
 // command bar's @settings.
-callbackRouter.onRoute.addListener((r: string) => route(r));
+// A theme being made is in the way: it's asked about first, if it isn't saved.
+callbackRouter.onRoute.addListener(async (r: string) => {
+  if (await leaveCreator()) {
+    route(r);
+  }
+});
 // A link from one group to another (site_settings.ts' goTo).
 window.addEventListener('loafer-settings-route', e => {
   searchEl.value = '';

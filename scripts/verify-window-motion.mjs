@@ -8,7 +8,7 @@
 //     new one; a gradient's two ends each on their way, top and bottom.
 //     Ctrl+S, and the sidebar's ▯, slide the sidebar out to the left at its
 //     docked width while the page's card grows, its left edge between the two
-//     places and only ever moving one way, the margin kept between them; the
+//     places and only ever moving one way, the page's margin coming in with it; the
 //     end states as verify-framing has them (the hidden sidebar's hot zone,
 //     the margin wide; the page beside it); Ctrl+S again, the reverse. View
 //     bounds over UI DevTools.
@@ -281,17 +281,20 @@ let docked = null, hidden = null;
   const r = await slideCheck(ctrlS);
   docked = r.before; hidden = r.after;
   const w = docked.region.width;
-  check(w >= 150 && docked.page.x - (docked.region.x + w) === MARGIN, `docked: the sidebar ${w} px wide, the page ${MARGIN} px beside it`);
+  check(w >= 150 && docked.page.x === docked.region.x + w, `docked: the sidebar ${w} px wide, up to the page`);
   check(hidden.region.width === MARGIN && hidden.page.x === hidden.region.x + MARGIN,
         `Ctrl+S ends as before: the hot zone ${hidden.region.width} px wide, the page at the margin (${hidden.page.x - hidden.bv.x})`);
   const mid = r.seen.filter(s => s.t < SLIDE && between(s.page.x, hidden.page.x, docked.page.x));
   check(mid.length > 0, `mid-slide the page's edge is between the two (${mid.slice(0, 4).map(s => `${s.t} ms x=${s.page.x - s.bv.x}`).join(', ') || r.seen.slice(0, 6).map(s => `${s.t} ms x=${s.page.x - s.bv.x}`).join(', ')})`);
   // Most frames: the page and the region are two reads, now and then a
   // frame apart.
+  // The margin at the page's left comes in as the sidebar goes: as much of it
+  // as the sidebar is away.
+  const marginAt = s => MARGIN * (docked.region.x - s.region.x) / w;
   const kept = mid.filter(s => s.region.x < docked.region.x &&
-                               Math.abs(s.page.x - (s.region.x + s.region.width) - MARGIN) <= 1);
+                               Math.abs(s.page.x - (s.region.x + s.region.width) - marginAt(s)) <= 2);
   check(mid.length > 0 && mid.every(s => s.region.width === w) && kept.length >= mid.length * 0.75,
-        `...the sidebar at its docked width, moved left, the margin kept between it and the page (${kept.length} of ${mid.length}; ${mid.slice(0, 3).map(s => `x=${s.region.x - s.bv.x} w=${s.region.width}`).join(', ')})`);
+        `...the sidebar at its docked width, moved left, the page's margin coming in beside it (${kept.length} of ${mid.length}; ${mid.slice(0, 3).map(s => `x=${s.region.x - s.bv.x} w=${s.region.width}`).join(', ')})`);
   const xs = r.seen.map(s => s.page.x);
   check(xs.every((x, i) => i === 0 || x <= xs[i - 1]), `the page's edge only moves left (${[...new Set(xs.map(x => x - docked.bv.x))].join(' ')})`);
 }

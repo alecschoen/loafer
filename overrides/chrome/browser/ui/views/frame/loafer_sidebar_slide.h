@@ -1,7 +1,7 @@
 // The docked sidebar sliding away and back (LOAF-342). Ctrl+S or ▯ used to
 // re-lay the window at once; now the sidebar slides out to the left, fading,
-// while the page's card grows into its room, and back the same way -- its
-// right edge and the card's left keep the margin between them all the way.
+// while the page's card grows into its room, and back the same way -- the
+// margin the page has without a sidebar opening between them on the way out.
 // motion::kStandard, eased out; under --loafer-no-animations, nothing, the
 // window laid out at once as before.
 //
@@ -58,6 +58,12 @@ class LoaferSidebarSlide : public gfx::AnimationDelegate {
   // for the width it had. None when not sliding.
   static std::optional<int> PageRoom(VerticalTabStripRegionView* region,
                                      int docked_width);
+  // The margin between the sidebar and the page: none beside a docked one,
+  // whose own room it is (LOAF-597), |margin| with it hidden, and in between
+  // as it slides.
+  static int PageMargin(VerticalTabStripRegionView* region,
+                        int docked_width,
+                        int margin);
   // ...and where the region goes: |laid_out| (docked, or the hidden
   // sidebar's hot zone) as the docked sidebar, moved left as far as it has
   // slid. None when not sliding, or while the peek is out, which places it.

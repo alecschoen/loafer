@@ -25,7 +25,7 @@ Loafer is calmer than a productivity browser, warmer than a security browser,
 and more explicit about privacy than a mainstream one. Your tabs live in a
 sidebar, grouped into **spaces** that each have their own colour, pins and
 tabs; the page sits in a rounded card; and everything else stays out of the
-way until you ask for it.
+way until you ask for it. Pick one of six **themes**, or make your own.
 
 ## Why
 
@@ -55,12 +55,10 @@ gradient, each one takes the gradient's colour where it opens.
 <p align="center">
   <img src="docs/screenshots/gradient-space.png" width="720" alt="A space with a purple-to-coral gradient">
 </p>
-<p align="center">
-  <img src="docs/screenshots/dark-space.png" width="720" alt="A dark navy space">
-</p>
 
 Click a space's name to edit it: name, icon or emoji, a solid colour or a
-gradient, light or dark text — previewed live on the window as you pick.
+gradient, light or dark text, or a theme — previewed live on the window as
+you pick.
 
 <p align="center">
   <img src="docs/screenshots/space-sheet.png" width="720" alt="The space editor, open in the sidebar">
@@ -73,6 +71,27 @@ its own favourites; history and saved passwords stay shared.
 
 <p align="center">
   <img src="docs/screenshots/profiles.png" width="720" alt="Settings' Profiles page: Personal with its spaces, and Acme Co with Work">
+</p>
+
+### Themes
+
+A space can wear a theme: its own font, corners, lines and layout, not only a
+colour. **Oxford** has serif names and thin lines, **Slipper** is round and
+soft, **Plimsoll** is handwriting on squared paper, **Clog** is loud, and
+**Brogue** is square and tight, and each of the five comes in two looks.
+Pick one for all of Loafer in Settings, or for a single space from its
+editor.
+
+<p align="center">
+  <img src="docs/screenshots/themes.png" width="720" alt="The same space in all six themes: Loafer, Oxford, Slipper, Plimsoll, Clog and Brogue">
+</p>
+
+Or make your own: choose the colours, fonts, corners and the look of each
+part, and watch your sidebar change as you do. Export it to a file to share
+it, or add one someone gave you.
+
+<p align="center">
+  <img src="docs/screenshots/theme-creator.png" width="720" alt="Making a theme in Settings, with a preview of the sidebar beside its colours">
 </p>
 
 ### Pins, folders and favourites
@@ -126,10 +145,6 @@ remove several pages or a whole site at once.
 A space with no tab open is simply empty, in the space's own shade. New Tab
 opens the command bar on it.
 
-<p align="center">
-  <img src="docs/screenshots/new-tab.png" width="720" alt="The empty window with the command bar open">
-</p>
-
 ### Split view
 
 Two pages side by side, or one above the other: Alt+Shift+N and choose the
@@ -170,10 +185,6 @@ visit by default.
 
 When a site asks for something — notifications, your location, the camera —
 the question appears in the same place, in the space's colours.
-
-<p align="center">
-  <img src="docs/screenshots/permission-prompt.png" width="560" alt="A site asking to show notifications">
-</p>
 
 ### Out of the way
 
@@ -265,11 +276,12 @@ everywhere, and a tab opened on one device opens on the others.
 
 ### Settings
 
-Ctrl+, opens Loafer's own Settings, a window in the space's colours: the
-sidebar and tabs, the space around the page, the font, profiles, search
-engines and site searches, privacy and security keys, every site's
-permissions, languages and spell check, downloads, extensions, performance,
-and every shortcut, which you can change by pressing the keys you want.
+Ctrl+, opens Loafer's own Settings, a window in the space's colours: themes,
+the sidebar and tabs, the top buttons on one line or two, the space around
+the page, the font, profiles, search engines and site searches, privacy and
+security keys, every site's permissions, languages and spell check,
+downloads, extensions, performance, and every shortcut, which you can change
+by pressing the keys you want.
 loafer://settings opens it too. Your data imports from another browser,
 Chrome and its family among them, and exports your spaces, pins, settings
 and extensions to one file, locked with a password, to take to another
@@ -292,19 +304,16 @@ beside the page as cards, in dark mode on a dark space.
 
 ### The first time, and after an update
 
-The first window of a new profile opens a quick start: twelve short steps,
-the first making your first space with you, the second making Loafer your
-default browser and bringing over your bookmarks, history, search engines,
-autofill and passwords from Chrome, Edge, Brave, Vivaldi, Chromium or
-Firefox -- your old bookmarks bar pinned in your space. After an update, a
-card in the sidebar says what's new, a page per new feature. Both are in
-⋯ > Help whenever you want them again.
+The first window of a new profile opens a quick start: thirteen short steps,
+the first picking a theme, the second making your first space with you, the
+third making Loafer your default browser and bringing over your bookmarks,
+history, search engines, autofill and passwords from Chrome, Edge, Brave,
+Vivaldi, Chromium or Firefox — your old bookmarks bar pinned in your space.
+After an update, a card in the sidebar says what's new, a page per new
+feature. Both are in ⋯ > Help whenever you want them again.
 
 <p align="center">
-  <img src="docs/screenshots/quick-start.png" width="720" alt="The quick start's first step, making a space">
-</p>
-<p align="center">
-  <img src="docs/screenshots/whats-new.png" width="720" alt="What's new: a page about the new ⋯ menu">
+  <img src="docs/screenshots/quick-start.png" width="720" alt="The quick start's first step: picking one of the six themes">
 </p>
 
 <sub>Every screenshot here is the real browser on a demo profile, taken by
@@ -337,9 +346,10 @@ beacons, no preconnecting to links you hover. On top of that:
   no hostnames. (The cost: hotel and airport wifi logins need the mode
   switched in Settings. A name only your own network knows, such as a NAS,
   gets a "Retry without private DNS" button on its error page.)
-- **Updates that don't identify you**: on Windows, Loafer asks GitHub twice a
-  day whether there's a newer version, with no cookie and nothing that tells
-  one install from another. On request or off, if you'd rather.
+- **Updates that don't identify you**: on Windows, and from the Arch package,
+  Loafer asks GitHub twice a day whether there's a newer version, with no
+  cookie and nothing that tells one install from another. On request or off,
+  if you'd rather. A build of your own never asks.
 - **No crash or usage reporting**, no network prediction or preloading, no
   local-network (mDNS) broadcasts.
 - **Third-party cookies are blocked**; allow them on one site from its
@@ -380,7 +390,7 @@ The downloads are signed, but Loafer is still new to Windows, so the first
 time it may show "Windows protected your PC". More info names the publisher,
 and Run anyway installs it. The `.zip` beside the installer is the same
 program, to run from a folder without installing it, and `SHA256SUMS.txt`
-has the hashes of both.
+has the hash of every file.
 
 **Arch Linux** (64-bit): download
 `loafer-<version>-1-x86_64.pkg.tar.zst` from the same
@@ -391,9 +401,11 @@ in the folder it's in:
 sudo pacman -U loafer-*-x86_64.pkg.tar.zst
 ```
 
-It doesn't update by itself yet: for a new version, download and install the
-next package the same way. An AUR package, which updates with the rest of
-your system, and a download for other distros are next.
+When a newer version is out, a small card in the sidebar says so and opens
+its page; download and install that package the same way. Loafer asks GitHub
+twice a day, downloads nothing by itself, and Settings, under About, switches
+it off. An AUR package, which updates with the rest of your system, and a
+download for other distros are next.
 
 **Other Linux distros**: until then, Loafer is built from source. The build
 is made on Arch Linux; with Chromium's checkout in place
@@ -418,7 +430,7 @@ The build scripts already know the Mac target ([docs/macos.md](docs/macos.md)).
 | # | Milestone | |
 |---|---|---|
 | 0–2 | Chromium builds; branding; ungoogled patches and privacy defaults | **done** |
-| 3 | The Loafer shell: sidebar, spaces, pins, folders, command bar, peek, shared windows | **built** — polish ongoing |
+| 3 | The Loafer shell: sidebar, spaces, themes, pins, folders, command bar, peek, shared windows | **built** — polish ongoing |
 | 4 | Everyday browsing: split view, a downloads panel, Loafer's own Settings and Extensions pages, picture-in-picture, private windows | **built** |
 | 5 | macOS build | planned |
 | 6 | Automatic upgrades against Chromium stable | **built** — checks several times a day, upgrades when a new Chromium is out |
@@ -451,6 +463,8 @@ issues. The reasoning is in [docs/roadmap.md](docs/roadmap.md).
 Issues are welcome: a bug, a crash, a site that breaks, something that reads
 wrong. Pull requests aren't accepted for now: changes are made in the
 maintainer's own repository and published here with each release.
+In Loafer, **Report a problem** (in the command bar, or Settings > About)
+opens the form with the version and your system filled in.
 [CONTRIBUTING.md](CONTRIBUTING.md) says what to put in an issue.
 
 ## Credits and licence

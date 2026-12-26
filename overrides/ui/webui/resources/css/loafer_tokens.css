@@ -1,0 +1,112 @@
+/* Loafer's shared look values (LOAF-586, LOAF-587), one set for every Loafer page: the
+ * sidebar, the command bar, site controls, Settings and history. The first
+ * building block of themes (LOAF-585): a page takes a value from here instead
+ * of writing it in, so a theme can later change it in one place.
+ *
+ * Today's values, nothing changed: docs/design.md's "Space and corners" and
+ * "Type, lines and shadows" list what uses each, and brand/kit/tokens.css
+ * repeats the corners' sm/md/lg.
+ *
+ * Corners. Each is today's size times --loafer-corners (1 by default), so a
+ * theme can make every corner sharper or rounder with one number, or set a
+ * single one by name. A name covers every corner of its size today, named
+ * for what it is mostly for; one that needs a value of its own later gets
+ * its own name then. The few odd sizes with no name here scale the same way
+ * where they are, `calc(9px * var(--loafer-corners, 1))`. Round things stay
+ * round and are not here: dots and knobs (50%), the drop line (999px), and
+ * the thin bars' 1-2px ends.
+ *
+ * Text. Sizes work the same way, by --loafer-text-scale. A letter or symbol
+ * drawn as a picture -- a site's initial, an emoji, a profile's letter -- has
+ * its size written where it is: it fits its box, not the text around it.
+ *
+ * The headings' font is the interface font until a theme sets another.
+ *
+ * Lines. What separates or outlines is --loafer-line-width. A mark that says
+ * something -- the focus ring, what is chosen, a wrong entry, a swatch's edge
+ * -- is written where it is, so no theme can make it disappear.
+ *
+ * Shadows. Each one's darkness is multiplied by --loafer-shadows: 0 is none.
+ * The lift under a chosen row is one of three, picked by the space's colour. */
+/* .plain: a part in Loafer's look inside a page in a theme. .worn: one in a
+ * theme whose values are data, inside any page; its own come over these
+ * (themeRules() in loafer_space_colors.ts). */
+:root,
+.plain,
+.worn {
+  --loafer-radius-md: calc(10px * var(--loafer-corners, 1));     /* rows, folders, the sidebar's cards, menus */
+  --loafer-radius-field: calc(11px * var(--loafer-corners, 1));  /* the address field, favourites */
+  --loafer-radius-button: calc(8px * var(--loafer-corners, 1));  /* 30 px buttons */
+  --loafer-radius-sm: calc(7px * var(--loafer-corners, 1));      /* small buttons, menu items */
+  --loafer-radius-lg: calc(12px * var(--loafer-corners, 1));     /* larger cards, the Settings window */
+  --loafer-radius-xs: calc(6px * var(--loafer-corners, 1));      /* chips, a field inside a row */
+  --loafer-radius-icon: calc(5px * var(--loafer-corners, 1));    /* a site's icon in a row */
+
+  /* The page's own card, drawn natively (ContentCornerRadius(), shell_prefs):
+   * what the peek lays its corners over. Not scaled until the native card
+   * reads the same value, or the two would part. */
+  --loafer-radius-page: 10px;
+
+  --loafer-text-tiny: calc(10px * var(--loafer-text-scale, 1));  /* a hint, a small section label */
+  --loafer-text-caption: calc(11px * var(--loafer-text-scale, 1));  /* labels over a group, counts, times */
+  --loafer-text-note: calc(11.5px * var(--loafer-text-scale, 1));  /* site controls' notes, day heads */
+  --loafer-text-small: calc(12px * var(--loafer-text-scale, 1));  /* a row's second line, sheets' buttons */
+  --loafer-text-menu: calc(12.5px * var(--loafer-text-scale, 1));  /* menu items, buttons */
+  --loafer-text-row: calc(13px * var(--loafer-text-scale, 1));  /* rows, and what sets no size */
+  --loafer-text-large: calc(14px * var(--loafer-text-scale, 1));  /* the command bar, names on cards */
+  --loafer-text-title: calc(15px * var(--loafer-text-scale, 1));  /* sheets' and dialogs' titles */
+  --loafer-text-input: calc(16px * var(--loafer-text-scale, 1));  /* the command bar's address */
+
+  --loafer-heading-font: var(--loafer-ui-font, 'Open Sans', system-ui, sans-serif);
+
+  /* How a heading in that font is drawn where names are large. */
+  --loafer-heading-style: normal;
+  --loafer-heading-weight: 700;
+  --loafer-heading-scale: 1;
+
+  /* What is chosen, where that is the look the other way round. */
+  --loafer-chosen: var(--text);
+  --loafer-chosen-text: var(--navy);
+  --loafer-chosen-dim: color-mix(in srgb, var(--loafer-chosen-text) 72%, var(--loafer-chosen));
+
+  /* What marks a place without filling it: the space's name at the bottom,
+     a bar of progress. */
+  --loafer-marks: var(--text);
+  --loafer-marks-width: 1.5px;
+
+  /* Loafer's own icons: a page's 16 px ones. */
+  --loafer-icon-width: 1.5px;
+
+  --loafer-line-width: 1px;
+  /* One that is what a part is made of, a line under a field or round a tile,
+     shows in a theme with no other lines too. */
+  --loafer-line-part: max(1px, var(--loafer-line-width));
+
+  /* Under a chosen row or button, on a dark space. */
+  --loafer-shadow-lift: 0 1px 2px rgba(0, 0, 0, calc(.4 * var(--loafer-shadows, 1)));
+  /* The same, on a light one. */
+  --loafer-shadow-lift-light: 0 1px 2px rgba(0, 0, 0, calc(.12 * var(--loafer-shadows, 1)));
+  /* On a white one (LOAF-356): its edge is what shows the pill, so it stays. */
+  --loafer-shadow-lift-white: 0 1px 3px rgba(0, 0, 0, calc(.18 * var(--loafer-shadows, 1))),
+      0 0 0 .5px rgba(0, 0, 0, .10);
+  /* The sidebar's menus. */
+  --loafer-shadow-menu: 0 3px 12px -3px rgba(0, 0, 0, calc(.55 * var(--loafer-shadows, 1))),
+      0 1px 2px rgba(0, 0, 0, calc(.3 * var(--loafer-shadows, 1)));
+  /* A card over the page: a drop-down, a dialog. */
+  --loafer-shadow-card: 0 10px 26px rgba(0, 0, 0, calc(.3 * var(--loafer-shadows, 1)));
+  /* The Settings window. */
+  --loafer-shadow-window: 0 10px 26px rgba(0, 0, 0, calc(.3 * var(--loafer-shadows, 1))),
+      0 2px 6px rgba(0, 0, 0, calc(.2 * var(--loafer-shadows, 1)));
+  /* A large sheet over Settings. */
+  --loafer-shadow-sheet: 0 16px 48px rgba(0, 0, 0, calc(.45 * var(--loafer-shadows, 1)));
+  /* The bar over history's list. */
+  --loafer-shadow-bar: 0 6px 18px rgba(0, 0, 0, calc(.18 * var(--loafer-shadows, 1)));
+  /* A dragged row. */
+  --loafer-shadow-drag: 0 8px 24px rgba(0, 0, 0, calc(.45 * var(--loafer-shadows, 1)));
+  /* A dragged space. */
+  --loafer-shadow-drag-small: 0 6px 16px rgba(0, 0, 0, calc(.3 * var(--loafer-shadows, 1)));
+  /* A row on its way to its new place. */
+  --loafer-shadow-flight: 0 6px 14px rgba(0, 0, 0, calc(.25 * var(--loafer-shadows, 1)));
+  /* The colour field's knobs. */
+  --loafer-shadow-knob: 0 1px 4px rgba(0, 0, 0, calc(.45 * var(--loafer-shadows, 1)));
+}

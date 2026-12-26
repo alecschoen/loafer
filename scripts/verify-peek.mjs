@@ -138,7 +138,7 @@ async function frame() {
 // --- Docked, then hidden ---------------------------------------------------------
 const docked = await views();
 const width = docked.region.width;
-check(width >= 150 && docked.page.x > docked.region.x + width, `docked: the sidebar (${width}px) and the page beside it`);
+check(width >= 150 && docked.page.x === docked.region.x + width, `docked: the sidebar (${width}px) up to the page beside it`);
 await sidebar.eval(`document.querySelector('#toggle-sidebar').click(), 1`);
 let v = await until(async () => { const x = await views(); return x.region.width < 50 ? x : null; });
 const margin = v ? v.page.x - v.bv.x : 0;
@@ -366,7 +366,7 @@ await enter();
 await until(async () => isOut(await views()), 2000);
 await sleep(300);
 await sidebar.eval(`document.querySelector('#toggle-sidebar').click(), 1`);
-v = await until(async () => { const x = await views(); return x.page.x > x.region.x + width ? x : null; }, 3000);
+v = await until(async () => { const x = await views(); return x.page.x === x.region.x + width ? x : null; }, 3000);
 check(!!v && v.region.width === width, `▯ in the peek docks it: the page makes room again (${v && JSON.stringify(v.page)})`);
 check(!(await peekClass()), 'with no peek background');
 await sidebar.eval(`document.querySelector('#toggle-sidebar').click(), 1`);
@@ -400,7 +400,7 @@ await sleep(500);
   check(!!out && out.region.y === out.bv.y && out.region.height === out.bv.height,
         `then it slides out over the page, flush with the screen, top to bottom (${out && JSON.stringify(out.region)})`);
   check(await sidebar.eval(`document.documentElement.classList.contains('peek-flush') &&
-                            getComputedStyle(document.getElementById('wincontrols')).visibility === 'hidden'`),
+                            getComputedStyle(document.getElementById('wincontrols')).display === 'none'`),
         'flush: the sidebar page knows it, and hides the window buttons');
   await sleep(1200);
   if (out) {
@@ -429,7 +429,7 @@ await sleep(500);
         `a page's own fullscreen keeps no sidebar and no hot zone (${JSON.stringify(tabFs.region)})`);
   await pg.send('Runtime.evaluate', {expression: 'document.exitFullscreen()', userGesture: true, awaitPromise: true});
   // Out of F11 and the page's fullscreen: docked again, as it was.
-  const back = await until(async () => { const x = await views(); return x.region?.width === docked.region.width && x.page.x > x.region.x + width ? x : null; }, 4000);
+  const back = await until(async () => { const x = await views(); return x.region?.width === docked.region.width && x.page.x === x.region.x + width ? x : null; }, 4000);
   check(!!back, `leaving fullscreen, the sidebar is docked again: the setting was never touched (${back && JSON.stringify(back.region)})`);
 }
 

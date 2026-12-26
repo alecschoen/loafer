@@ -155,7 +155,8 @@ interface PageHandler {
   // on screen into picture in picture and back (LOAF-390); "screenshot" and
   // "screenshotFull", the page as shown and the whole page (LOAF-395);
   // "unloadOthers" and "unloadSpace", every tab but the one on screen and the
-  // space's (LOAF-401); "checkUpdates" and "restartUpdate" (LOAF-498).
+  // space's (LOAF-401); "checkUpdates" and "restartUpdate" (LOAF-498);
+  // "reportProblem", the form for one on GitHub in a new tab (LOAF-518).
   RunCommand(string name);
   // How many tabs "unloadOthers" and "unloadSpace" would unload now
   // (LOAF-401): each is offered only when it would unload something.
@@ -175,12 +176,18 @@ interface PageHandler {
   // The current keys for the guide's chips, by name ("commandBar",
   // "newTab", "pin", ...), as the user has them: "" for one switched off.
   QuickStartKeys(array<string> names) => (map<string, string> keys);
-  // The window's space, which the first step makes with the user: its name,
-  // its colour ("#rrggbb") and its icon ("icon:<name>" or an emoji); and
-  // after how many hours unused tabs archive themselves, in every space (0:
-  // never).
+  // The window's space, which the guide makes with the user: its name, its
+  // own colour ("#rrggbb") and its icon ("icon:<name>" or an emoji); after how
+  // many hours unused tabs archive themselves, in every space (0: never); and
+  // the theme it shows and which of its looks it asks for ("" the first), by
+  // id.
   QuickStartSpace() => (string name, string color, string icon,
-                        int32 archive_hours);
+                        int32 archive_hours, string theme, string look);
+  // The theme for everywhere, by id, and for the window's space with it: one
+  // it had of its own goes.
+  QuickStartSetTheme(string theme);
+  // Which of its theme's looks the window's space takes, by id.
+  QuickStartSetLook(string look);
   // Archive unused tabs after |hours|, every space's (0: never).
   QuickStartSetArchive(int32 hours);
   // The common search engines this profile has, to choose the command bar's
@@ -237,6 +244,9 @@ interface PageHandler {
 };
 
 interface Page {
+  // The person's own themes (LOAF-592), all of them, as they change: a JSON
+  // list of theme files' shapes. Before anything that names one.
+  OnThemes(string themes);
   // A new result set; |inline_completion| is the text to suggest after the
   // caret for the default match, "" if none.
   OnResults(array<Match> matches, string inline_completion, string current_url);

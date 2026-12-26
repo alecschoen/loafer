@@ -21,6 +21,11 @@ export async function watchPrefs(listener: Listener) {
   listener(current);
 }
 
+// As they are now, once something has watched them.
+export function prefsNow(): LoaferPrefs|null {
+  return current;
+}
+
 // By the mojom field's name ("sidebarHidden" here, sidebar_hidden there).
 export function setBool(name: keyof LoaferPrefs, value: boolean) {
   handler.setLoaferBool(name.replace(/[A-Z]/g, c => '_' + c.toLowerCase()), value);

@@ -1,5 +1,6 @@
 #include "chrome/browser/ui/webui/loafer_settings/loafer_settings_page_handler.h"
 
+#include "base/json/json_writer.h"
 #include "base/functional/callback_helpers.h"
 #include "chrome/browser/ui/views/frame/loafer_sidebar_peek.h"
 
@@ -24,6 +25,7 @@
 #include "base/path_service.h"
 #include "base/strings/stringprintf.h"
 #include "base/task/thread_pool.h"
+#include "chrome/browser/ui/color/loafer_themes.h"
 #include "chrome/browser/ui/loafer/adblock/adblock_lists.h"
 #include "chrome/browser/ui/loafer/adblock/adblock_service.h"
 #include "chrome/browser/ui/loafer/update/update_service.h"
@@ -36,7 +38,8 @@
 #include "components/prefs/scoped_user_pref_update.h"
 #include "ui/shell_dialogs/selected_file_info.h"
 #include "chrome/browser/ui/loafer/extensions/extension_access_prompt.h"
-#include "chrome/browser/ui/loafer/loafer_version.h"
+#include "chrome/browser/ui/loafer/report/report_problem.h"
+#include "chrome/browser/ui/loafer/shell/own_themes.h"
 #include "chrome/browser/ui/loafer/shell/shell_prefs.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/gpu/gpu_mode_manager.h"
@@ -108,6 +111,7 @@ constexpr const char* kLocalBools[] = {
     loafer::shell::kNewTabOpensCommandBarPref,
     loafer::shell::kKeepWindowOnLastTabClosePref,
     loafer::shell::kLinkWindowPref,
+    loafer::shell::kTopOneLinePref,
 };
 
 }  // namespace
@@ -118,6 +122,7 @@ LoaferSettingsPageHandler::LoaferSettingsPageHandler(
     content::WebContents* contents)
     : receiver_(this, std::move(receiver)),
       page_(std::move(page)),
+      theme_files_(contents),
       contents_(contents) {
   Profile* profile = Profile::FromBrowserContext(contents->GetBrowserContext());
   if (loafer::SpacesService* spaces =
@@ -140,6 +145,7 @@ LoaferSettingsPageHandler::LoaferSettingsPageHandler(
   }
   local_prefs_.Add(loafer::shell::kContentMarginPref, push);
   local_prefs_.Add(loafer::shell::kUiFontPref, push);
+  local_prefs_.Add(loafer::shell::kThemePref, push);
   local_prefs_.Add(loafer::dns_names::kInsecureNamesPref, push);
   // The sidebar shown or hidden is each window's own (LOAF-378): any
   // window's change, and the page shows its window's again.
@@ -171,6 +177,7 @@ LoaferSettingsPageHandler::LoaferSettingsPageHandler(
         loafer::SpacesService::kSpaceUnloadMinutesPref,
         loafer::SpacesService::kLoadTabsWhenOpenedPref,
         loafer::SpacesService::kAskBeforeMovingLivePref,
+        loafer::SpacesService::kShowProfilePref,
         prefs::kBrowserColorScheme, loafer::adblock::kEnabledPref,
         loafer::adblock::kLeaveOwnBoxesPref,
         loafer::adblock::kWarnTrackersPref, loafer::adblock::kWarnSkipPref}) {
@@ -191,6 +198,12 @@ LoaferSettingsPageHandler::LoaferSettingsPageHandler(
           },
           // The registrar is ours and goes with us.
           base::Unretained(this)));
+  own_themes_ = loafer::shell::PushOwnThemes(base::BindRepeating(
+      [](LoaferSettingsPageHandler* self, const std::string& themes) {
+        self->page_->OnThemes(themes);
+      },
+      // The subscription is ours and goes with us.
+      base::Unretained(this)));
   if (LoaferSettingsWindow* window = WindowOf(contents_)) {
     window->SetOpenerChangedCallback(base::BindRepeating(
         &LoaferSettingsPageHandler::PushLook, weak_factory_.GetWeakPtr()));
@@ -299,6 +312,13 @@ void LoaferSettingsPageHandler::OpenPage(const std::string& page) {
   } else if (page == "releases") {
     // "Updates are off" (LOAF-498): where new versions are.
     url = GURL("https://github.com/alecschoen/loafer/releases");
+  } else if (page == "release") {
+    // The newer version found, on Linux (LOAF-602).
+    url = GURL(loafer::update::UpdateService::Get().ReleasePage());
+  } else if (page == "problem") {
+    loafer::report::OpenProblemForm(browser);
+  } else if (page == "idea") {
+    loafer::report::OpenIdeaForm(browser);
   }
   if (!browser || !url.is_valid()) {
     return;
@@ -329,10 +349,8 @@ void LoaferSettingsPageHandler::OpenExtensionOptions(
 
 void LoaferSettingsPageHandler::GetVersion(GetVersionCallback callback) {
   // As Settings > About's (LOAF-170).
-  std::move(callback).Run(base::UTF16ToUTF8(base::StrCat(
-      {u"Loafer ", kLoaferVersion, u" · Chromium ",
-       base::UTF8ToUTF16(version_info::GetVersionNumber()),
-       version_info::IsOfficialBuild() ? u"" : u" (Dev build)"})));
+  std::move(callback).Run(
+      base::UTF16ToUTF8(loafer::report::VersionText()));
 }
 
 loafer_settings::mojom::LoaferPrefsPtr LoaferSettingsPageHandler::ReadPrefs() {
@@ -352,6 +370,7 @@ loafer_settings::mojom::LoaferPrefsPtr LoaferSettingsPageHandler::ReadPrefs() {
   p->keep_window_on_last_tab_close =
       local->GetBoolean(loafer::shell::kKeepWindowOnLastTabClosePref);
   p->link_window = local->GetBoolean(loafer::shell::kLinkWindowPref);
+  p->top_one_line = loafer::shell::TopOneLine();
   p->middle_click_autoscroll =
       prefs->GetBoolean(loafer::shell::kMiddleClickAutoscrollPref);
   p->pip_on_tab_switch = prefs->GetBoolean(loafer::shell::kPipOnTabSwitchPref);
@@ -369,13 +388,16 @@ loafer_settings::mojom::LoaferPrefsPtr LoaferSettingsPageHandler::ReadPrefs() {
   p->archive_hours = prefs->GetInteger(kArchiveHoursPref);
   p->content_margin = loafer::shell::ContentMargin();
   p->ui_font = loafer::shell::UiFont();
-  p->ui_font_stack = loafer::shell::UiFontStack();
+  p->ui_font_stack = loafer::shell::ChosenUiFontStack();
+  p->theme = loafer::shell::Theme();
   p->space_unload_minutes =
       prefs->GetInteger(loafer::SpacesService::kSpaceUnloadMinutesPref);
   p->load_tabs_when_opened =
       prefs->GetBoolean(loafer::SpacesService::kLoadTabsWhenOpenedPref);
   p->ask_before_moving_live =
       prefs->GetBoolean(loafer::SpacesService::kAskBeforeMovingLivePref);
+  p->show_space_profile =
+      prefs->GetBoolean(loafer::SpacesService::kShowProfilePref);
   const base::DictValue& look = prefs->GetDict(kWindowLookPref);
   auto breakout = loafer_settings::mojom::Look::New();
   const std::string* color = look.FindString("color");
@@ -427,6 +449,8 @@ void LoaferSettingsPageHandler::SetLoaferBool(const std::string& name,
     local->SetBoolean(loafer::shell::kKeepWindowOnLastTabClosePref, value);
   } else if (name == "link_window") {
     local->SetBoolean(loafer::shell::kLinkWindowPref, value);
+  } else if (name == "top_one_line") {
+    local->SetBoolean(loafer::shell::kTopOneLinePref, value);
   } else if (name == "middle_click_autoscroll") {
     prefs->SetBoolean(loafer::shell::kMiddleClickAutoscrollPref, value);
   } else if (name == "pip_on_tab_switch") {
@@ -437,6 +461,8 @@ void LoaferSettingsPageHandler::SetLoaferBool(const std::string& name,
     prefs->SetBoolean(loafer::SpacesService::kLoadTabsWhenOpenedPref, value);
   } else if (name == "ask_before_moving_live") {
     prefs->SetBoolean(loafer::SpacesService::kAskBeforeMovingLivePref, value);
+  } else if (name == "show_space_profile") {
+    prefs->SetBoolean(loafer::SpacesService::kShowProfilePref, value);
   } else if (name == "adblock_enabled") {
     prefs->SetBoolean(loafer::adblock::kEnabledPref, value);
   } else if (name == "adblock_leave_own_boxes") {
@@ -561,6 +587,7 @@ LoaferSettingsPageHandler::ReadUpdateStatus() {
       loafer::update::UpdateService::Get();
   auto out = loafer_settings::mojom::UpdateStatus::New();
   out->available = service.Available();
+  out->tells = service.Tells();
   out->mode = service.mode();
   switch (service.state()) {
     case State::kIdle: out->state = "idle"; break;
@@ -571,6 +598,7 @@ LoaferSettingsPageHandler::ReadUpdateStatus() {
     case State::kUnreachable: out->state = "unreachable"; break;
     case State::kRefused: out->state = "refused"; break;
     case State::kFailed: out->state = "failed"; break;
+    case State::kOut: out->state = "out"; break;
   }
   out->version = service.version();
   out->received = static_cast<double>(service.received());
@@ -995,6 +1023,7 @@ loafer_settings::mojom::ImportPreviewPtr LoaferSettingsPageHandler::Preview(
     preview->pins = s.pins;
     preview->favorites = s.favorites;
     preview->engines = s.engines;
+    preview->themes = s.themes;
     preview->sites = s.sites;
     preview->extensions = s.extensions;
     preview->history = s.history;
@@ -1127,8 +1156,10 @@ constexpr const char* kResetPrefs[] = {
     "loafer.shell.keep_window_on_last_tab_close",
     "loafer.shell.link_window",
     "loafer.shell.link_window_size",
+    "loafer.shell.top_one_line",
     "loafer.shell.content_margin",
     "loafer.shell.ui_font",
+    "loafer.shell.theme",
     "loafer.middle_click_autoscroll",
     "loafer.pip_on_tab_switch",
     "loafer.pip_when_covered",
@@ -1242,6 +1273,58 @@ void LoaferSettingsPageHandler::SetUiFont(const std::string& id) {
   loafer::shell::SetUiFont(id);
 }
 
+void LoaferSettingsPageHandler::SetTheme(const std::string& theme) {
+  if (loafer::FindTheme(theme)) {
+    loafer::shell::SetTheme(theme);
+  }
+}
+
+void LoaferSettingsPageHandler::CheckTheme(const std::string& json,
+                                           CheckThemeCallback callback) {
+  const base::expected<loafer::Theme, std::string> theme =
+      loafer::ParseTheme(json);
+  if (!theme.has_value()) {
+    std::move(callback).Run(theme.error(), std::string());
+    return;
+  }
+  std::move(callback).Run(
+      std::string(),
+      base::WriteJson(loafer::ThemeToValue(*theme)).value_or(std::string()));
+}
+
+void LoaferSettingsPageHandler::SaveTheme(const std::string& id,
+                                          const std::string& json,
+                                          SaveThemeCallback callback) {
+  auto [error, saved] = theme_files_.Save(id, json);
+  std::move(callback).Run(error, saved);
+}
+
+void LoaferSettingsPageHandler::GetThemeUse(const std::string& id,
+                                            GetThemeUseCallback callback) {
+  auto [spaces, everywhere] = theme_files_.Use(id);
+  std::move(callback).Run(spaces, everywhere);
+}
+
+void LoaferSettingsPageHandler::DeleteTheme(const std::string& id) {
+  theme_files_.Delete(id);
+}
+
+void LoaferSettingsPageHandler::ExportTheme(const std::string& json,
+                                            ExportThemeCallback callback) {
+  theme_files_.Export(json, std::move(callback));
+}
+
+void LoaferSettingsPageHandler::ChooseThemeFile(
+    ChooseThemeFileCallback callback) {
+  theme_files_.Choose(std::move(callback));
+}
+
+void LoaferSettingsPageHandler::AddTheme(const std::string& json,
+                                         AddThemeCallback callback) {
+  auto [error, id] = theme_files_.Add(json);
+  std::move(callback).Run(error, id);
+}
+
 void LoaferSettingsPageHandler::SetSpaceUnloadMinutes(int32_t minutes) {
   if (loafer::SpacesService* spaces = spaces_observation_.GetSource()) {
     spaces->SetSpaceUnloadMinutes(minutes);
@@ -1318,15 +1401,16 @@ void LoaferSettingsPageHandler::PushLook() {
   if (!space) {
     return;
   }
+  const loafer::SpaceLook shown = loafer::SpacesService::ShownLook(*space);
   const std::string key =
-      base::StrCat({space->color, "|", space->color2, "|", space->text});
+      base::StrCat({shown.color, "|", shown.color2, "|", shown.text});
   if (key == last_look_) {
     return;
   }
   last_look_ = key;
   auto look = loafer_settings::mojom::Look::New();
-  look->color = space->color;
-  look->color2 = space->color2;
-  look->text = space->text;
+  look->color = shown.color;
+  look->color2 = shown.color2;
+  look->text = shown.text;
   page_->OnLook(std::move(look));
 }

@@ -9,6 +9,7 @@ import {getFaviconForPageURL} from '//resources/js/icon.js';
 // The motion timings and switches (LOAF-331); on import it marks the page
 // html.no-motion under --loafer-no-animations.
 import {motion, MOTION_FAST, motionOn} from '//resources/js/loafer_motion.js';
+import {accentShades, onPixel, setOwnThemes, spacePattern, wearTheme} from '//resources/js/loafer_space_colors.js';
 import {lucideIcon} from './lucide_icons.js';
 
 const factory = PageHandlerFactory.getRemote();
@@ -541,13 +542,19 @@ callbackRouter.onSiteInfo.addListener((next: SiteInfo) => {
 // The sidebar's resolved colours, so the panel matches its menus. Without a
 // warning colour among them, it follows the text: a light amber on light
 // text, a dark one on dark.
-callbackRouter.onLook.addListener((look: {[key: string]: string}) => {
+let lastLook: {[key: string]: string}|null = null;
+function applyLook(look: {[key: string]: string}) {
+  lastLook = look;
   const root = document.documentElement;
   for (const [name, value] of Object.entries(look)) {
     if (name.startsWith('--') && value) {
       root.style.setProperty(name, value);
     }
   }
+  for (const [name, value] of accentShades(look['--theme-accent'] || '')) {
+    root.style.setProperty(name, value);
+  }
+  wearTheme(root, look['--theme'] || '');
   if (!look['--warn']) {
     const text = getComputedStyle(root).getPropertyValue('--text').trim();
     root.style.setProperty('--warn', isLight(text) ? '#ffd8a8' : '#8a4310');
@@ -556,11 +563,24 @@ callbackRouter.onLook.addListener((look: {[key: string]: string}) => {
   // the panel, from where it hangs in the window.
   const g1 = look['--grad1'], g2 = look['--grad2'];
   const w = Number(look['--win-w']), h = Number(look['--win-h']);
-  if (g1 && g2 && w && h) {
-    const x = Number(look['--pop-x']), y = Number(look['--pop-y']);
-    root.style.setProperty('--pop-bg', `linear-gradient(165deg, ${g1}, ${g2}) ${-x}px ${-y}px / ${w}px ${h}px no-repeat`);
+  // A theme's pattern (LOAF-594) is laid over it in the same way.
+  const at = `${-onPixel(Number(look['--pop-x']))}px ${-onPixel(Number(look['--pop-y']))}px`, size = `${w}px ${h}px`;
+  const text = look['--theme'] || '', pattern = spacePattern(text, text, 0, at, size);
+  if (((g1 && g2) || pattern) && w && h) {
+    root.style.setProperty('--pop-bg', [
+      pattern,
+      g1 && g2 ? `linear-gradient(165deg, ${g1}, ${g2}) ${at} / ${size} no-repeat` : 'var(--navy)',
+    ].filter(Boolean).join(', '));
   } else {
     root.style.removeProperty('--pop-bg');
+  }
+}
+callbackRouter.onLook.addListener(applyLook);
+// A theme of the person's own changed (LOAF-592), maybe this one.
+callbackRouter.onThemes.addListener((themes: string) => {
+  setOwnThemes(themes);
+  if (lastLook) {
+    applyLook(lastLook);
   }
 });
 

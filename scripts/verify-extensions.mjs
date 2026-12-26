@@ -53,7 +53,7 @@ const EXTS = [
                       options_page: 'options.html',
                       background: {service_worker: 'bg.js'}}, {
     'bg.js': `chrome.action.setBadgeText({text: '7'});`,
-    'popup.html': '<!doctype html><body style="width:220px;height:140px;margin:0">Alpha popup</body>',
+    'popup.html': '<!doctype html><body style="width:260px;height:140px;margin:0">Alpha popup</body>',
     'options.html': '<!doctype html><title>Alpha options</title><p>Options',
   }),
   extension('beta', {name: 'Beta Click', action: {default_title: 'Beta'}, permissions: ['storage'],
@@ -235,7 +235,7 @@ console.log('   running one from the panel');
 await panel.eval(`document.querySelector('.ext-row[data-id="${ID.alpha}"] .item').click(), 1`);
 check(!!await until(async () => !(await buttonOn()), 4000), 'a click closes the panel');
 check(!!await until(popupTarget, 8000), "and opens the extension's popup");
-// It shows once its page has loaded and sized itself (220x140 here).
+// It shows once its page has loaded and sized itself (260x140 here, wider than the sidebar).
 const sized = async () => { const b = await popupBounds(); return b && b.width > 150 ? b : null; };
 let where = await until(sized, 8000);
 check(where && Math.abs(where.x - bar.x) <= 24 && where.y >= bar.bottom - 4 && where.y <= bar.bottom + 40,

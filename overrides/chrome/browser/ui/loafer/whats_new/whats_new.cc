@@ -24,45 +24,106 @@ namespace {
 // the Release chain stamps it once shipped (scripts/release-notes.py).
 // Keep exactly this shape: the scripts read it.
 constexpr Note kNotes[] = {
-    {.release = "", .kind = Kind::kFixed, .issues = "578",
+    {.release = "", .kind = Kind::kNew, .issues = "592",
+     .title = "Make your own theme",
+     .text = "Pick the colours, corners, lines, fonts and the look of each "
+             "part, and see your sidebar change as you do. It's in Settings, "
+             "under Look and feel: Make a theme. Export yours to a file to "
+             "share it, or add one someone gave you.",
+     .icon = "palette"},
+    {.release = "", .kind = Kind::kNew, .issues = "585,589,594",
+     .title = "Five new themes",
+     .text = "Oxford has serif names and thin lines, Slipper is round and "
+             "soft, Plimsoll is handwriting on squared paper, Clog is loud, "
+             "and Brogue is square and tight. Each comes in two looks. "
+             "Turn one on for all of Loafer in Settings, under Look and "
+             "feel, or for one space: click its name and pick a theme.",
+     .icon = "sparkles"},
+    {.release = "", .kind = Kind::kNew, .issues = "518",
+     .title = "Report a problem",
+     .text = "Something wrong in Loafer? Type \"report\" in the command bar, or "
+             "look in Settings, under About. It opens a form on GitHub with "
+             "Loafer's version and your system filled in, for you to check "
+             "and send. There's one for ideas too.",
+     .icon = "message-square-warning"},
+    {.release = "", .kind = Kind::kBetter, .issues = "602,584",
+     .title = "Linux: told when a new Loafer is out",
+     .text = "Installed Loafer from the Arch package on GitHub? A small card "
+             "in the sidebar now says when there's a newer one, and opens its "
+             "page. Loafer downloads nothing by itself. Settings, under "
+             "About, has the switch.",
+     .icon = "circle-arrow-up"},
+    {.release = "", .kind = Kind::kBetter, .issues = "597",
+     .title = "More room in the sidebar",
+     .text = "The empty strip between the sidebar and the page is the "
+             "sidebar's now, so names and titles get more room and the page "
+             "stays where it was. Drag the sidebar's edge to resize it, as "
+             "before.",
+     .icon = "sparkles"},
+    {.release = "", .kind = Kind::kBetter, .issues = "597",
+     .title = "Tidier space names",
+     .text = "A long space name now shrinks to fit before it is cut short, "
+             "and a space's profile is a small circle with its first letter "
+             "in its colour. Don't want the circle? Turn it off in Settings, "
+             "under Profiles.",
+     .icon = "sparkles"},
+    {.release = "", .kind = Kind::kBetter, .issues = "597",
+     .title = "Top buttons on one line",
+     .text = "The menu, back and reload can sit beside the window buttons, "
+             "which leaves more room for your tabs. Choose it in Settings, "
+             "under Look and feel. It is the same in every space.",
+     .icon = "sparkles"},
+    {.release = "", .kind = Kind::kFixed, .issues = "507",
+     .title = "Window buttons on an empty page on Windows",
+     .text = "With the sidebar hidden and no page open, minimise, maximise "
+             "and close couldn't be reached. Move the pointer to the top of "
+             "the window and they slide out, as they do over a page.",
+     .icon = "sparkles"},
+    {.release = "", .kind = Kind::kFixed, .issues = "591",
+     .title = "Window buttons that don't flicker",
+     .text = "Close, minimise and maximise light up together, but blinked "
+             "off as the pointer went from one to the next. They stay lit "
+             "now.",
+     .icon = "sparkles"},
+    {.release = "1.0.1", .kind = Kind::kFixed, .issues = "578",
      .title = "Moving a page to a space on another profile",
      .text = "Moving a page into a space signed in as another profile, from "
              "its menu or from a link's small window, could close Loafer a "
              "few seconds later. The page moves and stays open now, and "
              "Undo still brings back the very page.",
      .icon = "sparkles"},
-    {.release = "", .kind = Kind::kFixed, .issues = "576",
+    {.release = "1.0.1", .kind = Kind::kFixed, .issues = "576",
      .title = "The footer keeps your space in view",
      .text = "With more spaces than fit in the footer, the one you were on "
              "could be cut off or out of sight. The footer now glides along "
              "to keep it in the middle.",
      .icon = "sparkles"},
-    {.release = "", .kind = Kind::kFixed, .issues = "571",
+    {.release = "1.0.1", .kind = Kind::kFixed, .issues = "571",
      .title = "Installing over a removed Loafer on Windows",
      .text = "If an older Loafer's folder had been deleted by hand, the "
              "installer stopped with \"unspecified error\". It now installs "
              "as usual.",
      .icon = "sparkles"},
-    {.release = "", .kind = Kind::kBetter, .issues = "558",
+    {.release = "1.0.1", .kind = Kind::kBetter, .issues = "558",
      .title = "Catch up on the updates you skipped",
      .text = "Skipped an update or two? What's new now shows everything "
              "since the version you last used, each feature marked with "
              "the version it came in. And from the menu, Earlier Releases "
              "lists every Loafer Release and what it brought.",
      .icon = "sparkles"},
-    {.release = "", .kind = Kind::kFixed, .issues = "500",
+    {.release = "1.0.1", .kind = Kind::kFixed, .issues = "500",
      .title = "Swiping through spaces on Windows",
      .text = "A two-finger swipe could be ignored, jump the wrong way or "
              "push on past the last space. Each swipe now moves you one "
              "space, smoothly, however quickly they follow each other.",
      .icon = "sparkles"},
-    {.release = "", .kind = Kind::kFixed, .issues = "575",
+    {.release = "1.0.1", .kind = Kind::kFixed, .issues = "575",
      .title = "Extension popups open promptly on Windows",
      .text = "An extension's popup, a password manager's say, could open "
              "late or seem not to open at all while a page was busy. It now "
              "loads at full speed as soon as you click it.",
      .icon = "sparkles"},
-    {.release = "", .kind = Kind::kFixed, .issues = "573",
+    {.release = "1.0.1", .kind = Kind::kFixed, .issues = "573",
      .title = "Site icons in the command bar",
      .text = "The ready-made site searches and the search engines showed a "
              "globe until you had visited them, and a site's icon only "
@@ -70,7 +131,7 @@ constexpr Note kNotes[] = {
              "start now, and a site's icon shows the next time you open the "
              "bar.",
      .icon = "sparkles"},
-    {.release = "", .kind = Kind::kFixed, .issues = "574",
+    {.release = "1.0.1", .kind = Kind::kFixed, .issues = "574",
      .title = "No empty search in the command bar",
      .text = "Typing a site's name or keyword also offered an empty "
              "\"<Type search term>\" row. Only the site is offered now, and "

@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // The quick start (LOAF-181): a new profile's first window shows a card with
-// twelve steps, in the command bar's popup and the space's colours. Its first
-// step makes the first space with the user -- name, colour, icon -- and the
-// window takes the colour as it's chosen. The second, "Moving in" (LOAF-527),
+// thirteen steps, in the command bar's popup and the space's colours. Its first
+// step picks the theme, the whole window wearing it at once (LOAF-597). The
+// second makes the first space with the user -- name, colour, icon, or in a
+// theme with looks of its own one of those -- and the window takes it as it's
+// chosen. The third, "Moving in" (LOAF-527),
 // makes Loafer the default browser -- a stand-in, --loafer-default-browser,
 // so the machine's own is never touched -- and, with no other browser in
 // its --loafer-import-root, offers the files to import; bringing things over
@@ -38,6 +40,7 @@ fs.mkdirSync(EMPTY_ROOT);
 
 const STEPS = [
   'Welcome to Loafer',
+  'Make your first space',
   'Moving in',
   'Pick your search',
   'Spaces keep things apart',
@@ -141,8 +144,6 @@ await launch('fresh', fresh, ['--loafer-quick-start']);
 let bar = await attach('chrome://loafer-commandbar');
 check(bar && await until(() => guideShown(bar), 10000), 'its first window shows the quick start');
 check(bar && await title(bar) === STEPS[0], `step 1 is "${STEPS[0]}"`);
-check(bar && await bar.eval(`document.querySelector('#qs-name')?.value`) === 'Home',
-      'its name field holds the first space\'s name, Home');
 const sidebar = await attach('chrome://loafer-sidebar');
 const ring = () => sidebar.eval(`(() => { const r = document.querySelector('.qs-ring'); if (!r || r.hidden) return null;
     const b = r.getBoundingClientRect(); return {x: b.x, y: b.y, w: b.width, h: b.height}; })()`);
@@ -150,6 +151,63 @@ const box = sel => sidebar.eval(`(() => { const e = [...document.querySelectorAl
     if (!e) return null; const b = e.getBoundingClientRect(); return {x: b.x, y: b.y, w: b.width, h: b.height}; })()`);
 const around = (r, b) => r && b && r.x <= b.x && r.y <= b.y && r.x + r.w >= b.x + b.w && r.y + r.h >= b.y + b.h - 1;
 await sleep(500);
+// The themes (LOAF-597): the six Loafer comes with, Loafer itself chosen, and
+// a click puts one on the whole window at once. The card keeps its size.
+const pick = () => bar.eval(`({names: [...document.querySelectorAll('.qs-theme-name')].map(e => e.textContent),
+    on: [...document.querySelectorAll('.qs-theme[aria-checked="true"]')].map(e => e.dataset.theme),
+    focused: document.activeElement?.id, card: [innerWidth, document.querySelector('.qs-card').getBoundingClientRect().height],
+    drawn: new Set([...document.querySelectorAll('.qs-theme .theme-pic')].map(e => getComputedStyle(e).backgroundColor + getComputedStyle(e.querySelector('.pic-name')).fontFamily)).size})`);
+const themes = await pick();
+check(themes.names.join() === 'Loafer,Oxford,Slipper,Plimsoll,Clog,Brogue' && themes.on.join() === 'loafer' && themes.drawn === 6,
+      `it offers the six themes, each drawn as it looks, Loafer chosen (${JSON.stringify(themes)})`);
+check(!await ring(), 'and rings nothing');
+const CARD = JSON.stringify(themes.card);
+const worn = () => sidebar.eval(`({cls: document.documentElement.className, font: getComputedStyle(document.querySelector('.space-name')).fontFamily})`);
+const inLoafer = await worn();
+await bar.eval(`document.querySelector('#qs-theme-oxford').focus(), 1`);
+await click(bar, '#qs-theme-oxford');
+const oxford = await until(async () => { const w = await worn(); return w.cls.includes('wears-oxford') ? w : null; }, 4000);
+await sleep(700);
+const black = frame()?.px(4, 400);
+check(oxford && oxford.font !== inLoafer.font && black && dist(black, rgb('#0b0b0c')) <= 3,
+      `Oxford picked: the sidebar and the window wear it at once (${JSON.stringify(oxford)}, ${black && hex(black)})`);
+const picked = await pick();
+check(picked.on.join() === 'oxford' && picked.focused === 'qs-theme-oxford' && JSON.stringify(picked.card) === CARD,
+      `its card lit and still the one with the focus, the guide's card as big as it was (${JSON.stringify(picked)})`);
+await click(bar, '#qs-next');
+await sleep(400);
+const maker = () => bar.eval(`({title: document.querySelector('.qs-title')?.textContent, name: document.querySelector('#qs-name')?.value,
+    looks: [...document.querySelectorAll('.qs-look-pill')].map(e => e.textContent + (e.classList.contains('on') ? '*' : '')),
+    swatches: document.querySelectorAll('.qs-swatch').length, icons: document.querySelectorAll('.qs-icon-btn').length,
+    preview: document.querySelector('.qs-space-preview')?.textContent, focused: document.activeElement?.id,
+    height: document.querySelector('.qs-card').getBoundingClientRect().height})`);
+let made = await maker();
+check(made.looks.join() === 'Dark*,Gold' && !made.swatches && !made.icons && made.preview === 'H' && made.height === themes.card[1],
+      `the first space, in Oxford: its two looks and no colours or icons, its letter beside them (${JSON.stringify(made)})`);
+await click(bar, '#qs-look-oxford-gold');
+await sleep(900);
+const gold = frame()?.px(4, 400);
+check(gold && dist(gold, rgb('#d8c194')) <= 12 && (await maker()).looks.join() === 'Dark,Gold*',
+      `Gold picked: the window is gold (${gold && hex(gold)})`);
+await click(bar, '#qs-back');
+await sleep(300);
+await click(bar, '#qs-theme-poster');
+await until(async () => (await worn()).cls.includes('wears-poster'), 4000);
+await click(bar, '#qs-next');
+await sleep(400);
+made = await maker();
+check(made.looks.length > 1 && !made.swatches && made.height === themes.card[1],
+      `the same in Clog, its own looks (${JSON.stringify(made)})`);
+await click(bar, '#qs-back');
+await sleep(300);
+await click(bar, '#qs-theme-loafer');
+const again = await until(async () => { const w = await worn(); return w.font === inLoafer.font ? w : null; }, 4000);
+check(!!again, 'and Loafer again: all as it was');
+await click(bar, '#qs-next');
+await sleep(400);
+made = await maker();
+check(made.title === STEPS[1] && made.name === 'Home' && made.focused === 'qs-name' && made.swatches > 5 && made.icons > 5 && !made.looks.length,
+      `step 2 is "${STEPS[1]}", its name, Home, ready to type over, with colours and icons (${JSON.stringify(made)})`);
 check(around(await ring(), await box('#spaces')), 'the sidebar\'s space icons are ringed');
 
 // The first space, made: a name, the third colour, the briefcase.
@@ -159,7 +217,7 @@ await click(bar, '.qs-swatch[data-color="#4fb286"]');
 await click(bar, '.qs-icon-btn[data-icon="briefcase"]');
 // Unused tabs: never archived to start (Alec, 2026-10-15), and chosen here.
 check(await bar.eval(`document.querySelector('.qs-choice.on')?.textContent`) === 'Never',
-      'step 1 offers when unused tabs close, "Never" to start');
+      'it offers when unused tabs close, "Never" to start');
 await click(bar, '.qs-choice[data-hours="24"]');
 await sleep(1500);
 check(await sidebar.eval(`document.querySelector('.space-name')?.textContent`) === 'Work',
@@ -184,19 +242,19 @@ check(edge && dist(edge, wantEdge) <= 3,
 
 // Every step, in order, with Next; the ring and the live keys on the way.
 await bar.eval(`document.querySelector('#qs-name').focus(), 1`);
-const seen = [await title(bar)];
+const seen = [STEPS[0], await title(bar)];
 const chips = {};
-for (let i = 1; i < STEPS.length; i++) {
+for (let i = 2; i < STEPS.length; i++) {
   await click(bar, '#qs-next');
   await sleep(350);
   seen.push(await title(bar));
   chips[i] = await bar.eval(`[...document.querySelectorAll('.qs-key')].map(k => k.textContent)`);
-  if (i === 1) {
-    // Reached from step 1 with the focus still in the name field: the ring
+  if (i === 2) {
+    // Reached from step 2 with the focus still in the name field: the ring
     // moved on (it threw once, and the ring stayed on the space icons). This
     // step rings nothing.
     const r = await ring();
-    check(!r || !around(r, await box('#spaces')), `step 2, reached from the name field, no longer rings the space icons (${JSON.stringify(r)})`);
+    check(!r || !around(r, await box('#spaces')), `step 3, reached from the name field, no longer rings the space icons (${JSON.stringify(r)})`);
     // "Moving in" (LOAF-527): the default browser's row, the stand-in not
     // the default yet; Make default makes it so, and the row says so.
     const row = () => bar.eval(`(() => { const r = document.querySelector('#qs-mi-default-row');
@@ -204,7 +262,7 @@ for (let i = 1; i < STEPS.length; i++) {
                      button: document.querySelector('#qs-mi-default')?.textContent || ''}; })()`);
     const before = await until(async () => { const r = await row(); return r?.state ? r : null; });
     check(before?.state === 'not-default' && before.title === 'Open links in Loafer' && before.button === 'Make default',
-          `step 2 offers to make Loafer the default browser (${JSON.stringify(before)})`);
+          `step 3 offers to make Loafer the default browser (${JSON.stringify(before)})`);
     await click(bar, '#qs-mi-default');
     const after = await until(async () => { const r = await row(); return r?.state === 'default' ? r : null; });
     check(after?.title === 'Loafer opens your links' && !after.button,
@@ -221,8 +279,8 @@ for (let i = 1; i < STEPS.length; i++) {
     check(await bar.eval(`document.querySelector('#qs-mi-loafer')?.textContent`) === 'Moving from another computer? Import your Loafer',
           '"Import your Loafer" is at the bottom of Moving in');
   }
-  if (i === 2) {
-    check(around(await ring(), await box('#urlchip')), 'step 3, the search, rings the search field at once');
+  if (i === 3) {
+    check(around(await ring(), await box('#urlchip')), 'step 4, the search, rings the search field at once');
     // The search (Alec, 2026-10-15): a new profile has none chosen; the
     // engines decided with Alec, in order, with their own icons, and Other…;
     // suggestions off behind a switch, saying what they send.
@@ -235,7 +293,7 @@ for (let i = 1; i < STEPS.length; i++) {
         suggest: document.querySelector('#qs-suggest')?.getAttribute('aria-checked'),
         note: document.querySelector('.qs-toggle-note')?.textContent || ''})`);
     const want = ['DuckDuckGo', 'Brave Search', 'Startpage', 'Qwant', 'Ecosia', 'Mojeek', 'Kagi', 'Google', 'Other…'];
-    check(JSON.stringify(s.engines) === JSON.stringify(want), `step 3 offers the engines, in order (${s.engines.join(', ')})`);
+    check(JSON.stringify(s.engines) === JSON.stringify(want), `step 4 offers the engines, in order (${s.engines.join(', ')})`);
     check(s.icons, 'each with its own icon, built in');
     // Cards that say what each does with a search (Alec, 2026-10-15).
     check(s.cards.length === 8 && s.cards.every(c => c.label && c.line.length > 20),
@@ -279,7 +337,7 @@ for (let i = 1; i < STEPS.length; i++) {
           `the search step fits in the window, Next on screen (card ${card.top}-${card.bottom}, Next's bottom ${card.next}, window ${win?.top}-${win ? win.top + win.height : '?'})`);
     br.close();
   }
-  if (i === 4) {
+  if (i === 5) {
     check(around(await ring(), await box('#urlchip')), 'the command bar\'s step rings the address in the sidebar');
     // The window resized: the card follows, still centred over the page
     // (LOAF-258) -- half the width added, and 30% of the height. On a step
@@ -297,33 +355,33 @@ for (let i = 1; i < STEPS.length; i++) {
     await sleep(800);
     br.close();
   }
-  if (i === 7) {
+  if (i === 8) {
     // Nothing plays: the player's step shows a sample strip, ringed.
     const demo = await sidebar.eval(`(() => { const d = document.querySelector('#players .qs-demo');
         return !!d && !document.querySelector('#players').hidden && d.getBoundingClientRect().height > 0; })()`);
     const [pr, pb] = [await ring(), await box('#players')];
     check(demo && around(pr, pb), `the player's step shows a sample player in the sidebar, ringed (demo ${demo}, ring ${JSON.stringify(pr)}, players ${JSON.stringify(pb)})`);
   }
-  if (i === 8) {
+  if (i === 9) {
     check(await sidebar.eval(`!document.querySelector('#players .qs-demo') && document.querySelector('#players').hidden`),
           'and the next step takes it away');
   }
 }
 check(JSON.stringify(seen) === JSON.stringify(STEPS),
       `the ${STEPS.length} steps, in order, match the list kept here (${seen.length}: ${seen.join(' / ')})`);
-check((chips[4] || []).includes('Ctrl+L') && (chips[4] || []).includes('Ctrl+T'),
-      `the command bar's step shows its keys as bound (${(chips[4] || []).join(', ')})`);
-check((chips[11] || []).includes('Ctrl+,'), `the last step shows Settings' key (${(chips[11] || []).join(', ')})`);
+check((chips[5] || []).includes('Ctrl+L') && (chips[5] || []).includes('Ctrl+T'),
+      `the command bar's step shows its keys as bound (${(chips[5] || []).join(', ')})`);
+check((chips[12] || []).includes('Ctrl+,'), `the last step shows Settings' key (${(chips[12] || []).join(', ')})`);
 check(!(Object.values(chips).flat()).includes('not set'), `no step shows a key "not set" on a fresh profile (${JSON.stringify(chips)})`);
 // Back, and a dot.
 await click(bar, '#qs-back');
 await sleep(300);
-check(await title(bar) === STEPS[10], 'Back goes a step back');
+check(await title(bar) === STEPS[11], 'Back goes a step back');
 await click(bar, '.qs-step:nth-child(3)');
 await sleep(300);
 check(await title(bar) === STEPS[2], 'a dot goes to its step');
-// The Settings window, on Privacy, from step 11 -- the guide stays.
-await click(bar, '.qs-step:nth-child(11)');
+// The Settings window, on Privacy, from step 12 -- the guide stays.
+await click(bar, '.qs-step:nth-child(12)');
 await sleep(300);
 await click(bar, '#qs-extra');
 const settings = await until(async () => (await targets()).find(t => (t.url || '').startsWith('chrome://loafer-settings')), 8000);
@@ -331,7 +389,7 @@ check(!!settings, '"Open Privacy settings" opens the Settings window');
 await sleep(800);
 check(await guideShown(bar), 'and the guide stays open behind it');
 // The end: Start browsing makes the card the command bar.
-await click(bar, '.qs-step:nth-child(12)');
+await click(bar, '.qs-step:nth-child(13)');
 await sleep(300);
 check(await bar.eval(`document.querySelector('#qs-next').textContent`) === 'Start browsing',
       `the last step's button is "Start browsing"`);
@@ -345,11 +403,11 @@ await quit();
 check(state(fresh) === 2, `the profile has seen it (loafer.quick_start.state ${state(fresh)})`);
 const space = (prefs(fresh)?.loafer?.spaces?.spaces || [])[0] || {};
 check(prefs(fresh)?.search?.suggest_enabled === true,
-      `the suggestions switched on in step 3 are saved (search.suggest_enabled ${prefs(fresh)?.search?.suggest_enabled})`);
+      `the suggestions switched on in step 4 are saved (search.suggest_enabled ${prefs(fresh)?.search?.suggest_enabled})`);
 check(/startpage/i.test(JSON.stringify(prefs(fresh)?.default_search_provider_data || {})),
       'and Startpage, added to the profile, is the default search engine');
 check(prefs(fresh)?.loafer?.spaces_archive_hours === 24,
-      `the archive time chosen in step 1 is saved (${prefs(fresh)?.loafer?.spaces_archive_hours})`);
+      `the archive time chosen in step 2 is saved (${prefs(fresh)?.loafer?.spaces_archive_hours})`);
 check(space.name === 'Work' && space.color === '#4fb286' && space.emoji === 'icon:briefcase',
       `the first space is saved as made (${JSON.stringify({name: space.name, color: space.color, icon: space.emoji})})`);
 

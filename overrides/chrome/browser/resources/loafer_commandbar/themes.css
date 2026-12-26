@@ -1,0 +1,82 @@
+/* The command bar in a theme (LOAF-589, LOAF-593), over commandbar.css, whose
+   rules and numbers are Loafer's own look. A theme is a choice per part, named
+   in data-parts by wearTheme() (loafer_space_colors.ts); each part here
+   answers to its own choice and to nothing else. The values are in
+   loafer_tokens.css. */
+
+/* Names, large: the space's and the pages' headings, in the headings' font. */
+@scope (html:is([data-parts~='names-large'], [data-parts~='names-banner'])) {
+  #input,
+  .ghost {
+    font-family: var(--loafer-heading-font);
+    font-style: var(--loafer-heading-style);
+    font-size-adjust: none;
+    font-weight: var(--loafer-heading-weight);
+    letter-spacing: -.015em;
+    font-size: calc(30px * var(--loafer-heading-scale));
+    line-height: 40px;
+  }
+}
+
+/* Rows with a hairline between them. */
+@scope (html[data-parts~='rows-lined']) {
+  .match {
+    position: relative;
+  }
+
+  .match:not(:last-child, .on)::after {
+    content: '';
+    position: absolute;
+    right: 10px;
+    bottom: 0;
+    left: 10px;
+    height: var(--loafer-line-part);
+    background: var(--line);
+  }
+}
+
+/* What is chosen, the look the other way round or in the theme's accent. */
+@scope (html:is([data-parts~='chosen-reversed'], [data-parts~='chosen-accent'])) {
+  .match.on {
+    --line: color-mix(in srgb, var(--loafer-chosen-text) 40%, transparent);
+    --text: var(--loafer-chosen-text);
+    --text-dim: var(--loafer-chosen-dim);
+    --hover: color-mix(in srgb, var(--loafer-chosen-text) 16%, transparent);
+    --field: color-mix(in srgb, var(--loafer-chosen-text) 10%, transparent);
+    --pill: color-mix(in srgb, var(--loafer-chosen-text) 20%, transparent);
+    background: var(--loafer-chosen);
+    box-shadow: var(--loafer-chosen-shadow, none);
+    color: var(--loafer-chosen-text);
+  }
+
+  .match.on .sw.on {
+    background: var(--loafer-chosen-text);
+  }
+
+  .match.on .sw.on::after {
+    background: var(--loafer-chosen);
+  }
+}
+
+/* What is chosen, with a bar at its start. */
+@scope (html[data-parts~='chosen-bar']) {
+  .match.on {
+    border-radius: 0;
+    background: color-mix(in srgb, var(--text) 10%, transparent);
+    box-shadow: inset 4px 0 0 var(--theme-accent, var(--text));
+  }
+}
+
+/* Rows closer together (LOAF-594). */
+@scope (html[data-parts~='spacing-tight']) {
+  .match {
+    padding-block: 5px;
+  }
+}
+
+/* Rows further apart. */
+@scope (html[data-parts~='spacing-roomy']) {
+  .match {
+    padding-block: 11px;
+  }
+}

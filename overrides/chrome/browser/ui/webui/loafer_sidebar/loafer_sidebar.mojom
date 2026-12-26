@@ -156,11 +156,23 @@ struct Space {
   // The space's glyph, opaque to the browser (LOAF-74): "icon:<name>" is a
   // line icon from the sidebar's set, other text an emoji, empty none.
   string emoji;
+  // What it's drawn in (loafer::SpaceLook): its own colours, or its theme's.
   string color;      // "#rrggbb"
   // A gradient space's second colour; empty for a solid colour (LOAF-73).
   string color2;
-  // The sidebar's text on this space: "auto", "light" or "dark" (LOAF-73).
+  // The sidebar's text on this space: "auto", "light" or "dark" (LOAF-73);
+  // or the id of the theme's look it shows, "oxford-gold" (LOAF-589).
   string text;
+  // Its own colours and text, for the space sheet: the same as the above
+  // unless a theme covers them.
+  string own_color;
+  string own_color2;
+  string own_text;
+  // Its theme by id, or empty, the same as everywhere; and which of a
+  // theme's looks it takes, or empty, the first. Either can be one this
+  // Loafer doesn't have: then it shows Loafer's look.
+  string theme;
+  string look;
   // Its profile (LOAF-301): a SpaceProfile's id, 0 for the default.
   int32 profile_id;
   array<Folder> folders;
@@ -263,6 +275,14 @@ interface PageHandlerFactory {
                     pending_receiver<PageHandler> handler);
 };
 
+// Two spaces' looks by id, or empty, and how far |to| has come, 0 to 1: their
+// patterns fade into each other as their colours do (LOAF-594).
+struct PatternBlend {
+  string from;
+  string to;
+  double at;
+};
+
 // Browser-side. The handler pushes initial state on connect, so there is no
 // GetTabs(): one code path for first paint and every later change.
 interface PageHandler {
@@ -303,15 +323,20 @@ interface PageHandler {
   SwitchSpace(int32 space_id);
   // The space sheet's Create (LOAF-73): the space exists only from here.
   CreateSpace(string name, string emoji, string color, string color2,
-              string text);
+              string text, string theme, string look);
   RenameSpace(int32 space_id, string name);
   SetSpaceEmoji(int32 space_id, string emoji);
   // |color2| empty makes the space a solid colour.
   SetSpaceColor(int32 space_id, string color, string color2);
   SetSpaceText(int32 space_id, string text);
+  // |theme| empty: the same as everywhere (LOAF-589). |look| empty: its first.
+  SetSpaceTheme(int32 space_id, string theme, string look);
   // The space sheet's live preview: paint this window as |color| without
   // saving anything. EndSpacePreview puts the space's own colour back.
-  PreviewSpaceColor(string color, string color2);
+  // |look|: the theme's look these are, by id, or empty. |blend|: during a
+  // swipe where either space's look has a pattern, the two.
+  PreviewSpaceColor(string color, string color2, string look,
+                    PatternBlend? blend);
   EndSpacePreview();
   DeleteSpace(int32 space_id);
   ReorderSpace(int32 space_id, int32 index);
@@ -455,7 +480,8 @@ interface PageHandler {
   OpenWhatsNew(bool update);
   // Loafer's own update (LOAF-498): the "Update ready" card's click
   // restarts into it, windows and tabs kept; its x puts it away until the
-  // next start, in every window.
+  // next start, in every window. Where Loafer only tells (Linux's package,
+  // LOAF-602), the click opens the new release's page in a tab.
   RestartToUpdate();
   DismissUpdate();
   // Safety check took back permissions from sites not used for a while
@@ -505,6 +531,9 @@ interface PageHandler {
   // edge, over the page (LOAF-142); 0 when it closes. The browser widens
   // this page's view by that much, without moving the page.
   SetMenuOverhang(int32 px);
+  // Whether a scrollbar may show at this page's right edge, beside which the
+  // browser's resize handle is narrower (LOAF-597).
+  SetScrollbarShown(bool shown);
   // The open menus' boxes, as x, y, width, height in this page's pixels,
   // four numbers each, and their corners' radius (LOAF-359): cut out of the
   // hidden sidebar's shadow, which the browser draws over this page, so the
@@ -542,6 +571,9 @@ interface PageHandler {
 
 // Renderer-side (the sidebar page).
 interface Page {
+  // The person's own themes (LOAF-592), all of them, as they change: a JSON
+  // list of theme files' shapes. Before anything that names one.
+  OnThemes(string themes);
   OnTabsChanged(array<Tab> tabs);
   // A tab opened behind the one on screen, from a link (a middle-click,
   // Ctrl+click, "Open link in new tab"): its row arrives lit and fades
@@ -557,10 +589,13 @@ interface Page {
   // connect and on every change, like tabs. |window_space|: the list is the
   // window's own one space (LOAF-124), which it cannot leave, edit or add to.
   // |private_window|: a private window (LOAF-140), which saves nothing -- no
-  // pins, folders or favourite edits -- and says so.
+  // pins, folders or favourite edits -- and says so. |theme|: the one for
+  // everywhere (LOAF-589). |show_profile|: a space's profile shows beside its
+  // name (LOAF-597).
   OnSpacesChanged(array<Space> spaces, int32 active_space_id,
                   int32 archive_hours, bool window_space, bool private_window,
-                  array<SpaceProfile> profiles);
+                  array<SpaceProfile> profiles, string theme,
+                  bool show_profile);
   OnFavoritesChanged(array<Favorite> favorites);
   // The site-controls panel appeared or went, so the button can show it.
   OnSiteControlsShown(bool shown);
@@ -572,12 +607,17 @@ interface Page {
   // behind it then, so it paints its own. |flush|: against the screen's edge
   // in F11 (LOAF-98), no margin -- square on the left, no window buttons.
   // |parked|: hidden and slid away, the page kept drawn out of sight; it
-  // pauses its animations meanwhile (LOAF-207).
-  OnPeek(bool peeking, bool flush, bool parked);
+  // pauses its animations meanwhile (LOAF-207). |top|: how far below the
+  // window's top the card is, so a theme's pattern runs on from the window's
+  // (LOAF-594).
+  OnPeek(bool peeking, bool flush, bool parked, int32 top);
   // The interface font's CSS stack (LOAF-326), Settings' choice: sent on
   // connect and whenever it changes. The sidebar draws its text in it and
   // hands it on with its look (SetLook) to the command bar and site controls.
   OnUiFont(string stack);
+  // The menu row beside the window's buttons (LOAF-597), as it changes; the
+  // page starts with "loaferTopOneLine" in its data.
+  OnTopOneLine(bool one_line);
   // A Loafer tab drag started or ended, in any window: while one is on, this
   // sidebar is somewhere to drop it (LOAF-126).
   OnTabDragChanged(bool active);
@@ -597,7 +637,9 @@ interface Page {
   ShowWhatsNew(string title, string sub, int32 seconds);
   // An update is installed and waits for a restart (LOAF-498): the card
   // shows "Restart for Loafer |version|" above the players while |shown|.
-  OnUpdateReady(bool shown, string version);
+  // |out|: nothing is installed, a newer version is there to be fetched
+  // (LOAF-602).
+  OnUpdateReady(bool shown, string version, bool out);
   // The quick start (LOAF-181) rings the part of the sidebar a step is
   // about: "spaces", "address", "pins", "player", "sidebar", "downloads",
   // "sitecontrols", "menu"; "" takes the ring away.

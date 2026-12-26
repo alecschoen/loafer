@@ -1,8 +1,9 @@
-// The quick start (LOAF-181): a card with twelve steps over a new profile's
+// The quick start (LOAF-181): a card with thirteen steps over a new profile's
 // first window, drawn in the command bar's popup and colours. Its first step
-// makes the first space with the user -- its name, colour and icon, the
-// window taking the colour as it's chosen -- and the second, "Moving in"
-// (LOAF-527), makes Loafer the default browser and brings things over from
+// picks the theme, the whole window wearing it at once (LOAF-597); the second
+// makes the first space with the user -- its name, colour and icon, or which
+// of the theme's looks, the window taking them as they're chosen -- and the
+// third, "Moving in" (LOAF-527), makes Loafer the default browser and brings things over from
 // the one the user had. Every other step is a short line
 // with the keys as chips, read live from Settings > Shortcuts, and rings the
 // part of the sidebar it's about. Skip or Esc ends it for good, as does the
@@ -13,6 +14,7 @@
 import type {PageHandlerRemote, QuickStartEngine, QuickStartImportState, QuickStartSource} from './loafer_commandbar.mojom-webui.js';
 import {LUCIDE} from './lucide_icons.js';
 import {SPACE_ICONS} from './space_icons.js';
+import {dressSample, isOwnTheme, shownThemeLook, themeById, themeDots, themePicture, THEMES} from '//resources/js/loafer_space_colors.js';
 
 // Part of a step's text: words, or the chip of a command's key by name.
 type Bit = string|{key: string}|{keys: string[], sep: string};
@@ -24,7 +26,8 @@ interface Step {
   part: string;
   // A button of its own beside Next: its label and what it does.
   extra?: {label: string, run: () => void};
-  // Its own controls in place of a picture: the first space, the search.
+  // Its own controls in place of a picture: the themes, the first space, the
+  // search.
   custom?: () => HTMLElement;
 }
 
@@ -39,6 +42,9 @@ let toBar: () => void;
 let at = 0;
 let keys: {[name: string]: string} = {};
 let space = {name: '', color: PALETTE[0]!, icon: 'icon:house'};
+// The theme the window's space shows, and which of its looks ("" the first).
+let theme = 'loafer';
+let look = '';
 // After how long unused tabs archive themselves, every space's (0: never) --
 // the space editor's choices.
 const ARCHIVE_CHOICES: Array<[number, string]> = [
@@ -81,7 +87,8 @@ const card = document.querySelector<HTMLElement>('#guide')!;
 
 function steps(): Step[] {
   return [
-    {title: 'Welcome to Loafer', part: 'spaces', lines: [], custom: spaceMaker},
+    {title: 'Welcome to Loafer', part: '', lines: [], custom: themePicker},
+    {title: 'Make your first space', part: 'spaces', lines: [], custom: spaceMaker},
     {title: 'Moving in', part: '', lines: [], custom: movingIn},
     {title: 'Pick your search', part: 'address', lines: [], custom: searchPicker},
     {title: 'Spaces keep things apart', part: 'spaces', lines: [
@@ -121,7 +128,8 @@ function steps(): Step[] {
       [{key: 'private'}, ' opens a private window, and nothing of it is kept.'],
     ], extra: {label: 'Open Privacy settings', run: () => handler.quickStartOpenSettings('privacy')}},
     {title: 'Make it yours', part: 'menu', lines: [
-      [{key: 'settings'}, ' opens Settings, in your space\'s colours: the space around the page, the font, Memory Saver, and every shortcut.'],
+      [{key: 'settings'}, ' opens Settings: the theme or your own, the top buttons, the space around the page, the font, Memory Saver, and every shortcut.'],
+      ['Something wrong, or an idea? Type "report" in the command bar.'],
       ['This guide is in ⋯ > Help > Quick start whenever you want it again.'],
     ]},
   ];
@@ -231,13 +239,58 @@ function picture(part: string): HTMLElement {
   return box;
 }
 
-// The first step: the first space, made with the user.
+// The first step: the themes Loafer comes with, the window's lit. One made in
+// Settings is worn as any other, but has no card here.
+function themePicker(): HTMLElement {
+  const wrap = el('div', 'qs-look');
+  wrap.appendChild(el('p', 'qs-line', 'Pick how it looks. You can change it any time, or make your own in Settings.'));
+  const grid = el('div', 'qs-themes');
+  grid.setAttribute('role', 'radiogroup');
+  grid.setAttribute('aria-label', 'Theme');
+  for (const t of THEMES.filter(t => !isOwnTheme(t))) {
+    const b = el('button', 'qs-theme' + (t.id === theme ? ' on' : ''));
+    b.id = `qs-theme-${t.id}`;
+    b.dataset['theme'] = t.id;
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String(t.id === theme));
+    const pic = themePicture();
+    dressSample(pic, t);
+    const caption = el('span', 'qs-theme-caption');
+    caption.append(el('span', 'qs-theme-name', t.name), themeDots(t));
+    b.append(pic, caption);
+    b.addEventListener('click', () => {
+      theme = t.id;
+      look = '';
+      handler.quickStartSetTheme(t.id);
+      render();
+    });
+    grid.appendChild(b);
+  }
+  wrap.appendChild(grid);
+  return wrap;
+}
+
+// The second: the first space, made with the user. In a theme with looks of
+// its own those are the choice, not a colour; and an icon only where the theme
+// shows one, else the name's first letter.
 function spaceMaker(): HTMLElement {
+  const worn = themeById(theme);
+  const looks = worn?.looks || [];
+  const hasIcons = !worn || worn.values.icon || worn.parts['spaces'] === 'icons';
   const wrap = el('div', 'qs-space');
   const preview = el('div', 'qs-space-preview');
-  preview.style.background = space.color;
-  const iconName = space.icon.startsWith('icon:') ? space.icon.slice(5) : 'house';
-  preview.appendChild(iconSvg(iconName));
+  const letter = () => [...(space.name.trim() || 'Home')][0]!.toUpperCase();
+  if (looks.length) {
+    preview.classList.add('themed');
+  } else {
+    preview.style.background = space.color;
+  }
+  if (hasIcons) {
+    const iconName = space.icon.startsWith('icon:') ? space.icon.slice(5) : 'house';
+    preview.appendChild(iconSvg(iconName));
+  } else {
+    preview.textContent = letter();
+  }
   const right = el('div', 'qs-space-right');
   right.appendChild(el('p', 'qs-line', 'Spaces keep your tabs apart: one for work, one for home, one for anything. Start with your first.'));
   const name = el('input', 'qs-name');
@@ -248,6 +301,9 @@ function spaceMaker(): HTMLElement {
   name.setAttribute('aria-label', 'Name of your first space');
   name.addEventListener('input', () => {
     space.name = name.value;
+    if (!hasIcons) {
+      preview.textContent = letter();
+    }
     save();
   });
   const colours = el('div', 'qs-swatches');
@@ -262,6 +318,23 @@ function spaceMaker(): HTMLElement {
       render();
     });
     colours.appendChild(b);
+  }
+  const shown = shownThemeLook(theme, look);
+  const pills = el('div', 'qs-choices qs-looks');
+  for (const l of looks) {
+    const b = el('button', 'qs-choice qs-look-pill' + (l === shown ? ' on' : ''));
+    b.id = `qs-look-${l.id}`;
+    b.dataset['look'] = l.id;
+    b.setAttribute('aria-pressed', String(l === shown));
+    const dot = el('span', 'qs-look-dot');
+    dot.style.background = `linear-gradient(135deg, ${l.bg} 50%, ${l.accent} 50%)`;
+    b.append(dot, l.name);
+    b.addEventListener('click', () => {
+      look = l.id;
+      handler.quickStartSetLook(l.id);
+      render();
+    });
+    pills.appendChild(b);
   }
   const icons = el('div', 'qs-icons');
   for (const [n] of ICONS) {
@@ -292,7 +365,7 @@ function spaceMaker(): HTMLElement {
     choices.appendChild(b);
   }
   archive.appendChild(choices);
-  right.append(name, colours, icons, archive);
+  right.append(name, looks.length ? pills : colours, ...(hasIcons ? [icons] : []), archive);
   wrap.append(preview, right);
   return wrap;
 }
@@ -906,17 +979,17 @@ function render() {
   next.addEventListener('click', () => last ? finish(true) : go(at + 1));
   foot.appendChild(next);
   card.appendChild(foot);
-  // Typing in the name keeps its place across a redraw, and so does a
-  // control of "Moving in", redrawn as news comes.
+  // Typing in the name keeps its place across a redraw, and so do a control
+  // of "Moving in", redrawn as news comes, and a theme or a look picked.
   const name = focused === 'qs-name' ? card.querySelector<HTMLInputElement>('#qs-name') : null;
-  const kept = focused?.startsWith('qs-mi-') ? card.querySelector<HTMLElement>(`#${focused}`) : null;
+  const kept = /^qs-(mi|theme|look)-/.test(focused || '') ? card.querySelector<HTMLElement>(`#${focused}`) : null;
   if (name) {
     name.focus();
     name.setSelectionRange(name.value.length, name.value.length);
   } else if (kept) {
     kept.focus();
   } else {
-    (card.querySelector<HTMLElement>(at === 0 ? '#qs-name' : '#qs-next'))?.focus();
+    (card.querySelector<HTMLElement>(step.custom === spaceMaker ? '#qs-name' : '#qs-next'))?.focus();
   }
   handler.quickStartHighlight(step.part);
 }
@@ -963,6 +1036,8 @@ export async function startQuickStart(h: PageHandlerRemote, bar: () => void) {
   const s = await handler.quickStartSpace();
   space = {name: s.name, color: PALETTE.includes(s.color) ? s.color : (s.color || PALETTE[0]!),
            icon: s.icon.startsWith('icon:') ? s.icon : 'icon:house'};
+  theme = s.theme;
+  look = s.look;
   archiveHours = ARCHIVE_CHOICES.some(([h]) => h === s.archiveHours) ? s.archiveHours : 0;
   const search = await handler.quickStartSearch();
   engines = search.engines;

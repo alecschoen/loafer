@@ -9,6 +9,15 @@
 #                                             name that's already there, or
 #                                             pack a build from uncommitted
 #                                             changes
+#   ./scripts/package-arch.sh --release       the package a GitHub release
+#                                             carries (LOAF-584), below
+#
+# --release: packed in an empty Arch container (docker, archlinux:latest),
+# because makepkg writes the folder it worked in, the packager and every
+# package installed on the machine into what it makes; a package that still
+# names this machine's home folder is refused and deleted. It also carries the
+# marker (LOAF-602) by which Loafer knows to tell its user about a newer
+# release: a package made without --release never looks for one.
 #
 # Writes $LOAFER_PKG_DIR (default $HOME/src/.pkgs)/loafer-<Loafer version>-<rel>-x86_64.pkg.tar.zst, e.g.
 # loafer-0.4.12-1 (LOAF-220): Loafer's own version, the one Settings > About
@@ -26,13 +35,14 @@ cd "$(dirname "$0")/.."
 source ./config.sh
 source ./scripts/lib/desktop-entries.sh
 
-OUT=""; REL=1; FORCE=0
+OUT=""; REL=1; FORCE=0; RELEASE=0
 while (( $# )); do
   case "$1" in
     --out) OUT="${2:?}"; shift 2 ;;
     --rel) REL="${2:?}"; shift 2 ;;
     --force) FORCE=1; shift ;;
-    *) echo "usage: $0 [--out <out dir>] [--rel N] [--force]" >&2; exit 2 ;;
+    --release) RELEASE=1; shift ;;
+    *) echo "usage: $0 [--out <out dir>] [--rel N] [--force] [--release]" >&2; exit 2 ;;
   esac
 done
 # Default: the build the installed launcher runs.
@@ -126,6 +136,10 @@ done
 mkdir -p "$WORK/stage/opt/dictionaries"
 cp --reflink=auto -p "$B"/dictionaries/*.bdic "$WORK/stage/opt/dictionaries/"
 
+# update_service.h's kMarkerFile.
+(( RELEASE )) && echo "From https://github.com/alecschoen/loafer/releases: Loafer tells you when a newer one is out." \
+  >"$WORK/stage/opt/loafer_from_github"
+
 cp packaging/arch/loafer.sh "$WORK/stage/loafer.sh"
 # The menu entry, and a hidden one named after the app id (LOAF-179).
 write_desktop_entries "/usr/bin/$PRODUCT_NAME_LOWER" "$WORK/stage/applications"
@@ -166,8 +180,26 @@ CDM_FOUND="$(find "$WORK/stage" \( -iname 'WidevineCdm' -o -iname 'libwidevinecd
 sed -e "s|@PKGVER@|$VER|" -e "s|@PKGREL@|$REL|" -e "s|@CHROMIUM@|$CHROMIUM_VER|" -e "s|@COMMIT@|$COMMIT|" \
   packaging/arch/PKGBUILD.in >"$WORK/PKGBUILD"
 echo ">> makepkg (stripping and compressing takes a few minutes)"
-( cd "$WORK" && PKGDEST="$DEST" makepkg --force --nodeps --noconfirm --skipinteg >"$WORK/../makepkg-$VER.log" 2>&1 ) || {
-  echo "error: makepkg failed; see $DEST/makepkg-$VER.log" >&2; exit 1; }
+if (( RELEASE )); then
+  mkdir -p "$WORK/made"
+  docker run --rm -v "$WORK:/in:ro" -v "$WORK/made:/out" archlinux:latest bash -ec "
+    pacman -Syu --noconfirm --needed base-devel
+    useradd -m build; mkdir /build; cp -a /in/PKGBUILD /in/stage /build/; chown -R build /build
+    cd /build; su build -c 'PKGDEST=/build makepkg --nodeps --noconfirm --skipinteg'
+    cp /build/*.pkg.tar.zst /out/; chown $(id -u):$(id -g) /out/*" >"$DEST/makepkg-$VER.log" 2>&1 || {
+    echo "error: packing in the Arch container failed; see $DEST/makepkg-$VER.log" >&2; exit 1; }
+  # Nothing of this machine in it: not its paths, not who packed it.
+  mkdir "$WORK/look"; bsdtar -xf "$WORK/made/$(basename "$PKG")" -C "$WORK/look"
+  if FOUND="$(grep -rlaF -- "$HOME" "$WORK/look")"; then
+    echo "error: the package names this machine's home folder, in: ${FOUND//$WORK\/look\//}" >&2; exit 1
+  fi
+  grep -qx 'packager = Unknown Packager' "$WORK/look/.PKGINFO" && grep -qx 'builddir = /build' "$WORK/look/.BUILDINFO" || {
+    echo "error: the package says who packed it, or where" >&2; exit 1; }
+  mv "$WORK/made/$(basename "$PKG")" "$PKG"
+else
+  ( cd "$WORK" && PKGDEST="$DEST" makepkg --force --nodeps --noconfirm --skipinteg >"$WORK/../makepkg-$VER.log" 2>&1 ) || {
+    echo "error: makepkg failed; see $DEST/makepkg-$VER.log" >&2; exit 1; }
+fi
 
 [[ -f "$PKG" ]] || { echo "error: makepkg made no $PKG" >&2; exit 1; }
 echo ">> $PKG ($(du -h "$PKG" | cut -f1), $n_loc locales)"

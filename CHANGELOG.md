@@ -9,6 +9,20 @@ is "1.0.1+47 (commit)", 47 built commits on. Before 0.9.0 they were
 feature set landed. What sites see, the user agent, stays Chromium's
 version. DEVELOPING.md, "Versions", has the rules.
 
+## 1.1.0 (2026-12-26)
+
+What's new tells it as:
+
+- New: Make your own theme
+- New: Five new themes
+- New: Report a problem
+- Better: Linux: told when a new Loafer is out
+- Better: More room in the sidebar
+- Better: Tidier space names
+- Better: Top buttons on one line
+- Fixed: Window buttons on an empty page on Windows
+- Fixed: Window buttons that don't flicker
+
 ## 1.0.1 (2026-12-24)
 
 What's new tells it as:

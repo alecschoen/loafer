@@ -5,16 +5,20 @@
 
 #include "base/functional/bind.h"
 #include "base/location.h"
+#include "base/strings/strcat.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
+#include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/component_updater/widevine_cdm_component_installer.h"
 #include "chrome/browser/ui/color/loafer_space_color_mixer.h"
+#include "chrome/browser/ui/color/loafer_themes.h"
 #include "chrome/browser/ui/loafer/adblock/adblock_service.h"
 #include "chrome/browser/ui/loafer/data/loafer_profile_transfer.h"
 #include "chrome/browser/ui/loafer/extensions/extension_access_prompt.h"
 #include "chrome/browser/ui/loafer/search/site_searches.h"
+#include "chrome/browser/ui/loafer/shell/own_themes.h"
 #include "chrome/browser/ui/loafer/whats_new/whats_new.h"
 #include "chrome/browser/ui/loafer/update/update_service.h"
 #include "chrome/browser/ui/loafer/widevine/widevine_prompt.h"
@@ -25,6 +29,7 @@
 #include "components/pref_registry/pref_registry_syncable.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
+#include "content/public/browser/web_ui_data_source.h"
 #include "ui/base/webui/web_ui_util.h"
 
 namespace loafer::shell {
@@ -37,8 +42,10 @@ const char kKeepWindowOnLastTabClosePref[] =
     "loafer.shell.keep_window_on_last_tab_close";
 const char kContentMarginPref[] = "loafer.shell.content_margin";
 const char kLinkWindowPref[] = "loafer.shell.link_window";
+const char kTopOneLinePref[] = "loafer.shell.top_one_line";
 const char kLinkWindowSizePref[] = "loafer.shell.link_window_size";
 const char kUiFontPref[] = "loafer.shell.ui_font";
+const char kThemePref[] = "loafer.shell.theme";
 const char kCrashReopenPendingPref[] = "loafer.shell.crash_reopen_pending";
 const char kMiddleClickAutoscrollPref[] = "loafer.middle_click_autoscroll";
 const char kPipOnTabSwitchPref[] = "loafer.pip_on_tab_switch";
@@ -58,10 +65,12 @@ void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
   registry->RegisterBooleanPref(kNewTabOpensCommandBarPref, true);
   registry->RegisterBooleanPref(kKeepWindowOnLastTabClosePref, true);
   registry->RegisterBooleanPref(kLinkWindowPref, true);
+  registry->RegisterBooleanPref(kTopOneLinePref, false);
   registry->RegisterDictionaryPref(kLinkWindowSizePref);
   registry->RegisterBooleanPref(kCrashReopenPendingPref, false);
   registry->RegisterIntegerPref(kContentMarginPref, kDefaultContentMargin);
   registry->RegisterStringPref(kUiFontPref, kDefaultUiFont);
+  registry->RegisterStringPref(kThemePref, kThemeLoafer);
   // Chromium's own WebUI asks ui/base for its font family, which can't read
   // prefs: it asks this instead, once Local State is loaded (LOAF-326).
   webui::SetLoaferUiFontStackGetter(&UiFontStack);
@@ -69,6 +78,7 @@ void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
   component_updater::RegisterLoaferWidevinePrefs(registry);
   // What's new (LOAF-279): the Loafer and Chromium versions last run.
   loafer::whats_new::RegisterLocalStatePrefs(registry);
+  RegisterOwnThemesPref(registry);
   // The ad and tracker blocker's list updates (LOAF-385).
   loafer::adblock::RegisterLocalStatePrefs(registry);
   // Loafer's own updates (LOAF-498): their mode, last check, and an update
@@ -184,6 +194,11 @@ bool LinkWindowEnabled() {
   return ls && ls->GetBoolean(kLinkWindowPref);
 }
 
+bool TopOneLine() {
+  PrefService* ls = LocalState();
+  return ls && ls->GetBoolean(kTopOneLinePref);
+}
+
 bool NewTabOpensCommandBar() {
   PrefService* ls = LocalState();
   return ls && ls->GetBoolean(kNewTabOpensCommandBarPref);
@@ -232,14 +247,70 @@ void SetUiFont(const std::string& id) {
   }
 }
 
-std::string UiFontStack() {
+namespace {
+std::string ChosenUiFontFamily() {
   const std::string id = UiFont();
   for (const UiFontChoice& font : kUiFonts) {
-    if (id == font.id && *font.family) {
-      return std::string(font.family) + ", system-ui, sans-serif";
+    if (id == font.id) {
+      return font.family;
     }
   }
-  return "system-ui, sans-serif";
+  return std::string();
+}
+
+// The font of the theme for everywhere, or null: the chosen one.
+const ThemeFont* ThemesOwnFont() {
+  const loafer::Theme* theme = FindTheme(Theme());
+  return theme ? FindThemeFont(theme->font) : nullptr;
+}
+
+}  // namespace
+
+std::string UiFontFamily() {
+  const ThemeFont* font = ThemesOwnFont();
+  return font ? std::string(font->family) : ChosenUiFontFamily();
+}
+
+std::string ChosenUiFontStack() {
+  const std::string family = ChosenUiFontFamily();
+  return family.empty() ? "system-ui, sans-serif"
+                        : family + ", system-ui, sans-serif";
+}
+
+std::string UiFontStack() {
+  const ThemeFont* font = ThemesOwnFont();
+  return font ? base::StrCat({font->family, ", ", font->fallbacks})
+              : ChosenUiFontStack();
+}
+
+std::string Theme() {
+  const std::string theme = SavedTheme();
+  return FindTheme(theme) ? theme : kThemeLoafer;
+}
+
+std::string SavedTheme() {
+  PrefService* ls = LocalState();
+  const std::string theme = ls ? ls->GetString(kThemePref) : kThemeLoafer;
+  return IsThemeId(theme) ? theme : kThemeLoafer;
+}
+
+void SetTheme(const std::string& theme) {
+  if (PrefService* ls = LocalState(); ls && IsThemeId(theme)) {
+    ls->SetString(kThemePref, theme);
+  }
+}
+
+void AddThemesToSource(content::WebUIDataSource* source) {
+  base::ListValue themes;
+  base::ListValue own;
+  for (const loafer::Theme* theme : Themes()) {
+    (IsBuiltInTheme(theme->id) ? themes : own).Append(ThemeToValue(*theme));
+  }
+  source->AddLocalizedStrings(
+      base::DictValue()
+          .Set("loaferThemes", std::move(themes))
+          .Set("loaferOwnThemes", std::move(own))
+          .Set("loaferThemeFonts", ThemeFontsToValue()));
 }
 
 int ContentCornerRadius() {

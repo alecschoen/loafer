@@ -78,15 +78,22 @@ class LoaferSidebarPageHandler : public loafer_sidebar::mojom::PageHandler,
                    const std::string& emoji,
                    const std::string& color,
                    const std::string& color2,
-                   const std::string& text) override;
+                   const std::string& text,
+                   const std::string& theme,
+                   const std::string& look) override;
   void RenameSpace(int32_t space_id, const std::string& name) override;
   void SetSpaceEmoji(int32_t space_id, const std::string& emoji) override;
   void SetSpaceColor(int32_t space_id,
                      const std::string& color,
                      const std::string& color2) override;
   void SetSpaceText(int32_t space_id, const std::string& text) override;
+  void SetSpaceTheme(int32_t space_id,
+                     const std::string& theme,
+                     const std::string& look) override;
   void PreviewSpaceColor(const std::string& color,
-                         const std::string& color2) override;
+                         const std::string& color2,
+                         const std::string& look,
+                         loafer_sidebar::mojom::PatternBlendPtr blend) override;
   void EndSpacePreview() override;
   void DeleteSpace(int32_t space_id) override;
   void ReorderSpace(int32_t space_id, int32_t index) override;
@@ -201,6 +208,7 @@ class LoaferSidebarPageHandler : public loafer_sidebar::mojom::PageHandler,
   void Reload() override;
   void Stop() override;
   void SetMenuOverhang(int32_t px) override;
+  void SetScrollbarShown(bool shown) override;
   void SetMenuShapes(const std::vector<int32_t>& rects, int32_t radius) override;
   void MovePinToSpace(int32_t from_space,
                       int32_t pin_id,
@@ -367,6 +375,8 @@ class LoaferSidebarPageHandler : public loafer_sidebar::mojom::PageHandler,
 
   mojo::Receiver<loafer_sidebar::mojom::PageHandler> receiver_;
   mojo::Remote<loafer_sidebar::mojom::Page> page_;
+  // The person's own themes, for the page (LOAF-592).
+  base::CallbackListSubscription own_themes_;
   raw_ptr<BrowserWindowInterface> browser_;
   // A private window's sidebar (LOAF-140): every call that would save --
   // pins, folders, favourites, the spaces, their settings -- is refused

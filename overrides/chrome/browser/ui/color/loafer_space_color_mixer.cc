@@ -1,7 +1,11 @@
 #include "chrome/browser/ui/color/loafer_space_color_mixer.h"
 
+#include <optional>
+#include <string_view>
+
 #include "build/build_config.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
+#include "chrome/browser/ui/color/loafer_themes.h"
 #include "ui/color/color_id.h"
 #include "ui/color/color_mixer.h"
 #include "ui/color/color_provider.h"
@@ -11,8 +15,8 @@
 
 namespace {
 
-// The sidebar's text colours and its rule for choosing (accentVars() and
-// autoDarkText() in sidebar.ts): a colour lighter than this takes dark text.
+// The sidebar's text colours and its rule for choosing (darkText() and
+// autoDarkText() in loafer_space_colors.ts): a colour lighter than this takes dark text.
 constexpr SkColor kTextLight = SK_ColorWHITE;
 constexpr SkColor kTextDark = SkColorSetRGB(0x0E, 0x16, 0x21);
 constexpr float kLightColour = 0.45f;
@@ -55,53 +59,141 @@ std::optional<SkColor> LoaferSpaceColor(const ui::ColorProviderKey& key) {
   return SkColorSetA(*key.user_color, SK_AlphaOPAQUE);
 }
 
-std::optional<bool> LoaferSpaceDarkText(const ui::ColorProviderKey& key) {
+namespace {
+
+// What a marked colour's alpha says.
+struct Mark {
+  bool dark_text = false;
+  bool page = false;
+  bool own_window = false;
+  int slot = 0;  // its look's, or 0
+};
+static_assert(kLoaferLookSlots == loafer::kThemeLookSlots);
+static_assert(kLoaferPageWindowDarkTextAlpha - kLoaferLookSlots * kLoaferLookStep > 0);
+
+std::optional<Mark> MarkOf(const ui::ColorProviderKey& key) {
   if (!key.user_color) {
     return std::nullopt;
   }
-  switch (SkColorGetA(*key.user_color)) {
-    case kLoaferDarkTextAlpha:
-    case kLoaferPageDarkTextAlpha:
-    case kLoaferPageWindowDarkTextAlpha:
-      return true;
-    case kLoaferLightTextAlpha:
-    case kLoaferPageLightTextAlpha:
-    case kLoaferPageWindowLightTextAlpha:
-      return false;
-    default:
-      return std::nullopt;
+  const int below = kLoaferLightTextAlpha - SkColorGetA(*key.user_color);
+  if (below < 0 || below >= (kLoaferLookSlots + 1) * kLoaferLookStep) {
+    return std::nullopt;
   }
+  Mark mark;
+  mark.slot = below / kLoaferLookStep;
+  if (mark.slot && !loafer::ThemeLookAt(mark.slot)) {
+    return std::nullopt;
+  }
+  switch (kLoaferLightTextAlpha - below % kLoaferLookStep) {
+    case kLoaferLightTextAlpha:
+      break;
+    case kLoaferDarkTextAlpha:
+      mark.dark_text = true;
+      break;
+    case kLoaferPageLightTextAlpha:
+      mark.page = true;
+      break;
+    case kLoaferPageDarkTextAlpha:
+      mark.page = mark.dark_text = true;
+      break;
+    case kLoaferPageWindowLightTextAlpha:
+      mark.page = mark.own_window = true;
+      break;
+    case kLoaferPageWindowDarkTextAlpha:
+      mark.page = mark.own_window = mark.dark_text = true;
+      break;
+  }
+  return mark;
+}
+
+// The colours of what lies on a space, or on a page in it.
+struct Palette {
+  SkColor on;       // text
+  SkColor dim;      // second-line text
+  SkColor line;
+  SkColor field, pill, hover;
+  SkColor chosen, on_chosen;  // a chosen menu item, and its text
+};
+Palette PaletteOf(SkColor under,
+                  bool light,
+                  const loafer::ThemeLook* look,
+                  float dim) {
+  Palette p;
+  if (look && !look->own_colors) {
+    // themeShades() in loafer_space_colors.ts.
+    p = {look->on, look->dim, look->line, Over(look->on, 0.06f, under),
+         Over(look->on, 0.16f, under), Over(look->on, 0.09f, under),
+         look->on, look->bg};
+  } else {
+    const SkColor on = light ? kTextDark : kTextLight;
+    const auto [field, pill, hover] = GlowShades(under, light, under);
+    p = {on, Over(on, dim, under),
+         light ? Over(SK_ColorBLACK, 0.14f, under)
+               : Over(SK_ColorWHITE, 0.14f, under),
+         field, pill, hover, pill, on};
+  }
+  // What is chosen, as the theme's part says: the sidebar's own menus are in
+  // its themes.css.
+  if (const loafer::Theme* theme = loafer::ThemeOfLook(look)) {
+    const loafer::ThemeLook now =
+        loafer::LookOn(*look, under, std::nullopt, light);
+    if (look->own_colors) {
+      p.line = now.line;
+    }
+    const std::string_view chosen = theme->Part("chosen");
+    if (chosen == "reversed") {
+      p.chosen = p.on;
+      p.on_chosen = now.bg;
+    } else if (chosen == "accent") {
+      p.chosen = now.accent;
+      p.on_chosen = loafer::ThemeOnAccent(now.accent);
+    } else {
+      p.chosen = chosen == "bar" ? Over(p.on, 0.10f, under) : p.pill;
+      p.on_chosen = p.on;
+    }
+  }
+  return p;
+}
+
+}  // namespace
+
+std::optional<bool> LoaferSpaceDarkText(const ui::ColorProviderKey& key) {
+  const std::optional<Mark> mark = MarkOf(key);
+  return mark ? std::optional<bool>(mark->dark_text) : std::nullopt;
+}
+
+SkAlpha LoaferSpaceMark(bool dark_text, const loafer::ThemeLook* look) {
+  const int slot = loafer::ThemeLookSlot(look);
+  return (dark_text ? kLoaferDarkTextAlpha : kLoaferLightTextAlpha) -
+         (slot <= kLoaferLookSlots ? slot : 0) * kLoaferLookStep;
+}
+
+const loafer::ThemeLook* LoaferThemeLookOf(const ui::ColorProviderKey& key) {
+  const std::optional<Mark> mark = MarkOf(key);
+  return mark ? loafer::ThemeLookAt(mark->slot) : nullptr;
 }
 
 bool LoaferIsPageKey(const ui::ColorProviderKey& key) {
-  if (!key.user_color) {
-    return false;
-  }
-  const SkAlpha a = SkColorGetA(*key.user_color);
-  return a == kLoaferPageDarkTextAlpha || a == kLoaferPageLightTextAlpha ||
-         a == kLoaferPageWindowDarkTextAlpha || a == kLoaferPageWindowLightTextAlpha;
+  const std::optional<Mark> mark = MarkOf(key);
+  return mark && mark->page;
 }
-
-namespace {
-bool IsPageWindowKey(const ui::ColorProviderKey& key) {
-  return key.user_color && (SkColorGetA(*key.user_color) == kLoaferPageWindowDarkTextAlpha ||
-                            SkColorGetA(*key.user_color) == kLoaferPageWindowLightTextAlpha);
-}
-}  // namespace
 
 const ui::ColorProvider* LoaferPageColorProvider(const ui::ColorProviderKey& key,
                                                  bool own_window) {
-  const std::optional<bool> dark_text = LoaferSpaceDarkText(key);
-  if (!dark_text || LoaferIsPageKey(key)) {
+  const std::optional<Mark> window = MarkOf(key);
+  if (!window || window->page) {
     return nullptr;
   }
   // The same key, its colour marked as a page's: AddLoaferSpaceColorMixer
   // then adds the page mixer instead of the window's.
   ui::ColorProviderKey page_key = key;
   const SkAlpha mark =
-      own_window ? (*dark_text ? kLoaferPageWindowDarkTextAlpha : kLoaferPageWindowLightTextAlpha)
-                 : (*dark_text ? kLoaferPageDarkTextAlpha : kLoaferPageLightTextAlpha);
-  page_key.user_color = SkColorSetA(*key.user_color, mark);
+      own_window ? (window->dark_text ? kLoaferPageWindowDarkTextAlpha
+                                      : kLoaferPageWindowLightTextAlpha)
+                 : (window->dark_text ? kLoaferPageDarkTextAlpha
+                                      : kLoaferPageLightTextAlpha);
+  page_key.user_color =
+      SkColorSetA(*key.user_color, mark - window->slot * kLoaferLookStep);
   return ui::ColorProviderManager::Get().GetColorProviderFor(page_key);
 }
 
@@ -117,15 +209,15 @@ namespace {
 void AddLoaferPageMixer(ui::ColorProvider* provider,
                         SkColor bg,
                         bool light,
-                        bool own_window) {
-  const SkColor on = light ? kTextDark : kTextLight;
-  const SkColor page = own_window ? bg : Over(SK_ColorBLACK, 0.07f, bg);
+                        bool own_window,
+                        const loafer::ThemeLook* look) {
+  // A theme's page is the space itself: a line sets it off from the margin.
+  const SkColor page =
+      own_window || look ? bg : Over(SK_ColorBLACK, 0.07f, bg);
   // settings.css's --text-dim, --field, --pill, --hover and --line, over
   // the page; for a dark-text space the sidebar's lighter overlays.
-  const SkColor dim = Over(on, 0.70f, page);
-  const auto [field, pill, hover] = GlowShades(page, light, page);
-  const SkColor line = light ? Over(SK_ColorBLACK, 0.14f, page)
-                             : Over(SK_ColorWHITE, 0.14f, page);
+  const auto [on, dim, line, field, pill, hover, chosen, on_chosen] =
+      PaletteOf(page, light, look, 0.70f);
   const SkColor focus = Over(on, 0.60f, page);
   // Material's dark and light error tones, whichever reads on the page.
   const SkColor error = light ? SkColorSetRGB(0xB3, 0x26, 0x1E)
@@ -190,7 +282,7 @@ void AddLoaferSpaceColorMixer(ui::ColorProvider* provider,
   }
   if (LoaferIsPageKey(key)) {
     AddLoaferPageMixer(provider, *space, *LoaferSpaceDarkText(key),
-                       IsPageWindowKey(key));
+                       MarkOf(key)->own_window, LoaferThemeLookOf(key));
     return;
   }
   // The sidebar's menu surfaces (sidebar.ts, accentVars()), laid over the
@@ -202,7 +294,9 @@ void AddLoaferSpaceColorMixer(ui::ColorProvider* provider,
   // else the sidebar's "auto" rule on this colour.
   const bool light = LoaferSpaceDarkText(key).value_or(
       color_utils::GetRelativeLuminance(bg) > kLightColour);
-  const SkColor on = light ? kTextDark : kTextLight;
+  const loafer::ThemeLook* look = LoaferThemeLookOf(key);
+  const auto [on, dim, line, field, pill, hover, chosen, on_chosen] =
+      PaletteOf(bg, light, look, 0.62f);
   // Text in bubbles, dialogs and bars: the sidebar's, as it is (LOAF-166,
   // Alec's choice). It used to be pushed until it read at 4.5:1 (LOAF-131),
   // which turned white on a mid blue near-black beside a white-text
@@ -210,14 +304,10 @@ void AddLoaferSpaceColorMixer(ui::ColorProvider* provider,
   // window too (ui/views/controls/label.cc, gen-shell.py). The cost, taken
   // knowingly: a mid-tone space's popups read like its sidebar, about 3:1.
   const SkColor text = on;
-  const SkColor dim = Over(on, 0.62f, bg);
-  const SkColor text_dim = Over(text, 0.62f, bg);
+  const SkColor text_dim = dim;
   const SkColor disabled = Over(on, 0.38f, bg);
   const SkColor text_disabled = Over(text, 0.38f, bg);
   const SkColor raised = Over(on, 0.10f, bg);
-  const auto [field, pill, hover] = GlowShades(bg, light, bg);
-  const SkColor line = light ? Over(SK_ColorBLACK, 0.14f, bg)
-                             : Over(SK_ColorWHITE, 0.14f, bg);
 
   ui::ColorMixer& mixer = provider->AddMixer();
 
@@ -246,11 +336,11 @@ void AddLoaferSpaceColorMixer(ui::ColorProvider* provider,
   mixer[ui::kColorMenuSeparator] = {line};
   mixer[ui::kColorMenuItemForeground] = {on};
   mixer[ui::kColorMenuItemForegroundHighlighted] = {on};
-  mixer[ui::kColorMenuItemForegroundSelected] = {on};
+  mixer[ui::kColorMenuItemForegroundSelected] = {on_chosen};
   mixer[ui::kColorMenuItemForegroundSecondary] = {dim};
   mixer[ui::kColorMenuItemForegroundDisabled] = {disabled};
   mixer[ui::kColorMenuItemBackgroundHighlighted] = {hover};
-  mixer[ui::kColorMenuItemBackgroundSelected] = {pill};
+  mixer[ui::kColorMenuItemBackgroundSelected] = {chosen};
   mixer[ui::kColorMenuSelectionBackground] = {hover};
   mixer[ui::kColorMenuIcon] = {on};
   mixer[ui::kColorMenuIconDisabled] = {disabled};
@@ -381,6 +471,7 @@ void AddLoaferSpaceColorMixer(ui::ColorProvider* provider,
   // injected style lands, and this showed instead: Material's surface made
   // from the space's colour, from black a mauve, for the first frame
   // (LOAF-211).
+  // A theme's empty window is the space itself, inside its line.
   mixer[kColorWebContentsBackground] = {
-      Over(SK_ColorWHITE, kLoaferEmptyPageLighten, bg)};
+      look ? bg : Over(SK_ColorWHITE, kLoaferEmptyPageLighten, bg)};
 }

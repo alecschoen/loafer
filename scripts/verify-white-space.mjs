@@ -10,8 +10,8 @@
 //   - White #ffffff and #fafafa: --field and --hover the dark tint, --pill
 //     solid white, --lift Zen's shadow; the search field painted that tint.
 //   - Off-white #f3f2ee (238) and lemon #ffff99 (153): today's white glow.
-//   - The same on Loafer's Settings window and loafer://history, the other two
-//     copies of the rule (space_colors.ts), on the white space.
+//   - The same on Loafer's Settings window and loafer://history, which use the
+//     same rule (loafer_space_colors.js), on the white space.
 //
 //   node scripts/verify-white-space.mjs <chrome binary> <port>
 //
@@ -107,7 +107,7 @@ for (const s of SPACES) {
   }
 }
 
-// The other two copies of the rule, on the white space.
+// The other two pages that use the rule, on the white space.
 await sb.eval(`document.querySelector('.sp[data-space="1"]').click(), 1`);
 await sleep(400);
 {

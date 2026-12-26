@@ -1,0 +1,267 @@
+/* Settings in a theme (LOAF-589, LOAF-593), over settings.css, whose
+   rules and numbers are Loafer's own look. A theme is a choice per part, named
+   in data-parts by wearTheme() (loafer_space_colors.ts); each part here
+   answers to its own choice and to nothing else. The values are in
+   loafer_tokens.css. */
+
+/* A theme's pattern (LOAF-594) over the window's paint, and over the chips
+   that stick to its top, which are laid out over the window as it is. */
+html.patterned .win {
+  background: var(--pattern) 0 0 / var(--pattern-size), var(--window);
+}
+
+html.patterned .sc-chips {
+  background: var(--pattern), var(--window);
+  background-attachment: fixed;
+  background-position: var(--shadow-room) var(--shadow-room);
+  background-size: var(--pattern-size), calc(100vw - 2 * var(--shadow-room)) calc(100vh - 2 * var(--shadow-room));
+}
+
+/* The window's own corners and shadow stay those of a window. */
+html.worn:not(.maximized) .win {
+  border-radius: 12px;
+}
+
+html.worn:not(.flat) .win {
+  box-shadow: 0 10px 26px rgba(0, 0, 0, .3), 0 2px 6px rgba(0, 0, 0, .2);
+}
+
+/* The window's buttons as rings. */
+@scope (html[data-parts~='buttons-rings']) {
+  .wincontrols .wc {
+    width: 11px;
+    height: 11px;
+    background: none;
+    box-shadow: inset 0 0 0 clamp(1px, var(--loafer-line-width), 1.5px) var(--text-dim);
+  }
+
+  .wincontrols:hover .wc {
+    box-shadow: none;
+  }
+}
+
+/* Names, large: the space's and the pages' headings, in the headings' font. */
+@scope (html:is([data-parts~='names-large'], [data-parts~='names-banner'])) {
+  .title {
+    font-family: var(--loafer-heading-font);
+    font-style: var(--loafer-heading-style);
+    font-size-adjust: none;
+    font-weight: var(--loafer-heading-weight);
+    letter-spacing: -.015em;
+    font-size: calc(26px * var(--loafer-heading-scale) * var(--loafer-caps-scale, 1));
+  }
+
+  .group-title {
+    font-family: var(--loafer-heading-font);
+    font-style: var(--loafer-heading-style);
+    font-size-adjust: none;
+    font-weight: var(--loafer-heading-weight);
+    letter-spacing: -.015em;
+    font-size: calc(40px * var(--loafer-heading-scale) * var(--loafer-caps-scale, 1));
+    line-height: 1.1;
+  }
+
+  .sub-heading,
+  body.searching .group-page::before {
+    margin: 18px 0 0;
+    font-family: var(--loafer-heading-font);
+    font-style: var(--loafer-heading-style);
+    font-size-adjust: none;
+    font-weight: var(--loafer-heading-weight);
+    letter-spacing: -.015em;
+    font-size: calc(24px * var(--loafer-heading-scale) * var(--loafer-caps-scale, 1));
+    text-transform: none;
+    color: var(--text);
+  }
+}
+
+/* Names, small, in the headings' font of a theme that has one. */
+@scope (html.worn[data-parts~='names-small']) {
+  .title,
+  .group-title {
+    font-style: var(--loafer-heading-style);
+    font-weight: var(--loafer-heading-weight);
+  }
+}
+
+/* Names in capitals. */
+@scope (html[data-parts~='caps-on']) {
+  .title,
+  .group-title,
+  .sub-heading,
+  body.searching .group-page::before {
+    text-transform: uppercase;
+  }
+}
+
+/* Tiles outlined instead of filled: favourites, cards, buttons. */
+@scope (html[data-parts~='tiles-outlined']) {
+  .seg {
+    background: none;
+    box-shadow: inset 0 0 0 var(--loafer-line-part) var(--line);
+  }
+}
+
+/* Rows with a hairline between them. */
+@scope (html[data-parts~='rows-lined']) {
+  /* The page: a line round it, as the window has round a web page. */
+  .content {
+    margin: 12px 12px 12px 0;
+    border: var(--loafer-line-part) solid var(--line);
+    border-radius: var(--loafer-radius-page);
+    overflow: hidden;
+  }
+
+  :scope.frame-buttons .content {
+    margin-top: 32px;
+  }
+
+  :scope.frame-buttons .scroll {
+    margin-top: 0;
+  }
+
+  .group {
+    position: relative;
+  }
+
+  .group:not(:last-child, .on, :hover)::after {
+    content: '';
+    position: absolute;
+    right: 10px;
+    bottom: 0;
+    left: 10px;
+    height: var(--loafer-line-part);
+    background: var(--line);
+  }
+
+  .group-title {
+    margin-left: 0;
+  }
+
+  /* Lists: hairlines on the page itself, no cards. */
+  .card {
+    border-radius: 0;
+    background: none;
+    overflow: visible;
+  }
+
+  .card.themes {
+    padding-inline: 0;
+  }
+
+  .row {
+    padding-inline: 0;
+  }
+
+  .card:not(.themes) > .row:is(.link, .clickable):hover {
+    margin-inline: -12px;
+    padding-inline: 12px;
+    width: calc(100% + 24px);
+    border-radius: var(--loafer-radius-md);
+  }
+
+  .card > .note {
+    padding-inline: 0;
+  }
+
+  .note {
+    margin-inline: 0;
+  }
+}
+
+/* Fields as a line of text with a hairline under it. */
+@scope (html[data-parts~='fields-lined']) {
+  .search {
+    padding: 0;
+    border-bottom: var(--loafer-line-part) solid var(--line);
+    border-radius: 0;
+    background: none;
+  }
+}
+
+/* Fields in a box. */
+@scope (html[data-parts~='fields-box']) {
+  .search {
+    border: var(--loafer-line-part) solid var(--line);
+    background: none;
+  }
+}
+
+@scope (html[data-parts~='fields-box'][data-parts~='shadow-hard']) {
+  .search {
+    background: var(--theme-paper);
+  }
+}
+
+/* What is chosen, the look the other way round or in the theme's accent. */
+@scope (html:is([data-parts~='chosen-reversed'], [data-parts~='chosen-accent'])) {
+  body:not(.searching) .group.on {
+    --text: var(--loafer-chosen-text);
+    --text-dim: var(--loafer-chosen-dim);
+    --hover: color-mix(in srgb, var(--loafer-chosen-text) 16%, transparent);
+    --field: color-mix(in srgb, var(--loafer-chosen-text) 10%, transparent);
+    --pill: color-mix(in srgb, var(--loafer-chosen-text) 20%, transparent);
+    background: var(--loafer-chosen);
+    box-shadow: var(--loafer-chosen-shadow, var(--lift));
+    color: var(--loafer-chosen-text);
+  }
+
+  .seg button.on {
+    background: var(--loafer-chosen);
+    color: var(--loafer-chosen-text);
+  }
+}
+
+/* What is chosen, with a bar at its start. */
+@scope (html[data-parts~='chosen-bar']) {
+  body:not(.searching) .group.on {
+    border-radius: 0;
+    background: color-mix(in srgb, var(--text) 7%, transparent);
+    box-shadow: inset 4px 0 0 var(--theme-accent, var(--text));
+  }
+}
+
+/* Hard shadows: a card stands on one, filled, with the line round it. */
+@scope (html[data-parts~='shadow-hard']) {
+  /* The list clips at its sides: room for the chosen one's. */
+  .groups {
+    margin-right: -10px;
+    padding-right: 10px;
+  }
+}
+
+/* With lines between rows there are no cards. */
+@scope (html[data-parts~='shadow-hard']:not([data-parts~='rows-lined'])) {
+  .card:not(.themes) {
+    border: var(--loafer-line-width) solid var(--line);
+    background: var(--navy);
+    box-shadow: var(--loafer-shadow-card);
+  }
+}
+
+/* Rows closer together (LOAF-594). */
+@scope (html[data-parts~='spacing-tight']) {
+  .group {
+    height: 30px;
+  }
+
+  .row {
+    min-height: 44px;
+    padding-block: 7px;
+  }
+
+  .themes .row {
+    padding: 0;
+  }
+}
+
+/* Rows further apart. */
+@scope (html[data-parts~='spacing-roomy']) {
+  .group {
+    height: 42px;
+  }
+
+  .row {
+    min-height: 58px;
+  }
+}

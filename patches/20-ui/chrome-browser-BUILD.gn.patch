@@ -9,7 +9,7 @@
      ":active_use_util",
      ":after_startup_task_utils",
      ":bad_message",
-@@ -1556,7 +1558,101 @@
+@@ -1556,7 +1558,109 @@
        "chrome_process_singleton.cc",
        "process_singleton_startup_lock.cc",
        "repost_form_warning_controller.cc",
@@ -24,6 +24,8 @@
 +      "ui/loafer/search/site_searches.h",
 +      "ui/loafer/shell/blocked_pages.cc",
 +      "ui/loafer/shell/blocked_pages.h",
++      "ui/loafer/shell/own_themes.cc",
++      "ui/loafer/shell/own_themes.h",
 +      "ui/loafer/shell/page_colors.cc",
 +      "ui/loafer/shell/page_colors.h",
 +      "ui/loafer/shell/pip_bring_back.cc",
@@ -38,6 +40,8 @@
 +      "ui/loafer/shell/prompt_motion.h",
 +      "ui/loafer/shell/shell_prefs.cc",
 +      "ui/loafer/shell/shell_prefs.h",
++      "ui/loafer/shell/space_pattern.cc",
++      "ui/loafer/shell/space_pattern.h",
 +      "ui/loafer/shell/link_window.cc",
 +      "ui/loafer/shell/link_window.h",
 +      "ui/loafer/widevine/widevine_prompt.cc",
@@ -74,6 +78,8 @@
 +      "ui/loafer/whats_new/whats_new.h",
 +      "ui/loafer/update/update_service.cc",
 +      "ui/loafer/update/update_service.h",
++      "ui/loafer/report/report_problem.cc",
++      "ui/loafer/report/report_problem.h",
 +      "ui/loafer/spaces/space_tab_data.cc",
 +      "ui/loafer/spaces/space_tab_data.h",
 +      "ui/loafer/spaces/space_storage.cc",
@@ -88,6 +94,8 @@
 +      "ui/loafer/sync/sync_lan.h",
 +      "ui/loafer/adblock/tracker_warning.cc",
 +      "ui/loafer/adblock/tracker_warning.h",
++      "ui/loafer/sync/own_themes_sync.cc",
++      "ui/loafer/sync/own_themes_sync.h",
 +      "ui/loafer/sync/sync_parts.cc",
 +      "ui/loafer/sync/sync_parts.h",
 +      "ui/loafer/sync/sync_service.cc",
@@ -112,7 +120,7 @@
      deps += [
        ":chrome_process_singleton",
        ":repost_form_warning_controller",
-@@ -2266,6 +2362,17 @@
+@@ -2266,6 +2370,17 @@
      "//components/webui/chrome_urls/mojom:mojo_bindings",
    ]
  

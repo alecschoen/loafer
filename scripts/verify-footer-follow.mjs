@@ -12,6 +12,9 @@
 //   - the row glides there, not at once, and the lit icon is in view at the
 //     end of every switch;
 //   - a narrower row, and wide again, keep it in the middle;
+//   - in a theme with the spaces' names there (LOAF-597), at each end of the
+//     row nothing fades the first or the last name, and between them both
+//     ends fade: after a glide too, which left the last one faded;
 //   - with --loafer-no-animations the row is there at once, with no glide.
 //
 // Headless; swipes by DevTools' synthesizeScrollGesture, as in
@@ -60,11 +63,11 @@ const ROW = `(() => {
           gliding: [...bar.querySelectorAll('.sp')].some(x => x.getAnimations().length > 0)};
 })()`;
 
-async function launch(extra) {
+async function launch(extra, theme = {}) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'loafer-footer-follow-'));
   fs.mkdirSync(path.join(profile, 'Default'));
   fs.writeFileSync(path.join(profile, 'Default', 'Preferences'), JSON.stringify({loafer: {spaces: {folders_v2: true, favorites: [], next_id: 30,
-    spaces: NAMES.map((name, i) => ({id: i + 1, name, emoji: '', color: COLORS[i], text: 'light', folders: [], pins: []}))}}}));
+    spaces: NAMES.map((name, i) => ({id: i + 1, name, emoji: '', color: COLORS[i], text: 'light', ...theme, folders: [], pins: []}))}}}));
   const logPath = path.join(profile, 'chrome.log'), log = fs.openSync(logPath, 'w');
   const child = spawn(bin, ['--ozone-platform=headless', '--ozone-override-screen-size=1920,1200', '--enable-features=LoaferShell',
     '--disable-features=OptimizationHints,MediaRouter', '--no-sandbox', '--disable-gpu', '--password-store=basic', '--disable-audio-output', '--test-type',
@@ -102,7 +105,7 @@ const swipe = async (c, dir) => {
   return !!r?.result;
 };
 const key = async (c, right) => {
-  const k = right ? {key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39} : {key: 'ArrowLeft', code: 'ArrowLeft', windowsVirtualKeyCode: 37};
+  const k = right ? {key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39, nativeVirtualKeyCode: 39} : {key: 'ArrowLeft', code: 'ArrowLeft', windowsVirtualKeyCode: 37, nativeVirtualKeyCode: 37};
   await c.send('Input.dispatchKeyEvent', {type: 'rawKeyDown', modifiers: 2 | 1, ...k});
   await c.send('Input.dispatchKeyEvent', {type: 'keyUp', modifiers: 2 | 1, ...k});
 };
@@ -124,7 +127,7 @@ const key = async (c, right) => {
       const before = await c.eval(ROW);
       await go(d);
       const next = Math.max(0, Math.min(NAMES.length - 1, at + (d === 'L' ? 1 : -1)));
-      await until(async () => (await c.eval(ROW)).name === NAMES[next], 3000);
+      if (!await until(async () => (await c.eval(ROW)).name === NAMES[next], 3000)) worst ||= `${NAMES[next]} never came`;
       await until(async () => !(await c.eval(ROW)).gliding && !(await c.eval(ROW)).drop, 3000);
       await sleep(80);
       const s = await c.eval(ROW);
@@ -169,6 +172,31 @@ const key = async (c, right) => {
   await quit();
 }
 
+// The names, in Oxford.
+{
+  console.log('>> the spaces by name');
+  const {c, quit} = await launch([], {theme: 'oxford', look: 'oxford'});
+  const FADE = `(() => { const bar = document.querySelector('#spaces'), b = bar.getBoundingClientRect(), all = [...bar.querySelectorAll('.sp')], first = all[0].getBoundingClientRect(), last = all.at(-1).getBoundingClientRect();
+    return {before: bar.classList.contains('more-before'), after: bar.classList.contains('more-after'), cutBefore: first.left < b.left - 1, cutAfter: last.right > b.right + 1,
+            gliding: all.some(x => x.getAnimations().length > 0)}; })()`;
+  const wrong = [], seen = new Set();
+  let at = 0;
+  for (const d of [...'LLLLLLRRRRRR']) {
+    await key(c, d === 'L');
+    at += d === 'L' ? 1 : -1;
+    if (!await until(async () => (await c.eval(ROW)).name === NAMES[at], 3000)) wrong.push(`${NAMES[at]} never came`);
+    await sleep(100);
+    await until(async () => !(await c.eval(FADE)).gliding, 3000);
+    await sleep(120);
+    const f = await c.eval(FADE);
+    if (f.before !== f.cutBefore || f.after !== f.cutAfter) wrong.push(`${NAMES[at]} ${JSON.stringify(f)}`);
+    seen.add(`${f.before}${f.after}`);
+  }
+  check(!wrong.length, `a name fades only where more follows${wrong.length ? `, but: ${wrong.join('; ')}` : ''}`);
+  check(seen.has('truefalse') && seen.has('falsetrue'), `at both ends of the row (${[...seen].join(', ')})`);
+  await quit();
+}
+
 // Animations off: there at once.
 {
   console.log('>> --loafer-no-animations');
@@ -176,7 +204,7 @@ const key = async (c, right) => {
   let worst = '', glided = false;
   for (let i = 0; i < 5; i++) {
     await key(c, true);
-    await until(async () => (await c.eval(ROW)).name === NAMES[i + 1], 3000);
+    if (!await until(async () => (await c.eval(ROW)).name === NAMES[i + 1], 3000)) worst ||= `${NAMES[i + 1]} never came`;
     const s = await c.eval(ROW);
     glided ||= s.gliding;
     const [ok, what] = settledOk(s);

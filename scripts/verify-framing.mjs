@@ -105,7 +105,8 @@ if (WIN) console.log('   (Windows: the caption strip above a docked sidebar\'s p
 const settle = () => sleep(1200);
 await settle();
 
-// --- the margin: even on all four sides, including next to the sidebar ------
+// --- the margin: at the top, the right and the bottom; at the left the sidebar
+// itself, up to the page (LOAF-597), or hidden the margin there too ---------
 let s = await snapshot();
 check(!!(s && s.page && s.sidebar), 'BrowserView, page and sidebar found in the views tree');
 if (!s?.page || !s?.sidebar) process.exit(1);
@@ -119,8 +120,9 @@ const edges = v => ({
   bottom: v.bv.h - (v.page.y + v.page.h),
 });
 const e = edges(s);
-check(Object.values(e).every(d => d === MARGIN),
-      `page sits ${MARGIN}px from the sidebar, right, top and bottom ` +
+const even = v => Object.entries(edges(v)).every(([side, d]) => d === (side === 'left' ? 0 : MARGIN));
+check(even(s),
+      `page starts where the sidebar ends, ${MARGIN}px from the right, top and bottom ` +
       `(left ${e.left}, right ${e.right}, top ${e.top}, bottom ${e.bottom})` +
       (STRIP ? `; its top at the strip's bottom, y ${s.page.y}` : ''));
 
@@ -143,9 +145,8 @@ const before = (await br.send('Browser.getWindowBounds', {windowId})).result?.bo
 await br.send('Browser.setWindowBounds', {windowId, bounds: {width: before.width - 120, height: before.height - 80}});
 await settle();
 s = await snapshot();
-const e2 = edges(s);
 check(cornersHidden(s), 'no floating corner after resizing');
-check(Object.values(e2).every(d => d === MARGIN), `margin still ${MARGIN}px after resizing`);
+check(even(s), `margin still ${MARGIN}px after resizing`);
 
 // Ctrl+S hides the sidebar and back (Ctrl+B until LOAF-186): two more relayouts. Hidden, its region
 // is only the peek's hot zone (LOAF-78) -- the bare margin at the window's
@@ -176,7 +177,7 @@ if (state === 'fullscreen') {
   await br.send('Browser.setWindowBounds', {windowId, bounds: {windowState: 'normal'}});
   await sleep(2000);
   const n = await snapshot();
-  check(Object.values(edges(n)).every(d => d === MARGIN) && cornersHidden(n),
+  check(even(n) && cornersHidden(n),
         'margin back and no floating corner after leaving fullscreen');
   const nr = n.webviews.find(w => w.visible && w.w > 0)?.radii;
   check(nr === want, `and the corners rounded to ${RADIUS}px again (layer radii ${nr})`);

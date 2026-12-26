@@ -23,6 +23,7 @@
 #include <string>
 #include <vector>
 
+#include "base/callback_list.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
@@ -69,7 +70,8 @@ class SettingsPart {
   void Stop();
   void set_on_change(base::RepeatingClosure cb) { on_change_ = std::move(cb); }
 
-  // {"items": {name: {"v", "t"}}, "engines": [...]}
+  // {"items": {name: {"v", "t"}}, "engines": [...], "themes":
+  // BuildOwnThemes()}
   base::DictValue Build();
   // |version| is the peer's Loafer version: shortcuts only from the same
   // x.y, where the command ids mean the same commands. |adopt|: take the
@@ -103,6 +105,8 @@ class SettingsPart {
   base::RepeatingClosure on_change_;
   PrefChangeRegistrar local_;
   PrefChangeRegistrar profile_prefs_;
+  // The person's own themes (LOAF-592; own_themes_sync.h).
+  base::CallbackListSubscription own_themes_;
 };
 
 // --- site settings' blocks ------------------------------------------------------------

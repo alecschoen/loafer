@@ -10,6 +10,9 @@
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/color/color_provider_key.h"
 
+namespace loafer {
+struct ThemeLook;
+}
 namespace ui {
 class ColorProvider;
 }
@@ -26,6 +29,19 @@ std::optional<SkColor> LoaferSpaceColor(const ui::ColorProviderKey& key);
 inline constexpr SkAlpha kLoaferLightTextAlpha = 0xFE;
 inline constexpr SkAlpha kLoaferDarkTextAlpha = 0xFD;
 std::optional<bool> LoaferSpaceDarkText(const ui::ColorProviderKey& key);
+
+// So does its theme's look (LOAF-589, LOAF-594): each look's marks
+// are the six here -- text light or dark, for a window, a page in a tab and a
+// page of its own -- kLoaferLookStep lower for each look's number
+// (loafer::ThemeLookSlot). The colour stays the space's: Chromium derives
+// others from it. A byte has room for kLoaferLookSlots looks; one past that
+// is drawn in the plain shades of its colour.
+inline constexpr SkAlpha kLoaferLookStep = 6;
+inline constexpr int kLoaferLookSlots = 41;
+// The mark for a window's colour. |look| null: the space's own colours.
+SkAlpha LoaferSpaceMark(bool dark_text, const loafer::ThemeLook* look);
+// The look a marked key carries, or null.
+const loafer::ThemeLook* LoaferThemeLookOf(const ui::ColorProviderKey& key);
 
 // How much lighter than the space the empty window's page is: Alec chose 25%
 // (2026-09-23), a clearly lighter card inside the frame, still recognisably

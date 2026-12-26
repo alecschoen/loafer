@@ -65,3 +65,9 @@ LOAF-564 developer-only: a fix during a Release is exported, and only what it ch
 LOAF-568 developer-only: the commit stamping a Release's notes doesn't count toward the version.
 LOAF-569 developer-only: the syntax check finds its compile command again.
 LOAF-570 developer-only: a Windows check of how Loafer looks, from the screen's own pixels.
+LOAF-586 developer-only: Loafer's pages take their corners from one shared set of values, the groundwork of themes; nothing looks different.
+LOAF-587 developer-only: Loafer's pages take their text sizes, heading font, lines and shadows from the shared values too, for themes; nothing looks different.
+LOAF-588 developer-only: a space's shades are worked out in one place for every Loafer page, and checked against the native copy; nothing looks different.
+LOAF-560 developer-only: a Release runs again only the checks a fix to them concerns.
+LOAF-593 developer-only: a theme is a choice for each part of the sidebar, the groundwork of making one's own; nothing looks different.
+LOAF-596 developer-only: the README says where to download Loafer.

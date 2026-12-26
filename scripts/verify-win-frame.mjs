@@ -19,6 +19,12 @@
 //   card's sides (LOAF-490): the screen's pixels just under the band at
 //   the card's top corners are the strip's colour, the page's white past
 //   the curves. With WIN_FRAME_SHOT=<file.png>, a screenshot of it out.
+// - The same in Oxford (LOAF-597): the theme's line round the page along the
+//   strip's bottom and round the corner, where it is with the sidebar docked.
+// - An empty window with the sidebar hidden (LOAF-507): the sidebar's card is
+//   held out, and the window's top edge still brings the strip, under the
+//   card, which stays; its buttons work, and over the card the window is the
+//   sidebar's, not the title bar.
 // - Fullscreen: no buttons, the page the whole window.
 //
 // Views over UI DevTools; Windows' side (WM_NCHITTEST, the real pointer, the
@@ -56,6 +62,11 @@ async function until(fn, ms = 8000, step = 200) {
 
 // --- the browser, through the stand-in ----------------------------------------
 const log = path.join(TMP, 'chrome.log');
+// Home in Loafer's look, and an empty space in Oxford.
+fs.mkdirSync(path.join(TMP, 'profile', 'Default'), {recursive: true});
+fs.writeFileSync(path.join(TMP, 'profile', 'Default', 'Preferences'), JSON.stringify({loafer: {spaces: {folders_v2: true, next_id: 3, favorites: [], spaces: [
+  {id: 1, name: 'Home', emoji: 'icon:house', color: '#1e2b4a', color2: '', text: 'auto', folders: [], pins: []},
+  {id: 2, name: 'Oxford', emoji: 'icon:briefcase', color: '#1e2b4a', color2: '', text: 'auto', theme: 'oxford', look: 'oxford', folders: [], pins: []}]}}}));
 const child = spawn(BIN, [
   '--test-type', '--disable-audio-output', '--disable-features=OptimizationHints,MediaRouter',
   '--password-store=basic', '--loafer-no-animations', `--user-data-dir=${path.join(TMP, 'profile')}`,
@@ -131,9 +142,9 @@ async function snapshot() {
     if (c === 'BrowserCaptionButtonContainer') s.buttons = v;
     if (c === 'WindowsCaptionButton') s.captionButtons.push(v);
     if (/HotZone$/.test(c)) s.hotZone = v;  // LoaferCaptionStrip::HotZone
-    // The strip: the frame's own plain view, the 32 px band and the 10 px
-    // corners under it (LOAF-490).
-    if (parentCls === 'BrowserFrameViewWin' && c === 'View' && p.h === STRIP + CORNER) s.strip = v;
+    // The strip: a plain view beside the sidebar's region and just under it
+    // (LOAF-507), the 32 px band and the 10 px corners under it (LOAF-490).
+    if (c === 'View' && p.h === STRIP + CORNER && parentCls === 'BrowserView') s.strip = v;
     if (c === 'BrowserView') s.bv = v;
     if (parentCls === 'BrowserView' && c === 'MultiContentsView') s.page = v;
     if (parentCls === 'BrowserView' && c === 'VerticalTabStripRegionView') s.sidebar = v;
@@ -189,10 +200,12 @@ if (h) {
   check(h[5] === HT.CLIENT && h[6] === HT.CLIENT, `the page and the sidebar are the window's own, HTCLIENT (${h[5]}, ${h[6]})`);
 } else check(false, 'the hit test ran in the session');
 
-// The system menu, with the real pointer.
-let m = await probe(`[LoaferProbe]::Click(${stripX}, 16, 'right'); Start-Sleep -Milliseconds 700; ` +
-  `$shown = [LoaferProbe]::MenuShown(); [LoaferProbe]::Key(0x1B); Start-Sleep -Milliseconds 400; ` +
-  `Out-Json @{onTop = [LoaferProbe]::OnTop(${stripX}, 16); shown = $shown; after = [LoaferProbe]::MenuShown()}`, 'system menu');
+// The system menu, with the real pointer. Waited for, up to 5 s: on a busy VM
+// it came up between the look at 700 ms and the one after.
+let m = await probe(`function Menu($want) { for ($i = 0; $i -lt 50 -and [LoaferProbe]::MenuShown() -ne $want; $i++) { Start-Sleep -Milliseconds 100 }; [LoaferProbe]::MenuShown() }; ` +
+  `[LoaferProbe]::Click(${stripX}, 16, 'right'); $shown = Menu $true; Start-Sleep -Milliseconds 200; ` +
+  `[LoaferProbe]::Key(0x1B); $after = Menu $false; ` +
+  `Out-Json @{onTop = [LoaferProbe]::OnTop(${stripX}, 16); shown = $shown; after = $after}`, 'system menu');
 check(m?.shown === true, `a right-click on the strip opens Windows' system menu (${JSON.stringify(m)})`);
 check(m?.after === false, 'and Escape closes it');
 
@@ -289,6 +302,65 @@ if (s) {
   const back = await until(async () => { const v = await snapshot(); return v?.sidebar && v.sidebar.w > MARGIN && v.buttons?.visible ? v : null; });
   check(!!back && back.page.y === Math.max(STRIP, MARGIN) && !back.strip?.visible,
         `Ctrl+S again: docked, the buttons above the page again (${fmt(back?.buttons)}, page y ${back?.page?.y})`);
+}
+
+// ================================================================================
+console.log('>> hidden, an empty window, in Oxford');
+{
+  const t = await until(async () => (await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json()).find(x => (x.url || '').startsWith('chrome://loafer-sidebar')));
+  const sc = cdp(t.webSocketDebuggerUrl); await sc.ready;
+  const go = id => sc.send('Runtime.evaluate', {expression: `document.querySelector('.sp[data-space="${id}"]').click(), 1`});
+  await key('rawKeyDown'); await key('keyUp');
+  await until(async () => { const v = await snapshot(); return v?.sidebar && v.sidebar.w <= MARGIN; });
+  await go(2);
+  const held = await until(async () => { const v = await snapshot(); return v?.sidebar?.visible && v.sidebar.w > 100 ? v : null; });
+  check(!!held && !held.buttons?.visible, `the empty window holds the sidebar out, no buttons yet (${fmt(held?.sidebar)})`);
+  if (held) {
+    const x = Math.round(held.frame.x + held.frame.w / 2);
+    await probe(`[LoaferProbe]::Move(${x}, 300); Start-Sleep -Milliseconds 300; [LoaferProbe]::Move(${x}, 2); Out-Json @{moved = $true}`, 'top edge');
+    const out = await until(async () => { const v = await snapshot(); return v?.strip?.visible && v?.buttons?.visible ? v : null; }, 3000, 100);
+    check(!!out, `the pointer on the window's top edge brings the strip out there too (${fmt(out?.strip)}, ${fmt(out?.buttons)})`);
+    await sleep(900);
+    const still = await snapshot();
+    check(!!still?.strip?.visible && still.sidebar?.w > 100, `both stay out (${fmt(still?.strip)}, sidebar ${fmt(still?.sidebar)})`);
+    if (out && still) {
+      const [, mx, cl] = [...still.visibleButtons].sort((a, b) => a.x - b.x);
+      const over = [still.sidebar.x + still.sidebar.w / 2, 24];
+      const hh = await hits([[x, 16], mid(mx), mid(cl), over]);
+      check(hh?.[0] === HT.CAPTION && hh?.[1] === HT.MAXBUTTON && hh?.[2] === HT.CLIENT, `the title bar and its buttons answer (${JSON.stringify(hh)})`);
+      check(hh?.[3] === HT.CLIENT, `over the sidebar's card it is the sidebar's (${hh?.[3]})`);
+      if (process.env.WIN_FRAME_SHOT) {
+        spawnSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'win/vm.sh'), ['shot', process.env.WIN_FRAME_SHOT.replace(/\.png$/, '-empty.png')], {encoding: 'utf8'});
+      }
+      const mm = await probe(`[LoaferProbe]::Click(${mid(mx).join(', ')}, 'left'); Start-Sleep -Milliseconds 1200; Out-Json ([LoaferProbe]::Info())`, 'maximise');
+      check(mm?.maximized === true, `maximise, clicked there, maximises (${mm?.maximized})`);
+      await setState('normal'); await sleep(1200);
+    }
+    await probe(`[LoaferProbe]::Move(${x}, 400); Out-Json @{moved = $true}`, 'down');
+    const gone = await until(async () => { const v = await snapshot(); return v && !v.strip?.visible && !v.buttons?.visible ? v : null; }, 4000, 100);
+    check(!!gone && gone.sidebar?.w > 100, `off it the strip goes, the sidebar stays (${fmt(gone?.sidebar)})`);
+
+    // A white page: the theme's line round it, along the strip's bottom.
+    const made = (await br.send('Target.createTarget', {url: 'data:text/html,<title>White</title><body style="background:%23fff">'})).result?.targetId;
+    await until(async () => { const v = await snapshot(); return v?.sidebar && v.sidebar.w <= MARGIN; });
+    await probe(`[LoaferProbe]::Move(${x}, 2); Out-Json @{moved = $true}`, 'top edge');
+    const page = await until(async () => { const v = await snapshot(); return v?.strip?.visible && v?.buttons?.visible ? v : null; }, 3000, 100);
+    const scale = (w0.dpi || 96) / 96;
+    // The last whole pixel over the strip's bottom: half a one rounds down past it.
+    const px = page && await probe(`Out-Json @{line = [LoaferProbe]::Pixel(${x}, ${STRIP - 1 / scale}); above = [LoaferProbe]::Pixel(${x}, ${STRIP - 4}); below = [LoaferProbe]::Pixel(${x}, ${STRIP + 2})}`, 'line');
+    const rgb = v => v ? [1, 3, 5].map(i => parseInt(v.slice(i, i + 2), 16)) : null, is = (a, b) => !!a && a.every((v, i) => Math.abs(v - b[i]) <= 12);
+    check(is(rgb(px?.line), [0x45, 0x41, 0x3a]) && is(rgb(px?.above), [0x0b, 0x0b, 0x0c]) && is(rgb(px?.below), [255, 255, 255]),
+          `Oxford's line along the strip's bottom, its black above, the page below (${JSON.stringify(px)})`);
+    if (page && process.env.WIN_FRAME_SHOT) {
+      spawnSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'win/vm.sh'), ['shot', process.env.WIN_FRAME_SHOT.replace(/\.png$/, '-oxford.png')], {encoding: 'utf8'});
+    }
+    await probe(`[LoaferProbe]::Move(${x}, 400); Out-Json @{moved = $true}`, 'down');
+    if (made) await br.send('Target.closeTarget', {targetId: made});
+  }
+  await go(1); await sleep(600);
+  await key('rawKeyDown'); await key('keyUp');
+  await until(async () => { const v = await snapshot(); return v?.sidebar && v.sidebar.w > MARGIN && v.buttons?.visible; });
+  sc.close();
 }
 
 // ================================================================================

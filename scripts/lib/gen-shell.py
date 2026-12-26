@@ -206,9 +206,11 @@ source_set("loafer_settings_ui") {
     "loafer_settings/loafer_settings_index.cc",
     "loafer_settings/loafer_settings_page_handler.cc",
     "loafer_settings/loafer_settings_ui.cc",
+    "loafer_settings/loafer_theme_files.cc",
   ]
   public = [
     "loafer_settings/loafer_settings_index.h",
+    "loafer_settings/loafer_theme_files.h",
     "loafer_settings/loafer_settings_page_handler.h",
     "loafer_settings/loafer_settings_ui.h",
   ]
@@ -222,6 +224,7 @@ source_set("loafer_settings_ui") {
     "//chrome/browser/profile_resetter",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/resources/loafer_settings:resources",
+    "//chrome/browser/resources/loafer_sidebar:resources",
     "//chrome/browser/ui/webui/top_chrome",
     "//components/url_matcher",
     "//components/version_info",
@@ -392,6 +395,8 @@ source_set("loafer_sidebar_ui") {
            '      "loafer/search/site_searches.h",\n'
            '      "loafer/shell/blocked_pages.cc",\n'
            '      "loafer/shell/blocked_pages.h",\n'
+           '      "loafer/shell/own_themes.cc",\n'
+           '      "loafer/shell/own_themes.h",\n'
            '      "loafer/shell/page_colors.cc",\n'
            '      "loafer/shell/page_colors.h",\n'
            '      "loafer/shell/pip_bring_back.cc",\n'
@@ -406,6 +411,8 @@ source_set("loafer_sidebar_ui") {
            '      "loafer/shell/prompt_motion.h",\n'
            '      "loafer/shell/shell_prefs.cc",\n'
            '      "loafer/shell/shell_prefs.h",\n'
+           '      "loafer/shell/space_pattern.cc",\n'
+           '      "loafer/shell/space_pattern.h",\n'
            '      "loafer/shell/link_window.cc",\n'
            '      "loafer/shell/link_window.h",\n'
            '      "loafer/widevine/widevine_prompt.cc",\n'
@@ -442,6 +449,8 @@ source_set("loafer_sidebar_ui") {
            '      "loafer/whats_new/whats_new.h",\n'
            '      "loafer/update/update_service.cc",\n'
            '      "loafer/update/update_service.h",\n'
+           '      "loafer/report/report_problem.cc",\n'
+           '      "loafer/report/report_problem.h",\n'
            '      "loafer/spaces/space_tab_data.cc",\n'
            '      "loafer/spaces/space_tab_data.h",\n'
            '      "loafer/spaces/space_storage.cc",\n'
@@ -456,6 +465,8 @@ source_set("loafer_sidebar_ui") {
            '      "loafer/sync/sync_lan.h",\n'
            '      "loafer/adblock/tracker_warning.cc",\n'
            '      "loafer/adblock/tracker_warning.h",\n'
+           '      "loafer/sync/own_themes_sync.cc",\n'
+           '      "loafer/sync/own_themes_sync.h",\n'
            '      "loafer/sync/sync_parts.cc",\n'
            '      "loafer/sync/sync_parts.h",\n'
            '      "loafer/sync/sync_service.cc",\n'
@@ -2011,6 +2022,15 @@ source_set("loafer_sidebar_ui") {
                        "  if (loafer::shell::AlwaysCustomFrame() &&\n"
                        "      !is_fullscreen(layout_data_->window_state)) {\n"
                        "    const int m = loafer::shell::ContentMargin();\n"
+                       "    // The docked sidebar has the room beside the page (LOAF-597).\n"
+                       "    const int loafer_left =\n"
+                       "        layout_data_->tab_strip_type == TabStripType::kVertical &&\n"
+                       "                IsParentedTo(views().vertical_tab_strip_region_view,\n"
+                       "                             views().browser_view)\n"
+                       "            ? LoaferSidebarSlide::PageMargin(\n"
+                       "                  views().vertical_tab_strip_region_view,\n"
+                       "                  horizontal_layout.vertical_tab_strip_width, m)\n"
+                       "            : m;\n"
                        "    // Upstream slides the page 1 DIP under the sidebar on fractional\n"
                        "    // scales to hide a seam; with a margin there is no seam, and the\n"
                        "    // overlap would only make the left margin 1 DIP short.\n"
@@ -2037,7 +2057,7 @@ source_set("loafer_sidebar_ui") {
                        "             ? loafer::shell::CaptionStripExtra()\n"
                        "             : 0);\n"
                        "    loafer_contents_rect.Inset(gfx::Insets::TLBR(\n"
-                       "        loafer_top, m + overlap, m, m));\n"
+                       "        loafer_top, loafer_left + overlap, m, m));\n"
                        "  }\n"
                        "  // ...with rounded corners, decided here with the margin on every pass:\n"
                        "  // square in fullscreen, where the page meets the screen's edges. Set\n"
@@ -2114,7 +2134,7 @@ source_set("loafer_sidebar_ui") {
                        "      vertical_tab_strip_bounds = peek->HiddenBounds(\n"
                        "          gfx::Rect(vertical_tab_strip_bounds.x(),\n"
                        "                    params.visual_client_area.y(),\n"
-                       "                    views().vertical_tab_strip_region_view->uncollapsed_width(),\n"
+                       "                    views().vertical_tab_strip_region_view->loafer_docked_width(),\n"
                        "                    params.visual_client_area.height()),\n"
                        "          is_fullscreen(layout_data_->window_state)\n"
                        "              ? 0\n"
@@ -2137,19 +2157,23 @@ source_set("loafer_sidebar_ui") {
                        "    layout.AddChild(views().vertical_tab_strip_region_view,\n"
                        "                    loafer_region_bounds,\n"
                        "                    layout_data_->tab_strip_type == TabStripType::kVertical);\n"
-                       "    // The sidebar's resize handle, in the gap beside it (LOAF-86): laid\n"
+                       "    // The sidebar's resize handle, over its end by the page (LOAF-86,\n"
+                       "    // LOAF-597); away while a menu reaches over the page there. Laid\n"
                        "    // out with the region, in the same pass, so it keeps up with a drag.\n"
                        "    // Placed a task later, it trailed the sidebar's edge (Alec's test).\n"
                        "    if (LoaferSidebarPeek* peek =\n"
                        "            views().vertical_tab_strip_region_view->loafer_peek();\n"
                        "        peek && peek->resize_handle()) {\n"
+                       "      const int loafer_handle =\n"
+                       "          views().vertical_tab_strip_region_view->loafer_handle_width();\n"
                        "      layout.AddChild(\n"
                        "          peek->resize_handle(),\n"
-                       "          gfx::Rect(vertical_tab_strip_bounds.right(),\n"
-                       "                    vertical_tab_strip_bounds.y(),\n"
-                       "                    loafer::shell::ContentMargin(),\n"
+                       "          gfx::Rect(vertical_tab_strip_bounds.right() - loafer_handle,\n"
+                       "                    vertical_tab_strip_bounds.y(), loafer_handle,\n"
                        "                    vertical_tab_strip_bounds.height()),\n"
-                       "          !peek->Hidden() && !is_fullscreen(layout_data_->window_state));\n"
+                       "          !peek->Hidden() && !is_fullscreen(layout_data_->window_state) &&\n"
+                       "              !views()\n"
+                       "                   .vertical_tab_strip_region_view->loafer_menu_overhang());\n"
                        "    }\n",
                        "peek bounds"))
     print("   " + edit(tl, "    if (vertical_tabs_bottom_corner_amount > 0.0) {\n"
@@ -2169,7 +2193,9 @@ source_set("loafer_sidebar_ui") {
                        "          is_fullscreen(layout_data_->window_state)\n"
                        "              ? 0\n"
                        "              : loafer::shell::ContentCornerRadius());\n"
-                       "      shadow_frame->SetShadowOpacity(1.0);\n"
+                       "      // A theme's hard shadow is the peek's own (LOAF-597).\n"
+                       "      shadow_frame->SetShadowOpacity(\n"
+                       "          loafer_peek->HasHardShadow() ? 0.0 : 1.0);\n"
                        "      shadow_frame->SetShadowVisible(true);\n"
                        "    } else if (vertical_tabs_bottom_corner_amount > 0.0) {\n"
                        "      shadow_frame->SetShadowCornerRadius(vertical_tabs_bottom_corner_size);\n"
@@ -2272,9 +2298,12 @@ source_set("loafer_sidebar_ui") {
                        "        views::View::ConvertPointToTarget(\n"
                        "            this, vertical_tab_strip_region_view_, &in_side);\n"
                        "        over = vertical_tab_strip_region_view_->HitTestPoint(in_side);\n"
+                       "        // The resize handle lies over it (LOAF-86, LOAF-597): its own,\n"
+                       "        // not the window's to move.\n"
+                       "        const bool on_handle = LoaferResizeHandle::IsAt(this, in_bv);\n"
                        "        // The sidebar's own top strip drags too (LOAF-61): its page\n"
                        "        // marks it app-region: drag, buttons excepted.\n"
-                       "        if (over) {\n"
+                       "        if (over && !on_handle) {\n"
                        "          if (LoaferSidebarWebView* sidebar = LoaferSidebarWebView::FindIn(\n"
                        "                  vertical_tab_strip_region_view_)) {\n"
                        "            gfx::Point in_sidebar(in_bv);\n"
@@ -2283,14 +2312,6 @@ source_set("loafer_sidebar_ui") {
                        "              return HTCAPTION;\n"
                        "            }\n"
                        "          }\n"
-                       "        }\n"
-                       "      }\n"
-                       "      // The sidebar's resize handle, in the gap beside it (LOAF-86):\n"
-                       "      // its own, not the window's to move.\n"
-                       "      for (views::View* child : children()) {\n"
-                       "        if (!over && views::IsViewClass<LoaferResizeHandle>(child) &&\n"
-                       "            child->GetVisible() && child->bounds().Contains(in_bv)) {\n"
-                       "          over = true;\n"
                        "        }\n"
                        "      }\n"
                        "      // A popup's bar drags the window too, its buttons excepted\n"
@@ -2318,8 +2339,15 @@ source_set("loafer_sidebar_ui") {
                        "bool BrowserView::ShouldDescendIntoChildForEventHandling(\n"
                        "    gfx::NativeView child,\n"
                        "    const gfx::Point& location) {\n"
-                       "  // Loafer: the sidebar's drag strip is window caption, not page.\n"
+                       "  // Loafer: the sidebar's drag strip is window caption, not page; and\n"
+                       "  // its resize handle lies over the page (LOAF-597).\n"
                        "  if (loafer::shell::AlwaysCustomFrame()) {\n"
+                       "    gfx::Point in_view(location);\n"
+                       "    views::View::ConvertPointToTarget(GetWidget()->GetRootView(), this,\n"
+                       "                                      &in_view);\n"
+                       "    if (LoaferResizeHandle::IsAt(this, in_view)) {\n"
+                       "      return false;\n"
+                       "    }\n"
                        "    if (LoaferSidebarWebView* sidebar =\n"
                        "            LoaferSidebarWebView::FindIn(vertical_tab_strip_region_view_)) {\n"
                        "      gfx::Point in_sidebar(location);\n"
@@ -3165,6 +3193,14 @@ source_set("loafer_sidebar_ui") {
                        "        // Loafer (LOAF-62): the top of the page's card, inset as the\n"
                        "        // page is (12f) -- the page then starts at its bottom.\n"
                        "        const int m = loafer::shell::ContentMargin();\n"
+                       "        const int loafer_left =\n"
+                       "            layout_data_->tab_strip_type == TabStripType::kVertical &&\n"
+                       "                    IsParentedTo(views().vertical_tab_strip_region_view,\n"
+                       "                                 views().browser_view)\n"
+                       "                ? LoaferSidebarSlide::PageMargin(\n"
+                       "                      views().vertical_tab_strip_region_view,\n"
+                       "                      horizontal_layout.vertical_tab_strip_width, m)\n"
+                       "                : m;\n"
                        "        const int overlap =\n"
                        "            layout_data_->tab_strip_type == TabStripType::kVertical &&\n"
                        "                    IsParentedTo(views().vertical_tab_strip_region_view,\n"
@@ -3184,18 +3220,19 @@ source_set("loafer_sidebar_ui") {
                        "            (loafer_strip_peek && !loafer_strip_peek->Hidden()\n"
                        "                 ? loafer::shell::CaptionStripExtra()\n"
                        "                 : 0);\n"
-                       "        infobar_bounds.Inset(gfx::Insets::TLBR(0, m + overlap, 0, m));\n"
+                       "        infobar_bounds.Inset(\n"
+                       "            gfx::Insets::TLBR(0, loafer_left + overlap, 0, m));\n"
                        "        infobar_bounds.Offset(0, loafer_infobar_top);\n"
                        "      }\n"
                        "      params.SetTop(params.visual_client_area.y() + loafer_infobar_top +\n"
                        "                    infobar_height);\n",
                        "infobar inside the frame"))
     print("   " + edit(tl, "    loafer_contents_rect.Inset(gfx::Insets::TLBR(\n"
-                           "        loafer_top, m + overlap, m, m));\n",
+                           "        loafer_top, loafer_left + overlap, m, m));\n",
                        "    // Under an infobar the page joins it: the infobar took the top\n"
                        "    // margin (LOAF-62).\n"
                        "    loafer_contents_rect.Inset(gfx::Insets::TLBR(\n"
-                       "        infobar_visible ? 0 : loafer_top, m + overlap, m, m));\n",
+                       "        infobar_visible ? 0 : loafer_top, loafer_left + overlap, m, m));\n",
                        "page joins the infobar"))
     print("   " + edit(tl, "    views().multi_contents_view->SetBackgroundRadii(\n"
                            "        radius > 0 ? gfx::RoundedCornersF(radius) : gfx::RoundedCornersF());\n",
@@ -3268,6 +3305,12 @@ source_set("loafer_sidebar_ui") {
                        '    "loafer_space_color_mixer.cc",\n'
                        '    "loafer_space_color_mixer.h",\n',
                        "loafer scrollbar mixer sources"))
+    # The themes as data (LOAF-594), which the space mixer draws from.
+    print("   " + edit(cbuild, '    "loafer_space_color_mixer.h",\n',
+                       '    "loafer_space_color_mixer.h",\n'
+                       '    "loafer_themes.cc",\n'
+                       '    "loafer_themes.h",\n',
+                       "loafer themes sources"))
 
     # 20b. A site's prompts (LOAF-131): permission prompts and the other
     #      bubbles Chromium hangs off the padlock, or the permission chip,

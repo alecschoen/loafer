@@ -9,7 +9,9 @@ module loafer_settings.mojom;
 struct Look {
   string color;   // "#rrggbb"
   string color2;  // a gradient's other end, "" for a solid colour
-  string text;    // "auto", "light" or "dark"
+  // "auto", "light" or "dark", or the id of the theme's look the space shows,
+  // "oxford-gold" (LOAF-589, loafer::SpaceLook).
+  string text;
 };
 
 // Loafer's own settings (LOAF-191), read and set through Loafer's own code
@@ -22,6 +24,8 @@ struct LoaferPrefs {
   bool keep_window_on_last_tab_close;
   // Links from other apps in a small window (LOAF-504).
   bool link_window;
+  // The sidebar's menu row beside the window's buttons (LOAF-597).
+  bool top_one_line;
   // The profile's.
   bool middle_click_autoscroll;
   bool pip_on_tab_switch;
@@ -39,9 +43,15 @@ struct LoaferPrefs {
   // which the page draws its own text in.
   string ui_font;
   string ui_font_stack;
+  // The theme for everywhere (LOAF-589), one of loafer_themes.h's by id;
+  // Local State. One with a font of its own (Oxford): |ui_font_stack| is its
+  // then, |ui_font| still the one chosen.
+  string theme;
   bool load_tabs_when_opened;
   // Moving a playing tab to a space on another profile asks first (LOAF-301).
   bool ask_before_moving_live;
+  // The sidebar shows a space's profile beside its name (LOAF-597).
+  bool show_space_profile;
   // What a window dragged out of the sidebar starts in (LOAF-127).
   Look breakout_look;
   // Pages' light or dark mode (LOAF-269): ThemeService's colour scheme,
@@ -63,6 +73,21 @@ struct LoaferPrefs {
   // Names that skip secure DNS (LOAF-412), the browser's: exact, or
   // "*.domain".
   array<string> dns_skips;
+};
+
+// A theme's file, read (LOAF-592).
+struct ThemeFile {
+  // "ok", "cancelled", or "bad", with what is wrong in |error|.
+  string result;
+  string error;
+  // The theme as Loafer read it, JSON of the file's shape, with the id it will
+  // have here.
+  string theme;
+  // The parts and values this Loafer doesn't have what the file asks for, by
+  // their names in loafer_themes.h, or "other": they are Loafer's own.
+  array<string> unknown;
+  // The name of the own theme it would replace, or "".
+  string replaces;
 };
 
 // A site opened without the tracker warning (LOAF-421): its host, and when it
@@ -97,6 +122,7 @@ struct ImportPreview {
   int32 pins;
   int32 favorites;
   int32 engines;
+  int32 themes;
   int32 sites;
   int32 extensions;
   int32 history;
@@ -150,13 +176,16 @@ struct AdblockList {
 
 // Loafer's own updates (LOAF-498), for Settings > About.
 struct UpdateStatus {
-  // Whether this build updates itself: Windows (or a check's stand-in
-  // server). Without it About shows no Updates block.
+  // Whether this build looks for updates: Windows, or a package from a GitHub
+  // release (or a check's stand-in server). Without it About shows no Updates
+  // block.
   bool available;
+  // Whether it only tells about a newer version (Linux, LOAF-602).
+  bool tells;
   // 0 off, 1 on request, 2 automatic.
   int32 mode;
   // "idle", "checking", "downloading", "installing", "ready",
-  // "unreachable", "refused" or "failed".
+  // "unreachable", "refused", "failed", or "out" where it only tells.
   string state;
   // The version found, downloading or ready: "1.0.2"; "" when none.
   string version;
@@ -280,7 +309,8 @@ interface PageHandler {
   // A page that stays Chromium's own, as a tab in the main window
   // (LOAF-272): "passwords" (the Password Manager) or "certificates" (the
   // certificate manager), or "releases" (Loafer's releases on GitHub, LOAF-498).
-  // Anything else is ignored.
+  // Or "problem" and "idea", the forms for them on GitHub (LOAF-518), a new
+  // tab each time. Anything else is ignored.
   OpenPage(string page);
   // An extension's options page, as a tab in the main window (LOAF-202):
   // developerPrivate.showOptions wants the caller in a browser window, and
@@ -297,6 +327,31 @@ interface PageHandler {
   SetContentMargin(int32 margin);
   // One of loafer::shell::kUiFonts' ids (LOAF-326); anything else is ignored.
   SetUiFont(string id);
+  // One of loafer_themes.h's ids (LOAF-589); anything else is ignored.
+  SetTheme(string theme);
+  // Reads a theme's file (LOAF-594) as loafer::ParseTheme() does and keeps
+  // nothing: what is wrong with it in |error|, or the theme as Loafer read it
+  // in |theme|, JSON of the same shape.
+  CheckTheme(string json) => (string error, string theme);
+  // The person's own themes (LOAF-592; loafer::shell::ChangeOwnThemes()). The
+  // page hears of every change through OnThemes(), its own too.
+  //
+  // Keeps |json| as the theme |id|, or as a new one with an id of its own for
+  // "". |error|: "limit" with 24 already there, or what is wrong in words.
+  SaveTheme(string id, string json) => (string error, string saved);
+  // The spaces that have it as their theme, by name, and whether it is the
+  // one for everywhere: what deleting it changes.
+  GetThemeUse(string id) => (array<string> spaces, bool everywhere);
+  // Those spaces are the same as everywhere again; everywhere, Loafer's.
+  DeleteTheme(string id);
+  // |json| to a file the person picks: "saved", "cancelled", "error", or
+  // "invalid", and where.
+  ExportTheme(string json) => (string result, string path);
+  // Reads a file the person picks, and adds nothing.
+  ChooseThemeFile() => (ThemeFile file);
+  // Adds a theme ChooseThemeFile() read, over one of the same id. As
+  // SaveTheme()'s answer.
+  AddTheme(string json) => (string error, string saved);
   // 0 follow the desktop, 1 light, 2 dark (LOAF-269).
   SetPageColorScheme(int32 scheme);
   // The look a tab dragged out of the sidebar opens in (LOAF-276), from
@@ -386,6 +441,9 @@ interface PageHandler {
 };
 
 interface Page {
+  // The person's own themes (LOAF-592), all of them, as they change: a JSON
+  // list of theme files' shapes. Before anything that names one.
+  OnThemes(string themes);
   // Sent on connect and whenever the space, or its colours, change.
   OnLook(Look look);
   // The window was maximised or restored: its corners go square or round,

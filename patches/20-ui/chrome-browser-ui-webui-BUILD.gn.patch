@@ -13,7 +13,7 @@
        "//chrome/browser/actor/ui:actor_overlay_web_view",
        "//chrome/browser/contextual_cueing/internals",
        "//chrome/browser/glic/selection",
-@@ -974,6 +980,208 @@
+@@ -974,6 +980,211 @@
      ]
    }
  }
@@ -92,9 +92,11 @@
 +      "loafer_settings/loafer_settings_index.cc",
 +      "loafer_settings/loafer_settings_page_handler.cc",
 +      "loafer_settings/loafer_settings_ui.cc",
++      "loafer_settings/loafer_theme_files.cc",
 +    ]
 +    public = [
 +      "loafer_settings/loafer_settings_index.h",
++      "loafer_settings/loafer_theme_files.h",
 +      "loafer_settings/loafer_settings_page_handler.h",
 +      "loafer_settings/loafer_settings_ui.h",
 +    ]
@@ -108,6 +110,7 @@
 +      "//chrome/browser/profile_resetter",
 +      "//chrome/browser/profiles:profile",
 +      "//chrome/browser/resources/loafer_settings:resources",
++      "//chrome/browser/resources/loafer_sidebar:resources",
 +      "//chrome/browser/ui/webui/top_chrome",
 +      "//components/url_matcher",
 +      "//components/version_info",

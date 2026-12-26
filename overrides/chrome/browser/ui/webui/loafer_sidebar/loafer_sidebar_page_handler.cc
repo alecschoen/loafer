@@ -38,6 +38,7 @@
 #include "chrome/browser/ui/loafer/shell/placeholder_tab.h"
 #include "chrome/browser/ui/navigator/browser_navigator.h"
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
+#include "chrome/browser/ui/loafer/shell/own_themes.h"
 #include "chrome/browser/ui/loafer/shell/shell_prefs.h"
 #include "chrome/browser/ui/loafer/whats_new/whats_new.h"
 #include "chrome/browser/ui/loafer/update/update_service.h"
@@ -451,20 +452,34 @@ LoaferSidebarPageHandler::LoaferSidebarPageHandler(
           loafer::SpacesService::kSpaceUnloadMinutesPref}) {
       unloading_prefs_.Add(name, push);
     }
+    unloading_prefs_.Add(
+        loafer::SpacesService::kShowProfilePref,
+        base::BindRepeating(&LoaferSidebarPageHandler::PushSpaces,
+                            base::Unretained(this)));
     unloading_local_prefs_.Init(g_browser_process->local_state());
     unloading_local_prefs_.Add(
         performance_manager::user_tuning::prefs::kMemorySaverModeState, push);
   }
   // The interface font (LOAF-326), now and on every change.
   ui_font_prefs_.Init(g_browser_process->local_state());
-  ui_font_prefs_.Add(loafer::shell::kUiFontPref,
-                     base::BindRepeating(
-                         [](LoaferSidebarPageHandler* self) {
-                           self->page_->OnUiFont(
-                               loafer::shell::UiFontStack());
-                         },
-                         base::Unretained(this)));
-  page_->OnUiFont(loafer::shell::UiFontStack());
+  for (const char* pref :
+       {loafer::shell::kUiFontPref, loafer::shell::kThemePref}) {
+    ui_font_prefs_.Add(pref, base::BindRepeating(
+                                 [](LoaferSidebarPageHandler* self) {
+                                   self->page_->OnUiFont(
+                                       loafer::shell::ChosenUiFontStack());
+                                 },
+                                 base::Unretained(this)));
+  }
+  page_->OnUiFont(loafer::shell::ChosenUiFontStack());
+  ui_font_prefs_.Add(
+      loafer::shell::kTopOneLinePref,
+      base::BindRepeating(
+          [](LoaferSidebarPageHandler* self) {
+            self->page_->OnTopOneLine(loafer::shell::TopOneLine());
+          },
+          base::Unretained(this)));
+  page_->OnTopOneLine(loafer::shell::TopOneLine());
   // New fingers on the touchpad end the lock after a swipe (LOAF-500).
   if (sidebar_contents_) {
     swipe_fingers_ = std::make_unique<SwipeFingers>(
@@ -481,6 +496,12 @@ LoaferSidebarPageHandler::LoaferSidebarPageHandler(
             },
             base::Unretained(this)));
   }
+  own_themes_ = loafer::shell::PushOwnThemes(base::BindRepeating(
+      [](LoaferSidebarPageHandler* self, const std::string& themes) {
+        self->page_->OnThemes(themes);
+      },
+      // The subscription is ours and goes with us.
+      base::Unretained(this)));
   // Initial state travels the same path as every later change.
   PushSpaces();
   PushFavorites();
@@ -520,7 +541,8 @@ LoaferSidebarPageHandler::LoaferSidebarPageHandler(
   if (LoaferSidebarPeek* peek = LoaferSidebarPeek::ForBrowser(browser_)) {
     peek->SetPeekCallback(base::BindRepeating(
         [](LoaferSidebarPageHandler* self, bool peeking, bool flush,
-           bool parked) { self->page_->OnPeek(peeking, flush, parked); },
+           bool parked,
+           int top) { self->page_->OnPeek(peeking, flush, parked, top); },
         // Cleared in our destructor; the peek going first just drops it.
         base::Unretained(this)));
   }
@@ -533,7 +555,8 @@ LoaferSidebarPageHandler::LoaferSidebarPageHandler(
         [](LoaferSidebarPageHandler* self) {
           const loafer::update::UpdateService& update =
               loafer::update::UpdateService::Get();
-          self->page_->OnUpdateReady(update.card_shown(), update.version());
+          self->page_->OnUpdateReady(update.card_shown(), update.version(),
+                                     update.Tells());
         },
         base::Unretained(this));
     update_changed_ =
@@ -587,7 +610,18 @@ void LoaferSidebarPageHandler::OpenWhatsNew(bool update) {
 }
 
 void LoaferSidebarPageHandler::RestartToUpdate() {
-  loafer::update::UpdateService::Get().Restart();
+  loafer::update::UpdateService& update = loafer::update::UpdateService::Get();
+  if (!update.Tells()) {
+    update.Restart();
+    return;
+  }
+  const GURL page(update.ReleasePage());
+  update.CardFollowed();
+  if (page.is_valid()) {
+    NavigateParams params(browser_, page, ui::PAGE_TRANSITION_AUTO_BOOKMARK);
+    params.disposition = WindowOpenDisposition::kNewForegroundTab;
+    ::Navigate(&params);
+  }
 }
 
 void LoaferSidebarPageHandler::DismissUpdate() {
@@ -990,6 +1024,15 @@ void LoaferSidebarPageHandler::SetMenuOverhang(int32_t px) {
   }
 }
 
+void LoaferSidebarPageHandler::SetScrollbarShown(bool shown) {
+  views::View* web = SidebarView();
+  if (auto* region = web ? views::AsViewClass<VerticalTabStripRegionView>(
+                               web->parent())
+                         : nullptr) {
+    region->LoaferSetScrollbarShown(shown);
+  }
+}
+
 void LoaferSidebarPageHandler::SetMenuShapes(const std::vector<int32_t>& rects,
                                              int32_t radius) {
   views::View* web = SidebarView();
@@ -1065,9 +1108,15 @@ void LoaferSidebarPageHandler::PushSpaces() {
     sp->id = s.id;
     sp->name = s.name;
     sp->emoji = s.emoji;
-    sp->color = s.color;
-    sp->color2 = s.color2;
-    sp->text = s.text;
+    const loafer::SpaceLook shown = loafer::SpacesService::ShownLook(s);
+    sp->color = shown.color;
+    sp->color2 = shown.color2;
+    sp->text = shown.text;
+    sp->own_color = s.color;
+    sp->own_color2 = s.color2;
+    sp->own_text = s.text;
+    sp->theme = s.theme;
+    sp->look = s.look;
     sp->profile_id = s.profile_id;
     for (const loafer::SpaceFolder& f : s.folders) {
       auto fp = loafer_sidebar::mojom::Folder::New();
@@ -1103,7 +1152,9 @@ void LoaferSidebarPageHandler::PushSpaces() {
   page_->OnSpacesChanged(std::move(out), service->GetActiveSpace(window_id()),
                          service->archive_hours(),
                          service->HasWindowSpace(window_id()), private_,
-                         std::move(profiles));
+                         std::move(profiles), loafer::shell::Theme(),
+                         browser_->GetProfile()->GetPrefs()->GetBoolean(
+                             loafer::SpacesService::kShowProfilePref));
 }
 
 void LoaferSidebarPageHandler::OnSpacesChanged() {
@@ -1149,12 +1200,15 @@ void LoaferSidebarPageHandler::CreateSpace(const std::string& name,
                                            const std::string& emoji,
                                            const std::string& color,
                                            const std::string& color2,
-                                           const std::string& text) {
+                                           const std::string& text,
+                                           const std::string& theme,
+                                           const std::string& look) {
   if (private_) {
     return;  // a private window saves nothing (LOAF-140)
   }
   if (loafer::SpacesService* service = spaces()) {
     const int32_t id = service->CreateSpace(name, emoji, color, color2, text);
+    service->SetSpaceTheme(id, theme, look);
     service->SetActiveSpace(browser_, id);
   }
 }
@@ -1200,16 +1254,35 @@ void LoaferSidebarPageHandler::SetSpaceText(int32_t space_id,
   }
 }
 
-void LoaferSidebarPageHandler::PreviewSpaceColor(const std::string& color,
-                                                 const std::string& color2) {
+void LoaferSidebarPageHandler::SetSpaceTheme(int32_t space_id,
+                                             const std::string& theme,
+                                             const std::string& look) {
+  if (private_) {
+    return;  // a private window saves nothing (LOAF-140)
+  }
   if (loafer::SpacesService* service = spaces()) {
-    service->PreviewWindowColor(window_id(), color, color2);
+    service->SetSpaceTheme(space_id, theme, look);
+  }
+}
+
+void LoaferSidebarPageHandler::PreviewSpaceColor(const std::string& color,
+                                                 const std::string& color2,
+                                                 const std::string& look,
+                                                 loafer_sidebar::mojom::PatternBlendPtr
+                                                     blend) {
+  if (loafer::SpacesService* service = spaces()) {
+    std::optional<loafer::SpacesService::PatternBlend> patterns;
+    if (blend) {
+      patterns = {blend->from, blend->to, blend->at};
+    }
+    service->PreviewWindowColor(window_id(), color, color2, look, patterns);
   }
 }
 
 void LoaferSidebarPageHandler::EndSpacePreview() {
   if (loafer::SpacesService* service = spaces()) {
-    service->PreviewWindowColor(window_id(), std::string(), std::string());
+    service->PreviewWindowColor(window_id(), std::string(), std::string(),
+                                std::string(), std::nullopt);
   }
 }
 
@@ -1558,6 +1631,7 @@ void LoaferSidebarPageHandler::ToggleDownloads() {
 void LoaferSidebarPageHandler::GetMenuKeys(GetMenuKeysCallback callback) {
   static constexpr auto kCommands =
       base::MakeFixedFlatMap<std::string_view, int>({
+          {"address", IDC_LOAFER_COMMAND_BAR},
           {"newWindow", IDC_NEW_WINDOW},
           {"private", IDC_NEW_INCOGNITO_WINDOW},
           {"find", IDC_FIND},

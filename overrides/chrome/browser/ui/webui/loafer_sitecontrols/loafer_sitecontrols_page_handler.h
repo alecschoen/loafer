@@ -112,6 +112,8 @@ class LoaferSiteControlsPageHandler
 
   mojo::Receiver<loafer_sitecontrols::mojom::PageHandler> receiver_;
   mojo::Remote<loafer_sitecontrols::mojom::Page> page_;
+  // The person's own themes, for the page (LOAF-592).
+  base::CallbackListSubscription own_themes_;
   raw_ptr<BrowserWindowInterface> browser_;
   raw_ptr<LoaferSiteControlsUI> ui_;
 

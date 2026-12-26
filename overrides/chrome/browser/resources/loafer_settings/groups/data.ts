@@ -125,7 +125,7 @@ export function buildData(): HTMLElement {
     }
   }, 'data-export');
   const exportRow = row({label: 'Export your Loafer',
-                         sub: 'Spaces, pins and favourites, settings and shortcuts, search engines, ' +
+                         sub: 'Spaces, pins and favourites, settings and shortcuts, search engines, themes, ' +
                               'site settings and your extensions\' names. Never passwords or logins.',
                          keywords: 'export backup move another device laptop transfer',
                          control: exportButton, id: 'data-export-row'});
@@ -203,6 +203,7 @@ export function buildData(): HTMLElement {
         const parts = [plural(p.spaces, 'space', 'spaces'), plural(p.pins, 'pin', 'pins'),
                        plural(p.favorites, 'favourite', 'favourites'),
                        plural(p.engines, 'search engine', 'search engines'),
+                       plural(p.themes, 'theme', 'themes'),
                        plural(p.sites, 'site setting', 'site settings'),
                        plural(p.extensions, 'extension', 'extensions')];
         if (p.history) {

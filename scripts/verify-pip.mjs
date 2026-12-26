@@ -488,7 +488,9 @@ console.log('bring it back (LOAF-389)');
             if (seen.get(fp) === t) continue;
             seen.set(fp, t);
             const img = decodePng(fs.readFileSync(fp));
-            if (img.width >= 1000) frames.push(img);
+            // The browser's window, not Settings': its picture of Oxford
+            // is a black box as wide as the video's (LOAF-589).
+            if (img.width >= 1200) frames.push(img);
           } catch {}
         }
         await sleep(4);

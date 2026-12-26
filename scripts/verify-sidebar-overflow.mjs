@@ -130,8 +130,8 @@ check(g.max > 0 && g.scrollers.every(o => o === 'visible'),
 }
 {
   const row = await sb.eval(`(() => { const r = document.querySelector('.pinned-list > .pin-slot').getBoundingClientRect(); return {left: r.left, right: r.right}; })()`);
-  check(Math.abs(row.left - g.search.left) < 1 && Math.abs(row.right - g.search.right) < 1 && g.gutter === 8,
-        `the rows line up with the search bar, the 8 px scrollbar out in the margin (row ${row.left}-${row.right}, bar ${g.search.left}-${g.search.right}, gutter ${g.gutter})`);
+  check(Math.abs(row.left - g.search.left) < 1 && Math.abs(row.right - g.search.right) < 1 && g.gutter === 5,
+        `the rows line up with the search bar, the 5 px scrollbar between them and the resize handle (row ${row.left}-${row.right}, bar ${g.search.left}-${g.search.right}, gutter ${g.gutter})`);
 }
 check(g.fadeBottom && !g.fadeTop && !g.stuck, 'at the top: the rows fade out at the bottom edge only');
 

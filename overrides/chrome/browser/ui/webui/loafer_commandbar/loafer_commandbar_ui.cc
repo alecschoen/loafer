@@ -4,6 +4,7 @@
 
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/loafer/shell/motion.h"
+#include "chrome/browser/ui/loafer/shell/shell_prefs.h"
 #include "chrome/browser/ui/webui/favicon_source.h"
 #include "chrome/browser/ui/webui/loafer_commandbar/loafer_commandbar_page_handler.h"
 #include "components/favicon_base/favicon_url_parser.h"
@@ -23,6 +24,8 @@ LoaferCommandBarUI::LoaferCommandBarUI(content::WebUI* web_ui)
                               IDR_LOAFER_COMMANDBAR_COMMANDBAR_HTML);
   // The motion switches, for loafer_motion.js (LOAF-331).
   loafer::motion::AddToSource(source);
+  // The themes, for loafer_space_colors.ts (LOAF-594).
+  loafer::shell::AddThemesToSource(source);
   content::URLDataSource::Add(
       Profile::FromWebUI(web_ui),
       std::make_unique<FaviconSource>(Profile::FromWebUI(web_ui),

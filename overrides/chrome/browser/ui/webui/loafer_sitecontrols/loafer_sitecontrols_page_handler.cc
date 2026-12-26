@@ -17,6 +17,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/loafer/adblock/adblock_service.h"
 #include "chrome/browser/ui/loafer/dns/dns_names.h"
+#include "chrome/browser/ui/loafer/shell/own_themes.h"
 #include "chrome/browser/ui/page_info/chrome_page_info_delegate.h"
 #include "chrome/browser/ui/page_info/chrome_page_info_ui_delegate.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -116,6 +117,12 @@ LoaferSiteControlsPageHandler::LoaferSiteControlsPageHandler(
       page_(std::move(page)),
       browser_(browser),
       ui_(ui) {
+  own_themes_ = loafer::shell::PushOwnThemes(base::BindRepeating(
+      [](LoaferSiteControlsPageHandler* self, const std::string& themes) {
+        self->page_->OnThemes(themes);
+      },
+      // The subscription is ours and goes with us.
+      base::Unretained(this)));
   base::flat_map<std::string, std::string> look;
   if (auto* host = LoaferSiteControlsHost::ForBrowser(browser_)) {
     host->SetPageHandler(this);

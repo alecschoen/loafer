@@ -158,6 +158,9 @@ interface PageHandler {
 };
 
 interface Page {
+  // The person's own themes (LOAF-592), all of them, as they change: a JSON
+  // list of theme files' shapes. Before anything that names one.
+  OnThemes(string themes);
   OnSiteInfo(SiteInfo info);
   // By name; again whenever any of it changes.
   OnExtensions(array<Extension> extensions);
