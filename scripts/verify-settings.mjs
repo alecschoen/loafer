@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// Timeout: 900
 // Loafer's own Settings (LOAF-92). The Settings window (LOAF-190): Ctrl+,
 // and the ⋯ menu's Settings open one window -- a second time brings it back,
 // never a second one, from a private window too -- with no frame, the page
@@ -14,6 +15,20 @@
 // space's colour -- never the page's dark blue defaults.
 // Moving and resizing it by its edges and drag strip are checked by hand:
 // headless has no window manager to move it.
+//
+// Also:
+//   - the card in 36 px of shadow room, its shadow there, none maximised
+//     (LOAF-204);
+//   - its own key as Shortcuts binds it: rebound, the new one shuts it, and
+//     one being recorded is only recorded;
+//   - Look and feel's switches, and no "Colour the window too" (LOAF-195);
+//     Privacy's secure DNS, cookies, Web Store and Widevine; shortcuts
+//     rebound and reset; the search engine, downloads and startup;
+//   - Site settings (LOAF-271): a category's default and its Allowed and
+//     Blocked lists reaching a page, All sites, a site's own page with Reset
+//     and Clear data, third-party cookie exceptions, zoom per site, and
+//     Privacy's links into the group.
+// Other checks reach the window with lib/settings-window.mjs.
 //
 //   node scripts/verify-settings.mjs <chrome binary> <port>
 //

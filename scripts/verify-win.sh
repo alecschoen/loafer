@@ -35,15 +35,17 @@ suite_time() {
   local t=$((SECONDS - SUITE_T0))
   printf '  time %4ss  the whole Windows run (%dm%02ds)\n' "$t" "$((t / 60))" "$((t % 60))"
 }
-# As verify-sidebar.sh's: 15 minutes each (LOAF-169), or what a verifier's
-# own `// Timeout: <seconds>` line asks (the installer's runs it again and
-# again, LOAF-512); and a FAIL line for one that stops with an error and
+# As verify-sidebar.sh's, but 15 minutes each (LOAF-169), the VM being slower,
+# or what a verifier's own `// Timeout: <seconds>` line asks when that is more
+# (the installer's runs it again and again, LOAF-512; a shorter one is meant
+# for Linux, LOAF-637); and a FAIL line for one that stops with an error and
 # names no check (LOAF-197).
 # And as there, a "  ran <verifier>: exit N, M failed" line after each.
 run_verifier() {
   local rc=0 out limit n
   out="$(mktemp)"
-  limit="$(sed -n 's#^// Timeout: *\([0-9]*\).*#\1#p' "$1" | head -1)"; limit="${limit:-900}"
+  limit="$(sed -n 's#^// Timeout: *\([0-9]*\).*#\1#p' "$1" | head -1)"
+  limit=$(( ${limit:-0} > 900 ? limit : 900 ))
   timeout "$limit" node "$@" 2>&1 | tee "$out"
   rc=${PIPESTATUS[0]}
   if (( rc == 124 )); then echo "  FAIL ${1##*/} timed out after $((limit / 60)) minutes" | tee -a "$out"

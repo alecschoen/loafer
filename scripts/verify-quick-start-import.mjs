@@ -26,6 +26,12 @@
 // pages in History, the engine and autofill in Web Data, the passwords in
 // Login Data; Chromium's bookmarks bar not switched on.
 //
+// The fake computer: <dir>/<key> is a browser's user-data folder (chrome,
+// edge, brave, vivaldi, chromium), <dir>/<key>/icon.png its icon,
+// <dir>/default the default browser's key; nothing else on the machine is
+// looked at. --loafer-default-browser takes no, ask, yes, policy or none;
+// --loafer-import-file stands in for the picker of a bookmarks file.
+//
 //   node scripts/verify-quick-start-import.mjs <chrome binary> <port>
 //
 // Uses <port> (DevTools). Its own browser, twice, throwaway profiles; the

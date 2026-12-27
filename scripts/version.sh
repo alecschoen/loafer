@@ -59,14 +59,14 @@ NOT_BUILT=(
   ':(exclude)overrides/chrome/browser/ui/loafer/whats_new/no_note.txt'
   ':(exclude)scripts/package-arch.sh' ':(exclude)scripts/install-desktop.sh'
   ':(exclude)scripts/lib/desktop-entries.sh' ':(exclude)packaging/'
-  ':(exclude)docs/' ':(exclude)*README.md' ':(exclude)CLAUDE.md' ':(exclude)CHANGELOG.md'
-  # Copied beside the browser in the Arch package, as packaging/ is.
-  ':(exclude)CREDITS.md'
-  ':(exclude)brand/README.md' ':(exclude)brand/kit/*.md' ':(exclude)brand/kit/tokens.*'
+  # Every document, wherever it is: no .md goes into the browser (LOAF-626).
+  ':(exclude)*.md' ':(exclude)docs/'
+  ':(exclude)brand/kit/tokens.*'
+  ':(exclude)brand/kit/checksums.sha256'
   ':(exclude)brand/kit/reference/' ':(exclude)brand/proofs/' ':(exclude)brand/src/'
   ':(exclude)brand/out/' ':(exclude)brand/scripts/' ':(exclude)brand/kit/scripts/'
   ':(exclude).claude/' ':(exclude)private/'
-  ':(exclude).github/' ':(exclude)SECURITY.md'
+  ':(exclude).github/'
   # The sync meeting point (LOAF-427): a server of its own, not the browser.
   ':(exclude)server/'
 )

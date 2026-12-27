@@ -9,6 +9,9 @@
 // restart brings a window back at its own width.
 //
 // Two phases, run against one profile by verify-sidebar.sh:
+//
+// On hover the handle shows a 48 px pill in its middle, as a split's grip
+// is, in a selected row's colour (LOAF-175).
 //   node scripts/verify-resize.mjs <devtools-port> <ui-devtools-port> setup <origin> [dump-dir]
 //   node scripts/verify-resize.mjs <devtools-port> <ui-devtools-port> check <origin>
 // With a dump dir (--ozone-dump-file), the handle's line on hover is read

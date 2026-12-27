@@ -17,6 +17,12 @@
 // window of its own, is the space's colour itself; the side panel and the
 // area around the paper are the lighter field (LOAF-247).
 //
+// Also: on a gradient space the page paints the gradient, its text readable
+// at both ends; the PDF viewer has no Save to Google Drive, its dock at the
+// bottom and its rail of tinted glass, and a PDF moved to another space
+// takes its colours (LOAF-259 to LOAF-262); print preview is rounded, the
+// page's full height, its rows on cards.
+//
 //   node scripts/verify-webui-colors.mjs <chrome binary> <port>
 //
 // Uses <port> (DevTools) and +1 (a page for history). Three throwaway

@@ -19,6 +19,8 @@
 //   slider, at 85% of it.
 // - The close dot closes the popup.
 //
+// Each popup is sized differently, to tell their dumps apart.
+//
 //   node scripts/verify-popup-look.mjs <chrome binary> <port>
 //
 // Uses <port> (DevTools), +1 (the pages) and +2 (UI DevTools, to press the

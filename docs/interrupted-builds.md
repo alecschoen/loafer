@@ -30,63 +30,26 @@ If that returns nothing, the lock is stale and safe to remove:
 rm -f "$CHROMIUM_ROOT"/out/Default/.siso_lock
 ```
 
-## Never edit a running script
+## Changing the scripts while a build runs
 
-bash reads a script lazily, line by line, as it executes. Editing
-`scripts/build.sh` while a build is running can make the still-executing
-shell read a garbled offset and do something arbitrary.
-
-Wait for the build to finish before touching the scripts it is running.
-Editing `config.sh` or the patch scripts mid-build is fine — those aren't
-being executed.
+`scripts/build-driver.sh` runs a copy of `build.sh`, so that one can be edited
+meanwhile. A script started directly is read line by line as it runs, and an
+edit can make it do something arbitrary: leave it alone until it's done.
 
 ## Making a long build survive a dead terminal
 
-`scripts/build.sh` run directly from a shell is a child of that shell. To
-guarantee it outlives the terminal, detach it:
+A build started from a terminal ends with it. To keep it going, detach it:
 
 ```bash
 setsid nohup ./scripts/build.sh > build.log 2>&1 < /dev/null &
 ```
 
-`setsid` gives it its own session, so it has no controlling terminal to be
-hung up on, and it reparents to init.
+## What rebuilds nearly everything
 
-## Editing a `.grd` is close to a full rebuild
+Changing a string (a `.grd` file), an icon or another packed resource rebuilds
+the headers most of `chrome/browser` includes: 12,000 objects or more, about two
+hours, for a two-line change. The same goes for `.gni` and `BUILD.gn` files. A
+change to only `.cc` or `.h` files of one part is small.
 
-Branding touches `chrome/app/chromium_strings.grd`. That regenerates the grit
-headers under `chrome/grit/`, which are included across most of
-`chrome/browser` — so a two-string change cascades into thousands of
-translation units.
-
-Measured on the milestone-1 build: **12,947 objects rebuilt in the first two
-hours**, against ~46,000 for a full build. Not the "few minutes and a relink"
-a two-line diff suggests.
-
-Practical consequence: **batch string and branding changes.** Landing them one
-at a time costs a near-full rebuild each. Patches that touch only `.cc`/`.h`
-in one component are genuinely incremental; patches that touch `.grd`,
-`.gni`, or `BUILD.gn` are not.
-
-## Resource changes cascade too, not just `.grd`
-
-Measured on the icon-fix build: replacing 22 PNGs and two `.cc` files rebuilt
-**12,000+ objects over 2h06m** — nearly the same as the string change. Swapping
-`chrome_100_percent.pak` regenerates grit headers that a large slice of
-`chrome/browser` includes, so a handful of images behaves like a broad source
-change.
-
-Rule: **batch branding, string, icon and resource work into a single build.**
-Landing them one at a time costs a near-full rebuild each time.
-
-## The mid-run edit bug, realized (2026-08-31)
-
-The hazard documented above ("never edit a running script") was violated by
-adding `--dev` to `scripts/build.sh` while iteration 4 executed it. The build
-itself finished GREEN after 2h07m; then bash, reading the script lazily from
-a now-shifted offset, executed the literal text of an unrelated line and the
-run reported exit 127. Cost: a false failure ping and nearly a discarded
-good build.
-
-Fix: the driver (`scripts/build-driver.sh`) copies `scripts/build.sh` to a
-temp file and executes the copy, making in-flight runs immune to edits.
+So **put branding, strings, icons and resources in one build**, not one at a
+time.

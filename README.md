@@ -88,6 +88,7 @@ Windows may warn you the first time, as Loafer is still new to it:
 ## More
 
 [What's new](CHANGELOG.md) · [Roadmap](docs/roadmap.md) ·
+[How Loafer fits together](docs/architecture.md) ·
 [Building and developing](docs/DEVELOPING.md) ·
 [How changes are made](CONTRIBUTING.md)
 

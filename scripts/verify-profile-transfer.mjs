@@ -16,6 +16,10 @@
 // nothing changes (LOAF-210: it rebuilt itself hundreds of times a second,
 // and no press could land). What B ends up with is read back by exporting B.
 //
+// Merging twice doubles nothing. Favourites kept per profile (LOAF-380): the
+// export carries every list, B's shared ones merge them into one, and
+// replaced, B has A's switch and lists.
+//
 //   node scripts/verify-profile-transfer.mjs <chrome binary> <port>
 //
 // Uses <port> and <port>+1 for the two browsers' DevTools and <port>+2 for

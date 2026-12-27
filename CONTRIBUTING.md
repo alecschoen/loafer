@@ -34,10 +34,11 @@ how to test in [docs/testing.md](docs/testing.md), and how Loafer looks in
 How Loafer looks and how a UI change is made is in
 [docs/design.md](docs/design.md) (LOAF-323): the space's colours and their
 tokens, spacing and corners, components, icons, motion, words, and the check
-that guards each. It points at the code, which stays the source of truth:
+that guards each. The themes are in [docs/themes.md](docs/themes.md). Both
+point at the code, which stays the source of truth:
 **a UI change that moves one of its values updates the guide in the same
-commit.** Where the guide lists an open question, it is the maintainer's to
-answer before anything is picked. Anything visible starts as a mockup the
+commit.** What the guide doesn't settle is the maintainer's to decide before
+anything is picked. Anything visible starts as a mockup the
 maintainer approves before UI code is written (design.md, "The process").
 
 ## Icons are Lucide's, first

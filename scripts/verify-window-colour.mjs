@@ -13,6 +13,9 @@
 // - Chromium's native tab strip, hidden under the sidebar, came back into
 //   view once the sidebar page stopped covering it.
 //
+// On a gradient space, a menu opened on a row near the top and one near the
+// bottom each match the sidebar beside them, and differ (LOAF-216).
+//
 //   node scripts/verify-window-colour.mjs <devtools-port> <dump-dir>
 import fs from 'node:fs';
 import {decodePng, hex, rgb, diff} from './lib/png.mjs';

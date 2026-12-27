@@ -36,6 +36,13 @@
 // one list, the default's first, without doubles. On again, "Start the
 // others empty": Work starts with none.
 //
+// Settings > Profiles: a card per profile with its spaces; one made in the
+// colour picked as it's named, recoloured, and deleted after a question; the
+// default renamed, the space editor's chips following. An open Work page
+// sees its cookie gone within 100 ms of Settings being told the clearing is
+// done: nothing orders the two (LOAF-406). For LOAF-515 the drop is a real
+// drag on Windows; headless, it is the page handler's own calls.
+//
 //   node scripts/verify-space-profiles.mjs <chrome binary> <port>
 //
 // Its own browser, over DevTools.

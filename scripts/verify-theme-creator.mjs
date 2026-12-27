@@ -26,6 +26,9 @@
 //   - after a restart they are all there, worn as before; one that doesn't read
 //     is left out and kept; and a space whose theme isn't here says so.
 //
+// Also: a font for each look's names, a colour for its lines that stays when
+// the others change, text sizes and thin icons.
+//
 //   node scripts/verify-theme-creator.mjs <chrome binary> <port> [<dir for pictures>]
 //
 // Its own browser and profile, twice.

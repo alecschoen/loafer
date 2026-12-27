@@ -4,6 +4,11 @@
 // peek stays out by itself until a tab shows, then goes on as a normal peek.
 // The saved setting stays hidden throughout.
 //
+// It holds after the last tab closes, in a space with no tabs and in F11
+// too. A new window's frames are caught by looking at its dump every 5 ms
+// and decoding only a file that changed: decoding every look missed the
+// first frame as often as not.
+//
 //   node scripts/verify-empty-peek.mjs <devtools-port> <ui-devtools-port> <origin> [<dump-dir>]
 // Run by verify-sidebar.sh against a plain launch (the empty window) with
 // the sidebar hidden in Local State, UI DevTools and its synthetic events.

@@ -30,6 +30,11 @@
 // What isn't checked: that a listed host's subresources skip DoH too (the
 // factory flag), which would need a name the local resolver can answer.
 //
+// The DoH server does answer Chromium's own probe name, www.gstatic.com:
+// unresolved, the network service DCHECKs. The error page's button is
+// pressed with element.click(): headless, DevTools' mouse doesn't reach
+// error pages.
+//
 //   node scripts/verify-dns-retry.mjs <chrome binary> <port>
 //
 // Uses <port> (DevTools) and <port>+1 (the DoH server). Its own browser,

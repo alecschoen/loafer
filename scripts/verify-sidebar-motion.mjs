@@ -34,6 +34,9 @@
 // --loafer-no-animations (as the suite runs) nothing animates and the Undo
 // bar hides at once; in both the browser's ghost stays flat, the row's width.
 //
+// A row dragged out of the peeking sidebar keeps its round corners, with the
+// page in them and not the space's colour (LOAF-511).
+//
 //   node scripts/verify-sidebar-motion.mjs <chrome binary> <port> [<ui-devtools-port>]
 //
 // Its own browser, three times, each on a throwaway profile seeded with two

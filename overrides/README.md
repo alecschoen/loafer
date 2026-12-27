@@ -6,6 +6,6 @@ Files here are copied verbatim into the Chromium source tree by
 Use this for **new** files. Use `patches/` for **modifications** to files
 Chromium already has.
 
-Example: a new WebUI page lives at
-`overrides/chrome/browser/resources/loafer/app.ts`, and the one-line
-`BUILD.gn` edit that registers it lives in `patches/20-ui/`.
+Example: the sidebar's page is in
+`overrides/chrome/browser/resources/loafer_sidebar/`, and the `BUILD.gn`
+edits that register it are in `patches/20-ui/`.

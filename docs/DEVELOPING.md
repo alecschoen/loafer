@@ -1,7 +1,8 @@
 # Developing Loafer
 
 How the repository works, how to build and change Loafer, and the machinery
-around it. For what Loafer *is*, see the [README](../README.md); for how a
+around it. For what Loafer *is*, see the [README](../README.md); for its
+parts and where their code is, [architecture.md](architecture.md); for how a
 change is made and the rules it keeps, [CONTRIBUTING.md](../CONTRIBUTING.md);
 for the checks, [testing.md](testing.md); for how Loafer looks,
 [design.md](design.md); for the reasoning behind the decisions, the other
@@ -49,6 +50,7 @@ scripts/               sync · build · run · upgrade · generators · verify-*
   win/                   the Windows test VM's tooling
   watch/                 Chromium bugs re-tested on each upgrade
 packaging/             the desktop entry and the Arch package
+server/sync/           the sync meeting point, a small server you can run yourself
 brand/                 mark development, the asset renderer, and its proofs
 docs/                  how to build and test, and the reasoning behind the decisions
 ```
@@ -158,7 +160,7 @@ To put Loafer in your app menu: `./scripts/install-desktop.sh --out <dir>`.
 | Build for another platform | `./scripts/build-driver.sh --target mac --dev` (or `LOAFER_TARGET=mac`): `build/args/<target>.gni`, in its own `out/Mac-Dev`; Linux is the default (LOAF-465) |
 | Build for Windows | `--target win`, cross-compiled into `out/Win-Dev` with Microsoft's compiler and SDK from a package made once on Windows (the folder `DEPOT_TOOLS_WIN_TOOLCHAIN_BASE_URL` names, `WIN_TOOLCHAIN_HASH` in `config.sh`), unpacked by the tree's own hook on sync (LOAF-466) |
 | Run | `LOAFER_OUT=Dev ./scripts/run.sh` |
-| The checks (about 725 + 8) | `LOAFER_OUT=Dev ./scripts/verify-sidebar.sh`, `LOAFER_OUT=Dev ./scripts/verify-internal-urls.sh` -- see [testing.md](testing.md) |
+| The checks (some 4,200, about an hour) | `LOAFER_OUT=Dev ./scripts/verify-sidebar.sh`, `LOAFER_OUT=Dev ./scripts/verify-internal-urls.sh` -- see [testing.md](testing.md) |
 | Windows' checks | `./scripts/verify-win.sh [Win-Dev\|Win-Release] [verify-x.mjs ...]` -- see testing.md, "Windows checks" |
 | Return the tree to pristine | `./scripts/reset-tree.sh` |
 | Check GN args still valid | `./scripts/verify-args.sh` |
@@ -178,8 +180,7 @@ are in CONTRIBUTING.md, "Traps already paid for", and in
   headers for *new* mojom methods until one build has run. Count the files
   it actually checked against the count asked for (CONTRIBUTING.md, on zsh).
 - **TS/CSS**: run the build's own stylelint/eslint/tsc configs from
-  `out/Dev/gen/<target>/` ([milestone-3.md](milestone-3.md), "First build of
-  Phase C", has the gates they enforce). Stylelint catches duplicate
+  `out/Dev/gen/<target>/`. Stylelint catches duplicate
   selectors and quote style; the WebUI ESLint forbids inline arrow handlers
   in Lit templates and enforces `on<Context>Click_` names.
 - **Sync into the tree** (only changed files are written, so builds stay
@@ -323,8 +324,7 @@ uncommitted changes.
   - optionally, a new kind of Loafer, such as the first macOS release.
 
   New features that only add are minors, and a new Chromium version is a
-  patch. MAJOR stays 0 until Loafer is published with signed downloads
-  for others to install: that Release is 1.0.0.
+  patch.
 
 **At a Release** the version is proposed from the notes
 (`scripts/release-notes.py propose`) and confirmed by the maintainer; a
@@ -366,7 +366,7 @@ and the machine's list of packages into it, and refused if it still names the
 home folder. It carries a small marker file, `/opt/loafer/loafer_from_github`,
 and only a Loafer with it looks for a newer release and says so in the sidebar
 (LOAF-602). A package without it, one of your own or a package manager's, never
-asks. Other ways to install Loafer on Linux are milestone 8 (LOAF-132).
+asks. Other ways to install Loafer on Linux are next (LOAF-132).
 
 ### Signing the Windows build
 
@@ -445,11 +445,13 @@ commits, docs and code comments are its issues. What's next, in short, is in
 
 | What | Where |
 |---|---|
+| How Loafer fits together | [architecture.md](architecture.md) |
+| How Loafer looks | [design.md](design.md) |
+| The themes, and how one is made | [themes.md](themes.md) |
 | What's next | [roadmap.md](roadmap.md) |
-| How the sidebar and spaces were designed | [milestone-3.md](milestone-3.md) |
 | Why internal pages are loafer:// | [internal-urls.md](internal-urls.md) |
 | Patching Chromium | [patching.md](patching.md) |
-| Privacy decisions | [privacy.md](privacy.md) |
+| What Loafer sends, and what it doesn't | [privacy.md](privacy.md) |
 | Widevine | [widevine.md](widevine.md) |
 | macOS | [macos.md](macos.md) |
 | Interrupted builds | [interrupted-builds.md](interrupted-builds.md) |

@@ -10,6 +10,10 @@
 //   the way it was made, to and fro and two in a row, a page open in each.
 // - The card away again: two fingers up over the same place scroll the page.
 //
+// Also: a few swipes quickly after each other; and a flick past the last
+// space, or past Downloads, gives once and is back in its place, frame by
+// frame (LOAF-605, LOAF-606).
+//
 //   node scripts/verify-win-touchpad.mjs <loafer-vm stand-in> <port>
 import {spawn} from 'node:child_process';
 import fs from 'node:fs';

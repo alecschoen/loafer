@@ -5,6 +5,9 @@
 // colour; it shows the connection, the permissions the site has used, and
 // its cookies and site data -- and what it changes really changes.
 //
+// "All permissions and site settings" opens the Settings window on the
+// site's own page (LOAF-271).
+//
 //   node scripts/verify-site-controls.mjs <devtools-port>
 // Run by verify-sidebar.sh against a profile seeded with notifications
 // allowed for http://127.0.0.1:<port>, with that origin's /json/version

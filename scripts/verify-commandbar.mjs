@@ -18,6 +18,14 @@
 // Before any look arrives, it's in the sidebar's first-paint colours
 // (LOAF-327).
 //
+// Also: @tabs and @spaces list and open their items, and a tab in another
+// space brings its space along, by its address typed whole too (LOAF-208,
+// LOAF-514). @settings (LOAF-315): a setting found by a word of it, switched
+// in place with Space -- not one that asks first -- and Enter opening
+// Settings on its row. On a gradient space the bar paints the window's
+// gradient (LOAF-216). A site search is answered by a stand-in over
+// DevTools' Fetch, so the suite reaches no one.
+//
 //   node scripts/verify-commandbar.mjs <devtools-port> <origin> <ui-devtools-port> <dump-dir>
 // Run by verify-sidebar.sh against a launch on <origin>/json/version?cb,
 // with UI DevTools, a real screen size (headless popups are tiny without)

@@ -5,6 +5,10 @@
 // accelerators, Ctrl+W after a click in the sidebar did nothing until the
 // page was clicked.
 //
+// Ctrl+Shift+C copies the link, loafer:// for an internal page, and
+// inspecting is on Ctrl+Alt+C; "Link copied" is inside the page at its
+// bottom left, in the space's colours, windowed and in F11.
+//
 //   node scripts/verify-sidebar-keys.mjs <devtools-port> <extra-tab-url> [<ui-devtools-port> <dump-dir>]
 // With UI DevTools and window dumps, it also looks at where "Link copied"
 // is drawn (LOAF-108).

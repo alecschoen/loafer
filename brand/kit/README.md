@@ -1,10 +1,10 @@
 # Loafer brand kit
 
-Production-oriented identity assets for **Loafer**, a calm, spatial, privacy-focused Chromium browser by **alec.shoes**.
+The logo, icons and colours of **Loafer**, a simple, organised browser by **alec.shoes**.
 
 ## Start here
 
-- `BRAND_GUIDE.md` — complete identity, voice, messaging, and usage guidance.
+- `BRAND_GUIDE.md` — what Loafer is, what we say and how, and how it looks.
 - `ASSET_INDEX.md` — what every supplied file is for.
 - `svg/` — editable vector masters.
 - `png/` — common raster exports.

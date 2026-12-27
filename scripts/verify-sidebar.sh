@@ -16,12 +16,15 @@ UI_PORT=$((PORT + 1))
 PROFILE=""; PID=""; RC=0
 # Runs one verifier with a time limit (LOAF-169): a verifier waiting on a
 # reply that never comes once held the whole suite from 21:07 to 08:56. Past
-# 15 minutes it is stopped, the suite says which, and moves on.
+# its limit it is stopped, the suite says which, and moves on. The limit is 5
+# minutes, or what the verifier's own `// Timeout: <seconds>` line asks
+# (LOAF-637). One that passes but took more than half of it gets a "  slow"
+# line: verify-pins once took 7 minutes for weeks, green, and no one saw.
 # One that stops with an error names no check (LOAF-197): the Release
 # chain's message then listed nothing under "Failing:". It gets a FAIL line.
 # Each ">>" section's time, from its header to the next, and the whole run's
 # at the end: where the suite's time goes, to know what to trim and whether it
-# fits the Release chain's hour. "  time" lines, which the chains' "  ok"
+# fits the Release chain's two hours. "  time" lines, which the chains' "  ok"
 # counts don't see.
 SUITE_T0=$SECONDS
 SECTION_NAME=""
@@ -48,15 +51,21 @@ suite_time() {
 # reads what one did (the window-close case's quit) is skipped with it.
 selected() { [[ -z "${VERIFY_ONLY:-}" || " $VERIFY_ONLY " == *" $1 "* ]]; }
 run_verifier() {
-  local rc=0 out n
+  local rc=0 out n limit t0 took
   selected "${1##*/}" || return 0
   out="$(mktemp)"
-  timeout 900 node "$@" 2>&1 | tee "$out"
+  limit="$(sed -n 's#^// Timeout: *\([0-9]*\).*#\1#p' "$1" | head -1)"; limit="${limit:-300}"
+  t0=$SECONDS
+  timeout "$limit" node "$@" 2>&1 | tee "$out"
   rc=${PIPESTATUS[0]}
+  took=$((SECONDS - t0))
   if (( rc == 124 )); then
-    echo "  FAIL ${1##*/} timed out after 15 minutes" | tee -a "$out"
+    echo "  FAIL ${1##*/} timed out after $((limit / 60)) minutes" | tee -a "$out"
   elif (( rc != 0 )) && ! grep -q "FAIL" "$out"; then
     echo "  FAIL ${1##*/} stopped with an error (exit $rc)" | tee -a "$out"
+  fi
+  if (( rc == 0 && took * 2 > limit )); then
+    echo "  slow ${1##*/} took ${took}s, more than half its limit of ${limit}s"
   fi
   n=$(grep -cE '^\s*FAIL' "$out" || true)
   echo "  ran ${1##*/}: exit $rc, $n failed"
@@ -108,6 +117,29 @@ launch() {
   for _ in $(seq 1 60); do curl -sf "http://127.0.0.1:$PORT/json/version" >/dev/null 2>&1 && break; sleep 0.5; done
   curl -sf "http://127.0.0.1:$PORT/json/version" >/dev/null || { echo "error: DevTools port never came up"; tail -20 "$PROFILE/chrome.log"; exit 1; }
 }
+
+# Every check in scripts/ is run below, or left out here with its reason
+# (LOAF-635): five were written and never added, the updater's among them, and
+# the suite was green without them. Windows' own (verify-win-*) are found by
+# verify-win.sh itself.
+LEFT_OUT=(
+  "verify-internal-urls.mjs run by verify-internal-urls.sh"
+  "verify-error-page.mjs its check of the offline game comes and goes until LOAF-636 is fixed"
+)
+section "every check is in the suite"
+ALL_NAMED=1
+for v in scripts/verify-*.mjs; do
+  v="${v##*/}"
+  [[ "$v" == verify-win-* ]] && continue
+  why=""
+  for l in "${LEFT_OUT[@]}"; do [[ "$l" == "$v "* ]] && why="${l#* }"; done
+  if grep -qE "^[^#]*run_verifier scripts/${v//./\\.}( |\$)" scripts/verify-sidebar.sh; then
+    [[ -z "$why" ]] || { echo "  FAIL $v is run, and still listed as left out"; ALL_NAMED=0; RC=1; }
+  elif [[ -z "$why" ]]; then
+    echo "  FAIL $v is never run by the suite: add it, or say in LEFT_OUT why not"; ALL_NAMED=0; RC=1
+  fi
+done
+(( ALL_NAMED )) && echo "  ok   every check in scripts/ is run, or left out with a reason"
 
 START_URL=about:blank launch
 section "verifying sidebar on out/$OUT"
@@ -308,6 +340,18 @@ run_verifier scripts/verify-autofill-popup.mjs "$BIN" "$PORT" || RC=1
 # colors.css and window dumps. Its own browsers.
 section "verifying Chromium's pages are in the space's colours"
 run_verifier scripts/verify-webui-colors.mjs "$BIN" "$PORT" || RC=1
+
+# loafer://flags, version and five more pages in the space's colours
+# (LOAF-303), on solid and gradient spaces, following a move to another one.
+# Its own browsers.
+section "verifying loafer://flags and its like are in the space's colours"
+run_verifier scripts/verify-page-colors.mjs "$BIN" "$PORT" || RC=1
+
+# Chromium's pages that crash the browser in a tab, or do nothing in Loafer,
+# show the blocked page instead; loafer://newtab is Loafer's empty tab
+# (LOAF-302). Its own browsers.
+section "verifying the pages that don't open in a tab"
+run_verifier scripts/verify-blocked-pages.mjs "$BIN" "$PORT" || RC=1
 
 # The quick start (LOAF-181): a new profile's card of thirteen steps, the
 # first picking the theme, the second making the first space with the user; the ring, the live keys, every
@@ -605,6 +649,11 @@ run_verifier scripts/verify-extensions.mjs "$BIN" "$PORT" || RC=1
 section "verifying extensions' site access"
 run_verifier scripts/verify-extension-access.mjs "$BIN" "$PORT" || RC=1
 
+# An extension's popup has rounded corners, its page clipped to them
+# (LOAF-299), on a dark and a light space. Its own browsers.
+section "verifying an extension popup's corners"
+run_verifier scripts/verify-extension-popup.mjs "$BIN" "$PORT" || RC=1
+
 # Third-party cookies on one site (LOAF-199): blocked by default, the
 # site-controls panel lets one site through, only that one; switched back,
 # blocked; no switch where they're allowed everywhere. Its own browser, three
@@ -734,6 +783,12 @@ run_verifier scripts/verify-adblock.mjs "$BIN" "$PORT" || RC=1
 # refused, off going back to the shipped lists. Its own browsers.
 section "verifying the blocker's list updates"
 run_verifier scripts/verify-adblock-updates.mjs "$BIN" "$PORT" || RC=1
+
+# Loafer's own updates (LOAF-498, LOAF-602) against a stand-in release: off,
+# on request and automatic, the signatures, the card, and Linux's package,
+# which is only told of. Its own browsers.
+section "verifying Loafer's own updates"
+run_verifier scripts/verify-updates.mjs "$BIN" "$PORT" || RC=1
 
 # Dragging out of the sidebar: the dragged row floats over the whole window
 # (LOAF-122), and out of the window a tab moves to a new one (LOAF-123).

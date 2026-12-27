@@ -1,8 +1,7 @@
 # macOS
 
 **Status: planned, not built.** There is no Mac to build and test on yet, so
-the macOS build (milestone 5) waits until there is one. What's below is the
-plan for it.
+the macOS build waits until there is one. What's below is the plan for it.
 
 ## You need a Mac
 
@@ -10,8 +9,6 @@ Chromium cannot be practically cross-compiled to macOS from Linux — the
 build needs a real Xcode SDK. Same repo, same patches, different machine.
 
 Requirements: Apple Silicon Mac, Xcode + Command Line Tools, ~100 GB free.
-An M-series Mac will out-build a Ryzen 7 3700X comfortably; it may end up
-being the primary development machine.
 
 ## Setup
 

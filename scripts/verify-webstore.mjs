@@ -12,6 +12,11 @@
 // the store's with --apps-gallery-update-url). Every other host fails to
 // resolve, and a net log of the whole run is searched for Google hosts.
 //
+// The block in the Settings window's Privacy (LOAF-191) is where the mode is
+// switched. The install prompt asks where the extension may run, a store
+// install too: "Ask on each site" is chosen and installs it held back, "On
+// all sites" doesn't (LOAF-94).
+//
 //   node scripts/verify-webstore.mjs <chrome binary> <port>
 //
 // Uses <port> (DevTools), <port>+1 (UI DevTools, which reads and clicks the

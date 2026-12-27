@@ -6,6 +6,21 @@
 // card beside the page: inset by the page's margin at the top, bottom and
 // left, rounded as the page is, with a shadow (LOAF-118).
 //
+// Also:
+//   - out at once in a window, after a delay in F11 (LOAF-404), where the
+//     hot zone is the screen's edge and the card lies flush; none in a
+//     page's own fullscreen;
+//   - the shadow is as deep as the Settings window's, still there 16 px out,
+//     and fades round the bottom-left corner, not cut at its edge
+//     (LOAF-205);
+//   - it slides across the margin and never past the window's edge
+//     (LOAF-214), the slide slowed with --loafer-peek-slide-ms so the dumps
+//     catch it;
+//   - the strip beside the card keeps it out (LOAF-138);
+//   - a gradient edited while it's out shows on it at once (LOAF-136);
+//   - nothing that takes no input holds it out: the status bubble with a
+//     link's address did (LOAF-298).
+//
 //   node scripts/verify-peek.mjs <devtools-port> <ui-devtools-port> <dump-dir>
 // Run by verify-sidebar.sh against a launch with a web page open, UI
 // DevTools with its synthetic events, and window dumps (--ozone-dump-file).

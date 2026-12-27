@@ -9,6 +9,11 @@
 // space it stays. A drag that starts on a row is still the row's drag, and a
 // menu open stops it.
 //
+// A drag goes on past the next space (LOAF-607): a space for each sidebar's
+// width, landing on the nearest and never switching to the ones gone past;
+// held at the window's left edge it goes on by itself, to the last. A second
+// swipe 50 ms after the first moves one more space (LOAF-500).
+//
 //   node scripts/verify-space-swipe.mjs <devtools-port> [<ui-devtools-port> <dump-dir>]
 // With UI DevTools and window dumps it also reads the window's own colour
 // mid-drag: the window shifts between the two spaces' colours, rounded

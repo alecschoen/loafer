@@ -11,6 +11,9 @@
 // in and no grey text is left; ArrowUp back, still none; the field
 // cleared and the letters typed again, the grey rest is back.
 //
+// → or End with the caret at the end takes the grey rest; → with the caret
+// mid-text takes nothing (LOAF-402).
+//
 //   node scripts/verify-inline-completion.mjs <chrome binary> <port>
 //
 // Uses <port> and <port>+1 (the page). Its own browser, on a throwaway

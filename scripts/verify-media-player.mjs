@@ -18,6 +18,13 @@
 // music playing, the page stays drawn out of sight, still and paused, and a
 // peek's card has its content from the first frame it shows.
 //
+// The stack (LOAF-223): three pages playing are three strips, the newest at
+// the bottom; on one's own tab only its strip hides, and is back in its
+// place after; the middle one's pause and next reach its page alone; a
+// closed tab takes only its strip; past three, "+1 more", the rest shown
+// while hovered; a track change on one keeps the others on screen. Paused, a
+// tab's sound bars are held for the 2 s grace.
+//
 //   node scripts/verify-media-player.mjs <chrome binary> <port> [shots dir]
 //
 // Uses <port> (DevTools), <port>+1 (the test pages) and <port>+2 (UI

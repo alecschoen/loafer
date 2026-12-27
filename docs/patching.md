@@ -13,8 +13,10 @@ can open, not a 40-file mega-diff you have to unpick.
 ## Workflow
 
 1. Edit files directly in `$CHROMIUM_SRC`.
-2. `./scripts/patch-save.sh 10-privacy` — regenerates patches for every
-   modified file into that category.
+2. `./scripts/patch-save.sh 10-privacy <path> [path ...]` — regenerates the
+   patches of the files you name into that category. Name them: without
+   paths it takes every modified file, and stops when that is more than 20,
+   as it is once the vendored patches are applied.
 3. Commit the patch files here.
 
 `patch-save.sh` only picks up **modified** tracked files (`--diff-filter=M`).
@@ -30,7 +32,7 @@ cd "$CHROMIUM_SRC" && git apply --3way <this repository>/patches/<cat>/<file>.pa
 ```
 
 `--3way` leaves conflict markers in the source file rather than failing
-outright. Resolve them, then `patch-save.sh` to regenerate.
+outright. Resolve them, then `patch-save.sh <cat> <path>` to regenerate.
 
 ## Keeping patch count low
 
@@ -39,15 +41,12 @@ arg or a default pref. A pref override in
 `chrome/browser/prefs/browser_prefs.cc` is one patch that can carry dozens of
 behaviour changes — far cheaper than one patch per behaviour.
 
-## Series files (blocking issue for milestone 2)
+## Series files
 
-`patch-apply.sh` currently applies patches in lexical order. Upstream patch
-sets — ungoogled-chromium in particular — ship a `series` file that defines a
-specific order, and applying out of order produces conflicts that look like
-broken patches but aren't.
-
-Before vendoring any third-party patch set: teach `patch-apply.sh` to read
-`<dir>/series` when present and fall back to lexical order when absent.
+Upstream patch sets, ungoogled-chromium's in particular, ship a `series` file
+that says in which order their patches apply. Out of order they conflict, and
+look broken when they aren't. `patch-apply.sh` follows a directory's `series`
+when it has one, and goes by name otherwise.
 
 ## Patches that layer on vendored patches
 

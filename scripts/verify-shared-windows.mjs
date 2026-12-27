@@ -8,6 +8,17 @@
 // which brings it back when clicked. A new window opens on the space of the
 // window it came from.
 //
+// Also:
+//   - a reorder or a close from the other window shows in both; Ctrl+Tab
+//     walks the shared list, bringing the other window's tab here;
+//   - the picture goes when another tab shows there or the tab closes;
+//   - closing a window keeps its tabs, live, moved into another: a page
+//     keeps what was set in it, its pagehide never runs (LOAF-379);
+//   - a pulled tab goes back to its picture's window when the one it went to
+//     switches away or closes, not to the window used last (LOAF-386);
+//   - with the sidebar hidden the peek is drawn over the picture, which is a
+//     view in the page's card, not a window of its own (LOAF-391).
+//
 //   node scripts/verify-shared-windows.mjs <devtools-port> <ui-devtools-port> <origin> <dump-dir>
 // Run by verify-sidebar.sh against a profile seeded with two spaces, Home
 // with one pin, and Work, with UI DevTools and its synthetic events, and

@@ -24,6 +24,11 @@
 // registry (pv) changed, and loafer.exe a byte longer, so the update has
 // something to swap. Screenshots of each in $LOAFER_LOG_DIR (default $HOME/src/.logs)/win-installer/.
 //
+// Then uninstalling, by Windows' own uninstall command (LOAF-496): Loafer's
+// card asks; pressed with the real pointer, Cancel keeps Loafer, Uninstall
+// keeps the profile, and with "Also delete them" ticked the profile goes
+// too.
+//
 //   node scripts/verify-win-installer.mjs <loafer-vm stand-in> <port>
 //
 // The stand-in and port aren't used: the installer is LOAFER_VM_BUILD's

@@ -306,15 +306,15 @@ beacons, no preconnecting to links you hover. On top of that:
   a warning first, so the tracker sets no cookie unless you choose to go on.
 - **No Safe Browsing lookups**: no URL, or hash of one, goes to Google.
   Instead, **DNS over HTTPS** to [Quad9](https://quad9.net), a Swiss
-  non-profit that doesn't log and blocks known-malicious domains, in
-  *secure* mode: lookups never fall back to cleartext, so your network sees
-  no hostnames. (The cost: hotel and airport wifi logins need the mode
+  non-profit that doesn't log your address and blocks known-malicious domains,
+  in *secure* mode: lookups are always encrypted, so your network can't read
+  them. (The cost: hotel and airport wifi logins need the mode
   switched in Settings. A name only your own network knows, such as a NAS,
   gets a "Retry without private DNS" button on its error page.)
 - **Updates that don't identify you**: on Windows, and from the Arch package,
   Loafer asks GitHub twice a day whether there's a newer version, with no
   cookie and nothing that tells one install from another. On request or off,
-  if you'd rather. A build of your own never asks.
+  if you'd rather.
 - **No crash or usage reporting**, no network prediction or preloading, no
   local-network (mDNS) broadcasts.
 - **Third-party cookies are blocked**; allow them on one site from its
@@ -325,8 +325,6 @@ beacons, no preconnecting to links you hover. On top of that:
   quits, except for the sites you choose to keep.
 - **The Chrome Web Store is your choice**: off, checked only when you ask, or
   automatic — and while it's off, nothing is sent at all.
-- **Some fingerprinting defences** from ungoogled-chromium, such as noise in
-  canvas image data.
 - **DRM streaming is your choice**: Google's Widevine module (what Netflix
   and Spotify use) isn't shipped. When a site needs it, Loafer asks; say yes
   there or in Settings, and it's fetched from Google, then updated
@@ -340,7 +338,7 @@ beacons, no preconnecting to links you hover. On top of that:
   <img src="screenshots/tour/tracker-warning.webp" width="860" alt="Loafer's warning before an ad server's site">
 </p>
 
-What's off and what it costs: [privacy.md](privacy.md).
+Everything Loafer sends, and what that costs you: [Privacy](privacy.md).
 
 ---
 

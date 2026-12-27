@@ -12,6 +12,9 @@
 // With --reduced, under --force-prefers-reduced-motion (LOAF-328): the
 // whole line from its first frame, no glint moving, gone once loaded.
 //
+// The line waits 150 ms, which is why a page that loads at once never shows
+// it.
+//
 //   node scripts/verify-loading-line.mjs <chrome binary> <port> [--reduced]
 //
 // Uses <port> (DevTools) and <port>+1 (the pages). Its own browser, on a

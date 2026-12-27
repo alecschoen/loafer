@@ -375,7 +375,9 @@ console.log('>> Linux, the package from a GitHub release');
   await withBrowser('told, put away', p, null, async ({sb}) => {
     await sleep(3000);
     check(!(await updateCard(sb)).shown, 'still away after a restart');
-    const s = await read(), st = await about(s);
+    const s = await read();
+    // About draws "Up to date" first, until the state arrives.
+    const st = await until(async () => { const x = await about(s); return x.title === `Loafer ${NEWER} is out` && x; }) || await about(s);
     check(st.title === `Loafer ${NEWER} is out`, `About still says it (${st.title})`);
     newer = '99.0.1';
     check(st.action === 'Open the download page', 'and opens the download page');

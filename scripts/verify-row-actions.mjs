@@ -13,6 +13,9 @@
 // undone. A middle-press on a row never starts autoscroll; a favourite
 // ignores a middle-click.
 //
+// A closed pin dragged into Today becomes a background tab, and over Today
+// shows the drop slot and lands where it showed (LOAF-352).
+//
 //   node scripts/verify-row-actions.mjs <devtools-port> <origin>
 // Run by verify-sidebar.sh against a profile seeded with pins, a folder with
 // a pin and a subfolder (with a pin of its own), and a favourite.

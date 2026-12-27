@@ -10,6 +10,10 @@
 // dragged from a page holds the same way and opens as a tab where it's
 // dropped.
 //
+// A space's icon dragged among the others reorders them as it goes, the
+// bottom bar staying put (LOAF-144); a link's drop slot is gone once its
+// drag is over.
+//
 //   node scripts/verify-drag-space.mjs <devtools-port> <origin>
 // Run by verify-sidebar.sh with three seeded spaces -- One, Two, Three --
 // and a pin in One.

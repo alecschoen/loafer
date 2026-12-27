@@ -6,6 +6,18 @@
 // search bar, over the page -- and pins them to Chromium's own pinned list.
 // The search bar shows the pinned ones: three, then "+N" and its menu.
 //
+// Also:
+//   - with the sidebar hidden, openPopup() and the shortcut open the popup
+//     on the page's top-left corner: it hung from the parked sidebar, off
+//     the window (LOAF-414);
+//   - pins survive a restart;
+//   - Manage opens the Settings window's Extensions on that extension
+//     (LOAF-193), and its Options the options page, without aborting the
+//     browser (LOAF-202);
+//   - embedded options show over the extension's details in the Settings
+//     window, never on chrome://extensions, which still loads by its address
+//     (LOAF-203).
+//
 //   node scripts/verify-extensions.mjs <chrome binary> <port>
 //
 // Uses <port> (DevTools), <port>+1 (UI DevTools: where the popup is) and

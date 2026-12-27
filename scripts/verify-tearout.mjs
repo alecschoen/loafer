@@ -7,6 +7,13 @@
 // with no switcher or "+" (LOAF-124), its name opening its own editor
 // (LOAF-127).
 //
+// Also: the old window is left on the empty window if the tab was its last;
+// dropped on another window's sidebar the tab moves there, to the slot, and
+// back again; on its pinned area it becomes a pin, into a folder too; and a
+// pin's own drag into a window of its space moves it rather than copying it.
+// Headless has no desktop drag, so the picture outside the window and a drop
+// between real windows are checked by hand.
+//
 //   node scripts/verify-tearout.mjs <devtools-port> <ui-devtools-port> <dump-dir> <origin>
 // Run by verify-sidebar.sh against a profile seeded with one pin, with window
 // dumps and UI DevTools. The pointer is DevTools' mouse on the sidebar's

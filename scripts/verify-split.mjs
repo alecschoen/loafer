@@ -18,6 +18,20 @@
 //     window as painted, not Chromium's theme colour.
 //   - The two halves' rows sit together in the sidebar, the new one after.
 //
+// Then (LOAF-113 to LOAF-115):
+//   - a split is one row in the sidebar, its halves side by side, both lit
+//     while it shows, in the pin's place when a pin's tab is in it, and so
+//     in the picture of a space sliding in; dragged, it moves whole;
+//   - its menu swaps, stacks and separates; the divider's ratio holds; a tab
+//     dropped on a half replaces it;
+//   - it stays whole through another window and back, a tear-out, Clear, a
+//     restart and a crash; Move to space on a half, or closing the pin's
+//     half, lets that half go;
+//   - the divider held 150 px past a half's minimum dims that half; let go
+//     there, the split ends, both tabs kept (LOAF-187). The divider's events
+//     are placed relative to where it is now, and it moves with the drag:
+//     steps add up.
+//
 //   node scripts/verify-split.mjs <chrome binary> <port>
 //
 // Uses <port> (DevTools), <port>+1 (the pages) and <port>+2 (UI DevTools).

@@ -2,9 +2,23 @@
 // Picture-in-picture on a switch (LOAF-116): a playing, audible video pops
 // out into a small window when you switch to another tab or space, and
 // comes back when you return -- no prompt, on a fresh profile. Settings >
-// Appearance has the two switches: "Pop out playing videos when you switch
+// Look and feel has the two switches: "Pop out playing videos when you switch
 // tabs" (on) turns it off; "Also pop out when Loafer is minimised" is off
 // until asked for. A muted video doesn't pop out.
+//
+// More of it, each a section below:
+//   - a video borrowed into a second window goes home playing and never pops
+//     out (LOAF-388);
+//   - while it's out, "Bring it back" on the video's box in the page, on it
+//     in every frame of a scroll (LOAF-389);
+//   - "Pop it out" on a video the pointer is on, by its button, Alt+P or the
+//     command bar (LOAF-390), at the first spot down the right edge clear of
+//     the player's own buttons, and pinned there (LOAF-425).
+// Whether "when minimised" pops out a covered window is checked by hand.
+// Silent by --disable-audio-output: --mute-audio makes a tab not audible at
+// all. A see-through corner dumps #1f2020, not black. The small window's
+// controls are held shown with --loafer-pip-controls-shown: UI DevTools'
+// mouse reaches a view, not the window that shows them.
 //
 //   node scripts/verify-pip.mjs <chrome binary> <port>
 //
@@ -24,7 +38,7 @@
 // over UI DevTools; the controls bigger -- a 56 px play/pause, 40 px
 // buttons beside it, 32 px pills along the top -- on round glass pills,
 // dark and translucent over the video. That a resize keeps the video's
-// shape is Wayland's, and checked by hand: headless has no compositor.
+// shape is verify-pip-resize.mjs's: headless has no compositor.
 import {execFileSync, spawn} from 'node:child_process';
 import fs from 'node:fs';
 import https from 'node:https';

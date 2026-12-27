@@ -3,9 +3,14 @@
 // The margin around the page, from a slider (LOAF-250). Settings > Look and
 // feel > "Space around the page" shows 14 px on a fresh profile, and the
 // page's card sits 14 DIPs from the window's edges (UI DevTools' bounds).
-// Dragged to 24, the card moves to 24 at once -- top, right, bottom, and
-// from the sidebar -- and a split's gap and divider are 24 wide; to 6, all
-// of it 6. It holds through a restart (Local State).
+// At the left it meets the sidebar, with no margin (LOAF-597). Dragged to
+// 24, the card moves to 24 at once -- top, right and bottom -- and a split's
+// gap and divider are 24 wide; to 6, all of it 6. It holds through a restart
+// (Local State).
+//
+// The divider keeps its width as a set preferred size, refreshed by
+// BrowserView::LoaferContentMarginChanged. verify-sidebar.sh measures the
+// framing against kDefaultContentMargin.
 //
 //   node scripts/verify-margin-slider.mjs <chrome binary> <port>
 //

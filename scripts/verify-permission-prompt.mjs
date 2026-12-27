@@ -5,8 +5,12 @@
 // for want of a toolbar -- or on the page's corner with the sidebar hidden.
 // It is drawn in the space's colours, its text readable on them, and its
 // buttons still answer the page. The page's own right-click menu is in its
-// window's space colour, each window its own space's; with "Colour the
-// window too" off, it isn't.
+// window's space colour, each window its own space's, always: "Colour the
+// window too" went (LOAF-195).
+//
+// A camera and microphone request on the light space, the desktop dark,
+// shows its preview in a shade of the space, the camera list readable
+// (LOAF-198): a fake camera, and --force-dark-mode.
 //
 //   node scripts/verify-permission-prompt.mjs <devtools-port> <ui-devtools-port> <dump-dir> <origin>
 // Run by verify-sidebar.sh with --loafer-headless-prompts (headless, Chromium

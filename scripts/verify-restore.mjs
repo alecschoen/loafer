@@ -7,6 +7,8 @@
 // while a tab closed by hand and the empty-window placeholder do not.
 //
 // Two phases, run against one profile by verify-sidebar.sh:
+//
+// Names given to tabs and pins, and a pin's edited URL, come back too.
 //   node scripts/verify-restore.mjs <devtools-port> setup <origin>
 //   node scripts/verify-restore.mjs <devtools-port> check <origin>
 // The "sites" are the browser's own DevTools endpoint on <origin>; the seeded

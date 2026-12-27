@@ -7,8 +7,9 @@
 //
 //   - Off: no list is ever asked for.
 //   - On request: nothing until "Check for updates" in Settings > Privacy;
-//     then both lists, "Already up to date" for the same versions.
-//   - Automatic, the default: both lists asked for soon after launch, with no
+//     then all four lists (EasyList, EasyPrivacy, uBlock filters and its
+//     quick fixes), "Already up to date" for the same versions.
+//   - Automatic, the default: all four asked for soon after launch, with no
 //     cookie and no other header that could tell users apart; a newer
 //     EasyList with one more rule blocks that rule's host on the page
 //     without a restart, and Settings says the list was updated. Relaunched
@@ -16,6 +17,12 @@
 //   - A "newer" list with too few rules (cut short) is refused: the shipped
 //     list stays in use.
 //   - Switched to Off, the update is deleted and the shipped lists are back.
+//
+// Scriptlets (LOAF-384), from quick fixes served with test rules: they run
+// before the page's first script; a trusted one runs from uBO's list and not
+// from EasyList; none with "Allow ads". A launch with --test-type never
+// looks for lists without the delay switch, so the suite never reaches the
+// lists' hosts.
 //
 //   node scripts/verify-adblock-updates.mjs <chrome binary> <port>
 import {inProfile} from './lib/profile-file.mjs';

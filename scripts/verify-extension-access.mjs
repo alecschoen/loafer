@@ -16,6 +16,10 @@
 // Never on this site (no asking there, no dot, listed in Settings with an
 // Undo on the Sites page and its own); no disc on its icon.
 //
+// Loaded unpacked, an extension starts held back, "Ask on each site" being
+// the default. Run while held back, Chromium's "reload this page" dialog
+// opens below the search bar, inside the window (LOAF-201).
+//
 //   node scripts/verify-extension-access.mjs <chrome binary> <port>
 //
 // Uses <port> (DevTools), <port>+1 (the test page) and <port>+2 (UI DevTools,

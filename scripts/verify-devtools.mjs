@@ -22,6 +22,11 @@
 // drawer, opened by Escape, a card a gap from them. Docked at the bottom, the
 // same; undocked, Chromium's own DevTools again, no gap or chip.
 //
+// Also: device mode's toolbar and size presets are one rounded card, and the
+// page in it has its whole emulated width (LOAF-295); on a gradient space
+// the chip's menu lies on the gradient the page does (LOAF-300), a third
+// browser. gen-devtools.py makes it all.
+//
 //   node scripts/verify-devtools.mjs <chrome binary> <port>
 //
 // Its own browser, twice, with window dumps (--ozone-dump-file).

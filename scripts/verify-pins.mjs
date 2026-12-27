@@ -14,6 +14,11 @@
 // before pins had ids), so the load-time migration is exercised too: the pin
 // can only go live if it was given an id.
 //
+// Also: away from its page, an open pin's row shows the page's icon beside
+// the pin's own, and the way back (LOAF-484); a tab and a pin renamed, a pin
+// keeping the name its tab had (LOAF-101); Edit URL… on a pin (LOAF-100); no
+// dot after an open pin's title (LOAF-102).
+//
 //   node scripts/verify-pins.mjs <devtools-port> <pin-url> <other-origin-url>
 import http from 'node:http';
 import zlib from 'node:zlib';

@@ -6,13 +6,16 @@
 //     60% of it, and only then cut short with "…"; one that fits keeps its
 //     size; the same as the sidebar narrows and widens, and for "Downloads";
 //   - a space on another profile than the default has that profile's first
-//     letter in a circle of its colour after the name, whatever the profile's
+//     letter after the name, in the shape and colour the theme has for it and
+//     readable on what is under it (LOAF-608), whatever the profile's
 //     name, and none on the default;
 //   - a space sliding in has all of it exactly where it stays: before, its
 //     profile was missing there and the name jumped at the end;
 //   - Settings > Profiles' "Show the profile beside a space's name" takes the
 //     circle away in every window at once, and brings it back; on to start,
 //     and kept across a restart.
+//
+// A name's tails and accents are drawn whole.
 //
 //   node scripts/verify-space-head.mjs <chrome binary> <port> [picture dir]
 //

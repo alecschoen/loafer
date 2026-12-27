@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// Timeout: 600
 // Sync between your devices (LOAF-428 to LOAF-431), end to end: the meeting
 // point (server/sync, built here and run on loopback) and real browsers.
 //
@@ -27,6 +28,20 @@
 //    --loafer-sync-relay-only still sync.
 //  - Home network (LOAF-431), no meeting point running: D and E pair and
 //    sync on their own.
+//
+// Also:
+//   - after the code, the device that typed it asks whose setup to keep,
+//     each choice listing the spaces that come and go; "Use this device's"
+//     makes the other like it, and Undo there puts its spaces back
+//     (LOAF-433);
+//   - a device's row says what arrived, and lists it (LOAF-436);
+//   - a site A keeps from clearing on quit is offered in B's Privacy, and
+//     kept on Keep (LOAF-434);
+//   - a pin's icon comes over, and B never fetches it (LOAF-435);
+//   - the sidebar's width stays each device's own, and a private window's
+//     tab is never sent.
+// VERIFY_SYNC_ONLY=lan runs the home network alone, VERIFY_SYNC_DEBUG=1 logs
+// more. Skipped without Go; the relay part without Docker.
 //
 //   node scripts/verify-sync.mjs <loafer binary> <port>
 //

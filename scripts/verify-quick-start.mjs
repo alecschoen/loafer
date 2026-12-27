@@ -19,6 +19,11 @@
 // Keep STEPS in step with quickstart.ts (the standing rule on LOAF-181): a
 // step added, renamed or dropped fails this check until it's updated here.
 //
+// Also: the card is the same size on its first two steps; "Moving in" ends
+// on "Import your Loafer"; Back and the dots; "Start browsing" turns the
+// card into the command bar. The bar's page counts as visible before it has
+// its colours, so the check waits for them on the page itself.
+//
 //   node scripts/verify-quick-start.mjs <chrome binary> <port>
 //
 // Uses <port> (DevTools). Its own browser, several launches, throwaway
