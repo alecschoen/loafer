@@ -71,3 +71,6 @@ LOAF-588 developer-only: a space's shades are worked out in one place for every 
 LOAF-560 developer-only: a Release runs again only the checks a fix to them concerns.
 LOAF-593 developer-only: a theme is a choice for each part of the sidebar, the groundwork of making one's own; nothing looks different.
 LOAF-596 developer-only: the README says where to download Loafer.
+LOAF-610 developer-only: a shorter README with the tour on its own page, a new roadmap and changelog, and the new tagline; the browser is unchanged.
+LOAF-611 developer-only: the README's and the tour's pictures show made-up websites; the browser is unchanged.
+LOAF-613 developer-only: an empty test file left in the repository is deleted; the browser is unchanged.

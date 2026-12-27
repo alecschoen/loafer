@@ -46,6 +46,9 @@ of it is told:
       the public repository's commit message for that Release (LOAF-520).
       --pending: the notes not stamped yet at <commit>, those a Release
       ships before its stamp, as its export reads them (LOAF-547).
+  release-notes.py changelog [<version>]
+      The notes of <version> (default: the unreleased ones) as CHANGELOG.md's
+      section has them: a heading per kind, each note its title and its text.
 """
 import os
 import re
@@ -293,9 +296,27 @@ def text(argv):
     return 0
 
 
+def changelog(argv):
+    import textwrap
+    want = argv[0] if argv else ""
+    out = []
+    for kind, label in (("new", "New"), ("better", "Better"), ("fixed", "Fixed")):
+        items = [n for n in read_notes() if n["release"] == want and n["kind"] == kind]
+        if items:
+            out += ["", "### " + label, ""]
+        for n in items:
+            title = n["title"].replace('\\"', '"')
+            out.append(textwrap.fill("**%s%s** %s" % (title, "" if title.endswith((".", "?", "!")) else ".",
+                                                      n["text"].replace('\\"', '"')),
+                                     width=78, initial_indent="- ", subsequent_indent="  ",
+                                     break_long_words=False, break_on_hyphens=False))
+    print("\n".join(out[1:]))
+    return 0
+
+
 def main(argv):
     cmds = {"check": check, "issues": issues, "stamp": stamp, "summary": summary,
-            "drafted": drafted, "text": text, "propose": propose}
+            "drafted": drafted, "text": text, "propose": propose, "changelog": changelog}
     if argv and argv[0] == "last":
         print("%s %s" % last())
         return 0

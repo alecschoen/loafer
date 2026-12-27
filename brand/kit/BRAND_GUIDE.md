@@ -6,7 +6,7 @@
 **Endorsement:** by alec.shoes  
 **Category:** privacy-focused, spatial Chromium browser  
 **Recommended descriptor:** A calm, spatial browser built for privacy.  
-**Primary tagline:** A quieter way through the web.
+**Primary tagline:** One browser. Everything in its place.
 
 Loafer should feel like a browser that belongs to the person using it. It combines spatial organization and a calm interface with clear, honest privacy controls. It is not presented as a militant security tool, an anonymous network, or an adversarial hacker product.
 
@@ -218,7 +218,7 @@ Illustrations should use broad shapes, clear negative space, and the Moonlit pal
 
 ### Primary website hero
 
-**A quieter way through the web.**  
+**One browser. Everything in its place.**  
 Loafer is a calm, spatial Chromium browser built for focus and privacy. Keep your tabs organized and your browsing habits under your control.
 
 ### Supporting messages
@@ -295,7 +295,7 @@ Before publishing a new asset or screen, check:
 
 - Product name: **Loafer**
 - Endorsed name: **Loafer by alec.shoes**
-- Primary tagline: **A quieter way through the web.**
+- Primary tagline: **One browser. Everything in its place.**
 - App icon: Moonlit Navy tile with Calm Blue asymmetric arch.
 - Website background: Mist.
 - Primary button: Moonlit Navy with white text.

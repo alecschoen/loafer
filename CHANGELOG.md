@@ -1,74 +1,186 @@
-# Changelog
+# What's new in Loafer
 
-Loafer's own versions, shown in Settings > About beside the Chromium version
-it's built on. From 0.9.0 (LOAF-418) a Release is **MAJOR.MINOR.PATCH**,
-picked from its What's new notes -- any New note a MINOR, else a PATCH --
-and each Release opens its section here from those notes; a build after it
-is "1.0.1+47 (commit)", 47 built commits on. Before 0.9.0 they were
-**0.MINOR.BUILD (commit)** (LOAF-170), the MINOR raised by hand when a
-feature set landed. What sites see, the user agent, stays Chromium's
-version. DEVELOPING.md, "Versions", has the rules.
+Every version, newest first. Yours is in Settings, under About.
 
 ## 1.1.1 (2026-12-26)
 
-What's new tells it as:
+### Better
 
-- Better: Profile icons that match your theme
-- Better: Drag past more than one space
-- Fixed: Swiping past the last space or Downloads
-- Fixed: Moving the Settings window
-- Fixed: Swiping between spaces on a hidden sidebar
+- **Profile icons that match your theme.** The profile's letter beside a
+  space's name can be a circle, a tile, a ring or just the letter, in the
+  profile's colour or the theme's. Each theme has its own, and you choose
+  yours when you make a theme.
+- **Drag past more than one space.** Dragging the sidebar with the mouse no
+  longer stops at the next space: keep going for the one after it. At the
+  window's left edge, hold still and the spaces keep coming.
+
+### Fixed
+
+- **Swiping past the last space or Downloads.** On Windows, a hard swipe past
+  the last space could leave the sidebar standing half open, and one past
+  Downloads made it jump twice. Both now give a little and settle.
+- **Moving the Settings window.** In Oxford you could hardly take hold of the
+  Settings window to move it. Its whole top works again, in every theme.
+- **Swiping between spaces on a hidden sidebar.** On Windows, two-finger
+  swipes on the sidebar that slides out from the edge could stop halfway or go
+  the wrong way. They now follow your fingers, as they do when it's always
+  shown.
 
 ## 1.1.0 (2026-12-26)
 
-What's new tells it as:
+### New
 
-- New: Make your own theme
-- New: Five new themes
-- New: Report a problem
-- Better: Linux: told when a new Loafer is out
-- Better: More room in the sidebar
-- Better: Tidier space names
-- Better: Top buttons on one line
-- Fixed: Window buttons on an empty page on Windows
-- Fixed: Window buttons that don't flicker
+- **Make your own theme.** Pick the colours, corners, lines, fonts and the
+  look of each part, and see your sidebar change as you do. It's in Settings,
+  under Look and feel: Make a theme. Export yours to a file to share it, or
+  add one someone gave you.
+- **Five new themes.** Oxford has serif names and thin lines, Slipper is round
+  and soft, Plimsoll is handwriting on squared paper, Clog is loud, and Brogue
+  is square and tight. Each comes in two looks. Turn one on for all of Loafer
+  in Settings, under Look and feel, or for one space: click its name and pick
+  a theme.
+- **Report a problem.** Something wrong in Loafer? Type "report" in the
+  command bar, or look in Settings, under About. It opens a form on GitHub
+  with Loafer's version and your system filled in, for you to check and send.
+  There's one for ideas too.
+
+### Better
+
+- **Linux: told when a new Loafer is out.** Installed Loafer from the Arch
+  package on GitHub? A small card in the sidebar now says when there's a newer
+  one, and opens its page. Loafer downloads nothing by itself. Settings, under
+  About, has the switch.
+- **More room in the sidebar.** The empty strip between the sidebar and the
+  page is the sidebar's now, so names and titles get more room and the page
+  stays where it was. Drag the sidebar's edge to resize it, as before.
+- **Tidier space names.** A long space name now shrinks to fit before it is
+  cut short, and a space's profile is a small circle with its first letter in
+  its colour. Don't want the circle? Turn it off in Settings, under Profiles.
+- **Top buttons on one line.** The menu, back and reload can sit beside the
+  window buttons, which leaves more room for your tabs. Choose it in Settings,
+  under Look and feel. It is the same in every space.
+
+### Fixed
+
+- **Window buttons on an empty page on Windows.** With the sidebar hidden and
+  no page open, minimise, maximise and close couldn't be reached. Move the
+  pointer to the top of the window and they slide out, as they do over a page.
+- **Window buttons that don't flicker.** Close, minimise and maximise light up
+  together, but blinked off as the pointer went from one to the next. They
+  stay lit now.
 
 ## 1.0.1 (2026-12-24)
 
-What's new tells it as:
+### Better
 
-- Fixed: Moving a page to a space on another profile
-- Fixed: The footer keeps your space in view
-- Fixed: Installing over a removed Loafer on Windows
-- Better: Catch up on the updates you skipped
-- Fixed: Swiping through spaces on Windows
-- Fixed: Extension popups open promptly on Windows
-- Fixed: Site icons in the command bar
-- Fixed: No empty search in the command bar
+- **Catch up on the updates you skipped.** Skipped an update or two? What's
+  new now shows everything since the version you last used, each feature
+  marked with the version it came in. And from the menu, Earlier Releases
+  lists every Loafer Release and what it brought.
+
+### Fixed
+
+- **Moving a page to a space on another profile.** Moving a page into a space
+  signed in as another profile, from its menu or from a link's small window,
+  could close Loafer a few seconds later. The page moves and stays open now,
+  and Undo still brings back the very page.
+- **The footer keeps your space in view.** With more spaces than fit in the
+  footer, the one you were on could be cut off or out of sight. The footer now
+  glides along to keep it in the middle.
+- **Installing over a removed Loafer on Windows.** If an older Loafer's folder
+  had been deleted by hand, the installer stopped with "unspecified error". It
+  now installs as usual.
+- **Swiping through spaces on Windows.** A two-finger swipe could be ignored,
+  jump the wrong way or push on past the last space. Each swipe now moves you
+  one space, smoothly, however quickly they follow each other.
+- **Extension popups open promptly on Windows.** An extension's popup, a
+  password manager's say, could open late or seem not to open at all while a
+  page was busy. It now loads at full speed as soon as you click it.
+- **Site icons in the command bar.** The ready-made site searches and the
+  search engines showed a globe until you had visited them, and a site's icon
+  only appeared after a restart. They have their own icons from the start now,
+  and a site's icon shows the next time you open the bar.
+- **No empty search in the command bar.** Typing a site's name or keyword also
+  offered an empty "<Type search term>" row. Only the site is offered now, and
+  Tab still searches it.
 
 ## 1.0.0 (2026-12-19)
 
-What's new tells it as:
+### Better
 
-- Better: Signed downloads for Windows
+- **Signed downloads for Windows.** Each Release now comes for Windows too, as
+  an installer or a folder to unpack, signed so Windows can tell it's really
+  from Loafer. From this version on, Loafer can find and install these updates
+  by itself.
 
 ## 0.9.0 (2026-12-16)
 
-What's new tells it as:
+### New
 
-- New: Moving in from another browser
-- New: Loafer updates itself on Windows
-- Fixed: The blocker on the first page
-- Fixed: Dragging a tab into a space on another profile
-- Fixed: Going to a page open in another space
-- New: The Windows installer shows how it's going
-- Fixed: Round corners on a tab dragged from the peek
-- Fixed: Dragging tabs out of the sidebar on Windows
-- New: Links from other apps open in a small window
-- Better: A closed folder keeps its open pages
-- Fixed: A pin's page comes back to its pin
-- Better: Folder names get the whole row
-- Fixed: Links open in spaces with their own profile
+- **Moving in from another browser.** The quick start can now make Loafer your
+  default browser, and bring over your bookmarks, history, search engines and
+  autofill from Chrome, Edge, Brave, Vivaldi or Firefox. Your old bookmarks
+  bar is pinned in your space as a folder, and Chrome's passwords come over
+  from the file it exports. Settings' import finds those browsers too.
+- **Loafer updates itself on Windows.** Loafer on Windows now looks for a
+  newer version twice a day, downloads it, checks it was signed by Loafer, and
+  installs it in the background. A card in the sidebar says when it's ready:
+  restart, and your windows and tabs stay open. Settings > About lets you
+  choose updates on request, or none.
+- **The Windows installer shows how it's going.** Installing or updating
+  Loafer on Windows now shows a small card with a bar and the step it's on,
+  then how it ended: Loafer opens after a first install, and an update offers
+  to open or restart it. Uninstalling asks with the same card, and keeps your
+  spaces, tabs and settings unless you tick "Also delete them".
+- **Links from other apps open in a small window.** A link you click in
+  another app now opens in a small window of its own, with back and forward.
+  "Open in" puts it in a space, the one you used last or any other from its
+  arrow, and Ctrl+O does the same; or just close it. "New small window" in the
+  command bar opens an empty one. You can turn it off in Settings, under Look
+  and feel.
+
+### Better
+
+- **A closed folder keeps its open pages.** Closing a folder used to hide
+  every pin in it but the page on screen. Pins that are still open now stay
+  listed under it, so you can see what's open; the closed ones fold away.
+- **Folder names get the whole row.** A folder's name now runs to the end of
+  its row, as a tab's does. Its new subfolder and delete buttons appear over
+  the end when you point at it.
+
+### Fixed
+
+- **The blocker on the first page.** The page Loafer opens with could show its
+  ads and load its trackers, as they sometimes came before the blocker's lists
+  were ready. That page now waits the moment it takes for them.
+- **Dragging a tab into a space on another profile.** Dragging a tab into a
+  space signed in as another profile, into its tabs or its pins, closed
+  Loafer, or lost the pin. It reopens there now, as moving it from its menu
+  does, and let go on the pins it's pinned.
+- **Going to a page open in another space.** Opening a page that's already
+  open in another space, from the command bar, now goes to that space with it,
+  instead of showing the tab without its space.
+- **Round corners on a tab dragged from the peek.** A tab dragged out of the
+  sidebar while it peeked out had square corners, filled with the space's
+  colour. They're round again.
+- **Dragging tabs out of the sidebar on Windows.** On Windows, a tab dragged
+  onto the page and back to the sidebar opened in a new window, and the window
+  stood still while you dragged, so splitting a tab beside the page showed
+  nowhere for it to go. The tab now lands back in the sidebar, and the split
+  shows where it will open.
+- **A pin's page comes back to its pin.** Reopening a pinned tab's closed page
+  with Ctrl+Shift+T brought it back as an ordinary tab in Today, in whichever
+  space was on screen. It now comes back on its pin, in its own space, with
+  its name. Tabs closed from the sidebar can be reopened too.
+- **Links open in spaces with their own profile.** In a space with a profile
+  of its own, some links that a page opens in a new tab left that tab blank,
+  on about:blank. They now open their page.
+
+---
+
+The versions below are from before Loafer was public. Their notes were written
+for developers, and their `LOAF-n` numbers are issues in the maintainer's own
+tracker.
 
 ## 0.8 — Ads blocked, spaces with their own logins (2026-10-30)
 

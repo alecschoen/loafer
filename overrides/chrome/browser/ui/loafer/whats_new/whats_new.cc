@@ -24,31 +24,31 @@ namespace {
 // the Release chain stamps it once shipped (scripts/release-notes.py).
 // Keep exactly this shape: the scripts read it.
 constexpr Note kNotes[] = {
-    {.release = "", .kind = Kind::kBetter, .issues = "608",
+    {.release = "1.1.1", .kind = Kind::kBetter, .issues = "608",
      .title = "Profile icons that match your theme",
      .text = "The profile's letter beside a space's name can be a circle, a "
              "tile, a ring or just the letter, in the profile's colour or the "
              "theme's. Each theme has its own, and you choose yours when you "
              "make a theme.",
      .icon = "sparkles"},
-    {.release = "", .kind = Kind::kBetter, .issues = "607",
+    {.release = "1.1.1", .kind = Kind::kBetter, .issues = "607",
      .title = "Drag past more than one space",
      .text = "Dragging the sidebar with the mouse no longer stops at the next "
              "space: keep going for the one after it. At the window's left "
              "edge, hold still and the spaces keep coming.",
      .icon = "sparkles"},
-    {.release = "", .kind = Kind::kFixed, .issues = "605, 606",
+    {.release = "1.1.1", .kind = Kind::kFixed, .issues = "605, 606",
      .title = "Swiping past the last space or Downloads",
      .text = "On Windows, a hard swipe past the last space could leave the "
              "sidebar standing half open, and one past Downloads made it jump "
              "twice. Both now give a little and settle.",
      .icon = "sparkles"},
-    {.release = "", .kind = Kind::kFixed, .issues = "609",
+    {.release = "1.1.1", .kind = Kind::kFixed, .issues = "609",
      .title = "Moving the Settings window",
      .text = "In Oxford you could hardly take hold of the Settings window to "
              "move it. Its whole top works again, in every theme.",
      .icon = "sparkles"},
-    {.release = "", .kind = Kind::kFixed, .issues = "500",
+    {.release = "1.1.1", .kind = Kind::kFixed, .issues = "500",
      .title = "Swiping between spaces on a hidden sidebar",
      .text = "On Windows, two-finger swipes on the sidebar that slides out "
              "from the edge could stop halfway or go the wrong way. They now "

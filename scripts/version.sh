@@ -43,10 +43,14 @@ NOT_BUILT=(
   ':(exclude)scripts/lib/browser-exit.mjs' ':(exclude)scripts/lib/browser-close.mjs'
   ':(exclude)scripts/lib/settings-window.mjs' ':(exclude)scripts/lib/space-sheet.mjs'
   ':(exclude)scripts/lib/profile-file.mjs' ':(exclude)scripts/lib/browser-file.mjs'
-  # A probe a fix session couldn't delete: to be removed, with this line.
+  # An empty file Release 1.1.1 shipped, deleted since (LOAF-613). The line
+  # stays until the next Release: without it the deletion counts as built, and
+  # a --docs export is refused.
   ':(exclude)scripts/tmp-ssh-probe.mjs'
   ':(exclude)scripts/lib/fake-pointer.c' ':(exclude)scripts/lib/drop-target.c'
   ':(exclude)scripts/screenshots.sh' ':(exclude)scripts/screenshots.mjs'
+  # The made-up websites in the pictures, and the page they replaced (LOAF-611).
+  ':(exclude)scripts/lib/demo/' ':(exclude)scripts/lib/demo-news.html'
   ':(exclude)scripts/measure-memory.mjs' ':(exclude)scripts/soak-memory.mjs'
   ':(exclude)scripts/gen-ubo-scriptlets.mjs' ':(exclude)scripts/gen-ubo-resources.py'
   # The update manifest's signing (LOAF-498): the release's, not the browser's.
@@ -56,6 +60,8 @@ NOT_BUILT=(
   ':(exclude)scripts/package-arch.sh' ':(exclude)scripts/install-desktop.sh'
   ':(exclude)scripts/lib/desktop-entries.sh' ':(exclude)packaging/'
   ':(exclude)docs/' ':(exclude)*README.md' ':(exclude)CLAUDE.md' ':(exclude)CHANGELOG.md'
+  # Copied beside the browser in the Arch package, as packaging/ is.
+  ':(exclude)CREDITS.md'
   ':(exclude)brand/README.md' ':(exclude)brand/kit/*.md' ':(exclude)brand/kit/tokens.*'
   ':(exclude)brand/kit/reference/' ':(exclude)brand/proofs/' ':(exclude)brand/src/'
   ':(exclude)brand/out/' ':(exclude)brand/scripts/' ':(exclude)brand/kit/scripts/'

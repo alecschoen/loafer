@@ -44,7 +44,7 @@ Not Loafer's:
 | `overrides/chrome/browser/resources/loafer_{commandbar,history,settings,sidebar,sitecontrols}/lucide_icons.ts`, `overrides/chrome/browser/ui/loafer/shell/lucide_icons.h`, `scripts/lib/devtools-panel-icons.json` | Lucide's icons, generated from lucide-static by `scripts/gen-space-icons.py` | ISC; the ones derived from Feather (about 115 of Lucide's, listed there) MIT. Both in the `LICENSE.lucide` beside each `.ts` file, which the `.h` points to; the JSON carries both |
 | `overrides/chrome/browser/resources/loafer_commandbar/engines/*.png` | the search engines' icons | their owners' trademarks, used only to identify each engine; see the `README.md` there |
 | `overrides/third_party/rust/chromium_crates_io/patches/*/0001-Add-upstream-LICENSE.patch` | the licence files of the flatbuffers and seahash crates | Apache-2.0 and MIT, their own |
-| `docs/screenshots/` | screenshots of Loafer showing other people's pages | see [In the screenshots](#in-the-screenshots) |
+| `docs/screenshots/` | pictures of Loafer, on made-up websites | see [In the screenshots](#in-the-screenshots) |
 | `patches/05-ungoogled/`, `patches/05-ungoogled-win/` | ungoogled-chromium's patches | see [Built on](#built-on) |
 | `licenses/` | other projects' licence texts | their own |
 
@@ -128,25 +128,15 @@ Not Loafer's:
 
 ## In the screenshots
 
-The screenshots in `docs/screenshots/` are of Loafer itself, made with a demo
-profile (`scripts/screenshots.sh`). What they show belongs to others:
+The pictures in `docs/screenshots/` are of Loafer itself, made with a demo
+profile (`scripts/screenshots.sh`). The people, websites and pages in them are
+made up and drawn for them (`scripts/lib/demo/`). What isn't:
 
-- Pages from [Wikipedia](https://en.wikipedia.org): text under
-  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), images
-  under their own licences as listed on each page. `private.png` shows
-  Wikipedia's *Privacy* article with its pictures hidden, text only.
-- The news page in `adblock.png` is Loafer's own, written for it
-  (`scripts/lib/demo-news.html`); the ad and tracker addresses it asks for
-  are real services' names, never reached, and blocked.
-- The [Python documentation](https://docs.python.org/3/) (`split.png`),
-  © Python Software Foundation, under the PSF License.
-- *Big Buck Bunny* (`pip.png`), © Blender Foundation,
-  [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
-- In `media-player.png`, Satie's first Gymnopédie, Musopen's recording, and
-  Suzanne Valadon's portrait of Satie (1893), both public domain.
-- In `downloads.png`, a Project Gutenberg ebook and an arXiv paper.
+- The names of the ad and tracker addresses in `adblock.webp` and
+  `tracker-warning.webp` are real services', never reached, and blocked.
+- The names of the browsers, search engine and sites Loafer itself lists.
 
-Site names, icons and logos belong to their owners.
+Names and logos belong to their owners.
 
 ## Inspired by
 

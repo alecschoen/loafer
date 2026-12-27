@@ -163,7 +163,7 @@ To put Loafer in your app menu: `./scripts/install-desktop.sh --out <dir>`.
 | Return the tree to pristine | `./scripts/reset-tree.sh` |
 | Check GN args still valid | `./scripts/verify-args.sh` |
 | Re-cut icons from the brand kit | `./brand/scripts/render-icons.sh` |
-| Refresh the README's screenshots | `./scripts/screenshots.sh` |
+| Retake the tour's pictures | `./scripts/screenshots.sh` |
 
 Patches apply to a **pristine** tree, as an all-or-nothing set. `reset-tree.sh`
 handles the parts `git checkout` does not: staged changes, submodule working
@@ -188,10 +188,11 @@ are in CONTRIBUTING.md, "Traps already paid for", and in
   && ./scripts/sync-overrides.sh`. Never while a build is running (they
   refuse).
 
-**The screenshots** in the README come from `scripts/screenshots.sh`: the
-installed build on a nested KWin, on a demo profile (no personal data), each
-shot Spectacle's picture of a window, written to `docs/screenshots/`. Rerun
-it after a UI change.
+**The pictures** in the [tour](tour.md) come from `scripts/screenshots.sh`: the
+installed build on a nested KWin, on a demo profile whose websites are made up
+and served from `scripts/lib/demo/`, each one Spectacle's picture of a window,
+set on its space's colour and written to `docs/screenshots/tour/`. Name some to
+take only those. Rerun it after a UI change.
 
 ## The binary and running it
 
@@ -328,11 +329,11 @@ uncommitted changes.
 **At a Release** the version is proposed from the notes
 (`scripts/release-notes.py propose`) and confirmed by the maintainer; a
 MAJOR, or any other pick, is named instead. The Release then writes it to
-`VERSION` and opens its section in [CHANGELOG.md](../CHANGELOG.md) from the
-notes, in a commit of its own, "Loafer 1.0.1", which is the commit it
-builds; once installed, that commit is tagged `v1.0.1`. Releases before
-0.9.0 counted differently -- 0.MINOR.BUILD, MINOR raised by hand -- and are
-tagged `release-0.8.66` and so on.
+`VERSION` and opens its section in [CHANGELOG.md](../CHANGELOG.md), the
+notes' own titles and words (`release-notes.py changelog`), in a commit of
+its own, "Loafer 1.0.1", which is the commit it builds; once installed, that
+commit is tagged `v1.0.1`. Releases before 0.9.0 counted differently --
+0.MINOR.BUILD, MINOR raised by hand -- and are tagged `release-0.8.66` and so on.
 
 Where each goes:
 
@@ -437,14 +438,15 @@ pushed.
 
 The live plan — what is open, what is next — is the **LOAF** project in the
 maintainer's issue tracker, which is not public; the `LOAF-<n>` numbers in
-commits, docs and code comments are its issues. The milestones and their
-reasoning are in [roadmap.md](roadmap.md).
+commits, docs and code comments are its issues. What's next, in short, is in
+[roadmap.md](roadmap.md).
 
 ## Further reading
 
 | What | Where |
 |---|---|
-| The milestones and their reasoning | [roadmap.md](roadmap.md), [milestone-3.md](milestone-3.md) |
+| What's next | [roadmap.md](roadmap.md) |
+| How the sidebar and spaces were designed | [milestone-3.md](milestone-3.md) |
 | Why internal pages are loafer:// | [internal-urls.md](internal-urls.md) |
 | Patching Chromium | [patching.md](patching.md) |
 | Privacy decisions | [privacy.md](privacy.md) |
