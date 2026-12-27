@@ -1,3 +1,11 @@
+// The browser's side of Loafer's own part of Settings: the window's buttons
+// and colours, Loafer's switches, themes, profiles, export and import, the ad
+// blocker's lists, Loafer's updates, and sync between devices.
+//
+// Chromium's own settings don't come through here: the page's groups reach
+// them as Chromium's settings page does, through settingsPrivate and
+// Chromium's handlers, which loafer_settings_ui.cc adds.
+
 #include "chrome/browser/ui/webui/loafer_settings/loafer_settings_page_handler.h"
 
 #include "base/json/json_writer.h"
@@ -27,6 +35,7 @@
 #include "base/task/thread_pool.h"
 #include "chrome/browser/ui/color/loafer_themes.h"
 #include "chrome/browser/ui/loafer/adblock/adblock_lists.h"
+#include "chrome/browser/ui/loafer/certs/cancelled_certs.h"
 #include "chrome/browser/ui/loafer/adblock/adblock_service.h"
 #include "chrome/browser/ui/loafer/update/update_service.h"
 #include "chrome/browser/ui/loafer/adblock/adblock_updater.h"
@@ -112,6 +121,7 @@ constexpr const char* kLocalBools[] = {
     loafer::shell::kKeepWindowOnLastTabClosePref,
     loafer::shell::kLinkWindowPref,
     loafer::shell::kTopOneLinePref,
+    loafer::certs::kBlockCancelledPref,
 };
 
 }  // namespace
@@ -161,6 +171,15 @@ LoaferSettingsPageHandler::LoaferSettingsPageHandler(
       loafer::adblock::Service::Get().AddListsChangedCallback(push_lists);
   adblock_updater_subscription_ =
       loafer::adblock::Updater::Get().AddChangedCallback(push_lists);
+  // The list of cancelled certificates (LOAF-614).
+  cancelled_certs_subscription_ =
+      loafer::certs::CancelledCerts::Get().AddChangedCallback(
+          base::BindRepeating(
+              [](LoaferSettingsPageHandler* self) {
+                self->page_->OnCancelledCertsChanged(
+                    self->ReadCancelledCerts());
+              },
+              base::Unretained(this)));
   // Loafer's own updates (LOAF-498): a check, a download's progress, ready.
   update_subscription_ =
       loafer::update::UpdateService::Get().AddChangedCallback(
@@ -380,6 +399,8 @@ loafer_settings::mojom::LoaferPrefsPtr LoaferSettingsPageHandler::ReadPrefs() {
       prefs->GetBoolean(loafer::adblock::kLeaveOwnBoxesPref);
   p->adblock_warn_trackers =
       prefs->GetBoolean(loafer::adblock::kWarnTrackersPref);
+  p->block_cancelled_certs =
+      local->GetBoolean(loafer::certs::kBlockCancelledPref);
   p->dns_skips = loafer::dns_names::Names(local);
   for (const auto& [host, added] : loafer::adblock::TrackerSkips(prefs)) {
     p->tracker_skips.push_back(
@@ -451,6 +472,8 @@ void LoaferSettingsPageHandler::SetLoaferBool(const std::string& name,
     local->SetBoolean(loafer::shell::kLinkWindowPref, value);
   } else if (name == "top_one_line") {
     local->SetBoolean(loafer::shell::kTopOneLinePref, value);
+  } else if (name == "block_cancelled_certs") {
+    local->SetBoolean(loafer::certs::kBlockCancelledPref, value);
   } else if (name == "middle_click_autoscroll") {
     prefs->SetBoolean(loafer::shell::kMiddleClickAutoscrollPref, value);
   } else if (name == "pip_on_tab_switch") {
@@ -578,6 +601,23 @@ void LoaferSettingsPageHandler::SetAdblockUpdateMode(int32_t mode) {
 
 void LoaferSettingsPageHandler::CheckAdblockLists() {
   loafer::adblock::Updater::Get().CheckNow();
+}
+
+loafer_settings::mojom::CancelledCertsPtr
+LoaferSettingsPageHandler::ReadCancelledCerts() {
+  const loafer::certs::CancelledCerts& certs =
+      loafer::certs::CancelledCerts::Get();
+  return loafer_settings::mojom::CancelledCerts::New(
+      certs.has_list(),
+      certs.updated().is_null()
+          ? 0
+          : certs.updated().InMillisecondsFSinceUnixEpoch(),
+      certs.checking(), certs.failed());
+}
+
+void LoaferSettingsPageHandler::GetCancelledCerts(
+    GetCancelledCertsCallback callback) {
+  std::move(callback).Run(ReadCancelledCerts());
 }
 
 loafer_settings::mojom::UpdateStatusPtr

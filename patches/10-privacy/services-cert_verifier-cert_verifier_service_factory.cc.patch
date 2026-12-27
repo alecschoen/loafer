@@ -1,0 +1,13 @@
+--- a/services/cert_verifier/cert_verifier_service_factory.cc
++++ b/services/cert_verifier/cert_verifier_service_factory.cc
+@@ -619,6 +619,10 @@
+ }
+ #endif
+ 
++void CertVerifierServiceFactoryImpl::LoaferListChanged() {
++  UpdateVerifierServices();
++}
++
+ void CertVerifierServiceFactoryImpl::UpdateNetworkTime(
+     base::Time system_time,
+     base::TimeTicks system_ticks,

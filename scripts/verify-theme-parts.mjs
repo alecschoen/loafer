@@ -16,6 +16,9 @@
 //   - so do the top buttons on one line, Settings' choice and no theme's, also
 //     where the window draws none of its own there (Windows, F11): the row
 //     starts in their place, with nothing empty before or above it (LOAF-597);
+//   - pointed at, a player and a card keep the background they have at rest
+//     in outlined tiles and on hard shadows, and are lit in filled ones
+//     (LOAF-643);
 //   - in Settings, the six parts it has, the same way.
 //
 //   node scripts/verify-theme-parts.mjs <chrome binary> <port>
@@ -265,6 +268,38 @@ for (const [id, base, said] of [[1, LOAFER, 'Loafer\'s look'], [2, OXFORD, 'Oxfo
   await sleep(300);
   await each('Settings', settings, SETTINGS, base, said);
   await closeSettingsWindow(settings);
+}
+
+// Players and cards under a real pointer (LOAF-643). Stand-ins with their
+// classes: a real player needs sound, and draws the same box.
+console.log('>> players and cards, pointed at');
+{
+  await go(1);
+  // Made one by one: the page takes no HTML as text.
+  await sb.eval(`(() => { const box = document.createElement('div'); box.id = 't-hover'; box.style.cssText = 'flex:none;display:grid;gap:6px';
+      for (const [tag, cls, h] of [['div', 'player', 36], ['div', 'wn-card', 44], ['button', 'pl-fold', 20]]) {
+        const e = document.createElement(tag); e.className = cls; e.style.cssText = 'transition:none;min-height:' + h + 'px'; box.append(e);
+      }
+      document.querySelector('footer').before(box); return 1; })()`);
+  const FILL = `[...document.querySelectorAll('#t-hover > *')].map(e => getComputedStyle(e).backgroundColor)`;
+  const at = await sb.eval(`[...document.querySelectorAll('#t-hover > *')].map(e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })`);
+  for (const [name, parts, also, keeps] of [['filled', {...LOAFER, tiles: 'filled'}, '', false], ['outlined', {...LOAFER, tiles: 'outlined'}, '', true],
+                                            ['hard shadows', LOAFER, 'shadow-hard', true], ['outlined, hard shadows', {...LOAFER, tiles: 'outlined'}, 'shadow-hard', true]]) {
+    await wear(sb, parts, also);
+    await sb.send('Input.dispatchMouseEvent', {type: 'mouseMoved', x: 5, y: 5});
+    await sleep(80);
+    const rest = await sb.eval(FILL), over = [];
+    for (const [i, [x, y]] of at.entries()) {
+      await sb.send('Input.dispatchMouseEvent', {type: 'mouseMoved', x, y});
+      await sleep(80);
+      over.push((await sb.eval(FILL))[i]);
+    }
+    check(rest.length === 3 && rest.every((r, i) => (r === over[i]) === keeps), `${name}: ${keeps ? 'the same background as at rest' : 'lit'} (${rest.join(' | ')} to ${over.join(' | ')})`);
+  }
+  await sb.send('Input.dispatchMouseEvent', {type: 'mouseMoved', x: 5, y: 5});
+  await sb.eval(`document.querySelector('#t-hover').remove(), 1`);
+  await wear(sb, LOAFER, '', OWN.get(LOAFER));
+  await sb.eval(`['--theme-accent', '--theme-on-accent', '--loafer-hard', '--loafer-chosen'].forEach(n => document.documentElement.style.removeProperty(n)), 1`);
 }
 sb.close();
 await quitCleanly(child, LOG, check, 'the browser', () => br.send('Browser.close'));

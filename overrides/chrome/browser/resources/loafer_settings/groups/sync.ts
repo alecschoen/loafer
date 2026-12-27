@@ -224,6 +224,10 @@ export function buildSync(): HTMLElement {
   choices.setAttribute('role', 'radiogroup');
   const preview = el('div', 'sync-preview');
   preview.id = 'sync-setup-preview';
+  // Read just before the click (LOAF-639).
+  const pairHint = el('div', 'row-label');
+  pairHint.id = 'sync-pair-hint';
+  pairHint.textContent = 'No digits on your other device? Then click They don\'t match.';
   const pairButtons = el('div', 'sync-actions');
   const codeGo = button('Pair', () => {
     entering = false;
@@ -243,7 +247,7 @@ export function buildSync(): HTMLElement {
   }, 'sync-cancel');
   const setupGo = button('', () => handler.chooseSyncSetup(choice), 'sync-setup-go');
   setupGo.classList.add('primary');
-  pairing.append(pairTitle, pairSub, pairBig, codeInput, choices, preview, pairButtons);
+  pairing.append(pairTitle, pairSub, pairBig, codeInput, choices, preview, pairHint, pairButtons);
 
   const pair = button('+ Pair a device', () => {
     entering = false;
@@ -478,6 +482,7 @@ export function buildSync(): HTMLElement {
     pairing.dataset['stage'] = stage;
     codeInput.hidden = stage !== 'enter';
     pairBig.hidden = stage !== 'code' && stage !== 'compare';
+    pairHint.hidden = stage !== 'compare';
     choices.hidden = stage !== 'setup' || !s.setupChoices.length;
     preview.hidden = choices.hidden;
     actions.hidden = !!stage && stage !== 'done' && stage !== 'failed';

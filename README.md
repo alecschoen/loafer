@@ -102,16 +102,16 @@ problem** in Loafer. Pull requests aren't accepted for now
 Built on [Chromium](https://www.chromium.org) and
 [ungoogled-chromium](https://github.com/ungoogled-software/ungoogled-chromium)
 (both BSD 3-Clause) and some of ungoogled-chromium-windows' patches (BSD
-3-Clause); among ungoogled-chromium's patches are some from Bromite (GPLv3)
-and one from Debian. The ad blocker is Brave's adblock-rust
-(MPL-2.0) with the EasyList, EasyPrivacy and uBlock Origin lists (CC BY-SA
-3.0 and GPLv3); the interface fonts are under the SIL Open Font License; the
-icons are [Lucide](https://lucide.dev)'s (ISC, some from Feather, MIT). Its
-way of browsing is inspired by [Arc](https://arc.net) and
-[Zen](https://zen-browser.app); neither is affiliated with Loafer. The
-licences of Chromium's third-party libraries are in the browser at
-`loafer://credits`; everything else, file by file, is in
-[CREDITS.md](CREDITS.md).
+3-Clause); among ungoogled-chromium's patches are some from Bromite (GPLv3) and
+one from Debian. The ad blocker is Brave's adblock-rust (MPL-2.0) with the
+EasyList, EasyPrivacy and uBlock Origin lists (CC BY-SA 3.0 and GPLv3); the list
+of cancelled certificates is Mozilla's, read with their clubcard-crlite
+(MPL-2.0); the interface fonts are under the SIL Open Font License; the icons
+are [Lucide](https://lucide.dev)'s (ISC, some from Feather, MIT). Its way of
+browsing is inspired by [Arc](https://arc.net) and
+[Zen](https://zen-browser.app); neither is affiliated with Loafer. The licences
+of Chromium's third-party libraries are in the browser at `loafer://credits`;
+everything else, file by file, is in [CREDITS.md](CREDITS.md).
 
 Loafer's own code is licensed under the
 [Mozilla Public License 2.0](LICENSE); CREDITS.md lists the files that aren't

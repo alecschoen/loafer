@@ -26,15 +26,18 @@ While it's off: nothing.
 While it's on, each look for updates sends Google:
 
 - your IP address;
-- which version of Widevine you have, the day you last checked, and whether you
-  pressed the button yourself;
-- the group Google put your copy in, if it did, to spread updates out;
-- which version of Chromium your Loafer is built on;
-- your system and its version, your language, how much memory your computer
-  has, and what kind of processor.
+- which version of Widevine you have, and whether you pressed the button
+  yourself;
+- once it's installed, the checksum of the file it came in, which is the same
+  for everyone with that version on the same system;
+- the first number of the Chromium version your Loafer is built on, such as
+  159;
+- whether you're on Linux or Windows, and the kind of processor your Loafer is
+  made for: 64-bit Intel or AMD.
 
-After a download, Google is also told whether it worked. It doesn't get
-cookies, an account, or the sites you visit.
+That is what Google needs to pick the right file. It doesn't get your system's
+version, your language, how much memory you have, when you last checked, whether
+a download worked, cookies, an account, or the sites you visit.
 
 When something plays, Widevine makes a request that the site passes on to the
 streaming service. It comes out of Google's closed code, so we can't say what is
@@ -82,6 +85,10 @@ Loafer lets one through, in edits made by `scripts/lib/gen-widevine.py`:
 - **A stopped check reports an error.** ungoogled's version never answered at
   all, and as checks wait for each other, the first one stopped would have held
   up a Widevine download for good.
+- **A check that goes says only what Google needs** (LOAF-634): the gate's
+  `TrimRequest()` takes the rest out of Chromium's request, and no message
+  follows a download. `verify-widevine.mjs` holds the list of what may be in
+  one, and fails on anything else, so a field a new Chromium adds is noticed.
 - **Widevine is registered only once it's chosen**, and Loafer's own timer does
   the daily check, the first one two minutes after the start.
 

@@ -9,7 +9,7 @@
      ":active_use_util",
      ":after_startup_task_utils",
      ":bad_message",
-@@ -1556,7 +1558,109 @@
+@@ -1556,7 +1558,113 @@
        "chrome_process_singleton.cc",
        "process_singleton_startup_lock.cc",
        "repost_form_warning_controller.cc",
@@ -76,6 +76,10 @@
 +      "ui/loafer/shortcuts/shortcuts.h",
 +      "ui/loafer/whats_new/whats_new.cc",
 +      "ui/loafer/whats_new/whats_new.h",
++      "ui/loafer/certs/cancelled_certs.cc",
++      "ui/loafer/certs/cancelled_certs.h",
++      "ui/loafer/certs/signed_list.cc",
++      "ui/loafer/certs/signed_list.h",
 +      "ui/loafer/update/update_service.cc",
 +      "ui/loafer/update/update_service.h",
 +      "ui/loafer/report/report_problem.cc",
@@ -120,7 +124,7 @@
      deps += [
        ":chrome_process_singleton",
        ":repost_form_warning_controller",
-@@ -2266,6 +2370,17 @@
+@@ -2266,6 +2374,17 @@
      "//components/webui/chrome_urls/mojom:mojo_bindings",
    ]
  

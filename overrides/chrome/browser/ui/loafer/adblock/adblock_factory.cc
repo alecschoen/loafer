@@ -18,12 +18,6 @@
 
 namespace loafer::adblock {
 
-namespace {
-// Long enough for the lists on a slow start, short enough that a failed load
-// only slows the first page.
-constexpr base::TimeDelta kHoldLimit = base::Seconds(5);
-}  // namespace
-
 URLLoaderFactory::Held::Held() = default;
 URLLoaderFactory::Held::Held(Held&&) = default;
 URLLoaderFactory::Held& URLLoaderFactory::Held::operator=(Held&&) = default;

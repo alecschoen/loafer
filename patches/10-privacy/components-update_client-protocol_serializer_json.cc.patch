@@ -1,0 +1,21 @@
+--- a/components/update_client/protocol_serializer_json.cc
++++ b/components/update_client/protocol_serializer_json.cc
+@@ -63,17 +63,7 @@
+     request_node.Set("domainjoined", *request.domain_joined);
+   }
+ 
+-  // HW platform information.
+-  base::DictValue hw_node;
+-  hw_node.Set("physmemory", static_cast<int>(request.hw.physmemory));
+-  hw_node.Set("sse", request.hw.sse);
+-  hw_node.Set("sse2", request.hw.sse2);
+-  hw_node.Set("sse3", request.hw.sse3);
+-  hw_node.Set("sse41", request.hw.sse41);
+-  hw_node.Set("sse42", request.hw.sse42);
+-  hw_node.Set("ssse3", request.hw.ssse3);
+-  hw_node.Set("avx", request.hw.avx);
+-  request_node.Set("hw", std::move(hw_node));
++  // Loafer (LOAF-634): no "hw", the memory and the processor.
+ 
+   // OS version and platform information.
+   base::DictValue os_node;

@@ -4,7 +4,7 @@
  #define IDC_EXIT                        34031
  #define IDC_MOVE_TAB_NEXT               34032
  #define IDC_MOVE_TAB_PREVIOUS           34033
-+// Loafer spaces (docs/milestone-3.md, phase C1).
++// Loafer spaces.
 +#define IDC_LOAFER_NEXT_SPACE           34990
 +#define IDC_LOAFER_PREVIOUS_SPACE       34991
 +#define IDC_LOAFER_COMMAND_BAR          34992

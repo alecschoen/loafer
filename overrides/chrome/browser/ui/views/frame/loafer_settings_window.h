@@ -38,6 +38,7 @@ class Widget;
 class LoaferSettingsWebView;
 #if BUILDFLAG(IS_WIN)
 class LoaferWindowButtons;
+class LoaferWindowResizer;
 #endif
 
 class LoaferSettingsWindow : public views::WidgetDelegate,
@@ -152,6 +153,9 @@ class LoaferSettingsWindow : public views::WidgetDelegate,
   // Over the card's top right, above the page (LOAF-481).
   raw_ptr<views::View> root_ = nullptr;
   raw_ptr<LoaferWindowButtons> buttons_ = nullptr;
+  // Pulls the window by its edges, which Windows won't (LOAF-662). Goes
+  // before the widget does.
+  std::unique_ptr<LoaferWindowResizer> resizer_;
 #endif
   base::RepeatingClosure opener_changed_;
   base::RepeatingCallback<void(const std::string&)> route_changed_;

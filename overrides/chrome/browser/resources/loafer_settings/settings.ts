@@ -135,6 +135,9 @@ async function show(route: string) {
     const on = b.dataset['group'] === g.id;
     b.classList.toggle('on', on);
     b.setAttribute('aria-selected', String(on));
+    if (on) {
+      b.scrollIntoView({block: 'nearest'});  // the list scrolls in a low window
+    }
   }
   const page = await pageOf(g);
   if (current !== g.id) {

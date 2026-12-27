@@ -1,5 +1,5 @@
 // Settings > Shortcuts: list, rebind, disable and reset browser shortcuts.
-// Backed by loafer::shortcuts (Local State). Phase C1b of docs/milestone-3.md.
+// Backed by loafer::shortcuts (Local State).
 
 #ifndef CHROME_BROWSER_UI_WEBUI_SETTINGS_LOAFER_SHORTCUTS_HANDLER_H_
 #define CHROME_BROWSER_UI_WEBUI_SETTINGS_LOAFER_SHORTCUTS_HANDLER_H_

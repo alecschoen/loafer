@@ -333,6 +333,7 @@ function render() {
   // page), only the extensions.
   sitePart.hidden = !i.hasPage;
   host.textContent = i.host;
+  host.parentElement!.classList.toggle('site-name', /^https?:/.test(i.pageUrl));
   fav.style.backgroundImage = i.pageUrl ? getFaviconForPageURL(i.pageUrl, false, '', 32) : '';
 
   conn.classList.toggle('insecure', !i.secure);

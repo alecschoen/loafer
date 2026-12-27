@@ -16,15 +16,57 @@
  class Widget::ParentThemeObserver : public ui::ColorProviderSourceObserver {
   public:
    ParentThemeObserver(Widget* widget, ui::ColorProviderSource* parent)
-@@ -2700,6 +2709,13 @@
+@@ -1104,10 +1113,27 @@
+   return widget_closed_;
+ }
+ 
++void Widget::LoaferPlaceColor() {
++  loafer_placed_color_.reset();
++  if (!g_loafer_color_key_adjuster || !parent_ ||
++      user_color_override_.has_value()) {
++    return;
++  }
++  const std::optional<SkColor> window =
++      parent_->GetColorProviderKey().user_color;
++  const std::optional<SkColor> placed = GetColorProviderKey().user_color;
++  if (placed == window) {
++    return;
++  }
++  loafer_placed_color_.emplace(window, placed);
++  ThemeChanged();
++}
++
+ void Widget::Show() {
+   if (!native_widget_) {
+     return;
+   }
++  LoaferPlaceColor();
+   const ui::Layer* layer = GetLayer();
+   TRACE_EVENT1("views", "Widget::Show", "layer",
+                layer ? layer->name() : "none");
+@@ -1158,6 +1184,7 @@
+   if (!native_widget_) {
+     return;
+   }
++  LoaferPlaceColor();
+   auto weak_this = GetWeakPtr();
+   // If this gets called with saved_show_state_ ==
+   // ui::mojom::WindowShowState::kMaximized, call SetBounds()with the restored
+@@ -2700,6 +2727,19 @@
      key.user_color = user_color_override_.value();
    }
  
 +  // Loafer (LOAF-216): a child of a gradient space's window, its colour
-+  // where it is.
++  // where it is. Once shown it keeps the one it opened with, until the
++  // window's changes (LOAF-595).
 +  if (g_loafer_color_key_adjuster && parent_ &&
 +      !user_color_override_.has_value()) {
-+    g_loafer_color_key_adjuster(*this, key);
++    if (loafer_placed_color_ &&
++        loafer_placed_color_->first == key.user_color) {
++      key.user_color = loafer_placed_color_->second;
++    } else {
++      g_loafer_color_key_adjuster(*this, key);
++    }
 +  }
 +
    return key;

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Register the Loafer shell WebUI (phase A) in the five places Chromium
+"""Register the Loafer shell WebUI in the five places Chromium
 requires. New files ship via overrides/; these are the edits to files
 Chromium already has.
 
@@ -447,6 +447,10 @@ source_set("loafer_sidebar_ui") {
            '      "loafer/shortcuts/shortcuts.h",\n'
            '      "loafer/whats_new/whats_new.cc",\n'
            '      "loafer/whats_new/whats_new.h",\n'
+           '      "loafer/certs/cancelled_certs.cc",\n'
+           '      "loafer/certs/cancelled_certs.h",\n'
+           '      "loafer/certs/signed_list.cc",\n'
+           '      "loafer/certs/signed_list.h",\n'
            '      "loafer/update/update_service.cc",\n'
            '      "loafer/update/update_service.h",\n'
            '      "loafer/report/report_problem.cc",\n'
@@ -684,7 +688,7 @@ source_set("loafer_sidebar_ui") {
              '  },\n\n')
     print("   " + edit(spec, anchor, block + anchor, "resource_ids.spec"))
 
-    # --- phase C: SpacesService wiring ------------------------------------
+    # --- SpacesService wiring ---------------------------------------------
     # 6. profile prefs.
     prefs = root + "/chrome/browser/prefs/browser_prefs.cc"
     print("   " + edit(prefs, '#include "chrome/browser/ui/tabs/pinned_tab_codec.h"\n',
@@ -723,6 +727,7 @@ source_set("loafer_sidebar_ui") {
     print("   " + edit(parts, '#include "chrome/browser/ui/loafer/spaces/spaces_service_factory.h"\n',
                        '#include "chrome/browser/ui/loafer/spaces/spaces_service_factory.h"\n'
                        '#if !BUILDFLAG(IS_ANDROID)  // desktop for now (LOAF-428)\n'
+                       '#include "chrome/browser/ui/loafer/certs/cancelled_certs.h"\n'
                        '#include "chrome/browser/ui/loafer/sync/sync_service_factory.h"\n'
                        '#include "chrome/browser/ui/loafer/update/update_service.h"\n'
                        '#endif\n',
@@ -733,6 +738,9 @@ source_set("loafer_sidebar_ui") {
                        "  loafer::sync::SyncServiceFactory::GetInstance();\n"
                        "  // Loafer's own updates (LOAF-498): Windows', and a check's.\n"
                        "  loafer::update::UpdateService::Get().Start();\n"
+                       "  // Sites whose certificate was cancelled (LOAF-614): the kept\n"
+                       "  // list, before the first page asks.\n"
+                       "  loafer::certs::CancelledCerts::Get().Start();\n"
                        "#endif\n",
                        "sync factory"))
 
@@ -923,7 +931,7 @@ source_set("loafer_sidebar_ui") {
     ids = root + "/chrome/app/chrome_command_ids.h"
     print("   " + edit(ids, "#define IDC_MOVE_TAB_PREVIOUS           34033\n",
                        "#define IDC_MOVE_TAB_PREVIOUS           34033\n"
-                       "// Loafer spaces (docs/milestone-3.md, phase C1).\n"
+                       "// Loafer spaces.\n"
                        "#define IDC_LOAFER_NEXT_SPACE           34990\n"
                        "#define IDC_LOAFER_PREVIOUS_SPACE       34991\n"
                        "#define IDC_LOAFER_COMMAND_BAR          34992\n"
@@ -1068,7 +1076,7 @@ source_set("loafer_sidebar_ui") {
                        "#endif\n",
                        "accelerators"))
     print("   " + edit(accel, "    {ui::VKEY_L, ui::EF_PLATFORM_ACCELERATOR, IDC_FOCUS_LOCATION},\n",
-                       "    // Loafer: Ctrl+L opens the floating command bar (phase D). The native\n"
+                       "    // Loafer: Ctrl+L opens the floating command bar. The native\n"
                        "    // omnibox keeps Alt+D / F6 until the toolbar goes away.\n"
                        "    {ui::VKEY_L, ui::EF_PLATFORM_ACCELERATOR, IDC_LOAFER_COMMAND_BAR},\n"
                        "    // Loafer: Chromium's toolbar stays hidden -- the sidebar and the\n"
@@ -1642,7 +1650,7 @@ source_set("loafer_sidebar_ui") {
                        "  switch (id) {\n",
                        "command controller tab selection"))
 
-    # --- phase C1b: rebindable shortcuts ------------------------------------
+    # --- rebindable shortcuts -----------------------------------------------
     # 10. the built-in table becomes GetDefaultAcceleratorList(); the public
     #     GetAcceleratorList() returns it with the user's overrides applied.
     accel = root + "/chrome/browser/ui/accelerator_table.cc"
@@ -1659,7 +1667,7 @@ source_set("loafer_sidebar_ui") {
                        "accelerator_table default list"))
     print("   " + edit(accel, "void ClearAcceleratorListForTesting() {\n",
                        "// Loafer: the table every window registers and every menu reads, with the\n"
-                       "// user's rebinds from Local State applied (docs/milestone-3.md, C1b).\n"
+                       "// user's rebinds from Local State applied.\n"
                        "std::vector<AcceleratorMapping> GetAcceleratorList() {\n"
                        "  std::vector<AcceleratorMapping> list = GetDefaultAcceleratorList();\n"
                        # M158 links this file into Android, which has no
@@ -1688,11 +1696,11 @@ source_set("loafer_sidebar_ui") {
                             "  void CloseTabSearchBubble() override;\n",
                        "  void CreateTabSearchBubble() override;\n"
                        "  void CloseTabSearchBubble() override;\n"
-                       "  // Loafer: the floating command bar (phase D).\n"
+                       "  // Loafer: the floating command bar.\n"
                        "  void ShowLoaferCommandBar(bool for_new_tab = false,\n"
                        "                            bool for_split = false);\n"
                        "  void CloseLoaferCommandBar();\n"
-                       "  // Loafer: the native toolbar was shown or hidden (phase E).\n"
+                       "  // Loafer: the native toolbar was shown or hidden.\n"
                        "  void LoaferToolbarHiddenChanged();\n"
                        "  // Loafer: the sidebar was shown or hidden (Ctrl+B).\n"
                        "  void LoaferSidebarHiddenChanged();\n"
@@ -2690,7 +2698,7 @@ source_set("loafer_sidebar_ui") {
                        "       version_info::IsOfficialBuild() ? u\"\" : u\" (Dev build)\"});\n",
                        "about: Loafer's version"))
 
-    # 14. phase E: the native toolbar is a window feature the shell can turn
+    # 14. the native toolbar is a window feature the shell can turn
     #     off, decided in the same place fullscreen decides it.
     wfc = root + "/chrome/browser/ui/window_feature_controller/window_feature_controller.cc"
     print("   " + edit(wfc, '#include "chrome/browser/ui/fullscreen/browser_window_fullscreen_controller.h"\n',
@@ -4218,14 +4226,72 @@ source_set("loafer_sidebar_ui") {
                        "  }\n"
                        "\n"
                        "  // Loafer (LOAF-216): a child of a gradient space's window, its colour\n"
-                       "  // where it is.\n"
+                       "  // where it is. Once shown it keeps the one it opened with, until the\n"
+                       "  // window's changes (LOAF-595).\n"
                        "  if (g_loafer_color_key_adjuster && parent_ &&\n"
                        "      !user_color_override_.has_value()) {\n"
-                       "    g_loafer_color_key_adjuster(*this, key);\n"
+                       "    if (loafer_placed_color_ &&\n"
+                       "        loafer_placed_color_->first == key.user_color) {\n"
+                       "      key.user_color = loafer_placed_color_->second;\n"
+                       "    } else {\n"
+                       "      g_loafer_color_key_adjuster(*this, key);\n"
+                       "    }\n"
                        "  }\n"
                        "\n"
                        "  return key;\n",
                        "widget.cc: Loafer colour key adjusted"))
+    # One colour for all of it (LOAF-595). A view that keeps its colour -- a
+    # dialog's body -- took it as the widget was made, before it had a place,
+    # so it had the window's midpoint; one that looks it up as it paints --
+    # the frame round it, its title -- had the place's. So: the colour is
+    # settled as the widget is shown, its place known, and every view is told
+    # if it isn't the one they were made with.
+    print("   " + edit(wh, "  std::optional<SkColor> user_color_override_;\n",
+                       "  std::optional<SkColor> user_color_override_;\n"
+                       "\n"
+                       "  // Loafer (LOAF-595): settles the colour of a child of a gradient\n"
+                       "  // space's window as it is shown. The pair: the window's colour, and\n"
+                       "  // this widget's for it.\n"
+                       "  void LoaferPlaceColor();\n"
+                       "  std::optional<std::pair<std::optional<SkColor>, std::optional<SkColor>>>\n"
+                       "      loafer_placed_color_;\n",
+                       "widget.h: Loafer colour kept once shown"))
+    print("   " + edit(wc, "void Widget::Show() {\n"
+                           "  if (!native_widget_) {\n"
+                           "    return;\n"
+                           "  }\n",
+                       "void Widget::LoaferPlaceColor() {\n"
+                       "  loafer_placed_color_.reset();\n"
+                       "  if (!g_loafer_color_key_adjuster || !parent_ ||\n"
+                       "      user_color_override_.has_value()) {\n"
+                       "    return;\n"
+                       "  }\n"
+                       "  const std::optional<SkColor> window =\n"
+                       "      parent_->GetColorProviderKey().user_color;\n"
+                       "  const std::optional<SkColor> placed = GetColorProviderKey().user_color;\n"
+                       "  if (placed == window) {\n"
+                       "    return;\n"
+                       "  }\n"
+                       "  loafer_placed_color_.emplace(window, placed);\n"
+                       "  ThemeChanged();\n"
+                       "}\n"
+                       "\n"
+                       "void Widget::Show() {\n"
+                       "  if (!native_widget_) {\n"
+                       "    return;\n"
+                       "  }\n"
+                       "  LoaferPlaceColor();\n",
+                       "widget.cc: Loafer colour placed on Show"))
+    print("   " + edit(wc, "void Widget::ShowInactive() {\n"
+                           "  if (!native_widget_) {\n"
+                           "    return;\n"
+                           "  }\n",
+                       "void Widget::ShowInactive() {\n"
+                       "  if (!native_widget_) {\n"
+                       "    return;\n"
+                       "  }\n"
+                       "  LoaferPlaceColor();\n",
+                       "widget.cc: Loafer colour placed on ShowInactive"))
 
     # 31. The camera and microphone preview's device name (LOAF-198): set to
     #     the desktop theme's own text colours, a light grey in a dark theme

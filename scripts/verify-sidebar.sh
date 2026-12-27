@@ -124,7 +124,6 @@ launch() {
 # verify-win.sh itself.
 LEFT_OUT=(
   "verify-internal-urls.mjs run by verify-internal-urls.sh"
-  "verify-error-page.mjs its check of the offline game comes and goes until LOAF-636 is fixed"
 )
 section "every check is in the suite"
 ALL_NAMED=1
@@ -274,7 +273,7 @@ stop
 # requests down unasked; --loafer-headless-prompts lets the prompt show.
 section "verifying a site's prompts and native menus"
 PROMPT_DUMP="$(mktemp -d)"
-PROMPT_SEED='{"loafer":{"spaces":{"folders_v2":true,"favorites":[],"next_id":3,"spaces":[{"id":1,"name":"Home","emoji":"","color":"#1e2b4a","folders":[],"pins":[]},{"id":2,"name":"Sun","emoji":"","color":"#f2d479","folders":[],"pins":[]}]}}}'
+PROMPT_SEED='{"loafer":{"spaces":{"folders_v2":true,"favorites":[],"next_id":3,"spaces":[{"id":1,"name":"Home","emoji":"","color":"#1e2b4a","folders":[],"pins":[]},{"id":2,"name":"Sun","emoji":"","color":"#f2d479","folders":[],"pins":[]},{"id":3,"name":"Dusk","emoji":"","color":"#3fae6a","color2":"#7b4fd6","text":"auto","folders":[],"pins":[]}]}}}'
 START_URL="$PIN_URL" SEED_PREFS="$PROMPT_SEED" launch --test-type --loafer-headless-prompts \
   --enable-ui-devtools="$UI_PORT" --enable-features=LoaferShell,ui-debug-tools-enable-synthetic-events \
   --ozone-dump-file="$PROMPT_DUMP" --ozone-override-screen-size=1920,1200 \
@@ -424,6 +423,17 @@ run_verifier scripts/verify-screenshot.mjs "$BIN" "$PORT" || RC=1
 # Settings > About: GitHub's forms, a stand-in in its place. Its own browser.
 section "verifying reporting a problem"
 run_verifier scripts/verify-report-problem.mjs "$BIN" "$PORT" || RC=1
+
+# A site allowed the location never makes Loafer ask Google (LOAF-630), a
+# stand-in in place of everyone. Its own browser.
+section "verifying the location"
+run_verifier scripts/verify-location.mjs "$BIN" "$PORT" || RC=1
+
+# Used, not idle (LOAF-633): speech, a saved address, push messages, a
+# redirect and DevTools' own page never reach Google; websites and Widevine
+# do. Its own browser, twice.
+section "verifying that Loafer itself never asks Google"
+run_verifier scripts/verify-google.mjs "$BIN" "$PORT" || RC=1
 
 # Resizing the small window keeps the video's shape (LOAF-116), on Wayland:
 # a nested, throwaway KWin of its own on a virtual output, driven by a
@@ -678,7 +688,8 @@ run_verifier scripts/verify-profile-transfer.mjs "$BIN" "$PORT" || RC=1
 # Sync between devices (LOAF-428 to 431): the meeting point built from
 # server/sync and run on loopback, browsers of its own paired through
 # Settings, each part synced; the relay with Docker's coturn, the home
-# network with no meeting point. Skipped without Go.
+# network with no meeting point; each device's own order (LOAF-628), relay
+# passes that run out (LOAF-640). Skipped without Go.
 section "verifying sync between devices"
 run_verifier scripts/verify-sync.mjs "$BIN" "$PORT" || RC=1
 
@@ -886,6 +897,28 @@ run_verifier scripts/verify-margin-slider.mjs "$BIN" "$PORT" || RC=1
 # opened after a restart. Its own browser, three times.
 section "verifying unloading idle tabs"
 run_verifier scripts/verify-memory-saver.mjs "$BIN" "$PORT" || RC=1
+
+# A new install as a person starts it, without the flags below (LOAF-572).
+section "verifying a first launch"
+run_verifier scripts/verify-first-launch.mjs "$BIN" "$PORT" || RC=1
+
+# The error page, the warnings and the crashed page in the space's colours
+# (LOAF-304), and links for other apps (LOAF-550). A browser of its own each.
+section "verifying the error pages"
+run_verifier scripts/verify-error-page.mjs "$BIN" "$PORT" || RC=1
+section "verifying links for other apps"
+run_verifier scripts/verify-app-links.mjs "$BIN" "$PORT" || RC=1
+
+# Sites whose certificate was cancelled, against a stand-in list (LOAF-614).
+section "verifying cancelled certificates"
+run_verifier scripts/verify-cancelled-certs.mjs "$BIN" "$PORT" || RC=1
+
+# Pages locked in by the system's own sandbox, on a browser started as a person
+# does (LOAF-615); and hostile pages against Loafer's own controls (LOAF-617).
+section "verifying the sandbox"
+run_verifier scripts/verify-sandbox.mjs "$BIN" "$PORT" || RC=1
+section "verifying hostile pages"
+run_verifier scripts/verify-hostile-pages.mjs "$BIN" "$PORT" || RC=1
 
 # Web pages' default scrollbar: overlay, in the space's colour, a page's own
 # style untouched (LOAF-104); and middle-click autoscroll (LOAF-103).

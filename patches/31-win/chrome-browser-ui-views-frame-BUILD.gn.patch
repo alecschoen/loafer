@@ -1,6 +1,6 @@
 --- a/chrome/browser/ui/views/frame/BUILD.gn
 +++ b/chrome/browser/ui/views/frame/BUILD.gn
-@@ -1779,7 +1779,17 @@
+@@ -1779,7 +1779,21 @@
    }
  
    source_set("browser_frame_view_win_impl") {
@@ -15,11 +15,15 @@
 +      # Loafer (LOAF-481): Windows' buttons for the Settings window.
 +      "loafer_window_buttons_win.cc",
 +      "loafer_window_buttons_win.h",
++
++      # Loafer (LOAF-662): the edges of a see-through window.
++      "loafer_window_resizer_win.cc",
++      "loafer_window_resizer_win.h",
 +    ]
      public_deps = [ ":browser_frame_view_win" ]
  
      deps = [
-@@ -1788,6 +1798,7 @@
+@@ -1788,6 +1802,7 @@
        ":frame",
        ":minimize_button_metrics_win",
        ":safe_invoke",

@@ -1,4 +1,4 @@
-# Loafer command bar resources (phase D). Same shape as loafer_sidebar.
+# Loafer command bar resources. Same shape as loafer_sidebar.
 import("//ui/webui/resources/tools/build_webui.gni")
 
 build_webui("build") {

@@ -5,13 +5,16 @@ empty tab (LOAF-302, from the page tour LOAF-285).
   gen-blocked-pages.py <chromium work tree>
 
 The blocking and the rewrite live in loafer/shell/blocked_pages.cc
-(overrides/, its sources in gen-shell.py's ui target list). Here, the two
-places Chromium calls them, both in chrome_content_browser_client.cc:
+(overrides/, its sources in gen-shell.py's ui target list). Here, the
+places Chromium calls them, all in chrome_content_browser_client.cc:
 
   - CreateThrottlesForNavigation: the throttle, after Chromium's own. It
     blocks a listed host (six crash the browser in a tab) only in a tab,
     with ungoogled's "blocked by Loafer" page. Beside it, the tracker
-    warning's (LOAF-421), on Android too (LOAF-440, for Loafer Mobile).
+    warning's (LOAF-421), on Android too (LOAF-440, for Loafer Mobile), and
+    the ad blocker's for a page's frames (LOAF-647), on both.
+  - ShouldPreconnectNavigation: no connection opened ahead for a frame the
+    blocker has yet to check (LOAF-647).
   - BrowserURLHandlerCreated: chrome://newtab and Chromium's new tab pages
     to about:blank. After the extensions' handlers (a new tab page an
     extension sets wins) and ungoogled's custom new tab page, before
@@ -44,6 +47,7 @@ def main():
     main_cc = sys.argv[1] + "/chrome/browser/chrome_browser_main.cc"
 
     edit(ccbc, '#include "chrome/browser/ui/loafer/shell/shell_prefs.h"\n',
+         '#include "chrome/browser/ui/loafer/adblock/adblock_frames.h"\n'
          '#include "chrome/browser/ui/loafer/adblock/tracker_warning.h"\n'
          '#include "chrome/browser/ui/loafer/dns/dns_names.h"\n'
          '#include "chrome/browser/ui/loafer/shell/blocked_pages.h"\n'
@@ -69,8 +73,22 @@ def main():
          "  // Loafer Mobile (LOAF-440, LMOB-53): the tracker warning on the phone\n"
          "  // too; desktop's call above stays where it was.\n"
          "  loafer::adblock::MaybeAddTrackerWarning(registry);\n"
-         "#endif\n",
+         "#endif\n"
+         "  // Loafer (LOAF-647): a page's frames from sites on the blocker's lists.\n"
+         "  loafer::adblock::MaybeAddFrameThrottle(registry);\n",
          "chrome_content_browser_client.cc: the throttle")
+
+    edit(ccbc,
+         "bool ChromeContentBrowserClient::ShouldPreconnectNavigation(\n"
+         "    content::RenderFrameHost* render_frame_host) {\n",
+         "bool ChromeContentBrowserClient::ShouldPreconnectNavigation(\n"
+         "    content::RenderFrameHost* render_frame_host) {\n"
+         "  // Loafer (LOAF-647): no connection to a frame's site before the\n"
+         "  // blocker has checked it.\n"
+         "  if (!loafer::adblock::MayPreconnect(render_frame_host)) {\n"
+         "    return false;\n"
+         "  }\n",
+         "chrome_content_browser_client.cc: no connection ahead for a frame")
 
     edit(ccbc,
          "  handler->AddHandlerPair(&HandleChromeAboutAndChromeSyncRewrite,\n"

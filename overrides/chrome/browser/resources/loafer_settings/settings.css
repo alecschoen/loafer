@@ -204,20 +204,23 @@ html.flat .win::after {
 }
 
 /* Windows draws its own buttons over the card's top right (LOAF-481): no
-   dots, the title up in their row, 32 px as the buttons are. */
+   dots, and the title as far down as the page's heading beside it, on the
+   same line (LOAF-664). The strut is a letter of the heading's own size. */
 html.frame-buttons .wincontrols {
   display: none;
 }
 
 html.frame-buttons .side > .drag {
-  padding-top: 0;
+  padding-top: 44px;
 }
 
-html.frame-buttons .title {
-  line-height: 32px;
+html.frame-buttons .title::before {
+  content: '\200b';
+  font-size: calc(22px * var(--loafer-text-scale, 1));
 }
 
 .search {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -251,7 +254,9 @@ html.frame-buttons .title {
   overflow-y: auto;
 }
 
+/* Full height each: in a low window the list scrolls (LOAF-664). */
 .group {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -461,8 +466,11 @@ body.searching .group-page::before {
   overflow: visible;
 }
 
-.themes .row,
-.themes .row:hover {
+.themes .row {
+  /* The rings round a drawing, in the page's text colour: --text on the
+     drawing itself is its theme's (LOAF-644). */
+  --theme-ring: var(--text);
+
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-content: start;
@@ -509,9 +517,28 @@ body.searching .group-page::before {
   grid-area: 2 / 3;
 }
 
-.themes [aria-checked='true'] .theme-pic {
-  outline: 2px solid var(--text);
+/* Pointed at, chosen, or reached with Tab: a ring round the drawing, in its
+   shape, and nothing behind the row (LOAF-644). */
+.themes .row.clickable:hover,
+.themes .row:focus-visible {
+  outline: none;
+  background: none;
+}
+
+.themes .row:hover .theme-pic {
+  outline: 2px solid color-mix(in srgb, var(--theme-ring) 40%, transparent);
   outline-offset: 3px;
+}
+
+.themes .row[aria-checked='true'] .theme-pic {
+  outline: 2px solid var(--theme-ring);
+  outline-offset: 3px;
+}
+
+.themes .row:focus-visible .theme-pic {
+  outline: 2px solid var(--theme-ring);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 9px color-mix(in srgb, var(--theme-ring) 30%, transparent);
 }
 
 /* --- controls (LOAF-191) ---------------------------------------------------- */

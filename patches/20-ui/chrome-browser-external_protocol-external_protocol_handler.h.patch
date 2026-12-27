@@ -1,0 +1,13 @@
+--- a/chrome/browser/external_protocol/external_protocol_handler.h
++++ b/chrome/browser/external_protocol/external_protocol_handler.h
+@@ -121,6 +121,10 @@
+                             BlockState state,
+                             Profile* profile);
+ 
++  // Loafer (LOAF-550): closes the tab or popup opened only for an app's
++  // link: nothing was ever loaded in it.
++  static void LoaferCloseEmptyTab(content::WebContents* web_contents);
++
+   // Checks to see if the protocol is allowed, if it is allowlisted,
+   // the application associated with the protocol is launched on the io thread,
+   // if it is denylisted, returns silently. Otherwise, an

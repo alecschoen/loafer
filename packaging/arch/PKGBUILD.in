@@ -9,7 +9,7 @@ pkgrel=@PKGREL@
 pkgdesc="A privacy-first, Arc-style browser (Chromium @CHROMIUM@, commit @COMMIT@)"
 arch=('x86_64')
 url="https://github.com/alecschoen/loafer"
-# Loafer's own code and adblock-rust (MPL-2.0); Chromium and ungoogled-chromium
+# Loafer's own code, adblock-rust and clubcard-crlite (MPL-2.0); Chromium and ungoogled-chromium
 # (BSD-3-Clause; Chromium's bundled libraries are listed at loafer://credits);
 # the interface fonts (OFL-1.1); Lucide's icons (ISC) and Feather's among them
 # (MIT); uBlock Origin's lists and scriptlets (GPL-3.0-or-later); EasyList and

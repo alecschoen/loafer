@@ -47,7 +47,7 @@ const PARTS: Array<[string, string, Array<[string, string]>]> = [
   ['profile', 'Profile icon', [['circle', 'Circle'], ['tile', 'Tile'], ['ring', 'Ring'], ['letter', 'Letter']]],
   ['profile_color', 'Its colour', [['profile', 'The profile\'s'], ['theme', 'The theme\'s']]],
   ['sites', 'Favourites and pins', [['icons', 'Icons'], ['letters', 'Letters']]],
-  ['tiles', 'Favourite tiles', [['filled', 'Filled'], ['outlined', 'Outlined'], ['round', 'Round']]],
+  ['tiles', 'Tiles and boxes', [['filled', 'Filled'], ['outlined', 'Outlined'], ['round', 'Round']]],
   ['rows', 'Pinned rows', [['plain', 'No lines'], ['lined', 'Lines']]],
   ['chosen', 'Open tab', [['soft', 'Soft'], ['reversed', 'Reversed'], ['accent', 'Accent'], ['bar', 'Bar']]],
   ['fields', 'Address', [['filled', 'Field'], ['lined', 'Line'], ['box', 'Box']]],
@@ -59,7 +59,7 @@ const PARTS: Array<[string, string, Array<[string, string]>]> = [
 const UNKNOWN: {[key: string]: string} = {
   names: 'the space\'s name',
   sites: 'favourites and pins',
-  tiles: 'favourite tiles',
+  tiles: 'tiles and boxes',
   rows: 'pinned rows',
   fields: 'the address',
   spaces: 'the spaces at the bottom',

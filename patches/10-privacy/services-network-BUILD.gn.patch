@@ -1,0 +1,11 @@
+--- a/services/network/BUILD.gn
++++ b/services/network/BUILD.gn
+@@ -108,6 +108,8 @@
+     "net_log_proxy_sink.h",
+     "network_change_manager.cc",
+     "network_change_manager.h",
++    "loafer_google_guard.cc",
++    "loafer_google_guard.h",
+     "network_context.cc",
+     "network_context.h",
+     "network_qualities_pref_delegate.cc",

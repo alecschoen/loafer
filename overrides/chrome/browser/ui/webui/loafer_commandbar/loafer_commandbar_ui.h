@@ -1,4 +1,4 @@
-// Loafer: the floating command bar WebUI (phase D). Shown in a WebUI bubble
+// Loafer: the floating command bar WebUI. Shown in a WebUI bubble
 // by LoaferCommandBarHost; reached as chrome://loafer-commandbar.top-chrome.
 #ifndef CHROME_BROWSER_UI_WEBUI_LOAFER_COMMANDBAR_LOAFER_COMMANDBAR_UI_H_
 #define CHROME_BROWSER_UI_WEBUI_LOAFER_COMMANDBAR_LOAFER_COMMANDBAR_UI_H_

@@ -1,4 +1,4 @@
-// Loafer shell switches (phase E). Local State, so every window of every
+// Loafer shell switches. Local State, so every window of every
 // profile agrees; the sidebar is the primary UI and the native toolbar is an
 // optional extra.
 #ifndef CHROME_BROWSER_UI_LOAFER_SHELL_SHELL_PREFS_H_

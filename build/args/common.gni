@@ -53,10 +53,9 @@ ffmpeg_branding = "Chrome"
 # IMPORTANT: this flag compiles the CDM *host* code only. The CDM binary
 # itself is NOT in the open-source tree -- DEPS pulls it from
 # chrome-internal.googlesource.com behind `checkout_src_internal`, which is
-# Google-employees-only. Normally the component updater fetches it at
-# runtime, but we've disabled the Google services that power that.
-#
-# So Widevine needs one manual step per machine. See docs/widevine.md.
+# Google-employees-only. Loafer doesn't come with it: whoever wants it
+# switches it on in Settings > Privacy, and the component updater then
+# downloads it from Google (LOAF-8). See docs/widevine.md.
 enable_widevine = true
 
 # --- Verified against ungoogled-chromium 152.0.7977.64-1's flags.gn -------

@@ -35,6 +35,15 @@
 //     back goes back; Open it anyway opens it, and that tab isn't asked
 //     again; "Don't warn me" lists it in Settings, Warn again takes it off;
 //     the switch off in Settings, no warning;
+//   - frames (LOAF-647): a page with a frame from another site, one from the
+//     tracker, one that reaches the tracker by a redirect, one from the ad
+//     server and an ad server's frame inside the other site's. By default
+//     only the other site's arrives and keeps its box, the listed ones'
+//     boxes are gone, and the site controls count all four; a private window
+//     and the very first page after launch the same; "Allow ads" on the site
+//     in the address bar lets the ad server's in, inside the other site's
+//     frame too; "Allow both" and the switch off, all of them. With "Preload
+//     pages" on, the tracker doesn't even get a connection;
 //   - the site controls panel (step 3, option D): one row, "Ads and
 //     trackers blocked" and the count; opened, "1 ad · 1 tracker", Block
 //     both chosen and the two hosts by list; "Allow ads" chosen, "Reload to
@@ -134,6 +143,23 @@ const server = http.createServer((req, res) => {
   if (req.url.startsWith('/go')) {
     res.writeHead(302, {location: `http://${TRACKER}:${SITE_PORT}/landing?via`}); res.end(); return;
   }
+  // LOAF-647: a page with frames, and the one inside another site's.
+  if (req.url.startsWith('/frames')) {
+    res.writeHead(200, {'content-type': 'text/html'});
+    const frame = (id, host, to) => `<iframe id="${id}" src="http://${host}:${SITE_PORT}${to}"></iframe>`;
+    res.end(`<!doctype html><title>frames</title><body>
+      ${frame('other', OTHER, '/landing?own')}
+      ${frame('tracker', TRACKER, '/landing?direct')}
+      ${frame('via', OTHER, '/go')}
+      ${frame('ad', AD, '/landing?direct')}
+      ${frame('nest', OTHER, '/nest')}`);
+    return;
+  }
+  if (req.url.startsWith('/nest')) {
+    res.writeHead(200, {'content-type': 'text/html'});
+    res.end(`<!doctype html><title>nest</title><body><iframe src="http://${AD}:${SITE_PORT}/landing?nested"></iframe>`);
+    return;
+  }
   if (req.url.startsWith('/warm')) { res.writeHead(200, {'content-type': 'text/html'}); res.end('<title>warm</title>'); return; }
   hits[host] = (hits[host] || 0) + 1;
   if (req.url.startsWith('/tag.js')) { res.writeHead(200, {'content-type': 'text/javascript'}); res.end('1;'); return; }
@@ -162,7 +188,7 @@ function cdp(wsUrl) {
 
 // One browser, its profile seeded with `prefs`; `cases` run in it.
 // `profile`: a profile of the caller's, used as it is and kept after.
-async function withBrowser(label, prefs, body, {warm = true, start = 'about:blank', profile: given = null} = {}) {
+async function withBrowser(label, prefs, body, {warm = true, start = 'about:blank', profile: given = null, trackerPort = null} = {}) {
   const profile = given ?? fs.mkdtempSync(path.join(os.tmpdir(), 'loafer-adblock-'));
   if (!given) {
     fs.mkdirSync(path.join(profile, 'Default'));
@@ -174,14 +200,14 @@ async function withBrowser(label, prefs, body, {warm = true, start = 'about:blan
     '--enable-features=LoaferShell', '--disable-features=OptimizationHints,MediaRouter',
     '--password-store=basic', '--loafer-no-animations', `--user-data-dir=${profile}`,
     `--remote-debugging-port=${PORT}`, '--no-first-run', '--no-default-browser-check',
-    `--host-resolver-rules=MAP ${SITE} 127.0.0.1, MAP ${AD} 127.0.0.1, MAP ${TRACKER} 127.0.0.1, MAP ${RULED} 127.0.0.1, MAP ${OTHER} 127.0.0.1`,
+    `--host-resolver-rules=MAP ${SITE} 127.0.0.1, MAP ${AD} 127.0.0.1, MAP ${TRACKER} 127.0.0.1${trackerPort ? `:${trackerPort}` : ''}, MAP ${RULED} 127.0.0.1, MAP ${OTHER} 127.0.0.1`,
     start,
   ], {stdio: ['ignore', fs.openSync(log, 'w'), fs.openSync(log, 'a')]});
   let exited = false; child.on('exit', () => { exited = true; });
   const kill = () => { if (!exited) child.kill('SIGKILL'); };
   process.on('exit', kill);
   try {
-    if (!await until(() => fetch(`http://127.0.0.1:${PORT}/json/version`).then(r => r.ok), 30000)) {
+    if (!await until(() => fetch(`http://127.0.0.1:${PORT}/json/version`).then(r => r.ok), BIN.endsWith('loafer-vm.mjs') ? 90000 : 30000)) {
       check(false, `${label}: the browser came up`); return;
     }
     const br = cdp((await (await fetch(`http://127.0.0.1:${PORT}/json/version`)).json()).webSocketDebuggerUrl);
@@ -280,6 +306,99 @@ await withBrowser('switch off', {loafer: {adblock: {enabled: false}}}, async vis
   const r = await run(visit, 5);
   check(r.page && r.hits[AD] === 1 && r.hits[TRACKER] === 1, `nothing is blocked (${show(r)})`);
 });
+
+// --- frames (LOAF-647) ----------------------------------------------------------
+// The frames' page opened in a tab, in `context` when given: what arrived, by
+// host, and which frames still have a box. Settled once every frame that is
+// let through has arrived (`want`, by host), and a second more for one that
+// shouldn't have.
+async function frames(br, want, {context, keep = false} = {}) {
+  hits = {};
+  const t = (await br.send('Target.createTarget', {url: `http://${SITE}:${SITE_PORT}/frames`, ...(context ? {browserContextId: context} : {})})).result?.targetId;
+  const s = (await br.send('Target.attachToTarget', {targetId: t, flatten: true})).result?.sessionId;
+  await until(() => Object.entries(want).every(([h, n]) => hits[h] === n), 10000);
+  await sleep(1000);
+  const boxes = await frameBoxes(br, s);
+  if (!keep) await br.send('Target.closeTarget', {targetId: t});
+  return {hits: {...hits}, boxes};
+}
+async function frameBoxes(br, s) {
+  const r = await br.send('Runtime.evaluate', {returnByValue: true, expression:
+    `[...document.querySelectorAll('iframe')].filter(f => f.getClientRects().length).map(f => f.id).join(' ')`}, s);
+  return r.result?.result?.value;
+}
+const sameHits = (r, want) => [AD, TRACKER, OTHER].every(h => (r.hits[h] ?? 0) === (want[h] ?? 0));
+const ONLY_OTHER = {[OTHER]: 1}, ALL = {[OTHER]: 1, [TRACKER]: 2, [AD]: 2};
+const ALL_BOXES = 'other tracker via ad nest';
+
+console.log('>> frames, on the first page after launch');
+hits = {};
+await withBrowser('frames, first page', {}, async (visit, br, first) => {
+  await first();
+  const arrived = await until(() => hits[OTHER] === 1);
+  await sleep(1000);
+  check(arrived && sameHits({hits}, ONLY_OTHER),
+        `the page the browser opens with: only the other site's frame arrives (${JSON.stringify(hits)})`);
+}, {warm: false, start: `http://${SITE}:${SITE_PORT}/frames`});
+
+console.log('>> frames, by default');
+await withBrowser('frames', {}, async (visit, br) => {
+  const r = await frames(br, ONLY_OTHER, {keep: true});
+  check(r.hits[OTHER] === 1 && r.boxes?.split(' ').includes('other'), `another site's frame loads and shows (${show(r)})`);
+  check(!r.hits[TRACKER], `the tracker gets nothing, from its own frame or through a redirect (${show(r)})`);
+  check(!r.hits[AD], `the ad server nothing, inside the other site's frame either (${show(r)})`);
+  check(r.boxes === 'other nest', `the blocked frames' boxes are gone (${r.boxes})`);
+  // Counted in the site controls, for the tab still open.
+  const side = await connectTo(x => (x.url || '').startsWith('chrome://loafer-sidebar'));
+  await side?.eval(`document.querySelector('#site-controls').click(), 1`);
+  const panel = await connectTo(x => (x.url || '').startsWith('chrome://loafer-sitecontrols'));
+  const sub = () => panel?.eval(`document.querySelector('#adblock').hidden ? '' : document.querySelector('#ab-sub').textContent`);
+  await until(async () => (await sub())?.startsWith('4 '), 5000);
+  check(await sub() === '4 on this page', `the site controls count the four frames (${await sub()})`);
+  side?.close();
+  panel?.close();
+  const ctx = (await br.send('Target.createBrowserContext')).result?.browserContextId;
+  const p = await frames(br, ONLY_OTHER, {context: ctx});
+  check(sameHits(p, ONLY_OTHER), `a private window: only the other site's frame arrives (${show(p)})`);
+});
+
+console.log('>> frames, the site set to "Allow ads", to "Allow both", and the switch off');
+await withBrowser('frames, allow ads', {loafer: {adblock: {sites: {[SITE]: 1}}}}, async (visit, br) => {
+  const want = {[OTHER]: 1, [AD]: 2};
+  const r = await frames(br, want);
+  check(sameHits(r, want) && r.boxes === 'other ad nest',
+        `"Allow ads": the ad server's frames load, inside the other site's too, the tracker's don't (${show(r)})`);
+});
+await withBrowser('frames, allow both', {loafer: {adblock: {sites: {[SITE]: 2}}}}, async (visit, br) => {
+  const r = await frames(br, ALL);
+  check(sameHits(r, ALL) && r.boxes === ALL_BOXES, `"Allow both": every frame loads and shows (${show(r)})`);
+});
+await withBrowser('frames, off', {loafer: {adblock: {enabled: false}}}, async (visit, br) => {
+  const r = await frames(br, ALL);
+  check(sameHits(r, ALL) && r.boxes === ALL_BOXES, `switched off: every frame loads and shows (${show(r)})`);
+});
+
+// "Preload pages" on: Chromium then connects to a frame's address before the
+// blocker is asked. The tracker's host on a port of its own, its connections
+// counted, a request or not; the switch off first, to see one is counted.
+console.log('>> frames, with "Preload pages" on');
+{
+  let connections = 0;
+  const own = http.createServer((req, res) => server.emit('request', req, res));
+  own.on('connection', () => { connections++; });
+  await new Promise(r => own.listen(PORT + 3, '127.0.0.1', r));
+  const preload = {net: {network_prediction_options: 0}};
+  await withBrowser('preload, off', {...preload, loafer: {adblock: {enabled: false}}}, async (visit, br) => {
+    const r = await frames(br, ALL);
+    check(r.hits[TRACKER] === 2 && connections > 0, `the switch off: the tracker is connected to (${connections}, ${show(r)})`);
+  }, {trackerPort: PORT + 3});
+  connections = 0;
+  await withBrowser('preload', preload, async (visit, br) => {
+    const r = await frames(br, ONLY_OTHER);
+    check(sameHits(r, ONLY_OTHER) && connections === 0, `blocking on: not even a connection (${connections}, ${show(r)})`);
+  }, {trackerPort: PORT + 3});
+  own.close();
+}
 
 // --- hiding what's left (LOAF-383) -------------------------------------------
 // Which of the page's elements are hidden, on `host`, after the late one has
@@ -380,7 +499,7 @@ await withBrowser('site hides', {loafer: {adblock: {leave_own_boxes: true, site_
 // The site controls panel, as Alec chose it (option D): one row with the
 // count, opened for this site's choice and what was blocked; Settings >
 // Privacy's one switch; the choice kept across a restart.
-const targetsOf = async () => (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
+async function targetsOf() { return (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json(); }
 async function connectTo(pred) {
   const t = await until(async () => (await targetsOf()).find(pred));
   if (!t) return null;

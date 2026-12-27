@@ -51,6 +51,7 @@ scripts/               sync · build · run · upgrade · generators · verify-*
   watch/                 Chromium bugs re-tested on each upgrade
 packaging/             the desktop entry and the Arch package
 server/sync/           the sync meeting point, a small server you can run yourself
+server/cancelled-certificates/  the job that copies Mozilla's list to GitHub
 brand/                 mark development, the asset renderer, and its proofs
 docs/                  how to build and test, and the reasoning behind the decisions
 ```
@@ -127,7 +128,8 @@ To put Loafer in your app menu: `./scripts/install-desktop.sh --out <dir>`.
   (`patches/*/*.xtb.patch`, ~20 MB) are **not in git**: `gen-branding.sh`
   and `gen-privacy.sh` recreate them whenever they run, and `patch-apply.sh`
   runs both on a fresh tree.
-- **Rust crates** (LOAF-381): adblock-rust and what it needs come in
+- **Rust crates** (LOAF-381): adblock-rust, clubcard-crlite (Mozilla's reader
+  for its list of cancelled certificates, LOAF-614) and what they need come in
   through Chromium's own crate tool, not git. `scripts/gen-crates.sh`, run
   at the end of `patch-apply.sh`, runs `tools/crates/run_gnrt.py
   --rust-sysroot /usr` add, vendor and gen with Loafer's settings
@@ -165,7 +167,8 @@ To put Loafer in your app menu: `./scripts/install-desktop.sh --out <dir>`.
 | Return the tree to pristine | `./scripts/reset-tree.sh` |
 | Check GN args still valid | `./scripts/verify-args.sh` |
 | Re-cut icons from the brand kit | `./brand/scripts/render-icons.sh` |
-| Retake the tour's pictures | `./scripts/screenshots.sh` |
+| Retake the tour's and the themes' pictures | `./scripts/screenshots.sh` |
+| Redraw the guides' drawings | `./scripts/lib/demo/draw-design.py` |
 
 Patches apply to a **pristine** tree, as an all-or-nothing set. `reset-tree.sh`
 handles the parts `git checkout` does not: staged changes, submodule working
@@ -189,11 +192,15 @@ are in CONTRIBUTING.md, "Traps already paid for", and in
   && ./scripts/sync-overrides.sh`. Never while a build is running (they
   refuse).
 
-**The pictures** in the [tour](tour.md) come from `scripts/screenshots.sh`: the
-installed build on a nested KWin, on a demo profile whose websites are made up
-and served from `scripts/lib/demo/`, each one Spectacle's picture of a window,
-set on its space's colour and written to `docs/screenshots/tour/`. Name some to
-take only those. Rerun it after a UI change.
+**The pictures** in the [tour](tour.md) and in [themes.md](themes.md) come
+from `scripts/screenshots.sh`: the installed build on a nested KWin, on a demo
+profile whose websites are made up and served from `scripts/lib/demo/`, each
+one Spectacle's picture of a window, set on its space's colour and written to
+`docs/screenshots/tour/`. Name some to take only those. Rerun it after a UI
+change. The two drawings in [design.md](design.md) and
+the one in [sync-server.md](sync-server.md) are
+`scripts/lib/demo/draw-design.py`'s, with the guides' values typed into it:
+change one there and here together, then run it.
 
 ## The binary and running it
 

@@ -124,6 +124,10 @@ if ! grep -q '^adblock = ' "$CRATES_IO"/Cargo.toml; then
   echo ">> run_gnrt.py add adblock@0.13.3"
   gnrt add adblock@0.13.3
 fi
+if ! grep -q '^clubcard-crlite = ' "$CRATES_IO"/Cargo.toml; then
+  echo ">> run_gnrt.py add clubcard-crlite@0.6.2"
+  gnrt add clubcard-crlite@0.6.2
+fi
 python3 "$REPO/scripts/lib/gen-crates.py" "$CHROMIUM_SRC"
 echo ">> run_gnrt.py vendor"
 gnrt vendor

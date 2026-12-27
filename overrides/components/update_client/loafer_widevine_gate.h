@@ -13,6 +13,10 @@
 #include <string>
 #include <vector>
 
+namespace update_client::protocol_request {
+struct Request;
+}
+
 namespace update_client::loafer {
 
 // The Widevine CDM's component id.
@@ -33,6 +37,19 @@ WidevineUpdates GetWidevineUpdates();
 // automatic, or when on request and the user asked (|is_foreground|).
 bool UpdateCheckAllowed(const std::vector<std::string>& ids,
                         bool is_foreground);
+
+// What a check says (LOAF-634). Google needs the CDM's version, and the
+// system, the architecture and the Chromium it is for, to pick the file. Taken
+// out: the system's own version (on Linux the kernel's, down to who built it),
+// the language, the day of the last check, the day it was installed, the group
+// Google put this copy in, and Chromium's exact version.
+void TrimRequest(protocol_request::Request& request);
+
+// "159.0.8154.112" as "159.0.0.0".
+std::string MajorOnly(const std::string& version);
+
+// Whether Google hears how a download went: never (LOAF-634).
+bool PingsAllowed();
 
 }  // namespace update_client::loafer
 

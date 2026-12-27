@@ -34,6 +34,9 @@ loafer-space. Here, the stylesheets use them:
     gradient (sad_tab_view.cc, TabPageGradientBackground) instead of its
     dialog colour, the flat midpoint.
 
+A cancelled certificate's warning has words of its own (LOAF-614): what it
+means and who checked. Chromium's offered another try and Google's help.
+
 On Android (LOAF-439, for Loafer Mobile) there is no window to read the
 colours from: NetErrorTabHelper calls loafer::tint::TintErrorPage()
 (overrides/chrome/browser/ui/loafer/tint/, which //chrome/browser/net
@@ -293,6 +296,63 @@ def main():
          "  loafer::tint::TintErrorPage(navigation_handle);\n"
          "#endif\n",
          "net_error_tab_helper.cc: the error page tinted")
+
+    # LOAF-614: the page for a cancelled certificate.
+    ssl = root + "/components/security_interstitials/core/ssl_error_ui.cc"
+    edit(ssl, '#include "net/base/features.h"\n',
+         '#include "net/base/features.h"\n'
+         '#include "net/base/net_errors.h"\n'
+         '#include "net/cert/loafer_crlite.h"\n', "ssl_error_ui.cc: include")
+    edit(ssl,
+         "    PopulateNonOverridableStrings(load_time_data);\n"
+         "  }\n"
+         "}\n",
+         "    PopulateNonOverridableStrings(load_time_data);\n"
+         "  }\n"
+         "\n"
+         "  // Loafer (LOAF-614): a cancelled certificate, in its own words. Trying\n"
+         "  // again doesn't help, so the button goes back.\n"
+         "  if (cert_error_ == net::ERR_CERT_REVOKED && !soft_override_enabled_) {\n"
+         "    load_time_data.Set(\"loafer_go_back\", true);\n"
+         "    load_time_data.Set(\"tabTitle\", \"Certificate cancelled\");\n"
+         "    load_time_data.Set(\"heading\", \"This site's certificate was cancelled\");\n"
+         "    load_time_data.Set(\n"
+         "        \"primaryParagraph\",\n"
+         "        u\"The certificate that proves this is the real <strong>\" +\n"
+         "            common_string_util::GetFormattedHostName(request_url_) +\n"
+         "            u\"</strong> was cancelled, so Loafer didn't open it. Someone may \"\n"
+         "            u\"be posing as the site, or its owner hasn't replaced the \"\n"
+         "            u\"certificate yet.\");\n"
+         "    load_time_data.Set(\"primaryButtonText\", \"Go back\");\n"
+         "    load_time_data.Set(\"openDetails\", \"Details\");\n"
+         "    load_time_data.Set(\"closeDetails\", \"Hide details\");\n"
+         "    load_time_data.Set(\n"
+         "        \"explanationParagraph\",\n"
+         "        std::string(\"Certificates get cancelled when they are stolen, issued by \"\n"
+         "                    \"mistake, or no longer needed. Loafer checked this on your \"\n"
+         "                    \"computer\") +\n"
+         "            (loafer::crlite::HasList() ? \", with Mozilla's list.\" : \".\"));\n"
+         "    load_time_data.Set(\n"
+         "        \"finalParagraph\",\n"
+         "        \"Only the site's owner can fix this, with a new certificate.\");\n"
+         "  }\n"
+         "}\n",
+         "ssl_error_ui.cc: a cancelled certificate's words")
+    edit(ssl,
+         "      if (hard_override_enabled_) {\n",
+         "      // Loafer (LOAF-614): typing Chromium's hidden word doesn't open a site\n"
+         "      // whose certificate was cancelled; the switch in Settings does.\n"
+         "      if (hard_override_enabled_ &&\n"
+         "          (cert_error_ != net::ERR_CERT_REVOKED || soft_override_enabled_)) {\n",
+         "ssl_error_ui.cc: no hidden way past a cancelled certificate")
+    edit(root + "/components/security_interstitials/core/browser/resources/interstitial_large.js",
+         "          } else if (overridable) {\n"
+         "            sendCommand(SecurityInterstitialCommandId.CMD_DONT_PROCEED);\n",
+         "          } else if (overridable ||\n"
+         "                     // Loafer (LOAF-614): a cancelled certificate.\n"
+         "                     loadTimeData.valueExists('loafer_go_back')) {\n"
+         "            sendCommand(SecurityInterstitialCommandId.CMD_DONT_PROCEED);\n",
+         "interstitial_large.js: go back from a cancelled certificate")
 
     # LOAF-439: the Android tint's target, which only Android loads.
     edit(root + "/chrome/browser/net/BUILD.gn",

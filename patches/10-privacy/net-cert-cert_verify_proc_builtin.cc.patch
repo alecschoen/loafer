@@ -1,0 +1,26 @@
+--- a/net/cert/cert_verify_proc_builtin.cc
++++ b/net/cert/cert_verify_proc_builtin.cc
+@@ -36,6 +36,7 @@
+ #include "net/cert/ct_policy_status.h"
+ #include "net/cert/ct_verifier.h"
+ #include "net/cert/ev_root_ca_metadata.h"
++#include "net/cert/loafer_crlite.h"
+ #include "net/cert/internal/cert_issuer_source_aia.h"
+ #include "net/cert/internal/revocation_checker.h"
+ #include "net/cert/internal/system_trust_store.h"
+@@ -667,6 +668,15 @@
+         break;
+     }
+ 
++    // Loafer (LOAF-614): and Mozilla's list.
++    if (!path->trust_anchor.MTCAnchor() && path->certs.size() > 1 &&
++        loafer::crlite::IsRevoked(*path->certs[0], *path->certs[1],
++                                  delegate_data->scts)) {
++      path->errors.GetErrorsForCert(0)->AddError(
++          bssl::cert_errors::kCertificateRevoked);
++      return;
++    }
++
+     if (path->trust_anchor.MTCAnchor()) {
+       // Check MTC revocation and policies from SignerSet configuration.
+       // (Note that cosigner policy is checked separately by

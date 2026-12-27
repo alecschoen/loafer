@@ -1,0 +1,36 @@
+name: The list
+# Twice a day, some time after Mozilla's own runs. A run that finds something
+# wrong fails, publishes nothing, and GitHub mails whoever last changed the
+# schedule here.
+on:
+  schedule:
+    - cron: "17 4,16 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: list
+
+jobs:
+  list:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Mozilla's reader
+        run: cargo build --release --locked --manifest-path reader/Cargo.toml
+      - name: Check Mozilla's list and publish it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 update.py --reader reader/target/release/reader --github "$GITHUB_REPOSITORY" | tee result.txt
+      # GitHub stops a schedule after 60 days without a commit: one a week,
+      # with what was published last, keeps it going.
+      - name: Keep the schedule going
+        run: |
+          if [ -n "$(git log --since='7 days ago' --format=%h -1)" ]; then exit 0; fi
+          { date -u +%F; tail -1 result.txt; } > last-run.txt
+          git add last-run.txt
+          git -c user.name="github-actions" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "Still running: $(tail -1 result.txt)"
+          git push

@@ -44,17 +44,31 @@ interface Link {
 const CHUNK = 60000;
 // How long a link may take to come up before it's tried again.
 const LINK_TIMEOUT = 20000;
+// A relay pass with less than this left is replaced before a link is made
+// with it (LOAF-640), and how long to wait for the new one: without it, the
+// link is tried with the old, which a direct one never needs.
+const PASS_LEFT = 60000;
+const PASS_WAIT = 3000;
 
 let config: Config|null = null;
 let ws: WebSocket|null = null;
 let iceServers: RTCIceServer[] = [];
+// When the relay pass in |iceServers| runs out, by this device's clock.
+let passEnds = 0;
+// The ask for a new one under way, and what ends it.
+let passAsk: Promise<void>|null = null;
+let passCame = () => {};
 let backoff = 1000;
 let reconnect = 0;
 let lastError = '';
 let pairRoom = '';
 let pairPeer = '';
 let pairVia: Via = 'ws';
+let pairing: Promise<void> = Promise.resolve();
 const links = new Map<string, Link>();
+// Offers that wait for a new relay pass, with the candidates that came
+// meanwhile.
+const waiting = new Map<string, {via: Via, cands: RTCIceCandidateInit[]}>();
 // Setup choices waiting for their device's link (LOAF-433).
 const pendingSetup = new Map<string, string>();
 // The paired devices each way says are online.
@@ -78,6 +92,37 @@ function wsOpen(): boolean {
   return !!ws && ws.readyState === WebSocket.OPEN;
 }
 
+// The relay and its pass, as the meeting point sent them; none without a
+// relay. Its end is counted from now, not read from the pass: the two clocks
+// may differ. Date.now(), as performance.now() stands still in sleep.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function setTurn(turn: any) {
+  iceServers = turn ?
+      [{urls: turn.urls, username: turn.username, credential: turn.credential}] :
+      [];
+  passEnds = Date.now() + (Number(turn?.ttl) || 0) * 1000;
+}
+
+// Whether a link made |via| now would use a pass that is running out. The
+// home network has no relay.
+function passStale(via: Via): boolean {
+  return via === 'ws' && wsOpen() && iceServers.length > 0 &&
+      passEnds - Date.now() < PASS_LEFT;
+}
+
+function freshPass(): Promise<void> {
+  if (!passAsk) {
+    passAsk = new Promise<void>(resolve => {
+      passCame = resolve;
+      setTimeout(resolve, PASS_WAIT);
+    }).then(() => {
+      passAsk = null;
+    });
+    send({t: 'turn'});
+  }
+  return passAsk;
+}
+
 // A device came or went one way. It is online while either way has it; it
 // is linked by the first way that found it, and by the other if that goes.
 function presence(peer: string, via: Via, online: boolean) {
@@ -93,6 +138,9 @@ function presence(peer: string, via: Via, online: boolean) {
   const link = links.get(peer);
   if (!online && link && link.via === via) {
     closeLink(peer);
+  }
+  if (!online && waiting.get(peer)?.via === via) {
+    waiting.delete(peer);
   }
   // One side offers: the one whose key sorts first.
   if (!links.has(peer) && config.key < peer) {
@@ -184,16 +232,13 @@ async function onServer(m: any, via: Via) {
     case 'welcome':
       backoff = 1000;
       lastError = '';
-      iceServers = m.turn ?
-          [{urls: m.turn.urls, username: m.turn.username, credential: m.turn.credential}] :
-          [];
+      setTurn(m.turn);
       handler.setStatus(true, '');
       send({t: 'peers', keys: config.peers});
       break;
     case 'turn':
-      if (m.turn) {
-        iceServers = [{urls: m.turn.urls, username: m.turn.username, credential: m.turn.credential}];
-      }
+      setTurn(m.turn);
+      passCame();
       break;
     case 'presence':
       presence(String(m.key), via, !!m.online);
@@ -201,32 +246,15 @@ async function onServer(m: any, via: Via) {
     case 'signal':
       onSignal(String(m.from), m.data, via);
       break;
-    case 'pair-peer': {
-      pairPeer = String(m.key);
-      const {sig} = await handler.signPair(pairPeer, pairRoom);
-      sendVia(via, {t: 'pair-msg', data: {t: 'hello', name: config.name, sig}});
+    case 'pair-peer':
+    case 'pair-msg':
+    case 'pair-closed': {
+      // One after the other, as each waits for the browser's answer, and only
+      // for the pairing it came in. A malformed one is dropped.
+      const room = pairRoom;
+      pairing = pairing.then(() => onPairing(m, via, room)).catch(() => {});
       break;
     }
-    case 'pair-msg': {
-      const d = m.data || {};
-      if (d.t === 'hello' && pairPeer) {
-        const {ok} = await handler.pairPeer(
-            pairPeer, String(d.name || ''), pairRoom, String(d.sig || ''));
-        if (!ok) {
-          sendVia(via, {t: 'pair-close'});
-        }
-      } else if (d.t === 'confirm') {
-        handler.pairConfirmedByPeer(!!d.match);
-      }
-      break;
-    }
-    case 'pair-closed':
-      if (pairRoom) {
-        pairRoom = '';
-        pairPeer = '';
-        handler.pairClosed('closed');
-      }
-      break;
     case 'error':
       if (via === 'lan' && m.code !== 'no-room') {
         break;
@@ -252,6 +280,46 @@ async function onServer(m: any, via: Via) {
           break;
       }
       break;
+  }
+}
+
+// Pairing's lock-in (LOAF-639): both send a seal of a number of their own,
+// and the number only once the other's seal is in. The browser makes them,
+// checks them and ends the pairing when anything is wrong or comes twice.
+// Untrusted JSON, checked field by field where it is used.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function onPairing(m: any, via: Via, room: string) {
+  if (!room || room !== pairRoom || !config || via !== pairVia) {
+    return;
+  }
+  if (m.t === 'pair-closed') {
+    pairRoom = '';
+    pairPeer = '';
+    handler.pairClosed('closed');
+    return;
+  }
+  if (m.t === 'pair-peer') {
+    pairPeer = String(m.key);
+    const {commit} = await handler.pairCommit(pairPeer, room);
+    if (commit) {
+      sendVia(via, {t: 'pair-msg', data: {t: 'commit', commit}});
+    }
+    return;
+  }
+  const d = m.data || {};
+  if (d.t === 'commit' && pairPeer) {
+    const {nonce, sig} = await handler.pairReveal(pairPeer, room, String(d.commit || ''));
+    if (nonce && sig) {
+      sendVia(via, {t: 'pair-msg', data: {t: 'hello', name: config.name, nonce, sig}});
+    }
+  } else if (d.t === 'hello' && pairPeer) {
+    const {ok} = await handler.pairPeer(
+        pairPeer, String(d.name || ''), room, String(d.nonce || ''), String(d.sig || ''));
+    if (!ok) {
+      sendVia(via, {t: 'pair-close'});
+    }
+  } else if (d.t === 'confirm') {
+    handler.pairConfirmedByPeer(!!d.match);
   }
 }
 
@@ -313,6 +381,14 @@ function newLink(peer: string, offerer: boolean, via: Via): Link {
 }
 
 async function openLink(peer: string, offerer: boolean, via: Via) {
+  if (passStale(via)) {
+    await freshPass();
+    // Linked or gone meanwhile, or no longer paired.
+    if (links.has(peer) || !present[via].has(peer) || !config ||
+        !config.peers.includes(peer)) {
+      return;
+    }
+  }
   const link = newLink(peer, offerer, via);
   if (!offerer) {
     return;
@@ -330,12 +406,27 @@ async function onSignal(peer: string, d: any, via: Via) {
     return;
   }
   if (d.t === 'offer') {
+    // The newest offer counts: one still waiting for a pass is dropped.
+    const wait = {via, cands: [] as RTCIceCandidateInit[]};
+    waiting.delete(peer);
+    if (passStale(via)) {
+      waiting.set(peer, wait);
+      await freshPass();
+      if (waiting.get(peer) !== wait) {
+        return;
+      }
+      waiting.delete(peer);
+      if (!config || !config.peers.includes(peer)) {
+        return;
+      }
+    }
     // Already linked the other way and working: that link stays.
     const had = links.get(peer);
     if (had && had.via !== via && had.ready) {
       return;
     }
     const link = newLink(peer, false, via);
+    link.pending.push(...wait.cands);
     await link.pc.setRemoteDescription({type: 'offer', sdp: String(d.sdp)});
     await flush(link);
     const answer = await link.pc.createAnswer();
@@ -348,6 +439,11 @@ async function onSignal(peer: string, d: any, via: Via) {
       await flush(link);
     }
   } else if (d.t === 'cand') {
+    const wait = waiting.get(peer);
+    if (wait && wait.via === via) {
+      wait.cands.push(d.c);
+      return;
+    }
     const link = links.get(peer);
     if (!link || link.via !== via) {
       return;

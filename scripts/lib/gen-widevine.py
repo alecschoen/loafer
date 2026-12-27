@@ -18,6 +18,9 @@ new file in overrides/.
     and every later update -- a Widevine download the user asked for
     included -- waiting behind it.
   - update_client/BUILD.gn: the gate's sources.
+  - protocol_serializer{,_json}.cc: a check says no more than it has to
+    (LOAF-634): TrimRequest(), and no "hw" -- the memory and the processor.
+  - ping_manager.cc: no message about how a download went (LOAF-634).
   - component_updater_service.h: Loafer's checks call
     OnDemandUpdater::OnDemandUpdate, private with a friend list.
   - widevine_cdm_component_installer.{h,cc}: Loafer's side. The CDM is
@@ -474,6 +477,52 @@ def main():
          '    "loafer_widevine_gate.h",\n'
          '    "update_checker.cc",\n',
          "update_client BUILD.gn: the gate")
+
+    # 2b. What a check says (LOAF-634): the version asked about and what is
+    #     needed to pick the right file, nothing else about the computer.
+    ser = root + "/components/update_client/protocol_serializer.cc"
+    edit(ser,
+         '#include "components/update_client/activity_data_service.h"\n',
+         '#include "components/update_client/activity_data_service.h"\n'
+         '#include "components/update_client/loafer_widevine_gate.h"\n',
+         "protocol_serializer: include the gate")
+    edit(ser,
+         '  request.apps = std::move(apps);\n'
+         '  return request;\n',
+         '  request.apps = std::move(apps);\n'
+         '  loafer::TrimRequest(request);  // LOAF-634\n'
+         '  return request;\n',
+         "protocol_serializer: the request, trimmed")
+    edit(ser,
+         '       base::StrCat({prod_id, "-", browser_version.GetString()})},\n',
+         '       base::StrCat({prod_id, "-",\n'
+         '                     loafer::MajorOnly(browser_version.GetString())})},\n',
+         "protocol_serializer: the header's version")
+    edit(root + "/components/update_client/protocol_serializer_json.cc",
+         '  // HW platform information.\n'
+         '  base::DictValue hw_node;\n'
+         '  hw_node.Set("physmemory", static_cast<int>(request.hw.physmemory));\n'
+         '  hw_node.Set("sse", request.hw.sse);\n'
+         '  hw_node.Set("sse2", request.hw.sse2);\n'
+         '  hw_node.Set("sse3", request.hw.sse3);\n'
+         '  hw_node.Set("sse41", request.hw.sse41);\n'
+         '  hw_node.Set("sse42", request.hw.sse42);\n'
+         '  hw_node.Set("ssse3", request.hw.ssse3);\n'
+         '  hw_node.Set("avx", request.hw.avx);\n'
+         '  request_node.Set("hw", std::move(hw_node));\n',
+         '  // Loafer (LOAF-634): no "hw", the memory and the processor.\n',
+         "protocol_serializer_json: no hw")
+    png = root + "/components/update_client/ping_manager.cc"
+    edit(png,
+         '#include "components/update_client/configurator.h"\n',
+         '#include "components/update_client/configurator.h"\n'
+         '#include "components/update_client/loafer_widevine_gate.h"\n',
+         "ping_manager: include the gate")
+    edit(png,
+         '  if (events.empty()) {\n',
+         '  // Loafer (LOAF-634): Google isn\'t told how a download went.\n'
+         '  if (events.empty() || !loafer::PingsAllowed()) {\n',
+         "ping_manager: no pings")
 
     # 3. Loafer's checks may call OnDemandUpdate.
     svc = root + "/components/component_updater/component_updater_service.h"

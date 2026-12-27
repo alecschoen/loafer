@@ -115,6 +115,13 @@ const key = async (c, right) => {
   console.log('>> animations on');
   const {c, quit} = await launch([]);
   const s0 = await c.eval(ROW);
+  // The row cuts off what is outside it: the lit icon's shadow has its room
+  // above and below, and the footer is no higher for it (LOAF-627).
+  const room = await c.eval(`(() => { const q = s => document.querySelector(s), b = q('#spaces').getBoundingClientRect(), i = q('#spaces .sp.on').getBoundingClientRect(), f = q('footer'), g = f.getBoundingClientRect();
+      const [, y, blur] = (getComputedStyle(q('#spaces .sp.on')).boxShadow.match(/-?[\\d.]+px/g) || []).map(parseFloat);
+      return {above: i.top - b.top, below: b.bottom - i.bottom, needs: y + blur, high: g.height - parseFloat(getComputedStyle(f).paddingTop) - i.height, up: q('#spaces').scrollHeight - q('#spaces').clientHeight}; })()`);
+  check(room.needs > 0 && room.below >= room.needs && room.above > 0 && room.high === 0 && room.up === 0,
+        `the lit icon's shadow isn't cut off, and nothing moved for it (${JSON.stringify(room)})`);
   check(s0.max > 0, `seven spaces don't fit: the row scrolls (${Math.round(s0.max)} px of room)`);
   // Every frame: the drop's and the lit icon's place.
   await c.eval(`window.__f = []; (function f() { window.__f.push(${ROW}); requestAnimationFrame(f); })(); 1`);

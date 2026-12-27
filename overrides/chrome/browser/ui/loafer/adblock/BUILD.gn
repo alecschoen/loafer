@@ -15,8 +15,8 @@ rust_static_library("adblock_rust") {
   ]
 }
 
-# The blocker itself: its engines, lists, updates, the request proxy and the
-# cosmetic answers. Its own target, built for desktop and Android alike
+# The blocker itself: its engines, lists, updates, the request proxy, the
+# frames' check and the cosmetic answers. Its own target, built for desktop and Android alike
 # (Loafer Mobile, LMOB-6); chrome/browser/ui's "ui" target depends on it
 # everywhere. Like ui's own sources it includes //chrome/browser headers
 # without depending on //chrome/browser (that would be a cycle), so the
@@ -27,6 +27,8 @@ source_set("adblock") {
     "adblock_cosmetic.h",
     "adblock_factory.cc",
     "adblock_factory.h",
+    "adblock_frames.cc",
+    "adblock_frames.h",
     "adblock_lists.cc",
     "adblock_lists.h",
     "adblock_service.cc",

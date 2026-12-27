@@ -1,4 +1,4 @@
-// Loafer spaces (Arc-style). Phase C0/C1 of docs/milestone-3.md.
+// Loafer spaces (Arc-style).
 //
 // A space is a view-layer filter over the one TabStripModel: every tab
 // carries a space id in SpaceTabData; the sidebar renders only the active

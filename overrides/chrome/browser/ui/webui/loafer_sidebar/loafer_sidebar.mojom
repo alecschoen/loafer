@@ -1,4 +1,5 @@
-// Loafer sidebar <-> browser interface. Phase B: live tabs.
+// Loafer sidebar <-> browser interface: what the sidebar is sent, and
+// what it can ask for.
 module loafer_sidebar.mojom;
 
 import "url/mojom/url.mojom";
@@ -10,7 +11,7 @@ struct Tab {
   url.mojom.Url url;
   bool active;
   bool pinned;
-  // Phase C: which space this tab lives in. Tabs are not in folders; folders
+  // Which space this tab lives in. Tabs are not in folders; folders
   // hold pins (LOAF-82).
   int32 space_id;
   // The pin (Pin.id) this tab is bound to, 0 = none. Set by the browser and
@@ -76,7 +77,7 @@ enum UnloadScope {
   kSpace,
 };
 
-// Phase C: a space is a view-layer filter over the one tab strip. Pins are
+// A space is a view-layer filter over the one tab strip. Pins are
 // URL slots, not live tabs. Folders are in the pinned area and hold pins;
 // they nest (LOAF-82). A folder's children -- pins and folders alike -- and
 // the pinned area's own (folder 0) are ordered by |position|, 0, 1, 2, ...
@@ -319,7 +320,7 @@ interface PageHandler {
   // the "reorder feels random, pinning is impossible" drag behaviour.
   DropTab(int32 tab_id, bool pinned, int32 index_in_section);
 
-  // --- phase C: spaces -------------------------------------------------------
+  // --- spaces ----------------------------------------------------------------
   SwitchSpace(int32 space_id);
   // The space sheet's Create (LOAF-73): the space exists only from here.
   CreateSpace(string name, string emoji, string color, string color2,
@@ -585,7 +586,7 @@ interface Page {
   // Moving |tab_id| to |space_id| would reopen it and lose something --
   // unsaved changes, or (|live|) something playing, a call, a screen share.
   OnMoveAsks(int32 tab_id, int32 space_id, bool whole_split, bool live);
-  // Phase C: the spaces this window lists plus its active space. Sent on
+  // The spaces this window lists plus its active space. Sent on
   // connect and on every change, like tabs. |window_space|: the list is the
   // window's own one space (LOAF-124), which it cannot leave, edit or add to.
   // |private_window|: a private window (LOAF-140), which saves nothing -- no

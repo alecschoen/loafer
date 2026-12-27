@@ -1,0 +1,59 @@
+--- a/chrome/browser/platform_util_linux.cc
++++ b/chrome/browser/platform_util_linux.cc
+@@ -18,6 +18,7 @@
+ #include "base/check_op.h"
+ #include "base/containers/flat_set.h"
+ #include "base/containers/unique_ptr_adapters.h"
++#include "base/environment.h"
+ #include "base/files/file_path.h"
+ #include "base/files/scoped_file.h"
+ #include "base/functional/bind.h"
+@@ -62,12 +63,39 @@
+ const char kMethodOpenFile[] = "OpenFile";
+ const char kActivationTokenKey[] = "activation_token";
+ 
++// Loafer (LOAF-550): whether KDE's opener would take |url|, an app's own
++// link, for a website's: Qt accepts only a host name after the ://, and
++// what it doesn't accept is opened with http:// in front.
++bool KdeMisreads(const GURL& url) {
++  if (url.IsStandard() || !url.has_host() ||
++      base::ContainsOnlyChars(url.host(),
++                              "abcdefghijklmnopqrstuvwxyz"
++                              "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
++                              "0123456789.-")) {
++    return false;
++  }
++  const std::unique_ptr<base::Environment> env = base::Environment::Create();
++  switch (base::nix::GetDesktopEnvironment(env.get())) {
++    case base::nix::DESKTOP_ENVIRONMENT_KDE4:
++    case base::nix::DESKTOP_ENVIRONMENT_KDE5:
++    case base::nix::DESKTOP_ENVIRONMENT_KDE6:
++      return true;
++    default:
++      return false;
++  }
++}
++
++constexpr char kGio[] = "gio";
++
+ void OnLaunchOptionsCreated(const std::string& command,
+                             const base::FilePath& working_directory,
+                             const std::string& arg,
+                             base::LaunchOptions options) {
+   std::vector<std::string> argv;
+   argv.push_back(command);
++  if (command == kGio) {
++    argv.push_back("open");
++  }
+   argv.push_back(arg);
+   options.current_directory = working_directory;
+   options.allow_new_privs = true;
+@@ -482,6 +510,8 @@
+   void OpenExternalFallback(const GURL& url) {
+     if (url.SchemeIs("mailto")) {
+       XDGEmail(url.spec());
++    } else if (KdeMisreads(url)) {
++      RunCommand(kGio, base::FilePath(), url.spec());
+     } else {
+       XDGOpen(base::FilePath(), url.spec());
+     }

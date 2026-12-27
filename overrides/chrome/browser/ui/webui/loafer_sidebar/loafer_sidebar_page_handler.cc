@@ -1,3 +1,18 @@
+// The browser's side of the sidebar, one per window. Two directions:
+//
+//  - to the page: the window's tabs, the spaces with their pins and folders,
+//    the favourites, the pinned extensions, the downloads and what is
+//    playing, each pushed as a whole whenever something in it changes;
+//  - from the page: what the person did there -- a click, a menu's choice, a
+//    rename, a drag -- carried out on the tab strip or SpacesService.
+//
+// Dragging is the largest part: within the sidebar the page does it, but over
+// the web page (a split), into another window or out of every window it is
+// done here, on the desktop's own drag where the platform has one.
+//
+// A private window's (|private_|) refuses every call that would save
+// something, whatever the page sends (LOAF-140).
+
 #include "chrome/browser/ui/webui/loafer_sidebar/loafer_sidebar_page_handler.h"
 
 #include "build/build_config.h"
@@ -1051,7 +1066,7 @@ void LoaferSidebarPageHandler::SetMenuShapes(const std::vector<int32_t>& rects,
 }
 
 void LoaferSidebarPageHandler::FocusOmnibox() {
-  // Phase D: the URL chip opens the floating command bar, the same path as
+  // The URL chip opens the floating command bar, the same path as
   // Ctrl+L, so the two never drift apart.
   if (browser_) {
     chrome::ExecuteCommand(browser_, IDC_LOAFER_COMMAND_BAR);
@@ -1094,7 +1109,7 @@ void LoaferSidebarPageHandler::OnTabChangedAt(tabs::TabInterface* tab,
   PushTabs();
 }
 
-// --- phase C: spaces -------------------------------------------------------
+// --- spaces ----------------------------------------------------------------
 
 void LoaferSidebarPageHandler::PushSpaces() {
   loafer::SpacesService* service = spaces();

@@ -1,4 +1,4 @@
-// Loafer command bar (phase D). Real autocomplete over Mojo; keyboard first.
+// Loafer command bar. Real autocomplete over Mojo; keyboard first.
 //
 // Site searches (LOAF-16): a site's name or keyword offers that site at the
 // top, one row (LOAF-200): Enter opens it -- "youtube" + Enter goes to

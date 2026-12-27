@@ -229,10 +229,21 @@ class SyncService : public KeyedService, public LanTransport::Delegate {
                   const std::string& local_fp,
                   const std::string& remote_fp,
                   const std::string& sig_b64);
-  std::string SignPair(const std::string& peer_key, const std::string& room);
+  // Pairing's lock-in (LOAF-639), in this order. The seal of this device's
+  // number for |peer_key|, or "" when refused.
+  std::string PairCommit(const std::string& peer_key, const std::string& room);
+  // The number itself and the signature, given only once the other device's
+  // seal is in. Both are left empty when refused.
+  void PairReveal(const std::string& peer_key,
+                  const std::string& room,
+                  const std::string& peer_commit_b64,
+                  std::string* nonce_b64,
+                  std::string* sig_b64);
+  // The other device's number, which must fit the seal it sent.
   bool PairPeer(const std::string& peer_key,
                 const std::string& peer_name,
                 const std::string& room,
+                const std::string& nonce_b64,
                 const std::string& sig_b64);
   void PairConfirmedByPeer(bool match);
   void PairClosed(const std::string& reason);
@@ -321,6 +332,16 @@ class SyncService : public KeyedService, public LanTransport::Delegate {
   Pairing pairing_;
   std::string pairing_room_;
   std::string pairing_peer_;
+  // One pairing's lock-in (LOAF-639): one device, one number and one seal
+  // each way. A second of any ends the pairing: starting over takes a new
+  // code.
+  struct Exchange {
+    std::string peer;         // its key, base64
+    std::string nonce;        // this device's number
+    std::string commit;       // and its seal
+    std::string peer_commit;  // the other device's seal
+  };
+  Exchange exchange_;
   bool local_confirmed_ = false;
   bool remote_confirmed_ = false;
   base::OneShotTimer pairing_timer_;

@@ -20,6 +20,7 @@
 #endif
 #if BUILDFLAG(IS_WIN)
 #include "chrome/browser/ui/views/frame/loafer_window_buttons_win.h"  // nogncheck
+#include "chrome/browser/ui/views/frame/loafer_window_resizer_win.h"  // nogncheck
 #endif
 #include "chrome/browser/ui/singleton_tabs.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
@@ -50,6 +51,7 @@
 #include "ui/gfx/geometry/rect_conversions.h"
 #include "ui/platform_window/platform_window.h"
 #include "ui/views/widget/widget.h"
+#include "ui/views/window/client_view.h"
 #include "ui/views/window/frame_view.h"
 #include "url/gurl.h"
 #include "url/origin.h"
@@ -186,6 +188,12 @@ class LoaferSettingsFrameView : public views::FrameView {
   }
   int NonClientHitTest(const gfx::Point& point) override {
     return window_->HitTest(point);
+  }
+  // The page's: the window asks its frame, which by default has none.
+  gfx::Size GetMinimumSize() const override {
+    const views::ClientView* client =
+        GetWidget() ? GetWidget()->client_view() : nullptr;
+    return client ? client->GetMinimumSize() : gfx::Size();
   }
 
  private:
@@ -522,6 +530,11 @@ LoaferSettingsWindow::LoaferSettingsWindow(Profile* profile,
   // from this targeter at every change of bounds.
   widget_->GetNativeWindow()->SetEventTargeter(
       std::make_unique<LoaferSettingsTargeter>(this));
+#if BUILDFLAG(IS_WIN)
+  resizer_ = std::make_unique<LoaferWindowResizer>(
+      widget_.get(), base::BindRepeating(&LoaferSettingsWindow::HitTest,
+                                         base::Unretained(this)));
+#endif
   browsers_observation_.Observe(GlobalBrowserCollection::GetInstance());
 }
 
@@ -530,6 +543,7 @@ LoaferSettingsWindow::~LoaferSettingsWindow() {
   browsers_observation_.Reset();
   web_view_ = nullptr;
 #if BUILDFLAG(IS_WIN)
+  resizer_.reset();
   buttons_ = nullptr;
   root_ = nullptr;
 #endif
@@ -801,6 +815,7 @@ void LoaferSettingsWindow::OnWidgetDestroying(views::Widget* widget) {
   // Its page and views go with the widget's native window; this goes after.
   web_view_ = nullptr;
 #if BUILDFLAG(IS_WIN)
+  resizer_.reset();
   buttons_ = nullptr;
   root_ = nullptr;
 #endif
@@ -843,6 +858,7 @@ void LoaferSettingsWindow::OnBrowserClosed(BrowserWindowInterface* browser) {
     widget_observation_.Reset();
     web_view_ = nullptr;
 #if BUILDFLAG(IS_WIN)
+    resizer_.reset();
     buttons_ = nullptr;
     root_ = nullptr;
 #endif

@@ -75,7 +75,8 @@ constexpr size_t kMaxIconBytes = 8 * 1024;
 
 // Pairing codes: two words and two digits ("maple-river-42"), easy to
 // read out and type. The room is the code's hash; the six digits to
-// compare come from both keys and the code (PairPeer).
+// compare come from both keys, both devices' numbers and the code
+// (PairPeer).
 constexpr const char* kWords[] = {
     "acorn",  "amber",  "anchor", "apple",  "aspen",  "badger", "basil",
     "beacon", "birch",  "bison",  "bramble", "brook", "cactus", "candle",
@@ -108,6 +109,19 @@ std::string RoomFor(const std::string& code) {
 
 std::string Label(const char* label) {
   return std::string(label) + '\0';
+}
+
+// What a device shows when the other's part of the lock-in is wrong.
+constexpr char kUnproven[] = "The other device couldn't prove its key.";
+
+// The seal of a device's number (LOAF-639): bound to both keys and the room,
+// so it is no use from another device or in another pairing.
+std::string PairSeal(const std::string& from,
+                     const std::string& to,
+                     const std::string& room,
+                     const std::string& nonce) {
+  return crypto::SHA256HashString(Label("loafer-commit-v1") + from + to +
+                                  '\0' + room + '\0' + nonce);
 }
 
 std::string Decode(const std::string& b64, size_t want) {
@@ -468,6 +482,7 @@ void SyncService::StartPairing() {
       kWords[base::RandIntInclusive(0, static_cast<int>(n) - 1)], base::RandIntInclusive(0, 99));
   pairing_room_ = RoomFor(pairing_.code);
   pairing_peer_.clear();
+  exchange_ = {};
   local_confirmed_ = remote_confirmed_ = false;
   page_->OpenPairing(pairing_room_);
   pairing_timer_.Start(FROM_HERE, kPairingLife,
@@ -495,6 +510,7 @@ void SyncService::EnterPairingCode(const std::string& input) {
   pairing_.code = code;
   pairing_room_ = RoomFor(code);
   pairing_peer_.clear();
+  exchange_ = {};
   local_confirmed_ = remote_confirmed_ = false;
   page_->JoinPairing(pairing_room_);
   pairing_timer_.Start(FROM_HERE, kPairingLife,
@@ -504,44 +520,89 @@ void SyncService::EnterPairingCode(const std::string& input) {
   Notify();
 }
 
-std::string SyncService::SignPair(const std::string& peer_key,
-                                  const std::string& room) {
-  const std::string peer = Decode(peer_key, 32);
-  const std::string mine = Decode(PublicKey(), 32);
-  if (peer.empty() || mine.empty() || room != pairing_room_) {
+std::string SyncService::PairCommit(const std::string& peer_key,
+                                    const std::string& room) {
+  if ((pairing_.stage != "code" && pairing_.stage != "joining") ||
+      room != pairing_room_) {
     return std::string();
   }
-  return Sign(Label("loafer-pair-v1") + mine + peer + '\0' + room);
+  const std::string peer = Decode(peer_key, 32);
+  const std::string mine = Decode(PublicKey(), 32);
+  if (peer.empty() || mine.empty() || peer == mine ||
+      !exchange_.peer.empty()) {
+    FailPairing(kUnproven);
+    return std::string();
+  }
+  exchange_.peer = peer_key;
+  exchange_.nonce.assign(32, '\0');
+  crypto::RandBytes(base::as_writable_byte_span(exchange_.nonce));
+  exchange_.commit = PairSeal(mine, peer, room, exchange_.nonce);
+  return base::Base64Encode(exchange_.commit);
+}
+
+void SyncService::PairReveal(const std::string& peer_key,
+                             const std::string& room,
+                             const std::string& peer_commit_b64,
+                             std::string* nonce_b64,
+                             std::string* sig_b64) {
+  if ((pairing_.stage != "code" && pairing_.stage != "joining") ||
+      room != pairing_room_) {
+    return;
+  }
+  const std::string commit = Decode(peer_commit_b64, 32);
+  if (commit.empty() || exchange_.peer.empty() || exchange_.peer != peer_key ||
+      !exchange_.peer_commit.empty()) {
+    FailPairing(kUnproven);
+    return;
+  }
+  exchange_.peer_commit = commit;
+  *nonce_b64 = base::Base64Encode(exchange_.nonce);
+  *sig_b64 = Sign(Label("loafer-pair-v2") + Decode(PublicKey(), 32) +
+                  Decode(peer_key, 32) + '\0' + room + '\0' +
+                  exchange_.commit + exchange_.peer_commit);
 }
 
 bool SyncService::PairPeer(const std::string& peer_key,
                            const std::string& peer_name,
                            const std::string& room,
+                           const std::string& nonce_b64,
                            const std::string& sig_b64) {
   if ((pairing_.stage != "code" && pairing_.stage != "joining") ||
       room != pairing_room_ || peer_key == PublicKey()) {
     return false;
   }
-  const std::string peer = Decode(peer_key, 32);
-  const std::string mine = Decode(PublicKey(), 32);
-  const std::string sig = Decode(sig_b64, 64);
-  if (peer.empty() || mine.empty() || sig.empty()) {
+  if (nonce_b64.empty() && exchange_.peer_commit.empty()) {
+    // Before the lock-in, a device said hello with neither.
+    FailPairing("Your other device has an older Loafer. Update it, then pair "
+                "again.");
     return false;
   }
-  // It proves it holds the key it was introduced with.
-  const std::string message = Label("loafer-pair-v1") + peer + mine + '\0' + room;
-  if (!ED25519_verify(reinterpret_cast<const uint8_t*>(message.data()),
+  const std::string peer = Decode(peer_key, 32);
+  const std::string mine = Decode(PublicKey(), 32);
+  const std::string nonce = Decode(nonce_b64, 32);
+  const std::string sig = Decode(sig_b64, 64);
+  // The number fits the seal sent before this device's own was opened, and
+  // the device holds the key it was introduced with.
+  const std::string message = Label("loafer-pair-v2") + peer + mine + '\0' +
+                              room + '\0' + exchange_.peer_commit +
+                              exchange_.commit;
+  if (peer.empty() || mine.empty() || nonce.empty() || sig.empty() ||
+      exchange_.peer != peer_key || exchange_.peer_commit.empty() ||
+      PairSeal(peer, mine, room, nonce) != exchange_.peer_commit ||
+      !ED25519_verify(reinterpret_cast<const uint8_t*>(message.data()),
                       message.size(),
                       reinterpret_cast<const uint8_t*>(sig.data()),
                       reinterpret_cast<const uint8_t*>(peer.data()))) {
-    FailPairing("The other device couldn't prove its key.");
+    FailPairing(kUnproven);
     return false;
   }
-  // The six digits, from both keys and the code: a meeting point that
-  // introduced someone else's key makes them differ between the screens.
-  const std::string lo = std::min(peer, mine), hi = std::max(peer, mine);
+  // The six digits, from both keys, both numbers and the code. Neither side
+  // could choose its number knowing the other's, so if someone else's key was
+  // introduced the screens differ, but for one chance in a million.
+  const std::string one = peer + nonce, two = mine + exchange_.nonce;
   const std::string digest = crypto::SHA256HashString(
-      Label("loafer-sas-v1") + lo + hi + '\0' + pairing_.code);
+      Label("loafer-sas-v2") + std::min(one, two) + std::max(one, two) + '\0' +
+      pairing_.code);
   uint32_t n = 0;
   for (int i = 0; i < 4; ++i) {
     n = (n << 8) | static_cast<uint8_t>(digest[i]);
@@ -595,6 +656,7 @@ void SyncService::PairConfirmedByPeer(bool match) {
 
 void SyncService::FinishPairing() {
   pairing_timer_.Stop();
+  exchange_ = {};
   {
     ScopedListPrefUpdate peers(profile_->GetPrefs(), kPeersPref);
     peers->EraseIf([&](const base::Value& v) {
@@ -634,6 +696,7 @@ void SyncService::FailPairing(const std::string& error) {
   pairing_.error = error;
   pairing_room_.clear();
   pairing_peer_.clear();
+  exchange_ = {};
   Notify();
 }
 
@@ -650,6 +713,7 @@ void SyncService::CancelPairing() {
   pairing_ = {};
   pairing_room_.clear();
   pairing_peer_.clear();
+  exchange_ = {};
   Notify();
 }
 

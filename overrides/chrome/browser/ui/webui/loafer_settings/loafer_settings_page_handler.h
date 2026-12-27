@@ -105,6 +105,7 @@ class LoaferSettingsPageHandler : public loafer_settings::mojom::PageHandler,
   void GetAdblockLists(GetAdblockListsCallback callback) override;
   void SetAdblockUpdateMode(int32_t mode) override;
   void CheckAdblockLists() override;
+  void GetCancelledCerts(GetCancelledCertsCallback callback) override;
   void GetUpdateStatus(GetUpdateStatusCallback callback) override;
   void SetUpdateMode(int32_t mode) override;
   void CheckForUpdates() override;
@@ -157,6 +158,7 @@ class LoaferSettingsPageHandler : public loafer_settings::mojom::PageHandler,
   loafer_settings::mojom::LoaferPrefsPtr ReadPrefs();
   void PushPrefs();
   loafer_settings::mojom::AdblockListsPtr ReadAdblockLists();
+  loafer_settings::mojom::CancelledCertsPtr ReadCancelledCerts();
   loafer_settings::mojom::UpdateStatusPtr ReadUpdateStatus();
 
   // Your data (LOAF-157): the dialog's answer, then the work off the UI
@@ -196,6 +198,7 @@ class LoaferSettingsPageHandler : public loafer_settings::mojom::PageHandler,
   base::CallbackListSubscription sidebar_hidden_subscription_;
   // The blocker's lists and their updates (LOAF-385).
   base::CallbackListSubscription adblock_lists_subscription_;
+  base::CallbackListSubscription cancelled_certs_subscription_;
   base::CallbackListSubscription adblock_updater_subscription_;
   base::CallbackListSubscription update_subscription_;
   PrefChangeRegistrar profile_prefs_;

@@ -15,8 +15,9 @@
 //   node scripts/verify-permission-prompt.mjs <devtools-port> <ui-devtools-port> <dump-dir> <origin>
 // Run by verify-sidebar.sh with --loafer-headless-prompts (headless, Chromium
 // otherwise turns every permission request down unasked), UI DevTools'
-// synthetic events, window dumps, and two seeded spaces: a dark one and a
-// light one.
+// synthetic events, window dumps, and three seeded spaces: a dark one, a
+// light one and a gradient, on which the prompt is one colour from its title
+// to its buttons (LOAF-595).
 import fs from 'node:fs';
 import {decodePng, diff, hex, rgb} from './lib/png.mjs';
 
@@ -238,6 +239,34 @@ await sidebar.eval(`document.getElementById('toggle-sidebar').click(), 1`);
 await until(async () => (await views()).region.width > 100);
 await page.send('Page.navigate', {url: `${origin}/json/version?p`});
 await sleep(800);
+
+// --- On a gradient: one colour, title and body (LOAF-595) ----------------------
+{
+  await sidebar.eval(`document.querySelector('.sp[data-space="3"]').click(), 1`);
+  await sleep(800);
+  // The other origin: this one's answer would hold for the camera further down.
+  await br.send('Target.createTarget', {url: `${other}/json/version?gradient`});
+  const t = await until(async () => (await targets()).find(t => t.type === 'page' && (t.url || '').endsWith('?gradient')));
+  const pg = cdp(t.webSocketDebuggerUrl); await pg.ready;
+  await sleep(800);
+  await pg.eval(`window.__c = 'pending'; navigator.mediaDevices.getUserMedia({video: true}).then(() => 1, () => window.__c = 'denied'); 1`);
+  const r = await until(prompt), w = await views();
+  if (r) {
+    await sleep(700);
+    const img = await frame(sidebar);
+    // Down its right side, clear of the shadow, the text and the buttons.
+    const seen = new Map(), x = r.x + r.width - 16 - w.win.x;
+    for (let y = r.y + 16; y < r.y + r.height - 20; y += 2) { const h = hex(img.px(x, y - w.win.y)); seen.set(h, (seen.get(h) || 0) + 1); }
+    const all = [...seen].sort((a, b) => b[1] - a[1]), total = all.reduce((n, a) => n + a[1], 0);
+    check(all[0][1] === total, `on a gradient space, a prompt is one colour from its title to its buttons (${all.slice(0, 3).map(a => a.join(' x')).join(', ')})`);
+    await sleep(600);
+    await answer(false);
+    await until(promptGone);
+  } else check(false, 'a prompt on a gradient space');
+  pg.close();
+  await sidebar.eval(`document.querySelector('.sp[data-space="1"]').click(), 1`);
+  await sleep(800);
+}
 
 // --- Menus: each window its own space's colour -------------------------------
 // Always: "Colour the window too" went (LOAF-195), and the space sheet has

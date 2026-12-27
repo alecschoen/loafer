@@ -304,6 +304,10 @@ beacons, no preconnecting to links you hover. On top of that:
   hosts. The site controls show what a page had blocked and let you allow a
   site's ads. A tracking link, or a redirect through an ad server, stops on
   a warning first, so the tracker sets no cookie unless you choose to go on.
+- **Cancelled certificates blocked**: a certificate proves a site is the real
+  one. When it was cancelled, because it was stolen for example, Loafer doesn't
+  open the site and says why. The list is Mozilla's and is checked on your own
+  computer.
 - **No Safe Browsing lookups**: no URL, or hash of one, goes to Google.
   Instead, **DNS over HTTPS** to [Quad9](https://quad9.net), a Swiss
   non-profit that doesn't log your address and blocks known-malicious domains,

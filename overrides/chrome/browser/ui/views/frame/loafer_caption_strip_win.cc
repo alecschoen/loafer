@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "base/numerics/safe_conversions.h"
 #include "cc/paint/paint_flags.h"
 #include "cc/paint/paint_shader.h"
 #include "chrome/browser/ui/loafer/shell/motion.h"
@@ -21,10 +22,12 @@
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/color/color_id.h"
 #include "ui/color/color_provider.h"
+#include "ui/compositor/compositor.h"
 #include "ui/compositor/layer.h"
 #include "ui/display/screen.h"
 #include "ui/events/event.h"
 #include "ui/gfx/canvas.h"
+#include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/rect_conversions.h"
 #include "ui/gfx/geometry/rect_f.h"
 #include "ui/views/background.h"
@@ -331,7 +334,10 @@ void LoaferCaptionStrip::Layout(int left) {
   hot_zone_->SetBounds(left, 0, width, kHotZone);
 
   const bool strip_visible = hidden_sidebar && slide_.GetCurrentValue() > 0.0;
-  strip_bounds_ = gfx::Rect(left, Offset(), width,
+  // It starts that much further left than the pointer brings it out, which
+  // stays right of the sidebar's (LOAF-650).
+  line_room_ = LineRoom(left);
+  strip_bounds_ = gfx::Rect(left - line_room_, Offset(), width + line_room_,
                             loafer::shell::CaptionStripHeight() +
                                 loafer::shell::ContentCornerRadius());
   // Reduced motion: a fade in place, the buttons with it.
@@ -353,7 +359,28 @@ void LoaferCaptionStrip::Layout(int left) {
 gfx::Rect LoaferCaptionStrip::Band() const {
   gfx::Rect band = strip_bounds_;
   band.set_height(loafer::shell::CaptionStripHeight());
+  band.Inset(gfx::Insets::TLBR(0, line_room_, 0, 0));
   return band;
+}
+
+int LoaferCaptionStrip::LineRoom(int left) const {
+  const loafer::SpacesService::Edge edge = Edge();
+  if (!edge.line || left <= 0) {
+    return 0;
+  }
+  const int line = std::max(1, base::ClampCeil(edge.width));
+  const ui::Compositor* compositor =
+      frame_->GetWidget() ? frame_->GetWidget()->GetCompositor() : nullptr;
+  const float scale = compositor ? compositor->device_scale_factor() : 1.0f;
+  // On a whole pixel: between two, its layer and the line would blur. What it
+  // covers beyond the line is the window's own paint, which it has too.
+  for (int room = line; room <= left; ++room) {
+    const float x = (left - room) * scale;
+    if (std::abs(x - std::round(x)) < 0.01f) {
+      return room;
+    }
+  }
+  return std::min(line, left);
 }
 
 bool LoaferCaptionStrip::IsOnStrip(const gfx::Point& point) const {
@@ -417,7 +444,7 @@ void LoaferCaptionStrip::Check() {
       (painted_colors_ != SpaceColors() || painted_edge_ != Edge())) {
     painted_colors_ = SpaceColors();
     painted_edge_ = Edge();
-    strip()->SchedulePaint();
+    Relayout();  // the line's room with it
   }
   // Polled rather than told: the pointer over the strip is in Windows'
   // non-client area (HTCAPTION, HTTOP, the buttons), whose moves and leaves

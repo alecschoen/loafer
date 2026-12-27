@@ -101,9 +101,11 @@ html.creating :is(.side, .content, .content-drag) {
   font-weight: 600;
 }
 
-/* Windows' own buttons are over the top right (LOAF-481). */
+/* Windows' own buttons are over the top right (LOAF-481). Room inside it, not
+   above: the bar moves the window by its very top too (LOAF-663). */
 html.frame-buttons .creator-top {
-  margin-top: 32px;
+  height: 104px;
+  padding-top: 32px;
 }
 
 .creator-scroll {

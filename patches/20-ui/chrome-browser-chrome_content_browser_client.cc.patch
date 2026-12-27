@@ -1,10 +1,11 @@
 --- a/chrome/browser/chrome_content_browser_client.cc
 +++ b/chrome/browser/chrome_content_browser_client.cc
-@@ -82,6 +82,13 @@
+@@ -82,6 +82,14 @@
  #include "chrome/browser/chrome_content_browser_client_binder_policies.h"
  #include "chrome/browser/chrome_content_browser_client_navigation_throttles.h"
  #include "chrome/browser/chrome_content_browser_client_parts.h"
 +#include "chrome/browser/ui/loafer/adblock/adblock_factory.h"
++#include "chrome/browser/ui/loafer/adblock/adblock_frames.h"
 +#include "chrome/browser/ui/loafer/adblock/tracker_warning.h"
 +#include "chrome/browser/ui/loafer/dns/dns_names.h"
 +#include "chrome/browser/ui/loafer/shell/blocked_pages.h"
@@ -14,7 +15,7 @@
  #include "chrome/browser/content_settings/cookie_settings_factory.h"
  #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
  #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service.h"
-@@ -948,6 +955,37 @@
+@@ -948,6 +956,37 @@
  }
  #endif
  
@@ -52,7 +53,7 @@
  // Handles the rewriting of the new tab page URL based on group policy.
  bool HandleNewTabPageLocationOverride(
      GURL* url,
-@@ -4156,6 +4194,21 @@
+@@ -4156,6 +4195,21 @@
            effective_page_colors.preferred_color_scheme);
      }
    }
@@ -74,7 +75,7 @@
    // Update the preferred root scrollbar color based on the lightness level of
    // the toolbar's color.
    preferred_root_scrollbar_color_scheme =
-@@ -4809,6 +4862,11 @@
+@@ -4809,6 +4863,11 @@
    web_prefs->javascript_can_access_clipboard =
        prefs->GetBoolean(prefs::kWebKitJavascriptCanAccessClipboard);
    web_prefs->tabs_to_links = prefs->GetBoolean(prefs::kWebkitTabsToLinks);
@@ -86,7 +87,7 @@
  
    if (!prefs->GetBoolean(prefs::kWebKitJavascriptEnabled)) {
      web_prefs->javascript_enabled = false;
-@@ -5262,6 +5320,11 @@
+@@ -5262,6 +5321,11 @@
    // The group policy NTP URL handler must be registered before the other NTP
    // URL handlers below. Also register it before the "parts" handlers, so the
    // NTP policy takes precedence over extensions that override the NTP.
@@ -98,7 +99,7 @@
    handler->AddHandlerPair(&HandleNewTabPageLocationOverride,
                            BrowserURLHandler::null_handler());
  
-@@ -5273,6 +5336,13 @@
+@@ -5273,6 +5337,13 @@
    handler->AddHandlerPair(&HandleChromeAboutAndChromeSyncRewrite,
                            BrowserURLHandler::null_handler());
  
@@ -112,7 +113,7 @@
  #if BUILDFLAG(IS_ANDROID)
    // Handler to rewrite chrome://newtab on Android.
    handler->AddHandlerPair(&chrome::android::HandleAndroidNativePageURL,
-@@ -5816,6 +5886,21 @@
+@@ -5816,6 +5887,23 @@
  void ChromeContentBrowserClient::CreateThrottlesForNavigation(
      content::NavigationThrottleRegistry& registry) {
    CreateAndAddChromeThrottlesForNavigation(registry);
@@ -131,10 +132,12 @@
 +  // too; desktop's call above stays where it was.
 +  loafer::adblock::MaybeAddTrackerWarning(registry);
 +#endif
++  // Loafer (LOAF-647): a page's frames from sites on the blocker's lists.
++  loafer::adblock::MaybeAddFrameThrottle(registry);
  }
  
  void ChromeContentBrowserClient::CreateThrottlesForCommitWithoutUrlLoader(
-@@ -6314,6 +6399,12 @@
+@@ -6314,6 +6402,12 @@
            wc_getter.Run()));
  #endif
  
@@ -147,7 +150,7 @@
  #if BUILDFLAG(ENABLE_REQUEST_HEADER_INTEGRITY)
    if (request_header_integrity::RequestHeaderIntegrityURLLoaderThrottle::
            IsFeatureEnabled()) {
-@@ -7023,6 +7114,11 @@
+@@ -7023,6 +7117,11 @@
        frame, type == URLLoaderFactoryType::kNavigation, request_initiator,
        isolation_info, factory_builder);
  
@@ -159,7 +162,7 @@
  #if BUILDFLAG(ENABLE_CAPTIVE_PORTAL_DETECTION)
    if (disable_secure_dns) {
      WebContents* web_contents = WebContents::FromRenderFrameHost(frame);
-@@ -7033,6 +7129,14 @@
+@@ -7033,6 +7132,14 @@
              ->is_captive_portal_window();
    }
  #endif
@@ -174,3 +177,15 @@
  
  #if BUILDFLAG(IS_MAC)
    // WARNING: This factory blocks certain requests from going out via the
+@@ -9027,6 +9134,11 @@
+ 
+ bool ChromeContentBrowserClient::ShouldPreconnectNavigation(
+     content::RenderFrameHost* render_frame_host) {
++  // Loafer (LOAF-647): no connection to a frame's site before the
++  // blocker has checked it.
++  if (!loafer::adblock::MayPreconnect(render_frame_host)) {
++    return false;
++  }
+   content::BrowserContext* browser_context =
+       render_frame_host->GetBrowserContext();
+ #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)

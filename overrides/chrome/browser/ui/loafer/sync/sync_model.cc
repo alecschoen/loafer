@@ -85,6 +85,14 @@ bool Path(const base::DictValue& d, std::vector<std::string>* out) {
   return true;
 }
 
+// Whether |here|'s path is |path|, by the names as FolderByPath matches them.
+bool SamePath(const base::DictValue& here,
+              const std::vector<std::string>& path) {
+  std::vector<std::string> mine;
+  return Path(here, &mine) &&
+         std::ranges::equal(mine, path, {}, &Lower, &Lower);
+}
+
 // Pins and favourites sync web pages only.
 bool SyncableUrl(const GURL& url) {
   return url.is_valid() && url.SchemeIsHTTPOrHTTPS() &&
@@ -684,7 +692,9 @@ int SpacesModel::Apply(const base::DictValue& state,
       } else if (type == 'p') {
         service->RenamePin(item.space_id, item.pin_id, TextOr(d, "name"));
         std::vector<std::string> path;
-        if (Path(d, &path)) {
+        // Only when its folder differs: MovePin puts it last there, and the
+        // order is each device's own (LOAF-628).
+        if (Path(d, &path) && !SamePath(item.data, path)) {
           const int32_t folder = FolderByPath(item.space_id, path, true);
           if (folder >= 0) {
             service->MovePin(item.space_id, item.pin_id, folder, -1);

@@ -1,0 +1,26 @@
+--- a/services/network/cors/cors_url_loader.cc
++++ b/services/network/cors/cors_url_loader.cc
+@@ -4,6 +4,8 @@
+ 
+ #include "services/network/cors/cors_url_loader.h"
+ 
++#include "services/network/loafer_google_guard.h"
++
+ #include <algorithm>
+ #include <optional>
+ #include <sstream>
+@@ -944,6 +946,14 @@
+   DCHECK(forwarding_client_);
+   DCHECK(!deferred_redirect_url_);
+ 
++  // Loafer (LOAF-633): nor by a redirect.
++  if (LoaferBlocksGoogleRequest(request_, redirect_info.new_url,
++                                process_id_.is_browser(),
++                                traffic_annotation_.unique_id_hash_code)) {
++    HandleComplete(URLLoaderCompletionStatus(net::ERR_BLOCKED_BY_CLIENT));
++    return;
++  }
++
+   if (redirect_count_ == 0 && network_restrictions_id_) {
+     if (!context_->IsNetworkForNetworkRestrictionsIdAndUrlAllowed(
+             *network_restrictions_id_, request_.url,

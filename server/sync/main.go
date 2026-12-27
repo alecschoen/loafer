@@ -31,6 +31,15 @@ func configFromEnv() (config, error) {
 			c.TurnURLs = append(c.TurnURLs, u)
 		}
 	}
+	// How long a relay pass lasts, for scripts/verify-sync.mjs: ten minutes
+	// unless given (LOAF-640).
+	if v := os.Getenv("SYNC_TURN_TTL"); v != "" {
+		ttl, err := time.ParseDuration(v)
+		if err != nil || ttl < time.Second {
+			return c, errorf("SYNC_TURN_TTL must be a duration of at least a second, e.g. 10m")
+		}
+		c.TurnTTL = ttl
+	}
 	switch {
 	case c.Host == "":
 		return c, errorf("SYNC_HOST is required: the name devices connect to, e.g. sync.example.com")

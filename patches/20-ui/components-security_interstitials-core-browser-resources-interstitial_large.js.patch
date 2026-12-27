@@ -1,0 +1,13 @@
+--- a/components/security_interstitials/core/browser/resources/interstitial_large.js
++++ b/components/security_interstitials/core/browser/resources/interstitial_large.js
+@@ -144,7 +144,9 @@
+         case 'SSL':
+           if (badClock) {
+             sendCommand(SecurityInterstitialCommandId.CMD_OPEN_DATE_SETTINGS);
+-          } else if (overridable) {
++          } else if (overridable ||
++                     // Loafer (LOAF-614): a cancelled certificate.
++                     loadTimeData.valueExists('loafer_go_back')) {
+             sendCommand(SecurityInterstitialCommandId.CMD_DONT_PROCEED);
+           } else {
+             sendCommand(SecurityInterstitialCommandId.CMD_RELOAD);

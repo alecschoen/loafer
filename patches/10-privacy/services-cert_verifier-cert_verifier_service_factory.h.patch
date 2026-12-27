@@ -1,0 +1,10 @@
+--- a/services/cert_verifier/cert_verifier_service_factory.h
++++ b/services/cert_verifier/cert_verifier_service_factory.h
+@@ -95,6 +95,7 @@
+   void SetUseChromeRootStore(bool use_crs,
+                              SetUseChromeRootStoreCallback callback) override;
+ #endif
++  void LoaferListChanged() override;
+   void UpdateNetworkTime(base::Time system_time,
+                          base::TimeTicks system_ticks,
+                          base::Time current_time,

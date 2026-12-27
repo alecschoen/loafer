@@ -60,6 +60,8 @@ optional second colour for a gradient, and its text ("auto", "light" or
   | `--line` | white .14 | black .14 | borders, separators |
   | `--text-dim` | text at 62% | text at 62% | secondary text |
 
+  ![The same sidebar on a dark and on a light space, with the token each surface uses](images/colours.svg)
+
   **Near white, the glow can't show** (LOAF-356, 2026-10-30): on a
   space whose every channel is 240 or more (either end of a gradient) --
   by channel, not brightness, as a bright lemon yellow still has blue to
@@ -101,6 +103,8 @@ verify-error-page, verify-popup-text, verify-autofill-popup,
 verify-commandbar (gradient ends), verify-devtools.
 
 ## Space and corners
+
+![A Loafer window with its sizes: margins, corners, rows and favourites](images/spacing.svg)
 
 - **The page is a card in a margin.**
   - The margin is 14 px by default, 4–24 in Settings (step 2), and 0 in
@@ -200,7 +204,8 @@ verify-commandbar (gradient ends), verify-devtools.
   edge, never together with the peek -- but in an empty window, which holds
   the peek out: there it slides out under the sidebar's card, which stays
   (LOAF-507). A theme's line round the page follows its bottom and its
-  corners. Under its two ends it curves into
+  corners; the strip starts the line's width left of the page, to lie over
+  the page's own (LOAF-650). Under its two ends it curves into
   the page, the card's 10 px corners (`ContentCornerRadius()`) drawn in
   the strip's colour, so the page reads as a card with rounded top corners
   while the strip is out (LOAF-490, 2026-12-02). Only the band is
@@ -213,8 +218,8 @@ verify-commandbar (gradient ends), verify-devtools.
   - **The Settings window** (LOAF-481) has no dots either: Windows'
     buttons, 46×32, in the card's top right corner over the content's drag
     strip, which grows to 32 px. Close's hover is clipped to the card's
-    12 px corner while restored. The title moves up into their row, and
-    the page scrolls below them, its first line still 44 px down.
+    12 px corner while restored. The page scrolls below them, its
+    first line still 44 px down, and the title is on that line (LOAF-664).
   - Both hover as the main window's do, with Loafer's tooltips, and keep
     Snap Layouts on maximise.
 
@@ -269,6 +274,9 @@ line or soft shadow written into a page).
     "N playing" strip on hover.
 - **Cards** are `--field`, in Settings, the certificate viewer and DevTools.
   DevTools' panels are cards in the space's lighter shade.
+- **The theme cards in Settings** are marked on their drawing, never round the
+  whole card: a ring in the page's text colour round the chosen one, a fainter
+  one under the pointer, and a ring with a soft halo for Tab (LOAF-644).
 - **A row that opens** shows a chevron at its end, turned down while open,
   and what it opens sits under it in a `--field` box, 8 px radius, inset
   4 px: the site controls' ads and trackers (LOAF-381). Its choices are the
@@ -288,6 +296,9 @@ line or soft shadow written into a page).
 - **Dialogs and bubbles** are the space's colour with a raised footer. Each
   window's outline follows its own space (gen-bubbles.py). Extension popups
   are rounded (LOAF-299).
+- **A site's name too long for its place** loses its start, never its end,
+  which says whose site it is: the search bar, the site controls (LOAF-646)
+  and a popup's bar. Any other address (`about:`, a file) loses its end.
 - **A popup's bar** (LOAF-268): the dots, the address in a `--field` pill
   with the host bold, then 26 px round buttons, 6 apart: site controls and
   Open as a tab. **A link window** (LOAF-504, mockup A, 2026-12-03) --

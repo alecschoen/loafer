@@ -1,0 +1,20 @@
+--- a/components/update_client/ping_manager.cc
++++ b/components/update_client/ping_manager.cc
+@@ -15,6 +15,7 @@
+ #include "base/location.h"
+ #include "base/task/sequenced_task_runner.h"
+ #include "components/update_client/configurator.h"
++#include "components/update_client/loafer_widevine_gate.h"
+ #include "components/update_client/persisted_data.h"
+ #include "components/update_client/protocol_definition.h"
+ #include "components/update_client/protocol_handler.h"
+@@ -39,7 +40,8 @@
+                            base::OnceClosure callback) {
+   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+ 
+-  if (events.empty()) {
++  // Loafer (LOAF-634): Google isn't told how a download went.
++  if (events.empty() || !loafer::PingsAllowed()) {
+     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+         FROM_HERE, base::BindOnce(std::move(callback)));
+     return;

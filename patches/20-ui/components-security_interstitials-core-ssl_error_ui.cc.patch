@@ -1,0 +1,57 @@
+--- a/components/security_interstitials/core/ssl_error_ui.cc
++++ b/components/security_interstitials/core/ssl_error_ui.cc
+@@ -15,6 +15,8 @@
+ #include "components/ssl_errors/error_info.h"
+ #include "components/strings/grit/components_strings.h"
+ #include "net/base/features.h"
++#include "net/base/net_errors.h"
++#include "net/cert/loafer_crlite.h"
+ #include "ui/base/l10n/l10n_util.h"
+ 
+ namespace security_interstitials {
+@@ -95,6 +97,33 @@
+   } else {
+     PopulateNonOverridableStrings(load_time_data);
+   }
++
++  // Loafer (LOAF-614): a cancelled certificate, in its own words. Trying
++  // again doesn't help, so the button goes back.
++  if (cert_error_ == net::ERR_CERT_REVOKED && !soft_override_enabled_) {
++    load_time_data.Set("loafer_go_back", true);
++    load_time_data.Set("tabTitle", "Certificate cancelled");
++    load_time_data.Set("heading", "This site's certificate was cancelled");
++    load_time_data.Set(
++        "primaryParagraph",
++        u"The certificate that proves this is the real <strong>" +
++            common_string_util::GetFormattedHostName(request_url_) +
++            u"</strong> was cancelled, so Loafer didn't open it. Someone may "
++            u"be posing as the site, or its owner hasn't replaced the "
++            u"certificate yet.");
++    load_time_data.Set("primaryButtonText", "Go back");
++    load_time_data.Set("openDetails", "Details");
++    load_time_data.Set("closeDetails", "Hide details");
++    load_time_data.Set(
++        "explanationParagraph",
++        std::string("Certificates get cancelled when they are stolen, issued by "
++                    "mistake, or no longer needed. Loafer checked this on your "
++                    "computer") +
++            (loafer::crlite::HasList() ? ", with Mozilla's list." : "."));
++    load_time_data.Set(
++        "finalParagraph",
++        "Only the site's owner can fix this, with a new certificate.");
++  }
+ }
+ 
+ const net::SSLInfo& SSLErrorUI::ssl_info() const {
+@@ -194,7 +223,10 @@
+       break;
+     }
+     case CMD_PROCEED: {
+-      if (hard_override_enabled_) {
++      // Loafer (LOAF-614): typing Chromium's hidden word doesn't open a site
++      // whose certificate was cancelled; the switch in Settings does.
++      if (hard_override_enabled_ &&
++          (cert_error_ != net::ERR_CERT_REVOKED || soft_override_enabled_)) {
+         controller_->metrics_helper()->RecordUserDecision(
+             MetricsHelper::PROCEED);
+         // `Proceed()` may synchronously destroy `this`.

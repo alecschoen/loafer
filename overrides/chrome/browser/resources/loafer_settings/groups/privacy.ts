@@ -6,7 +6,7 @@ import {callbackRouter, handler} from '../browser_proxy.js';
 import {addWebUiListener, send, sendWithPromise} from '../chromium_handlers.js';
 import {button, card, confirmDialog, el, heading, note, radios, row, segmented, toggleRow} from '../rows.js';
 import {setBool, watchPrefs} from '../loafer_prefs.js';
-import type {AdblockLists} from '../loafer_settings.mojom-webui.js';
+import type {AdblockLists, CancelledCerts} from '../loafer_settings.mojom-webui.js';
 import {isLocked, setPref, watchPref} from '../settings_prefs.js';
 import {openClearDataDialog} from './clear_data.js';
 import {securityKeysBlock} from './security_keys.js';
@@ -231,6 +231,43 @@ function httpsFirstBlock(): HTMLElement[] {
     c.classList.toggle('locked', locked);
   });
   return [heading('Secure connections'), c, managed];
+}
+
+// --- cancelled certificates (LOAF-614) ------------------------------------------
+// One switch, on from the start, and the list's row under it (the mockup the
+// maintainer picked, 2026-12-27). Off, nothing is downloaded and the list goes.
+function cancelledCertsBlock(): HTMLElement[] {
+  const KEYWORDS = 'cancelled revoked certificate revocation crlite mozilla list security';
+  const {row: r, toggle: t} = toggleRow(
+      {id: 'cancelled-certs', label: 'Block sites whose certificate was cancelled',
+       sub: 'A certificate proves a site is the real one. A stolen or wrongly issued one gets cancelled. Loafer checks this on your computer, with Mozilla\'s list.',
+       keywords: KEYWORDS},
+      on => setBool('blockCancelledCerts', on));
+  const FROM = 'It comes from GitHub twice a day, which sees your IP address but not the sites you visit.';
+  const list = row({id: 'cancelled-certs-list', label: 'Mozilla\'s list', sub: FROM, keywords: KEYWORDS});
+  const sub = list.querySelector('.row-sub')!;
+  const when = (ms: number) => {
+    const at = new Date(ms), today = new Date(), yesterday = new Date();
+    yesterday.setDate(today.getDate() - 1);
+    const day = at.toDateString() === today.toDateString() ? 'today' :
+        at.toDateString() === yesterday.toDateString() ? 'yesterday' :
+        `on ${at.toLocaleDateString(undefined, {day: 'numeric', month: 'long'})}`;
+    return `${day} at ${at.toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit'})}`;
+  };
+  const draw = (s: CancelledCerts) => {
+    const state = s.hasList ? `Updated ${when(s.updated)}.` :
+        s.checking ? 'Downloading…' :
+        s.failed ? 'It couldn\'t be downloaded. Loafer tries again within the hour.' :
+        'Not downloaded yet.';
+    sub.textContent = `${state} ${FROM}`;
+  };
+  watchPrefs(prefs => {
+    t.set(prefs.blockCancelledCerts);
+    list.hidden = !prefs.blockCancelledCerts;
+  });
+  callbackRouter.onCancelledCertsChanged.addListener(draw);
+  handler.getCancelledCerts().then(({certs}) => draw(certs));
+  return [heading('Cancelled certificates'), card(r, list)];
 }
 
 // --- ads and trackers (LOAF-381) -----------------------------------------------
@@ -669,7 +706,7 @@ function widevineBlock(): HTMLElement[] {
     {value: WidevineMode.OFF, label: 'Off',
      sub: 'Nothing is downloaded, and Loafer doesn\'t contact Google for it. A site that needs it asks first.'},
     {value: WidevineMode.AUTOMATIC, label: 'On, with automatic updates',
-     sub: 'Downloads Widevine from Google, then checks for updates every day. Google sees your IP address and which version you have.'},
+     sub: 'Downloads Widevine from Google, then checks for updates every day. Google sees your IP address, your Widevine and Chromium versions, and whether you\'re on Linux or Windows.'},
     {value: WidevineMode.ON_REQUEST, label: 'On, update when I ask',
      sub: 'Downloads Widevine from Google now. After that, Google is only contacted when you check for updates; streaming services may refuse an old version.'},
   ], mode => {
@@ -774,7 +811,7 @@ export function buildPrivacy(): HTMLElement {
   const certificates = card(row({label: 'Certificates', sub: 'The certificates sites and your network use. In the certificate manager, in the main window.',
                                  keywords: 'certificates security https tls ssl manage', onClick: () => handler.openPage('certificates'),
                                  id: 'privacy-certificates'}));
-  page.append(data, ...adblockBlock(), ...secureDnsBlock(), ...httpsFirstBlock(), ...cookiesBlock(), ...trackingBlock(),
+  page.append(data, ...adblockBlock(), ...secureDnsBlock(), ...httpsFirstBlock(), ...cancelledCertsBlock(), ...cookiesBlock(), ...trackingBlock(),
               ...clearOnQuitBlock(), ...webstoreBlock(), ...widevineBlock(),
               heading('Certificates'), certificates, ...securityKeysBlock());
   return page;

@@ -29,6 +29,31 @@ The meeting point is two containers, in `server/sync/` of Loafer's repo:
 Anyone with the server's password can use it to find their own devices and
 relay through it; no one can read what anyone else syncs.
 
+## How pairing protects you
+
+Pairing is the one moment your devices don't know each other yet, so it's
+the moment someone could try to step in between. This works the same through
+a meeting point and on your home network (LOAF-639).
+
+![Pairing two computers: you start it, type the code and compare the digits; the computers swap sealed numbers, then open them. With someone in between, the digits differ](images/pairing.svg)
+
+**The code brings your two devices together. The digits prove it's really
+them.** That's why you compare them, even when the code worked.
+
+| What could happen | What protects you |
+|---|---|
+| Someone in between, even the meeting point itself, poses as your other device | The two screens show different digits |
+| They try to make the digits match | Each device seals its number before it sees the other's, so nobody can pick one that fits |
+| They keep trying | A pairing takes one device and one seal. Anything else ends it, and you need a new code |
+| Someone uses your code before you do | Your other device shows no digits: click "They don't match" |
+| Your other device has an older Loafer, without the seals | Loafer refuses to pair and tells you to update it |
+
+**What it can't do:** compare the digits for you. If you click "They match"
+without looking, someone in between can still get in. If you do compare,
+their chance is one in a million per code.
+
+The exact messages are in [PROTOCOL.md](../server/sync/PROTOCOL.md).
+
 ## What you need
 
 - A machine reachable from the internet, with Docker and Docker Compose.

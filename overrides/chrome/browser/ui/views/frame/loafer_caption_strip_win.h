@@ -111,8 +111,12 @@ class LoaferCaptionStrip : public gfx::AnimationDelegate {
   // or the pointer has been off the strip and its buttons for the grace.
   void Check();
   void Relayout();
+  // How far left of |left| the strip starts, to lie over the page's own line
+  // there (LOAF-650): the theme's line, up to where the screen's pixels start
+  // one. 0 without a line.
+  int LineRoom(int left) const;
   // The band the buttons sit on, in the frame's coordinates: the strip's
-  // view less the corners under it (LOAF-490).
+  // view less the corners under it (LOAF-490) and the line's room.
   gfx::Rect Band() const;
   // The pointer is over the band.
   bool OverBand() const;
@@ -122,8 +126,10 @@ class LoaferCaptionStrip : public gfx::AnimationDelegate {
   raw_ptr<views::View> buttons_;
   raw_ptr<BrowserView> browser_view_;
   views::ViewTracker strip_;
-  // Where it is, in the frame's coordinates.
+  // Where it is, in the frame's coordinates, and how much of its left is the
+  // line's room.
   gfx::Rect strip_bounds_;
+  int line_room_ = 0;
   // What it was last painted in, to paint it again when that changes.
   std::optional<std::pair<SkColor, std::optional<SkColor>>> painted_colors_;
   loafer::SpacesService::Edge painted_edge_;

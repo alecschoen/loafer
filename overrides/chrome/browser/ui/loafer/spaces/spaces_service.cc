@@ -141,7 +141,7 @@ int TestUnloadSeconds() {
              : 0;
 }
 // A calm eight-colour palette from the brand kit for new spaces; the picker
-// (phase C2) lets the user choose anything afterwards.
+// lets the user choose anything afterwards.
 constexpr const char* kPalette[] = {"#5b8def", "#e0a458", "#4fb286", "#a06cd5",
                                     "#e06c75", "#56b6c2", "#c678dd", "#98c379"};
 

@@ -63,7 +63,7 @@ LoaferSidebarWebView::LoaferSidebarWebView(BrowserView* browser_view) {
       aura::client::kZOrderingKey, ui::ZOrderLevel::kFloatingWindow);
   SetWebContents(contents_wrapper_->web_contents());
 
-  // The page handler (phase B) finds the browser -- and through it the
+  // The page handler finds the browser -- and through it the
   // TabStripModel -- via this context. Without it the WebUI is blind.
   webui::SetBrowserWindowInterface(contents_wrapper_->web_contents(),
                                    browser_view->browser());

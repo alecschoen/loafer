@@ -1,5 +1,6 @@
-// Loafer: the sidebar WebUI (phase A stub -- static mock, no Mojo yet).
-// Pattern mirrored from shopping_insights_side_panel_ui / tab_search.
+// Loafer: the sidebar WebUI, one page per window. The browser's side of what
+// it shows and does is in loafer_sidebar_page_handler.h. Pattern mirrored
+// from shopping_insights_side_panel_ui / tab_search.
 
 #ifndef CHROME_BROWSER_UI_WEBUI_LOAFER_SIDEBAR_LOAFER_SIDEBAR_UI_H_
 #define CHROME_BROWSER_UI_WEBUI_LOAFER_SIDEBAR_LOAFER_SIDEBAR_UI_H_
@@ -22,8 +23,8 @@
 // under chrome:// like every WebUI. The .top-chrome suffix is the convention
 // for surfaces embedded in browser chrome rather than shown in a tab.
 // The Loafer shell: hosts the sidebar WebUI in the vertical-tab-strip region
-// in place of the native tab strip. Off by default while under construction;
-// run with --enable-features=LoaferShell to see it.
+// in place of the native tab strip. On by default; --disable-features=LoaferShell
+// shows stock vertical tabs, to compare with.
 BASE_DECLARE_FEATURE(kLoaferShell);
 
 inline constexpr char kChromeUILoaferSidebarHost[] = "loafer-sidebar.top-chrome";

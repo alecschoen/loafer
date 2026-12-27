@@ -371,6 +371,10 @@ def main():
          '      # Loafer (LOAF-481): Windows\' buttons for the Settings window.\n'
          '      "loafer_window_buttons_win.cc",\n'
          '      "loafer_window_buttons_win.h",\n'
+         '\n'
+         '      # Loafer (LOAF-662): the edges of a see-through window.\n'
+         '      "loafer_window_resizer_win.cc",\n'
+         '      "loafer_window_resizer_win.h",\n'
          '    ]\n',
          "frame BUILD.gn: the strip")
     edit(gn,

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# The tour's pictures (LOAF-161, LOAF-318, LOAF-611), made from the real
+# The pictures of the tour and of docs/themes.md (LOAF-161, LOAF-318, LOAF-611,
+# LOAF-638), made from the real
 # browser: a throwaway demo profile -- eight spaces of somebody called Robin,
 # on websites that don't exist (scripts/lib/demo/), no personal data -- on a
 # nested KWin, each picture Spectacle's of a window as KWin draws it: its

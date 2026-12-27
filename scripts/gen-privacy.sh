@@ -45,6 +45,9 @@ layer_target patches/10-privacy \
   chrome/browser/ui/views/extensions/extension_permissions_view.cc \
   extensions/common/extension_features.cc \
   components/update_client/update_checker.cc \
+  components/update_client/protocol_serializer.cc \
+  components/update_client/protocol_serializer_json.cc \
+  components/update_client/ping_manager.cc \
   components/update_client/BUILD.gn \
   components/component_updater/component_updater_service.h \
   chrome/browser/component_updater/widevine_cdm_component_installer.h \
@@ -56,10 +59,23 @@ layer_target patches/10-privacy \
   net/dns/host_resolver_dns_task.cc \
   net/dns/host_resolver_manager.h \
   net/dns/host_resolver_manager.cc \
+  net/BUILD.gn \
+  services/cert_verifier/public/mojom/cert_verifier_service_factory.mojom \
+  services/cert_verifier/cert_verifier_service_factory.h \
+  services/cert_verifier/cert_verifier_service_factory.cc \
+  net/cert/cert_verify_proc_builtin.cc \
   services/network/public/mojom/network_service.mojom \
   services/network/network_service.h \
   services/network/network_service.cc \
-  chrome/browser/net/stub_resolver_config_reader.cc
+  chrome/browser/net/stub_resolver_config_reader.cc \
+  services/network/BUILD.gn \
+  services/network/cors/cors_url_loader.cc \
+  services/network/cors/cors_url_loader_factory.cc \
+  services/network/network_context.cc \
+  services/network/proxy_resolving_socket_factory_mojo.cc \
+  services/device/geolocation/location_provider_manager.cc \
+  services/device/geolocation/network_location_request.h \
+  services/device/geolocation/network_location_request.cc
 
 # Chromium's general strings that name "Google Chrome" in English -- the
 # Settings search's "Go to Google Chrome help", the password and payment
@@ -114,6 +130,20 @@ python3 ./scripts/lib/gen-dns-address-failure.py "$WORK"
 # in Local State, handed to the network service's host resolver.
 echo ">> DNS: names that skip secure DNS"
 python3 ./scripts/lib/gen-dns-exceptions.py "$WORK"
+
+# A site allowed the location: Google was sent the wifi networks nearby, and
+# refused, as Loafer has no key (LOAF-630).
+echo ">> Location: never asked of Google"
+python3 ./scripts/lib/gen-location.py "$WORK"
+
+# What Loafer itself asks of Google is refused in the network service, but for
+# a short list (LOAF-633).
+echo ">> Google: only what was switched on"
+python3 ./scripts/lib/gen-google-guard.py "$WORK"
+
+# Mozilla's list of cancelled certificates (LOAF-614).
+echo ">> cancelled certificates: Mozilla's list"
+python3 ./scripts/lib/gen-crlite.py "$WORK"
 
 # After every other edit to these files: only a message whose English changes
 # by exactly "Google Chrome" -> the product keeps its translations.

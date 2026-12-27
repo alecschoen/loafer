@@ -1,5 +1,8 @@
-// Loafer sidebar, phase B: live tabs over the Mojo pipe.
-// Favorites and spaces remain mock until phase C (SpacesService).
+// Loafer's sidebar, one page per window. The browser sends what there is to
+// show over Mojo, whole lists each time -- tabs, spaces with their pins and
+// folders, favourites, downloads, what is playing -- and this draws it and
+// sends back what the person does (loafer_sidebar_page_handler.cc). Rows are
+// kept and updated in place, not drawn anew (LOAF-37).
 import {DownloadAction, DownloadState, FooterCommand, PageCallbackRouter, PageHandlerFactory, PageHandlerRemote, UnloadScope} from './loafer_sidebar.mojom-webui.js';
 import type {Download, Favorite, Folder, MediaPlayer, PatternBlend, Pin, PinnedExtension, Space, SpaceProfile, Tab} from './loafer_sidebar.mojom-webui.js';
 import {getFaviconForPageURL} from '//resources/js/icon.js';
@@ -38,7 +41,7 @@ const pinnedList = document.querySelector<HTMLElement>('.pinned-list')!;
 // The one scroller the pins, the divider and Today are in (LOAF-355).
 const listsEl = document.querySelector<HTMLElement>('#lists')!;
 const newTabButton = document.querySelector<HTMLElement>('.newtab')!;
-const urlHost = document.querySelector<HTMLElement>('.urlchip .host')!;
+const urlHost = document.querySelector<HTMLElement>('.urlchip .host bdi')!;
 const urlLock = document.querySelector<HTMLElement>('.urlchip .lock')!;
 const urlChip = document.querySelector<HTMLElement>('.urlchip')!;
 const urlSec = document.querySelector<HTMLElement>('#urlsec')!;
@@ -142,7 +145,7 @@ document.querySelector<HTMLElement>('#wc-max')!.addEventListener(
 const archiveButton = document.querySelector<HTMLElement>('#archive-hours')!;
 let favorites: Favorite[] = [];
 
-// Phase C: spaces are a view-layer filter. The browser pushes every tab with
+// Spaces are a view-layer filter. The browser pushes every tab with
 // its space id; the sidebar renders the active space's tabs only.
 let spaces: Space[] = [];
 // Profiles spaces can be given (LOAF-301): the default first, id 0, its
@@ -2340,6 +2343,7 @@ function setSecurity(security: 'none'|'secure'|'insecure'|'internal') {
 
 function showUrlHint() {
   urlChip.classList.add('empty');
+  urlChip.classList.remove('site');
   urlHost.textContent = URL_HINT;
   urlLock.textContent = '';
   setSecurity('none');
@@ -2353,9 +2357,13 @@ function updateUrlChip(url: string) {
   // page keeps the search glass and its mark.
   let lock = '';
   let security: 'secure'|'insecure'|'internal' = 'secure';
+  // A site's name too long for the bar loses its start (LOAF-646). Nothing
+  // else does: about:blank#... can end in any name a page likes.
+  let site = false;
   try {
     const u = new URL(url);
     host = u.host || url;
+    site = u.protocol === 'https:' || u.protocol === 'http:';
     if (u.protocol === 'loafer:' || u.protocol === 'chrome:') {
       lock = '✦';  // internal page
       host = u.host;
@@ -2366,6 +2374,7 @@ function updateUrlChip(url: string) {
   } catch {
   }
   urlHost.textContent = host;
+  urlChip.classList.toggle('site', site);
   urlLock.textContent = lock;
   setSecurity(security);
 }
@@ -3351,7 +3360,7 @@ sheetDelete.addEventListener('click', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Pinned URL slots (phase C3, Arc semantics): a pin holds a URL; it shows as
+// Pinned URL slots (Arc semantics): a pin holds a URL; it shows as
 // live when an open tab of this space is on it. Clicking adopts or opens.
 // ---------------------------------------------------------------------------
 
@@ -4002,7 +4011,7 @@ function pinRow(s: Space, index: number, live: Tab|undefined, depth: number): HT
 }
 
 // ---------------------------------------------------------------------------
-// Folders (phase C4). Our own nested tree per space (Chromium tab groups do
+// Folders. Our own nested tree per space (Chromium tab groups do
 // not nest). They are in the pinned area and hold pins (LOAF-82); Today has
 // none. A folder row opens and closes on a click; a pin or a Today tab dropped
 // on it goes into it. Pins and folders share one order in each folder.

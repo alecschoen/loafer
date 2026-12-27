@@ -130,7 +130,8 @@ bool IsTintedPage(content::RenderFrameHost* rfh, const GURL& url) {
 
 // The offline game's sprites recoloured, as desktop's kRecolourSprites
 // (page_colors.cc, LOAF-307): every pixel in the dim text colour, its
-// lightness turned into transparency, the original kept for the next tint.
+// lightness turned into transparency, the original kept for the next tint;
+// once the page has loaded, as there (LOAF-636).
 constexpr char kRecolourSprites[] =
     " const sprites = (dim) => {"
     " for (const img of document.querySelectorAll('#offline-resources img')) {"
@@ -164,10 +165,13 @@ void Apply(content::RenderFrameHost* rfh, const std::string& css, SkColor dim) {
        " if (!s) { s = document.createElement('style');"
        " s.id = 'loafer-space-colors'; (document.head || d).appendChild(s); }"
        " s.textContent = css; d.classList.add('loafer-space');"
-       " sprites(",
+       " return true; };"
+       " const game = () => sprites(",
        base::StringPrintf("[%d,%d,%d]", SkColorGetR(dim), SkColorGetG(dim),
                           SkColorGetB(dim)),
-       "); return true; };"
+       ");"
+       " if (document.readyState === 'complete') game();"
+       " else window.addEventListener('load', game, {once: true});"
        " if (!apply()) document.addEventListener('DOMContentLoaded', apply,"
        " {once: true}); })();"});
   rfh->ExecuteJavaScriptInIsolatedWorld(base::UTF8ToUTF16(script),

@@ -70,6 +70,9 @@ struct LoaferPrefs {
   // without a warning since, newest first.
   bool adblock_warn_trackers;
   array<TrackerSkip> tracker_skips;
+  // Sites whose certificate was cancelled don't open (LOAF-614), the
+  // browser's.
+  bool block_cancelled_certs;
   // Names that skip secure DNS (LOAF-412), the browser's: exact, or
   // "*.domain".
   array<string> dns_skips;
@@ -197,6 +200,16 @@ struct UpdateStatus {
   // Refused: "signature", "manifest" or "download"; failed: the
   // installer's exit code.
   string reason;
+};
+
+// Mozilla's list of cancelled certificates (LOAF-614), as it is here.
+struct CancelledCerts {
+  bool has_list;
+  // When it was fetched, in ms since the epoch; 0 without one.
+  double updated;
+  bool checking;
+  // The last look for a newer one failed.
+  bool failed;
 };
 
 struct AdblockLists {
@@ -408,6 +421,8 @@ interface PageHandler {
   GetAdblockLists() => (AdblockLists lists);
   SetAdblockUpdateMode(int32 mode);
   CheckAdblockLists();
+  // The list of cancelled certificates (LOAF-614).
+  GetCancelledCerts() => (CancelledCerts certs);
   // Loafer's own updates (LOAF-498).
   GetUpdateStatus() => (UpdateStatus status);
   SetUpdateMode(int32 mode);
@@ -464,6 +479,9 @@ interface Page {
   // A list check started or ended, the mode changed, or the lists were
   // loaded again (LOAF-385).
   OnAdblockListsChanged(AdblockLists lists);
+  // The list of cancelled certificates came, went or is being looked for
+  // (LOAF-614).
+  OnCancelledCertsChanged(CancelledCerts certs);
   // An update check, download or install moved on, or the mode changed
   // (LOAF-498).
   OnUpdateStatusChanged(UpdateStatus status);

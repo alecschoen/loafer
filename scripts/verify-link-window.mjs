@@ -484,9 +484,7 @@ console.log('>> 7. "New small window"');
     check(!!await until(() => bar.eval(`document.visibilityState === 'visible'`)), 'with the command bar open over it');
     await bar.eval(`(() => { const i = document.getElementById('input'); i.value = '${SITE}/typed';
         i.dispatchEvent(new Event('input', {bubbles: true})); return 1; })()`);
-    // Enter once its results came: a bar opened for the first time, pressed
-    // in the same instant, opened nothing.
-    await sleep(800);
+    // Enter in the same instant (LOAF-505).
     await bar.eval(`(() => { document.getElementById('input')
         .dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); return 1; })()`);
     const typed = await until(() => pageAt(`${SITE}/typed`), 10000);

@@ -17,7 +17,7 @@
 #include "content/public/browser/web_ui_data_source.h"
 #include "ui/webui/webui_util.h"
 
-// On by default since phase B: the shell IS the product. Turn off with
+// On by default: the shell IS the product. Turn off with
 // --disable-features=LoaferShell to compare with stock vertical tabs.
 BASE_FEATURE(kLoaferShell, base::FEATURE_ENABLED_BY_DEFAULT);
 

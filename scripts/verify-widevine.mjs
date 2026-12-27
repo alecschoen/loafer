@@ -25,7 +25,8 @@
 //   4. "Automatic", chosen there: a check on Loafer's schedule, in the
 //      background, and again on the next launch;
 //   5. off again: no check at launch, none when asked.
-// No check ever names another component.
+// No check ever names another component, or says more than Google needs to
+// pick the file (LOAF-634): every field and header is on the short list below.
 import {inProfile} from './lib/profile-file.mjs';
 import {spawn} from 'node:child_process';
 import fs from 'node:fs';
@@ -62,7 +63,9 @@ http.createServer((req, res) => {
   req.on('end', () => {
     let apps = (req.headers['x-goog-update-appid'] || '').split(',').filter(Boolean);
     try { apps = JSON.parse(body.replace(/^\)\]\}'\n?/, '')).request.apps.map(a => a.appid); } catch {}
-    checks.push({apps, interactivity: req.headers['x-goog-update-interactivity'] || '', url: req.url});
+    let request = null;
+    try { request = JSON.parse(body.replace(/^\)\]\}'\n?/, '')).request; } catch {}
+    checks.push({apps, request, headers: req.headers, interactivity: req.headers['x-goog-update-interactivity'] || '', url: req.url});
     res.writeHead(500);
     res.end();
   });
@@ -257,6 +260,29 @@ await launch('off-again-2');
 await sleep(IDLE_MS);
 check(checksSince(n).length === 0, `no check at launch, none when asked (${describe(checksSince(n))})`);
 await quit();
+
+// --- What a check says (LOAF-634) ---------------------------------------------
+console.log('>> what a check says');
+{
+  // Every field there is, as path=value.
+  const fields = (v, at = '') => Array.isArray(v) ? v.flatMap(x => fields(x, `${at}[]`)) :
+      v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => fields(x, at ? `${at}.${k}` : k)) : [`${at}=${v}`];
+  const MAY = [
+    /^protocol=4\.0$/, /^ismachine=(true|false)$/, /^dedup=cr$/, /^acceptformat=/, /^(sessionid|requestid)=\{[0-9a-f-]+\}$/,
+    /^@updater=/, /^(prodversion|updaterversion)=\d+\.0\.0\.0$/, /^(updaterchannel|prodchannel)=/, /^@os=(linux|win)$/, /^arch=\w+$/,
+    /^os\.(platform|arch)=[\w ]+$/, /^apps\[\]\.appid=oimompecagnajdejgnnjijobebaeigek$/, /^apps\[\]\.version=[\d.]+$/,
+    /^apps\[\]\.installsource=ondemand$/, /^apps\[\]\.enabled=true$/, /^apps\[\]\.updatecheck\.sameversionupdate=/,
+  ];
+  const said = new Set(checks.flatMap(c => c.request ? fields(c.request) : ['(not read)']));
+  const more = [...said].filter(f => !MAY.some(m => m.test(f)));
+  check(checks.length > 0 && !more.length, `only what is on the list${more.length ? `, but: ${more.join(', ')}` : ''}`);
+  console.log(`       ${[...said].filter(f => !/^(sessionid|requestid)/.test(f)).join(', ')}`);
+  const KNOWN = /^(host|connection|content-length|content-type|user-agent|accept-encoding|accept|accept-language|pragma|cache-control|sec-fetch-(site|mode|dest)|x-goog-update-(appid|interactivity|updater))$/;
+  const headers = new Map(checks.flatMap(c => Object.entries(c.headers)));
+  const odd = [...headers.keys()].filter(h => !KNOWN.test(h));
+  check(!odd.length && /-\d+\.0\.0\.0$/.test(headers.get('x-goog-update-updater') || ''), `its headers too, the version without its details (${headers.get('x-goog-update-updater')}${odd.length ? `; also ${odd.join(', ')}` : ''})`);
+  console.log(`       ${[...headers].filter(([h]) => /agent|language|updater/.test(h)).map(h => h.join(': ')).join(' | ')}`);
+}
 
 check(onlyWidevine(checks), `no check ever named another component (${checks.length} checks in ${launches} launches)`);
 if (!failures) fs.rmSync(TMP, {recursive: true, force: true});

@@ -79,6 +79,11 @@ async function close() {
 
 // --- the search bar --------------------------------------------------------
 {
+  // On a slow machine the sidebar's page is there well before it draws the
+  // tab's address; until then the chip says "none".
+  const t0 = Date.now();
+  await until(() => ev(s, `!['', 'none', undefined].includes(document.querySelector('#urlchip')?.dataset.security)`), 60000);
+  console.log(`  (the address was drawn after ${((Date.now() - t0) / 1000).toFixed(1)} s more)`);
   const bar = await ev(s, `({security: document.querySelector('#urlchip').dataset.security,
                             button: !document.querySelector('#site-controls').hidden,
                             mark: !!document.querySelector('#urlsec svg')})`);

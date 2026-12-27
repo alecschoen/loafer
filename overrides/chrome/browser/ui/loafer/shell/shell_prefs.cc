@@ -20,6 +20,7 @@
 #include "chrome/browser/ui/loafer/search/site_searches.h"
 #include "chrome/browser/ui/loafer/shell/own_themes.h"
 #include "chrome/browser/ui/loafer/whats_new/whats_new.h"
+#include "chrome/browser/ui/loafer/certs/cancelled_certs.h"
 #include "chrome/browser/ui/loafer/update/update_service.h"
 #include "chrome/browser/ui/loafer/widevine/widevine_prompt.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
@@ -84,6 +85,8 @@ void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
   // Loafer's own updates (LOAF-498): their mode, last check, and an update
   // waiting for a restart.
   loafer::update::UpdateService::RegisterLocalStatePrefs(registry);
+  // Cancelled certificates (LOAF-614): the switch, and the kept list's times.
+  loafer::certs::CancelledCerts::RegisterLocalStatePrefs(registry);
 }
 
 bool InBrowserFullscreen(BrowserWindowInterface* browser) {

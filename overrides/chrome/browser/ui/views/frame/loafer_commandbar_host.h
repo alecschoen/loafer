@@ -1,6 +1,6 @@
-// Loafer: shows the command bar WebUI in a floating bubble over the window
-// (phase D). Owned by BrowserView; opened by IDC_LOAFER_COMMAND_BAR (Ctrl+L)
-// and by the sidebar's URL chip.
+// Loafer: shows the command bar WebUI in a floating bubble over the window.
+// Owned by BrowserView; opened by IDC_LOAFER_COMMAND_BAR (Ctrl+L) and by the
+// sidebar's URL chip.
 #ifndef CHROME_BROWSER_UI_VIEWS_FRAME_LOAFER_COMMANDBAR_HOST_H_
 #define CHROME_BROWSER_UI_VIEWS_FRAME_LOAFER_COMMANDBAR_HOST_H_
 

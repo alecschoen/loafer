@@ -121,6 +121,16 @@ button {
   white-space: nowrap;
 }
 
+/* Too long, it loses its start, as in the search bar (LOAF-646). */
+.host.site-name {
+  direction: rtl;
+  text-align: left;
+}
+
+.host bdi {
+  direction: ltr;
+}
+
 .item {
   display: flex;
   align-items: center;

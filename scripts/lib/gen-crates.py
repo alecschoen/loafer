@@ -31,6 +31,11 @@ ADBLOCK = ('# Loafer (LOAF-381): without "single-thread", so the engine can be b
            'features = ["embedded-domain-resolver", "full-regex-handling"] }\n')
 
 
+CRLITE = ('# Loafer (LOAF-614): Mozilla\'s reader for CRLite. Without "sha2": BoringSSL\n'
+          '# hashes. "bincode" reads the format Mozilla publishes today, v3.\n'
+          'clubcard-crlite = { version = "=0.6.2", default-features = false, features = ["bincode"] }\n')
+
+
 def read(path):
     return open(path, encoding="utf-8").read()
 
@@ -61,6 +66,12 @@ def main():
         print("   Cargo.toml adblock: done")
     else:
         print("   Cargo.toml adblock: already")
+    if CRLITE not in text:
+        line = re.search(r'^clubcard-crlite = .*\n', text, re.M)
+        if not line:
+            sys.exit("gen-crates: Cargo.toml has no clubcard-crlite line (run_gnrt.py add first)")
+        text = text.replace(line.group(0), CRLITE)
+        print("   Cargo.toml clubcard-crlite: done")
     write(cargo, text)
 
     config = f"{io}/gnrt_config.toml"
@@ -84,6 +95,14 @@ def main():
          "[crate.\"thiserror@v2\"]\nbuild_script_outputs = [ \"private.rs\" ]\n"
          "extra_kv = { allow_unsafe = false }\n",
          "thiserror per version"),
+        ("[crate.bincode]\ngroup = 'test'\nallow_first_party_usage = false\n"
+         "extra_kv = { allow_unsafe = true }\n",
+         "# Loafer (LOAF-614): v1 for Mozilla's CRLite reader; v2 as before.\n"
+         "[crate.\"bincode@v1\"]\ngroup = 'safe'\nallow_first_party_usage = false\n"
+         "extra_kv = { allow_unsafe = true }\n\n"
+         "[crate.\"bincode@v2\"]\ngroup = 'test'\nallow_first_party_usage = false\n"
+         "extra_kv = { allow_unsafe = true }\n",
+         "bincode per version"),
     ):
         text, said = edit(text, old, new, what)
         print("   " + said)

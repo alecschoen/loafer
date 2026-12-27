@@ -348,6 +348,13 @@
     background: none;
   }
 
+  /* Pointed at too: sidebar.css fills them then (LOAF-643). */
+  .wn-card:is(:hover, :focus-visible),
+  .player:is(:hover, :focus-within, .scrubbing),
+  :is(.pl-fold:hover, .players.expanded .pl-fold) {
+    background: none;
+  }
+
   .pchip,
   .pchip:hover {
     border-radius: var(--loafer-radius-md);
@@ -873,6 +880,12 @@
     border: var(--loafer-line-width) solid var(--line);
     background: var(--navy);
     box-shadow: var(--loafer-shadow-card);
+  }
+
+  .wn-card:is(:hover, :focus-visible),
+  .player:is(:hover, :focus-within, .scrubbing),
+  :is(.pl-fold:hover, .players.expanded .pl-fold) {
+    background: var(--navy);
   }
 
   .players {

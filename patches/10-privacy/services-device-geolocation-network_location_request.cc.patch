@@ -1,0 +1,57 @@
+--- a/services/device/geolocation/network_location_request.cc
++++ b/services/device/geolocation/network_location_request.cc
+@@ -26,6 +26,7 @@
+ #include "base/strings/escape.h"
+ #include "base/strings/string_number_conversions.h"
+ #include "base/strings/stringprintf.h"
++#include "base/task/sequenced_task_runner.h"
+ #include "base/types/expected_macros.h"
+ #include "base/values.h"
+ #include "components/device_event_log/device_event_log.h"
+@@ -45,6 +46,9 @@
+ namespace device {
+ namespace {
+ 
++// Loafer (LOAF-630): where someone is is never asked of Google.
++constexpr bool kLoaferAskGoogle = false;
++
+ const char kNetworkLocationBaseUrl[] =
+     "https://www.googleapis.com/geolocation/v1/geolocate";
+ 
+@@ -202,6 +206,16 @@
+     const base::Time& wifi_timestamp,
+     const net::PartialNetworkTrafficAnnotationTag& partial_traffic_annotation,
+     NetworkLocationRequestSource network_location_request_source) {
++  if (!kLoaferAskGoogle) {
++    wifi_data_ = wifi_data;
++    // One answer for the newest request, as upstream cancels a pending one.
++    loafer_weak_factory_.InvalidateWeakPtrs();
++    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
++        FROM_HERE, base::BindOnce(&NetworkLocationRequest::LoaferRefuse,
++                                  loafer_weak_factory_.GetWeakPtr()));
++    return;
++  }
++
+   GEOLOCATION_LOG(DEBUG)
+       << "Sending a network location request: Number of Wi-Fi APs="
+       << wifi_data.access_point_data.size();
+@@ -262,6 +276,19 @@
+   RecordUmaNetworkLocationRequestSource(network_location_request_source);
+ }
+ 
++void NetworkLocationRequest::LoaferRefuse() {
++  LocationResponseResult result{
++      CreateGeopositionErrorResult(
++          GURL(),
++          "Failed to query location from network service. Check "
++          "the DevTools console for more information.",
++          ""),
++      NetworkLocationRequestResult::kResponseNotOk,
++      mojom::NetworkLocationResponsePtr()};
++  // Last: a caller may delete this in its callback.
++  location_response_callback_.Run(std::move(result), wifi_data_);
++}
++
+ void NetworkLocationRequest::OnRequestComplete(
+     std::optional<std::string> data) {
+   int response_code = 0;

@@ -1,7 +1,6 @@
 <!doctype html>
-<!-- Loafer sidebar, phase A: static mock. Phase B replaces the hardcoded
-     rows with data from the TabsService Mojo pipe. No inline script/style:
-     WebUI CSP. -->
+<!-- Loafer's sidebar. Its rows are drawn by sidebar.ts, from what the browser
+     sends. No inline script/style: WebUI CSP. -->
 <html>
 <head>
   <meta charset="utf-8">
@@ -38,7 +37,7 @@
        before it (LOAF-87). -->
   <div class="urlchip empty" id="urlchip" data-security="none">
     <button class="urlopen" id="urlopen" aria-label="Search or enter address">
-      <span class="secmark" id="urlsec"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" data-lucide="search"></svg></span><span class="lock"></span><span class="host">Search…</span>
+      <span class="secmark" id="urlsec"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" data-lucide="search"></svg></span><span class="lock"></span><span class="host"><bdi>Search…</bdi></span>
     </button>
     <!-- Pinned extensions, up to three, then "+N" (LOAF-87). -->
     <span class="bar-exts" id="bar-exts"></span>

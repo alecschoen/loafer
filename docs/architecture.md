@@ -14,21 +14,39 @@ bar, the site controls and Settings are written in TypeScript and CSS. They
 only draw and pass on clicks. What is true, such as which tabs are open or
 what a space is called, is kept by the browser, in C++.
 
-```
-  Loafer's pages       sidebar · command bar · site controls · Settings · history
-  (TypeScript, CSS)                    |            ^
-                             "do this" |            | "this is how it is now"
-                                       v            |
-  Loafer's browser     a page handler for each page
-  code (C++)           spaces · themes · ad blocker · sync · updates · shortcuts
-                                       |            ^
-                                       v            |
-  Chromium             tabs · windows · network · storage · extensions · web pages
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 640}}}%%
+flowchart TB
+  P["<b>Loafer's pages</b>, in TypeScript and CSS<br>sidebar · command bar · site controls · Settings · history"]
+  B["<b>Loafer's browser code</b>, in C++<br>a page handler for each page<br>spaces · themes · ad blocker · sync · updates · shortcuts"]
+  C["<b>Chromium</b><br>tabs · windows · network · storage · extensions · web pages"]
+  P -- "do this" --> B
+  B -- "this is how it is now" --> P
+  B -- "do this" --> C
+  C -- "this changed" --> B
+  classDef loafer fill:#1c314e,stroke:#93c2de,color:#ffffff
+  classDef chromium fill:#f2f5f8,stroke:#93c2de,color:#101a2a
+  class P,B loafer
+  class C chromium
 ```
 
 ## What a click does
 
 Take a click on a tab in the sidebar:
+
+```mermaid
+sequenceDiagram
+  actor You
+  participant S as Sidebar page
+  participant H as Page handler
+  participant T as Chromium's tab strip
+  You->>S: click a tab
+  S->>H: activateTab(id)
+  H->>T: show this tab
+  T-->>H: the tab strip changed
+  H-->>S: the whole list of tabs, as it is now
+  S-->>You: draws what is different
+```
 
 1. The sidebar's page calls `activateTab()` with the tab's id. It changes
    nothing itself.
@@ -84,6 +102,7 @@ All in `overrides/chrome/browser/ui/loafer/`, unless a path is given.
 | Themes | The one list of themes, and Chromium's menus and dialogs in a space's colours | `overrides/chrome/browser/ui/color/`; the ones people make, `shell/own_themes` |
 | Shortcuts | The keys people changed, laid over Chromium's own | `shortcuts/` |
 | Ad blocker | Checks what a page asks for against its lists, hides what is left of the ads, and keeps the lists current | `adblock/`; the part inside the page, `overrides/chrome/renderer/loafer/` |
+| Cancelled certificates | Keeps Mozilla's list of them, checks its signature, and has a site whose certificate is on it refused | `certs/`; the check itself, `overrides/net/cert/`; the copy on GitHub, `server/cancelled-certificates/` |
 | Secure DNS | The names that skip it, and "Retry without private DNS" | `dns/` |
 | Sync | The device's key, the paired devices, and merging what arrives | `sync/`; the meeting point, `server/sync/` |
 | Export and import | A profile as one file, for another device | `data/` |
@@ -109,7 +128,8 @@ All in `overrides/chrome/browser/ui/loafer/`, unless a path is given.
 | Where | What |
 |---|---|
 | **The profile** (`Preferences`) | Spaces, pins, folders and favourites; the ad blocker's switch and its choice for each site; sync's devices and what it sends |
-| **The whole browser** (`Local State`) | Window look, theme and font, themes people made, shortcuts, how updates are checked for, the Widevine choice, names that skip secure DNS |
+| **The whole browser** (`Local State`) | Window look, theme and font, themes people made, shortcuts, how updates are checked for, the Widevine choice, names that skip secure DNS, the switch for cancelled certificates |
+| **A folder beside them** (`Loafer Certificates`) | Mozilla's list of cancelled certificates; switched off, it is deleted |
 | **Chromium's session files** | The open tabs, each with its space and pin, so they come back after a restart |
 | **Chromium's own files** | History, cookies, passwords, bookmarks |
 

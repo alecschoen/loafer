@@ -1,0 +1,11 @@
+--- a/services/cert_verifier/public/mojom/cert_verifier_service_factory.mojom
++++ b/services/cert_verifier/public/mojom/cert_verifier_service_factory.mojom
+@@ -193,4 +193,8 @@
+                     mojo_base.mojom.TimeTicks system_ticks,
+                     mojo_base.mojom.Time current_time,
+                     mojo_base.mojom.TimeDelta uncertainty);
++
++  // Loafer (LOAF-614): Mozilla's list of cancelled certificates changed,
++  // or was switched off: every verifier asks again.
++  LoaferListChanged();
+ };

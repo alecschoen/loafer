@@ -1,0 +1,23 @@
+--- a/services/device/geolocation/location_provider_manager.cc
++++ b/services/device/geolocation/location_provider_manager.cc
+@@ -28,6 +28,10 @@
+ namespace device {
+ 
+ namespace {
++constexpr bool kLoaferNetworkProvider = false;
++}  // namespace
++
++namespace {
+ 
+ std::string_view LocationProviderManagerModeAsString(
+     mojom::LocationProviderManagerMode mode) {
+@@ -219,7 +223,8 @@
+       break;
+     case kNetworkOnly:
+     case kHybridFallbackNetwork:
+-      if (!url_loader_factory_) {
++      // Loafer (LOAF-630): the network provider asks Google; there is none.
++      if (!kLoaferNetworkProvider || !url_loader_factory_) {
+         return false;
+       }
+       network_location_provider_ =

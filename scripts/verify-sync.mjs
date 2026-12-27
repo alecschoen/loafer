@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Timeout: 600
+// Timeout: 900
 // Sync between your devices (LOAF-428 to LOAF-431), end to end: the meeting
 // point (server/sync, built here and run on loopback) and real browsers.
 //
@@ -9,6 +9,10 @@
 //  - Pairing: a code on A, typed on B, six digits the same on both; "They
 //    don't match" stops it on both; a code no one shows fails; then paired,
 //    each lists the other.
+//  - Pairing's lock-in (LOAF-639), A against a stand-in for the other
+//    device that speaks the protocol page's messages: done right, A shows the
+//    digits it works out itself; a number that doesn't fit its seal, a second
+//    seal and an older Loafer's hello each end the pairing, with no digits.
 //  - Spaces: A's reach B as they pair; spaces made on each apart reach the
 //    other live; one deleted on A goes on B; a pin added on B reaches A.
 //  - Settings: one changed on A reaches B; the ad blocker switched off on B
@@ -24,8 +28,13 @@
 //    are, and a page removed on A goes on B.
 //  - An unpaired device C on the same meeting point gets nothing; A
 //    removing B stops their sync.
+//  - The order of a space's pins and folders stays each device's own (LOAF-628):
+//    through each of pairing's three setups, and a pin renamed on the other
+//    device.
 //  - Relay only (with Docker: coturn on loopback): A and B relaunched with
-//    --loafer-sync-relay-only still sync.
+//    --loafer-sync-relay-only still sync. The meeting point's relay passes last
+//    40 s here: past that the link still works, and once the relay restarts it
+//    comes back, with new passes (LOAF-640).
 //  - Home network (LOAF-431), no meeting point running: D and E pair and
 //    sync on their own.
 //
@@ -40,8 +49,8 @@
 //   - a pin's icon comes over, and B never fetches it (LOAF-435);
 //   - the sidebar's width stays each device's own, and a private window's
 //     tab is never sent.
-// VERIFY_SYNC_ONLY=lan runs the home network alone, VERIFY_SYNC_DEBUG=1 logs
-// more. Skipped without Go; the relay part without Docker.
+// VERIFY_SYNC_ONLY=lan, order or relay runs that part alone, VERIFY_SYNC_DEBUG=1
+// logs more. Skipped without Go; the relay part without Docker.
 //
 //   node scripts/verify-sync.mjs <loafer binary> <port>
 //
@@ -127,12 +136,12 @@ try { execFileSync('go', ['version'], {stdio: 'ignore'}); } catch {
 const syncd = path.join(TMP, 'syncd');
 execFileSync('go', ['build', '-o', syncd, '.'], {cwd: path.join(REPO, 'server/sync'), stdio: 'inherit'});
 let meeting = null;
-function startMeeting() {
+function startMeeting(env = {}) {
   const log = fs.openSync(path.join(TMP, 'syncd.log'), 'a');
   meeting = spawn(syncd, [], {stdio: ['ignore', log, log], env: {...process.env,
     SYNC_HOST: `127.0.0.1:${MEET}`, SYNC_LISTEN: `127.0.0.1:${MEET}`, SYNC_PASSWORD: PASSWORD,
     ...(process.env.VERIFY_SYNC_DEBUG ? {SYNC_LOG: 'debug'} : {}),
-    ...(docker ? {SYNC_TURN_SECRET: TURN_SECRET, SYNC_TURN_URLS: `turn:127.0.0.1:${TURN}?transport=udp`} : {})}});
+    ...(docker ? {SYNC_TURN_SECRET: TURN_SECRET, SYNC_TURN_URLS: `turn:127.0.0.1:${TURN}?transport=udp`} : {}), ...env}});
   children.push(meeting);
 }
 startMeeting();
@@ -265,6 +274,63 @@ async function pair(a, b, {match = true, setup = 'both'} = {}) {
           a: await until(async () => await stage(a) === 'done', 20000),
           b: await until(async () => await stage(b) === 'done', 20000)};
 }
+// The other device's part of pairing, as server/sync/PROTOCOL.md has it, with
+// a key of its own (LOAF-639). |how|: 'right', or the one thing it does
+// otherwise: 'number' (one that doesn't fit its seal), 'seals' (two of them),
+// 'old' (a Loafer from before the lock-in). What A then shows.
+async function pairWithStandIn(a, how) {
+  await until(() => ev(a, `!document.querySelector('#sync-pair').disabled`));
+  await click(a, '#sync-pair');
+  const code = await until(async () => { const c = await text(a, '#sync-pair-big'); return /^[a-z]+-[a-z]+-\d\d$/.test(c) && c; });
+  const {publicKey, privateKey} = crypto.generateKeyPairSync('ed25519');
+  const mine = publicKey.export({type: 'spki', format: 'der'}).subarray(-32);
+  const sha = (...parts) => crypto.createHash('sha256').update(Buffer.concat(parts.map(p => Buffer.from(p)))).digest();
+  const sign = (...parts) => crypto.sign(null, Buffer.concat(parts.map(p => Buffer.from(p))), privateKey).toString('base64');
+  const room = sha(code).toString('hex');
+  const number = crypto.randomBytes(32);
+  let theirs, seal, theirSeal, digits = '';
+  const ws = new WebSocket(`ws://127.0.0.1:${MEET}/v1/ws`);
+  const send = m => ws.send(JSON.stringify(m));
+  const say = data => send({t: 'pair-msg', data});
+  ws.addEventListener('message', e => {
+    const m = JSON.parse(e.data), d = m.data || {};
+    if (m.t === 'challenge') {
+      send({t: 'hello', key: mine.toString('base64'), password: PASSWORD,
+            sig: sign('loafer-sync-v1\0', `127.0.0.1:${MEET}`, '\0', Buffer.from(m.nonce, 'base64'))});
+    } else if (m.t === 'welcome') {
+      send({t: 'pair-join', room});
+    } else if (m.t === 'pair-peer') {
+      theirs = Buffer.from(m.key, 'base64');
+      seal = sha('loafer-commit-v1\0', mine, theirs, '\0', room, '\0', number);
+      if (how === 'old') {
+        say({t: 'hello', name: 'Stand-in', sig: sign('loafer-pair-v1\0', mine, theirs, '\0', room)});
+        return;
+      }
+      say({t: 'commit', commit: seal.toString('base64')});
+      if (how === 'seals') say({t: 'commit', commit: crypto.randomBytes(32).toString('base64')});
+    } else if (m.t === 'pair-msg' && d.t === 'commit') {
+      theirSeal = Buffer.from(d.commit, 'base64');
+      if (how === 'old' || how === 'seals') return;
+      say({t: 'hello', name: 'Stand-in', nonce: (how === 'number' ? crypto.randomBytes(32) : number).toString('base64'),
+           sig: sign('loafer-pair-v2\0', mine, theirs, '\0', room, '\0', seal, theirSeal)});
+    } else if (m.t === 'pair-msg' && d.t === 'hello') {
+      const n = Buffer.from(d.nonce, 'base64');
+      if (!sha('loafer-commit-v1\0', theirs, mine, '\0', room, '\0', n).equals(theirSeal)) return;
+      const both = [Buffer.concat([mine, number]), Buffer.concat([theirs, n])].sort(Buffer.compare);
+      const six = String(sha('loafer-sas-v2\0', ...both, '\0', code).readUInt32BE(0) % 1000000).padStart(6, '0');
+      digits = `${six.slice(0, 3)} · ${six.slice(3)}`;
+    }
+  });
+  const end = await until(async () => { const s = await stage(a); return (s === 'compare' || s === 'failed') && s; });
+  const out = {end, digits, big: end === 'compare' ? await text(a, '#sync-pair-big') : '', says: await text(a, '#sync-pairing'),
+               hint: await shown(a, '#sync-pair-hint')};
+  if (end === 'compare') {
+    await click(a, '#sync-nomatch');
+    await until(async () => await stage(a) === 'failed');
+  }
+  ws.close();
+  return out;
+}
 // The setup step's choices, each with what it says it changes.
 async function setupChoices(b) {
   const out = {initial: await ev(b, `document.querySelector('.sync-choice.on')?.dataset.id`)};
@@ -340,10 +406,10 @@ async function openPage(b, url) {
   return t;
 }
 
-// VERIFY_SYNC_ONLY=lan runs the home network's section alone.
-const lanOnly = process.env.VERIFY_SYNC_ONLY === 'lan';
+// VERIFY_SYNC_ONLY=lan, order or relay runs that section alone.
+const only = process.env.VERIFY_SYNC_ONLY || '';
 let p, w, st;
-if (!lanOnly) {
+if (!only) {
   // ===== A and B: set up, pair ==============================================================
   console.log('>> setting up');
   const A = await launch('a', PORT, seed([space('Home', '#2fda85', ['home-pin'])]));
@@ -376,6 +442,17 @@ if (!lanOnly) {
   await click(B, '#sync-code-go');
   check(!!await until(async () => await stage(B) === 'failed' && /No device is showing/.test(await text(B, '#sync-pairing'))),
         'a code no one shows fails');
+  {
+    let r = await pairWithStandIn(A, 'right');
+    check(r.end === 'compare' && !!r.digits && r.big === r.digits, `the digits are the protocol page's (${r.big} / ${r.digits})`);
+    check(r.hint && /No digits on your other device\? Then click They don't match\./.test(r.says), 'with what to do when the other device shows none');
+    r = await pairWithStandIn(A, 'number');
+    check(r.end === 'failed' && /couldn't prove its key/.test(r.says) && !r.hint, `a number that doesn't fit its seal ends the pairing (${r.end}: ${r.says.slice(0, 70)})`);
+    r = await pairWithStandIn(A, 'seals');
+    check(r.end === 'failed' && /couldn't prove its key/.test(r.says), `a second seal ends it (${r.end}: ${r.says.slice(0, 70)})`);
+    r = await pairWithStandIn(A, 'old');
+    check(r.end === 'failed' && /older Loafer\. Update it, then pair again/.test(r.says), `an older Loafer is refused, saying to update it (${r.end}: ${r.says.slice(0, 80)})`);
+  }
   p = await pair(A, B);
   check(p.asked && p.waiting, 'then the device that typed the code asks whose setup to keep, and the other waits');
   check(p.choices?.initial === 'theirs', `"Use Laptop's" chosen to start (${p.choices?.initial})`);
@@ -697,20 +774,117 @@ if (!lanOnly) {
   check(w.ok, `Undo puts OnlyA back on A (${spaceNames(w.st)})`);
   await quit(A);
   await quit(B);
+}
 
-  if (docker) {
-    console.log('>> relay only');
-    const A2 = await launch('a', PORT, null, ['--loafer-sync-relay-only']);
-    const B2 = await launch('b', PORT + 1, null, ['--loafer-sync-relay-only']);
-    await connected(A2); await connected(B2);
-    await A2.sheet.create('Relayed', {color: '#e0a458'});
-    w = await waitState(B2, st => spaceNames(st).includes('Relayed'), 30000);
-    check(w.ok, 'with only the relay allowed, a space made on A still reaches B');
-    await quit(A2);
-    await quit(B2);
-  } else {
-    console.log('  skip relay only: no Docker for coturn');
+if (!only || only === 'order') {
+  console.log('>> each device\'s own order');
+  // The same pins on both, in another order: a folder between them on one, and
+  // last on the other.
+  const mix = (...items) => ({id: 0, name: 'Mix', emoji: '', color: '#2fda85', color2: '', text: 'auto',
+    folders: [{id: 90, name: 'Trip', color: '', parent: 0, collapsed: false, pos: items.indexOf('Trip')}],
+    pins: items.flatMap((x, pos) => x === 'Trip' ? [] : Array.isArray(x) ?
+        x.map((y, i) => ({id: 110 + i, url: `${SITE}/${y}`, title: y, folder: 90, pos: i})) :
+        [{id: 100 + pos, url: `${SITE}/${x}`, title: x, folder: 0, pos}])});
+  const orderOf = st => {
+    const s = (st.spaces?.spaces || []).find(s => s.name === 'Mix');
+    const inside = id => [...(s.pins || []).filter(p => p.folder === id).map(p => ({pos: p.pos, t: p.url.replace(`${SITE}/`, '')})),
+                          ...(s.folders || []).filter(f => f.parent === id).map(f => ({pos: f.pos, t: `${f.name}(${inside(f.id)})`}))]
+        .sort((a, b) => a.pos - b.pos).map(x => x.t).join(' ');
+    return s ? inside(0) : '';
+  };
+  const pinRow = name => `[...document.querySelectorAll('.pin-slot, .tab')].find(r => r.querySelector('.t')?.textContent === '${name}')`;
+  for (const [setup, label] of [['both', 'combined'], ['theirs', "B taking A's"], ['mine', "A taking B's"]]) {
+    const [F, G] = await Promise.all([
+      launch(`${setup}-f`, PORT, seed([mix('one', 'two', 'Trip', 'five', ['three', 'four'])])),
+      launch(`${setup}-g`, PORT + 1, seed([mix('five', 'two', 'one', 'Trip', ['four', 'three'])]))]);
+    await Promise.all([setUp(F, {name: 'Laptop'}), setUp(G, {name: 'Desktop'})]);
+    await connected(F); await connected(G);
+    const f = orderOf(await state(F)), g = orderOf(await state(G));
+    check(f === 'one two Trip(three four) five' && g === 'five two one Trip(four three)', `${label}: to start, A has ${f}, B ${g}`);
+    const r = await pair(F, G, {setup});
+    check(r.a && r.b, `${label}: paired`);
+    // A space made on each has gone over: both have taken the other's state.
+    await F.sheet.create('FromA', {color: '#e0a458'});
+    await G.sheet.create('FromB', {color: '#232E3E'});
+    const fa = await waitState(F, st => spaceNames(st).includes('FromB')), gb = await waitState(G, st => spaceNames(st).includes('FromA'));
+    check(fa.ok && gb.ok && orderOf(fa.st) === f, `${label}: A's order is as it was (${orderOf(fa.st)})`);
+    check(fa.ok && gb.ok && orderOf(gb.st) === g, `${label}: and B's (${orderOf(gb.st)})`);
+    if (setup === 'both') {
+      const on = async b => {
+        await b.sidebar.eval(`document.querySelector('#spaces .sp[title="Mix"]').click(), 1`);
+        await b.sheet.until(`document.querySelector('#space-head .space-name')?.textContent.trim() === 'Mix'`);
+      };
+      const rename = async (b, name, to) => {
+        await on(b);
+        await until(() => b.sidebar.eval(`!!(${pinRow(name)})`));
+        await b.sidebar.eval(`(() => { const r = ${pinRow(name)}; r.querySelector('.t').dispatchEvent(new MouseEvent('dblclick', {bubbles: true}));
+            const i = document.querySelector('#pinned input, .pin-slot input, .tab input'); i.value = '${to}';
+            i.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true})); })(), 1`);
+      };
+      const named = (st, name) => (st.spaces?.spaces || []).find(s => s.name === 'Mix')?.pins.some(p => p.name === name);
+      await rename(G, 'one', 'Uno');
+      w = await waitState(F, st => named(st, 'Uno'));
+      check(w.ok && orderOf(w.st) === f, `a pin renamed on B is renamed on A, in its place (${orderOf(w.st)})`);
+      await rename(G, 'four', 'Vier');
+      w = await waitState(F, st => named(st, 'Vier'));
+      check(w.ok && orderOf(w.st) === f, `and one inside the folder (${orderOf(w.st)})`);
+      // One really dragged into the folder goes into it there too, and the
+      // rest stays as it was.
+      const [from, to] = await Promise.all([pinRow('two'), `[...document.querySelectorAll('.folder')].find(r => r.querySelector('.fname')?.textContent === 'Trip')`]
+          .map(r => G.sidebar.eval(`(() => { const b = (${r}).getBoundingClientRect(); return [b.left + b.width / 3, b.top + b.height / 2]; })()`)));
+      const mouse = (type, [x, y], buttons) => G.sidebar.send('Input.dispatchMouseEvent', {type, x, y, button: 'left', buttons, clickCount: 1});
+      await mouse('mousePressed', from, 1);
+      for (let i = 1; i <= 8; i++) { await mouse('mouseMoved', from.map((v, k) => v + (to[k] - v) * i / 8), 1); await sleep(40); }
+      await mouse('mouseMoved', to, 1);
+      await mouse('mouseReleased', to, 0);
+      w = await waitState(F, st => /Trip\([^)]*two/.test(orderOf(st)));
+      check(w.ok && orderOf(w.st) === 'one Trip(three four two) five', `a pin dragged into the folder on B goes into it on A (${orderOf(w.st)})`);
+    }
+    await quit(F);
+    await quit(G);
   }
+}
+
+if (docker && (!only || only === 'relay')) {
+  console.log('>> relay only');
+  meeting.kill('SIGTERM');
+  await sleep(500);
+  const PASS = 40;
+  startMeeting({SYNC_TURN_TTL: `${PASS}s`});
+  await until(() => fetch(`http://127.0.0.1:${MEET}/healthz`).then(r => r.ok));
+  const relayed = ['--loafer-sync-relay-only'];
+  const [A2, B2] = await Promise.all([launch('a', PORT, seed([space('Home', '#2fda85')]), relayed),
+                                      launch('b', PORT + 1, seed([space('Work', '#4ea6dc')]), relayed)]);
+  if (only) {
+    await Promise.all([setUp(A2, {name: 'Laptop'}), setUp(B2, {name: 'Desktop'})]);
+    p = await pair(A2, B2);
+    check(p.a && p.b, 'paired, with only the relay allowed');
+  }
+  await connected(A2); await connected(B2);
+  const passes = Date.now();
+  await A2.sheet.create('Relayed', {color: '#e0a458'});
+  w = await waitState(B2, st => spaceNames(st).includes('Relayed'), 30000);
+  check(w.ok, 'with only the relay allowed, a space made on A still reaches B');
+  await sleep(Math.max(0, passes + (PASS + 3) * 1000 - Date.now()));
+  await A2.sheet.create('Later', {color: '#e0a458'});
+  w = await waitState(B2, st => spaceNames(st).includes('Later'), 30000);
+  check(w.ok, `the relay passes run out (${PASS} s), the link still works`);
+  // The relay forgets its links; the meeting point stays, so neither device
+  // gets a pass unless it asks.
+  execFileSync('docker', ['restart', '-t', '1', TURN_NAME], {stdio: 'ignore'});
+  const cut = Date.now();
+  await A2.sheet.create('Again', {color: '#e0a458'});
+  w = await waitState(B2, st => spaceNames(st).includes('Again'), 120000);
+  check(w.ok, `the link cut, it comes back with new passes (${w.ok ? Math.round((Date.now() - cut) / 1000) + ' s' : 'not in 120 s'})`);
+  await quit(A2);
+  await quit(B2);
+} else if (!docker) {
+  console.log('  skip relay only: no Docker for coturn');
+}
+
+if (only && only !== 'lan') {
+  console.log(failures ? `verify-sync: ${failures} FAILED` : 'verify-sync: all passed');
+  process.exit(failures ? 1 : 0);
 }
 
 console.log('>> home network');

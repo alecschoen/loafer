@@ -1,0 +1,28 @@
+--- a/components/update_client/protocol_serializer.cc
++++ b/components/update_client/protocol_serializer.cc
+@@ -25,6 +25,7 @@
+ #include "base/version.h"
+ #include "build/build_config.h"
+ #include "components/update_client/activity_data_service.h"
++#include "components/update_client/loafer_widevine_gate.h"
+ #include "components/update_client/persisted_data.h"
+ #include "components/update_client/protocol_definition.h"
+ #include "components/update_client/update_query_params.h"
+@@ -95,7 +96,8 @@
+           : base::ToVector(base::span(ids).first(maxIdsCount));
+   return {
+       {"X-Goog-Update-Updater",
+-       base::StrCat({prod_id, "-", browser_version.GetString()})},
++       base::StrCat({prod_id, "-",
++                     loafer::MajorOnly(browser_version.GetString())})},
+       {"X-Goog-Update-Interactivity", is_foreground ? "fg" : "bg"},
+       {"X-Goog-Update-AppId", base::JoinString(app_ids, ",")},
+   };
+@@ -207,6 +209,7 @@
+   }
+ 
+   request.apps = std::move(apps);
++  loafer::TrimRequest(request);  // LOAF-634
+   return request;
+ }
+ 

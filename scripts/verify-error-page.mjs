@@ -13,7 +13,8 @@
 //  - loafer://connection-help: in the space's colours.
 //  - A tab showing the error page, moved to another space through its menu
 //    in the sidebar: the page takes the new space's colours without a reload
-//    (LOAF-307); and the offline page's game sprites are recoloured.
+//    (LOAF-307); and the offline page's game sprites are recoloured, each
+//    time it opens (LOAF-636).
 //  - The offline page's game with the desktop in dark mode: Chromium's
 //    dark-mode inversion of the game's canvas is off on a tinted page, so
 //    the recoloured sprites aren't turned into their opposites.
@@ -189,11 +190,18 @@ console.log('>> the colours follow the tab to another space, without a reload');
   ], {stdio: ['ignore', fs.openSync(log, 'w'), fs.openSync(log, 'a')]});
   await until(() => fetch(`http://127.0.0.1:${PORT}/json/version`).then(r => r.ok), 30000);
   await sleep(1500);
-  const t = await (await fetch(`http://127.0.0.1:${PORT}/json/new?http://nowhere.test/`, {method: 'PUT'})).json();
+  // Opened on a blank page first: asked anything while a new tab's first load
+  // is under way, a Dev build's page process stops at a DCHECK of Chromium's.
+  const t = await (await fetch(`http://127.0.0.1:${PORT}/json/new?about:blank`, {method: 'PUT'})).json();
   const c = cdp(t.webSocketDebuggerUrl); await c.ready;
+  await c.send('Page.navigate', {url: 'http://nowhere.test/'});
   const before = await until(async () => { const r = await c.eval(READ('.icon-generic')); return r && r.tinted ? r : null; });
-  const sprite = await c.eval(`(() => { const i = document.querySelector('#offline-resources-1x'); return i ? i.src.slice(0, 22) : 'none'; })()`);
-  check(/^data:image\/png/.test(sprite || ''), `the game's sprite sheet is recoloured (${sprite})`);
+  // Recoloured: the original kept beside another picture. (Both are data:
+  // URLs, so looking at the picture's address alone proves nothing.)
+  const SPRITE = `(() => { const i = document.querySelector('#offline-resources-1x');
+      return !i ? 'no sheet' : !i.dataset.loaferOriginal ? 'untouched' : i.src === i.dataset.loaferOriginal ? 'the original' : 'recoloured'; })()`;
+  const sprite = await until(async () => await c.eval(SPRITE) === 'recoloured', 4000) ? 'recoloured' : await c.eval(SPRITE);
+  check(sprite === 'recoloured', `the game's sprite sheet is recoloured (${sprite})`);
   const sb = await until(async () => (await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json()).find(x => (x.url || '').startsWith('chrome://loafer-sidebar')));
   const s = cdp(sb.webSocketDebuggerUrl); await s.ready;
   // The error tab's menu in the sidebar: Move to space > Yellow; then Yellow.
@@ -216,6 +224,24 @@ console.log('>> the colours follow the tab to another space, without a reload');
   const href = await c.eval('location.href');
   check(!!after && /^chrome-error/.test(href), `the error page took the yellow space's colours without a reload (${before?.page} to ${after?.page})`);
   s.close(); c.close();
+  // The colours can come before the sheet is in the page (LOAF-636), in a new
+  // tab most of all: time and again, in a tab of its own each time.
+  {
+    const got = await Promise.all(Array.from({length: 12}, async (_, i) => {
+      await sleep(i * 250);
+      const t = await (await fetch(`http://127.0.0.1:${PORT}/json/new?about:blank`, {method: 'PUT'})).json();
+      const n = cdp(t.webSocketDebuggerUrl); await n.ready;
+      await n.send('Network.enable');
+      await n.send('Network.emulateNetworkConditions', {offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1});
+      await n.send('Page.navigate', {url: 'http://example.com/'});
+      await until(async () => await n.eval(SPRITE) === 'recoloured', 3000);
+      const r = await n.eval(SPRITE);
+      await n.send('Page.close'); n.close();
+      return r;
+    }));
+    const wrong = got.filter(x => x !== 'recoloured');
+    check(!wrong.length, `opened in ${got.length} new tabs, recoloured each time (${wrong.length ? `not ${wrong.length} times: ${[...new Set(wrong)].join(', ')}` : 'all'})`);
+  }
   // The offline page, the desktop in dark mode.
   const o = await (await fetch(`http://127.0.0.1:${PORT}/json/new?about:blank`, {method: 'PUT'})).json();
   const oc = cdp(o.webSocketDebuggerUrl); await oc.ready;
@@ -225,7 +251,7 @@ console.log('>> the colours follow the tab to another space, without a reload');
   await oc.send('Page.navigate', {url: 'http://example.com/'});
   const game = await until(() => oc.eval(`(() => { const c = document.querySelector('.runner-canvas');
     const i = document.querySelector('#offline-resources-1x');
-    return c && document.documentElement.classList.contains('loafer-space') && i.src.startsWith('data:image/png')
+    return c && document.documentElement.classList.contains('loafer-space') && i.dataset.loaferOriginal && i.src !== i.dataset.loaferOriginal
         ? getComputedStyle(c).filter : null; })()`), 8000);
   const seen = game ? '' : await oc.eval(`location.href + ' canvas:' + !!document.querySelector('.runner-canvas') + ' tinted:' + document.documentElement.classList.contains('loafer-space') + ' sprite:' + (document.querySelector('#offline-resources-1x')?.src || '').slice(0, 15)`);
   check(game === 'none', `with a dark desktop the game's canvas isn't inverted (filter ${game}${seen ? '; ' + seen : ''})`);

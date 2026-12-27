@@ -1,0 +1,25 @@
+--- a/chrome/browser/ui/views/external_protocol_dialog.cc
++++ b/chrome/browser/ui/views/external_protocol_dialog.cc
+@@ -135,12 +135,16 @@
+ 
+   SetAcceptCallback(base::BindOnce(&ExternalProtocolDialog::OnDialogAccepted,
+                                    base::Unretained(this)));
+-  SetCancelCallback(base::BindOnce(
+-      &ExternalProtocolHandler::RecordHandleStateMetrics,
+-      false /* checkbox_selected */, ExternalProtocolHandler::BLOCK));
+-  SetCloseCallback(base::BindOnce(
+-      &ExternalProtocolHandler::RecordHandleStateMetrics,
+-      false /* checkbox_selected */, ExternalProtocolHandler::BLOCK));
++  // Loafer (LOAF-550): refused, an empty tab or popup goes as well.
++  auto refused = [](base::WeakPtr<content::WebContents> contents) {
++    ExternalProtocolHandler::RecordHandleStateMetrics(
++        false /* checkbox_selected */, ExternalProtocolHandler::BLOCK);
++    if (contents) {
++      ExternalProtocolHandler::LoaferCloseEmptyTab(contents.get());
++    }
++  };
++  SetCancelCallback(base::BindOnce(refused, web_contents_));
++  SetCloseCallback(base::BindOnce(refused, web_contents_));
+   SetModalType(ui::mojom::ModalType::kChild);
+ 
+   message_box_view_ = AddChildView(std::make_unique<views::MessageBoxView>(

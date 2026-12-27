@@ -7,16 +7,21 @@ no crash reports, and nobody makes money from what you do in it.
 
 ## What Loafer contacts by itself
 
-Three things, and you can change each one in Settings.
+Four things, and you can change each one in Settings.
 
 | What for | Who | When | What they see |
 |---|---|---|---|
 | **Finding the site you asked for** | [Quad9](https://quad9.net), a Swiss non-profit | When you open a site | The site's name and your IP address. Quad9 says it doesn't keep your address. |
 | **Keeping the ad blocker current** | easylist.to and GitHub | At most once a day for each list | Your IP address |
+| **Knowing which sites' certificates were cancelled** | GitHub | Twice a day | Your IP address |
 | **Looking for a new Loafer** | GitHub | Twice a day | Your IP address |
 
 None of these carries a cookie, or anything that tells one Loafer from another.
 On Linux, only the package from GitHub looks for a new version.
+
+Loafer itself never contacts Google, unless you switch on the Chrome Web Store
+or Widevine below, or search with Google. If some part of it tries, Loafer stops
+that. Websites can still use Google: that is between you and the site.
 
 ## What waits for your yes
 
@@ -31,15 +36,18 @@ These are off until you choose them.
 - **Sync**: your devices talk to each other directly, encrypted. To find each
   other away from home they use a small server you run yourself, which can't
   read what you sync. [How to set it up](sync-server.md)
-- **Your location**: on Linux, if you let a site see where you are, Loafer asks
-  Google, and sends the wifi networks around you along. Google refuses, as Loafer
-  has no key for it, so there is nothing to gain by allowing it.
 - **Reporting a problem**: this opens a form on GitHub, which then sees your
   Loafer version and your system. Nothing is posted until you send it.
 
 ## What it blocks from the start
 
 - **Ads and trackers**, with EasyList, EasyPrivacy and uBlock Origin's lists.
+  This includes frames, small pages from another site built into the one you're
+  on.
+- **Sites whose certificate was cancelled**. A certificate proves a site is the
+  real one, and is cancelled when it was stolen, for example. Loafer keeps
+  Mozilla's list of them on your computer and looks there, so nobody hears which
+  site you open. Not every cancelled certificate is on it.
 - **Links that go through a tracker**: Loafer warns you first, and you decide.
 - **Cookies from other sites** in the page you're on.
 - **Loading pages ahead**: a site hears from you when you open it, not when you
@@ -66,6 +74,8 @@ Taking Google out has a price, and you should know it.
   error page has a button for that.
 - **No Google Translate** built in, and no sync with a Google account.
 - **Sites can't find your location** on Linux, as that lookup is Google's.
+- **Sites can't turn your speech into text** with the browser, for the same
+  reason. Calls and recordings aren't affected.
 - **Notifications from a site** only arrive while the site is open.
 
 ## What Loafer can't do

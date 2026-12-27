@@ -257,6 +257,25 @@ async function settings(group, name, before = async () => {}, then = async () =>
   await shot(name, {win: sw.id}); await then(s); await closeSettingsWindow(s); await sleep(700);
 }
 
+// A theme for everywhere, chosen in Settings by its name in the code.
+async function wear(id) {
+  const s = await openSettingsWindow(port, {group: 'look'});
+  await until(() => ev(s, `!!document.querySelector('#theme-${id}')`), 8000);
+  await ev(s, `document.querySelector('#theme-${id}').click(), 1`);
+  const worn = await until(() => ev(s, `document.querySelector('#theme-${id}').getAttribute('aria-checked') === 'true'`), 5000);
+  await sleep(500); await closeSettingsWindow(s); await sleep(700);
+  if (!worn) throw new Error(`the theme ${id} wasn't chosen`);
+}
+// Lisbon in a theme, the pointer on the page's margin so no row is hovered;
+// Loafer's own look again after, for the pictures that follow.
+async function theme(name, id) {
+  await wear(id);
+  try {
+    await tabs(3, [['paper', 'Packing list – Paper'], ['table', 'Popcorn, three ways'], ['elsewhere']]); await calm();
+    const w = await main(); await say(`abs ${w.x + 700} ${w.y + w.h - 6}`, 800); await shot(`theme-${name}`);
+  } finally { await wear('loafer'); }
+}
+
 // A window cut out of a picture of the whole screen: made the one in front,
 // the small video window would show its buttons.
 async function onScreen(name, win) {
@@ -430,6 +449,13 @@ const steps = {
       await ev(s, `document.querySelector('#creator-start [data-value="pastel"]').click(), 1`); await sleep(900);
     }, async s => { await ev(s, `document.querySelector('#creator-back').click(), 1`); await sleep(700); });
   },
+  // The same space in each theme, for docs/themes.md (LOAF-638).
+  async 'theme-loafer'() { await theme('loafer', 'loafer'); },
+  async 'theme-oxford'() { await theme('oxford', 'oxford'); },
+  async 'theme-slipper'() { await theme('slipper', 'pastel'); },
+  async 'theme-plimsoll'() { await theme('plimsoll', 'notebook'); },
+  async 'theme-clog'() { await theme('clog', 'poster'); },
+  async 'theme-brogue'() { await theme('brogue', 'terminal'); },
   // Developer tools, docked, in the space's colours (LOAF-292, LOAF-300).
   async devtools() {
     await tabs(2, [['board'], ['paper']]); await calm();

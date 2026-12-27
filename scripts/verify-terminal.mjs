@@ -319,6 +319,27 @@ const css = h => `rgb(${rgb(h).join(', ')})`;
 check(L.bg === css('#1e2b4a') && L.name === 'Open Sans' && L.text === 'Open Sans' && !L.lines && L.round !== '0px', `Loafer's is in its own look inside a page in Brogue (${L.bg}, ${L.name})`);
 check(O.bg === css(themeById('oxford').looks[0].bg) && O.name === 'DM Serif Display' && O.text === 'Inter Tight' && !O.lines && O.on === css(themeById('oxford').looks[0].on), `Oxford's in its (${O.name})`);
 check(T.bg === css(GREEN.bg) && T.name === 'JetBrains Mono' && T.lines && T.round === '0px' && T.on === css(GREEN.on), `Brogue's in its (${T.name}, lines)`);
+// Chosen, pointed at, reached with Tab: a ring round the drawing in the page's
+// own text colour, and nothing round or behind the card (LOAF-644).
+{
+  const RING = id => `(() => { const r = document.querySelector('#theme-${id}'), p = getComputedStyle(r.querySelector('.theme-pic')), c = getComputedStyle(r), probe = document.createElement('i');
+      probe.style.color = 'var(--text)'; r.append(probe); const text = getComputedStyle(probe).color; probe.remove();
+      return {ring: p.outlineStyle === 'none' ? 'none' : p.outlineWidth + ' ' + (p.outlineColor === text ? 'text' : p.outlineColor), halo: p.boxShadow.includes('9px'), row: c.outlineStyle, fill: c.backgroundColor}; })()`;
+  const bare = r => r.row === 'none' && r.fill === 'rgba(0, 0, 0, 0)';
+  const chosen = await settings.eval(RING('terminal')), rest = await settings.eval(RING('oxford'));
+  check(chosen.ring === '2px text' && !chosen.halo && bare(chosen) && rest.ring === 'none', `the chosen drawing has a ring in the page's text colour, another none (${JSON.stringify(chosen)}, ${rest.ring})`);
+  const [hx, hy] = await settings.eval(`(() => { const b = document.querySelector('#theme-oxford .theme-pic').getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; })()`);
+  await settings.send('Input.dispatchMouseEvent', {type: 'mouseMoved', x: hx, y: hy});
+  await sleep(300);
+  const over = await settings.eval(RING('oxford'));
+  check(/^2px color/.test(over.ring) && bare(over), `pointed at, a fainter ring round the drawing and nothing behind the card (${JSON.stringify(over)})`);
+  await settings.send('Input.dispatchMouseEvent', {type: 'mouseMoved', x: 2, y: 2});
+  await settings.eval(`document.querySelector('#theme-oxford').focus({focusVisible: true}), 1`);
+  await sleep(200);
+  const tab = await settings.eval(RING('oxford'));
+  check(tab.ring === '2px text' && tab.halo && bare(tab), `reached with Tab, a ring and a halo round the drawing (${JSON.stringify(tab)})`);
+  await settings.eval(`document.activeElement.blur(), 1`);
+}
 const y = await settings.eval(`document.querySelector('.win').getBoundingClientRect().top`);
 const k = kinds(await rows(settings, await settings.eval(`document.querySelector('.win').getBoundingClientRect().left + 3`), y + 40), GREEN);
 check(k === want(40), `the Settings window has the lines too (${k})`);

@@ -1,4 +1,4 @@
-// Loafer rebindable shortcuts (docs/milestone-3.md, phase C1b).
+// Loafer's shortcuts, which the person can change (Settings > Shortcuts).
 //
 // Chromium's browser shortcuts all flow through GetAcceleratorList() in
 // chrome/browser/ui/accelerator_table.cc. This adds a user override layer on

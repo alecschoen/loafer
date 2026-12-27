@@ -5,8 +5,9 @@
 // Loafer doesn't take ungoogled-chromium's domain substitution (Google
 // domains rewritten into dead ones, their failsafe); it relies on the
 // patches' explicit blocks, e.g. block-requests.patch stopping the component
-// updater's checks. This is what shows those blocks still hold after an
-// upgrade: a new request path upstream that no patch blocks would show here.
+// updater's checks, and on its own guard in the network service (LOAF-633).
+// This is what shows they still hold after an upgrade, in an idle browser;
+// verify-google.mjs looks at one in use.
 //
 //   node scripts/verify-network.mjs <net-log.json> [allowed-host ...]
 //

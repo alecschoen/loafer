@@ -8,7 +8,7 @@
 // a page's request before that is held until they are (adblock_factory.h).
 // Each list is the shipped one or a newer update (adblock_lists.h,
 // adblock_updater.h); an update rebuilds them and swaps them in whole. The requests themselves are
-// caught in adblock_factory.cc.
+// caught in adblock_factory.cc, the frames on a page in adblock_frames.cc.
 
 #ifndef CHROME_BROWSER_UI_LOAFER_ADBLOCK_ADBLOCK_SERVICE_H_
 #define CHROME_BROWSER_UI_LOAFER_ADBLOCK_ADBLOCK_SERVICE_H_
@@ -23,6 +23,7 @@
 #include "base/callback_list.h"
 #include "base/memory/weak_ptr.h"
 #include "base/no_destructor.h"
+#include "base/time/time.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/browser/web_contents_user_data.h"
 #include "third_party/rust/cxx/v1/cxx.h"
@@ -38,6 +39,11 @@ class PrefRegistrySyncable;
 namespace loafer::adblock {
 
 struct Engine;  // adblock.rs
+
+// How long a request or a frame waits for the lists as the browser starts
+// (LOAF-545): long enough for them on a slow start, short enough that a
+// failed load only slows the first page.
+inline constexpr base::TimeDelta kHoldLimit = base::Seconds(5);
 
 // On by default (Alec, 2026-10-27): one switch in Settings > Privacy.
 inline constexpr char kEnabledPref[] = "loafer.adblock.enabled";

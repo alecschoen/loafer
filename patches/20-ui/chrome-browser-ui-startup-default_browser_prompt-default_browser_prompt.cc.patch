@@ -1,0 +1,23 @@
+--- a/chrome/browser/ui/startup/default_browser_prompt/default_browser_prompt.cc
++++ b/chrome/browser/ui/startup/default_browser_prompt/default_browser_prompt.cc
+@@ -55,7 +55,9 @@
+     Profile* profile,
+     base::OnceCallback<void(bool)> done_callback,
+     shell_integration::DefaultWebClientState state) {
+-  bool did_show_prompt = false;
++  // Loafer (LOAF-651): always said to be shown, so that Windows' pin and
++  // PDF bars, next in line when it isn't, don't come either.
++  const bool did_show_prompt = true;
+   if (state == shell_integration::IS_DEFAULT) {
+     // Notify the user in the future if Chrome ceases to be the user's chosen
+     // default browser.
+@@ -66,8 +68,7 @@
+     // Only show the prompt if some other program is the user's default browser.
+     // In particular, don't show it if another install mode is default (e.g.,
+     // don't prompt for Chrome Beta if stable Chrome is the default).
+-    did_show_prompt =
+-        DefaultBrowserPromptManager::GetInstance()->MaybeShowPrompt();
++    // Loafer (LOAF-645): no bar; the quick start and Settings ask.
+   }
+   std::move(done_callback).Run(did_show_prompt);
+ }

@@ -25,7 +25,23 @@
  // Enables the new chrome://settings search: the native (C++) search backend
  // and the search WebUI that consumes it. Only takes effect when
  // kSettingsRefresh2026 is also enabled.
-@@ -427,7 +430,8 @@
+@@ -236,11 +239,13 @@
+ #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+ // Shows an infobar on PDFs offering to become the default PDF viewer if Chrome
+ // isn't the default already.
+-BASE_FEATURE(kPdfInfoBar, base::FEATURE_ENABLED_BY_DEFAULT);
++// Loafer (LOAF-651): off; no bar asks to open PDFs with Loafer.
++BASE_FEATURE(kPdfInfoBar, base::FEATURE_DISABLED_BY_DEFAULT);
+ 
++// Loafer (LOAF-651): off on Windows too; no bar asks to pin Loafer.
+ BASE_FEATURE(kSeparateDefaultAndPinPrompt,
+ #if BUILDFLAG(IS_WIN)
+-             base::FEATURE_ENABLED_BY_DEFAULT
++             base::FEATURE_DISABLED_BY_DEFAULT
+ #else
+              base::FEATURE_DISABLED_BY_DEFAULT
+ #endif  // BUILDFLAG(IS_WIN)
+@@ -427,13 +432,15 @@
  
  BASE_FEATURE(kTabsFromOtherDevicesSidePanel, base::FEATURE_DISABLED_BY_DEFAULT);
  
@@ -35,3 +51,11 @@
  
  #if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
  BASE_FEATURE(kRespectShouldTriggerSessionRestoreOnDesktop,
+              base::FEATURE_ENABLED_BY_DEFAULT);
+ 
+-BASE_FEATURE(kSessionRestoreInfobar, base::FEATURE_ENABLED_BY_DEFAULT);
++// Loafer (LOAF-572): off; Loafer brings the tabs back by itself.
++BASE_FEATURE(kSessionRestoreInfobar, base::FEATURE_DISABLED_BY_DEFAULT);
+ 
+ BASE_FEATURE_PARAM(bool,
+                    kSetDefaultToContinueSession,

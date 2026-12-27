@@ -4,8 +4,9 @@
 // subresource request of a page -- images, scripts, styles, fetches, from
 // the page and the frames in it -- passes here first. A blocked one is
 // answered ERR_BLOCKED_BY_CLIENT and never leaves; the rest go on unchanged.
-// Navigations, the page itself and frames being loaded, aren't checked
-// (phase 1); an ad frame's own requests are.
+// Navigations don't pass here: what a frame opens is checked by a throttle
+// (adblock_frames.h, LOAF-647), the tab's own by the tracker warning's
+// (tracker_warning.h, LOAF-421).
 //
 // Before the lists are first loaded (about a third of a second after the
 // browser starts), a request is held, not let through: the page the browser

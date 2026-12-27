@@ -20,11 +20,11 @@
  
    void CreateTabSearchBubble() override;
    void CloseTabSearchBubble() override;
-+  // Loafer: the floating command bar (phase D).
++  // Loafer: the floating command bar.
 +  void ShowLoaferCommandBar(bool for_new_tab = false,
 +                            bool for_split = false);
 +  void CloseLoaferCommandBar();
-+  // Loafer: the native toolbar was shown or hidden (phase E).
++  // Loafer: the native toolbar was shown or hidden.
 +  void LoaferToolbarHiddenChanged();
 +  // Loafer: the sidebar was shown or hidden (Ctrl+B).
 +  void LoaferSidebarHiddenChanged();

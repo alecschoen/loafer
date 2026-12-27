@@ -1,0 +1,37 @@
+--- a/net/BUILD.gn
++++ b/net/BUILD.gn
+@@ -190,6 +190,17 @@
+   allow_unsafe = true
+ }
+ 
++# Loafer (LOAF-614): Mozilla's reader for its list of cancelled
++# certificates.
++rust_static_library("loafer_crlite_rust") {
++  crate_root = "cert/loafer_crlite.rs"
++  sources = [ "cert/loafer_crlite.rs" ]
++  cxx_bindings = [ "cert/loafer_crlite.rs" ]
++  deps = [ "//third_party/rust/clubcard_crlite/v0_6:lib" ]
++  visibility = [ ":*" ]
++  allow_unsafe = true
++}
++
+ component("net") {
+   sources = [
+     "base/address_family.cc",
+@@ -416,6 +427,8 @@
+     "cert/key_pinning_state.cc",
+     "cert/key_pinning_state.h",
+     "cert/known_roots.cc",
++    "cert/loafer_crlite.cc",
++    "cert/loafer_crlite.h",
+     "cert/known_roots.h",
+     "cert/merkle_audit_proof.cc",
+     "cert/merkle_audit_proof.h",
+@@ -1276,6 +1289,7 @@
+   deps = [
+     ":cronet_buildflags",
+     ":http_chunked_decoder_rust",
++    ":loafer_crlite_rust",
+     ":net_deps",
+     "//components/network_time/time_tracker",
+     "//components/unexportable_keys",

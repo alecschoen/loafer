@@ -19,6 +19,7 @@ layer_target patches/30-linux \
   components/crash/core/app/crashpad_linux.cc \
   base/version_info/nix/version_extra_utils.cc \
   chrome/browser/shell_integration_linux.cc \
+  chrome/browser/platform_util_linux.cc \
   components/system_media_controls/linux/system_media_controls_linux.cc \
   chrome/installer/linux/BUILD.gn \
   chrome/common/chrome_paths_linux.cc \
@@ -43,6 +44,9 @@ python3 ./scripts/lib/linux/gen-frame.py "$WORK"
 
 echo ">> picture-in-picture on Wayland keeps the video's shape (LOAF-116)"
 python3 ./scripts/lib/linux/gen-pip.py "$WORK"
+
+echo ">> links for other apps reach them on KDE (LOAF-550)"
+python3 ./scripts/lib/linux/gen-app-links.py "$WORK"
 
 echo ">> the touchpad swipe knows which way the scroll runs (LOAF-345)"
 python3 ./scripts/lib/linux/gen-swipe-nav.py "$WORK"

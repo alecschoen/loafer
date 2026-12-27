@@ -54,9 +54,32 @@ For two devices not yet paired, meeting through a one-time code.
 - `{"t":"pair-close"}`, five minutes passing, or either going ends it:
   both get `{"t":"pair-closed"}`.
 
-The six digits Loafer shows to compare are made on the devices from both
-keys and the code; the server can't influence them. A server that swapped
-the keys it introduced would make the digits differ.
+What Loafer's devices say to each other in `pair-msg` (LOAF-639), each way,
+in this order. The server only passes it on.
+
+1. `{"t":"commit","commit":"<base64>"}`, once introduced. Each device picks a
+   number, 32 random bytes, and sends only its seal: SHA-256 of
+   `loafer-commit-v1`, a zero byte, its own key, the other's key, a zero byte,
+   the room, a zero byte and the number. Keys are their 32 bytes; the room is
+   its 64 digits.
+2. `{"t":"hello","name":"...","nonce":"<base64>","sig":"<base64>"}`, once the
+   other's seal is in: the number itself, and the signature of
+   `loafer-pair-v2`, a zero byte, its own key, the other's key, a zero byte,
+   the room, a zero byte, its own seal and the other's. The device receiving
+   it checks the number against the seal and the signature against the key.
+3. `{"t":"confirm","match":true|false}`, once its user has compared.
+
+The six digits to compare are the first four bytes, as a big-endian number
+modulo 1,000,000, of SHA-256 of `loafer-sas-v2`, a zero byte, each device's
+key followed by its number (the smaller of the two first), a zero byte and
+the code. No side can choose its number knowing the other's, so a server that
+swapped the keys it introduced makes the digits differ, but for one chance in
+a million per code: that is why they have to be compared.
+
+A pairing takes one device and one seal each way. A second of either, or a
+number or signature that doesn't fit, ends it, and trying again takes a new
+code. A `hello` without a number is a Loafer from before this, and is refused:
+the user is told to update that device.
 
 ## Relay credentials
 

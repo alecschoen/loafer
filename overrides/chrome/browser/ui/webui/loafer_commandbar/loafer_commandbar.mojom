@@ -1,4 +1,4 @@
-// Loafer command bar <-> browser (docs/milestone-3.md, phase D). The bar owns
+// Loafer command bar <-> browser. The bar owns
 // its own AutocompleteController; results come from the real providers.
 module loafer_commandbar.mojom;
 

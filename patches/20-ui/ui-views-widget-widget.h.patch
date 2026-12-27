@@ -1,6 +1,20 @@
 --- a/ui/views/widget/widget.h
 +++ b/ui/views/widget/widget.h
-@@ -1899,6 +1899,14 @@
+@@ -1749,6 +1749,13 @@
+   // ColorProvider.
+   std::optional<SkColor> user_color_override_;
+ 
++  // Loafer (LOAF-595): settles the colour of a child of a gradient
++  // space's window as it is shown. The pair: the window's colour, and
++  // this widget's for it.
++  void LoaferPlaceColor();
++  std::optional<std::pair<std::optional<SkColor>, std::optional<SkColor>>>
++      loafer_placed_color_;
++
+   // The current frame type in use by this window. Defaults to
+   // FrameType::kDefault.
+   FrameType frame_type_ = FrameType::kDefault;
+@@ -1899,6 +1906,14 @@
    base::WeakPtrFactory<Widget> weak_ptr_factory_{this};
  };
  

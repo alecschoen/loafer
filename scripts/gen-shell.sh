@@ -57,6 +57,7 @@ layer_target patches/20-ui \
   chrome/browser/ui/webui/settings/settings_ui.cc \
   chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc \
   chrome/browser/ui/window_feature_controller/window_feature_controller.cc \
+  chrome/browser/ui/startup/default_browser_prompt/default_browser_prompt.cc \
   chrome/browser/ui/startup/startup_tab_provider.cc \
   chrome/browser/ui/startup/startup_browser_creator_impl.cc \
   chrome/browser/prefs/session_startup_pref.cc \
@@ -101,6 +102,8 @@ layer_target patches/20-ui \
   components/policy/resources/webui/policy_shared_vars.css \
   chrome/browser/ui/webui/about/about_ui.cc \
   components/security_interstitials/core/common/resources/interstitial_core.css \
+  components/security_interstitials/core/ssl_error_ui.cc \
+  components/security_interstitials/core/browser/resources/interstitial_large.js \
   components/security_interstitials/core/browser/resources/interstitial_ssl.css \
   components/security_interstitials/core/browser/resources/interstitial_enterpriseblock.css \
   components/security_interstitials/core/browser/resources/interstitial_badclock.css \
@@ -120,6 +123,9 @@ layer_target patches/20-ui \
   chrome/browser/ui/toasts/toast_controller.cc \
   chrome/browser/ui/unload_controller.cc \
   chrome/browser/ui/views/bubble_anchor_util_views.cc \
+  chrome/browser/external_protocol/external_protocol_handler.h \
+  chrome/browser/external_protocol/external_protocol_handler.cc \
+  chrome/browser/ui/views/external_protocol_dialog.cc \
   components/permissions/permission_request_manager.cc \
   chrome/browser/resources/certificate_viewer/certificate_viewer.html \
   chrome/browser/resources/certificate_viewer/certificate_viewer.css \
@@ -298,6 +304,9 @@ python3 ./scripts/lib/gen-swipe-nav.py "$WORK"
 
 echo ">> Widevine's prompts: the site asks, Loafer offers (LOAF-8)"
 python3 ./scripts/lib/gen-widevine-prompt.py "$WORK"
+
+echo ">> links for other apps leave no empty window (LOAF-550)"
+python3 ./scripts/lib/gen-app-links.py "$WORK"
 
 echo ">> the ad blocker hides what's left of ads (LOAF-383)"
 python3 ./scripts/lib/gen-adblock-cosmetic.py "$WORK"

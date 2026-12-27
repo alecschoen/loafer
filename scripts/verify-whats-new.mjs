@@ -97,6 +97,11 @@ async function launch(dir, label, extra = []) {
   const sbT = await until(async () => (await targets()).find(t => (t.url || '').startsWith('chrome://loafer-sidebar')));
   if (!sbT) { check(false, `${label}: the sidebar`); process.exit(1); }
   const sb = cdp(sbT.webSocketDebuggerUrl); await sb.ready;
+  // Its page is there before it draws, by seconds on a slow machine's first
+  // start, and only then does Loafer record its version.
+  if (!await until(() => sb.eval(`!!document.querySelector('#spaces .sp')`), 60000)) {
+    check(false, `${label}: the sidebar is drawn`); process.exit(1);
+  }
   await sleep(1500);
   return sb;
 }

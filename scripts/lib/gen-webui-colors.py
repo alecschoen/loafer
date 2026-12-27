@@ -90,6 +90,53 @@ def main():
          "BASE_FEATURE(kNonMilestoneUpdateToast, base::FEATURE_DISABLED_BY_DEFAULT);\n",
          "ui_features.cc: kNonMilestoneUpdateToast off")
 
+    # Chromium's "Continue where you left off" bar at the first starts of a
+    # new profile (LOAF-572): Loafer always comes back with its tabs, so it
+    # offers what is there already, and its button changes a setting Loafer
+    # doesn't show.
+    edit(features,
+         "BASE_FEATURE(kSessionRestoreInfobar, base::FEATURE_ENABLED_BY_DEFAULT);\n",
+         "// Loafer (LOAF-572): off; Loafer brings the tabs back by itself.\n"
+         "BASE_FEATURE(kSessionRestoreInfobar, base::FEATURE_DISABLED_BY_DEFAULT);\n",
+         "ui_features.cc: kSessionRestoreInfobar off")
+
+    # Chromium's own question to be the default browser, a bar across the
+    # window from the second start on (LOAF-645): the quick start and
+    # Settings ask it.
+    edit(root + "/chrome/browser/ui/startup/default_browser_prompt/default_browser_prompt.cc",
+         "    did_show_prompt =\n"
+         "        DefaultBrowserPromptManager::GetInstance()->MaybeShowPrompt();\n",
+         "    // Loafer (LOAF-645): no bar; the quick start and Settings ask.\n",
+         "default_browser_prompt.cc: no default browser bar at startup")
+
+    # Windows' two bars after it (LOAF-651): pin Loafer to the taskbar, open
+    # PDFs with it. kSeparateDefaultAndPinPrompt picks at random, at each
+    # start, whether the pin bar or the default browser's goes first; off, the
+    # pin bar only ever comes after the other one's answer, and that answer is
+    # always "a bar was shown", which stops it. The answer matters on its own:
+    # where Loafer is the default browser already, it would be "none was", and
+    # the pin bar would come.
+    edit(root + "/chrome/browser/ui/startup/default_browser_prompt/default_browser_prompt.cc",
+         "  bool did_show_prompt = false;\n",
+         "  // Loafer (LOAF-651): always said to be shown, so that Windows' pin and\n"
+         "  // PDF bars, next in line when it isn't, don't come either.\n"
+         "  const bool did_show_prompt = true;\n",
+         "default_browser_prompt.cc: no other bar in its place")
+    edit(features,
+         "BASE_FEATURE(kPdfInfoBar, base::FEATURE_ENABLED_BY_DEFAULT);\n",
+         "// Loafer (LOAF-651): off; no bar asks to open PDFs with Loafer.\n"
+         "BASE_FEATURE(kPdfInfoBar, base::FEATURE_DISABLED_BY_DEFAULT);\n",
+         "ui_features.cc: kPdfInfoBar off")
+    edit(features,
+         "BASE_FEATURE(kSeparateDefaultAndPinPrompt,\n"
+         "#if BUILDFLAG(IS_WIN)\n"
+         "             base::FEATURE_ENABLED_BY_DEFAULT\n",
+         "// Loafer (LOAF-651): off on Windows too; no bar asks to pin Loafer.\n"
+         "BASE_FEATURE(kSeparateDefaultAndPinPrompt,\n"
+         "#if BUILDFLAG(IS_WIN)\n"
+         "             base::FEATURE_DISABLED_BY_DEFAULT\n",
+         "ui_features.cc: kSeparateDefaultAndPinPrompt off")
+
     # M157 runs browser commands as actions (kUseActionsForBrowserCommands,
     # on by default): a CommandActionUpdater replaces the command controller's
     # own, and a command without an action -- every one of Loafer's

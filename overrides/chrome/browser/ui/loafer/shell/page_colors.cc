@@ -562,7 +562,9 @@ bool IsTintedErrorPage(content::RenderFrameHost* rfh, const GURL& url) {
 // clear -- so what shows through is the page right behind it, the spot of a
 // gradient as much as a solid colour (LOAF-307). The game draws from these <img>
 // elements every frame, so it changes even while it runs; the original is
-// kept, for a recolouring after a space switch.
+// kept, for a recolouring after a space switch. Only once the page has loaded
+// (LOAF-636): the colours can arrive before the sheet is in the page, and then
+// nothing was recoloured; nor does the game listen for the resize until then.
 constexpr char kRecolourSprites[] =
     " const sprites = (dim) => {"
     " for (const img of document.querySelectorAll('#offline-resources img')) {"
@@ -621,7 +623,10 @@ void TintFrame(content::WebContents* contents, content::RenderFrameHost* rfh,
        " if (!s) { s = document.createElement('style');"
        " s.id = 'loafer-space-colors'; (document.head || d).appendChild(s); }"
        " s.textContent = css; d.classList.add('loafer-space');"
-       " sprites(", rgb(dim), "); return true; };"
+       " return true; };"
+       " const game = () => sprites(", rgb(dim), ");"
+       " if (document.readyState === 'complete') game();"
+       " else window.addEventListener('load', game, {once: true});"
        " if (!apply()) document.addEventListener('DOMContentLoaded', apply,"
        " {once: true}); })();"});
   rfh->ExecuteJavaScriptInIsolatedWorld(base::UTF8ToUTF16(script),

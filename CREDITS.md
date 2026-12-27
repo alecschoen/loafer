@@ -77,6 +77,11 @@ Not Loafer's:
   blocker; it and the crates it needs are fetched from crates.io at build
   time (the version is pinned in `scripts/lib/gen-crates.py`), not kept in
   this repository. Their notices are in `loafer://credits`.
+- **[clubcard-crlite](https://github.com/mozilla/clubcard-crlite)** — by
+  Mozilla, Mozilla Public License 2.0. Reads Mozilla's list of cancelled
+  certificates ([CRLite](https://github.com/mozilla/crlite)); fetched from
+  crates.io in the same way. The list itself isn't in this repository:
+  Loafer downloads an unchanged copy of it. Mozilla has no part in Loafer.
 
 ## Bundled
 

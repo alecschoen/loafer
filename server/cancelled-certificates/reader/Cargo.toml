@@ -1,0 +1,24 @@
+[package]
+name = "reader"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Reads Mozilla's list of cancelled certificates with Mozilla's own reader"
+
+[features]
+# make-test-list only: the browser check's tiny list.
+make = ["clubcard-crlite/builder", "dep:clubcard", "dep:serde_json"]
+
+[dependencies]
+clubcard-crlite = "=0.6.2"
+clubcard = { version = "=0.3.4", optional = true, features = ["builder"] }
+serde_json = { version = "1", optional = true }
+
+[[bin]]
+name = "reader"
+path = "src/main.rs"
+
+[[bin]]
+name = "make-test-list"
+path = "src/bin/make-test-list.rs"
+required-features = ["make"]

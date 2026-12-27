@@ -299,6 +299,8 @@ its detail there.**
 ### Windows: startup, restore, tear-outs, shared tabs
 
 - **`verify-startup.mjs`**: A plain launch opens an empty window.
+- **`verify-first-launch.mjs`**: A new install started as a person does, with
+  no bar of Chromium's across the window.
 - **`verify-restore.mjs`**: Tabs, spaces, folders, pins and names survive a
   restart.
 - **`verify-crash-restart.mjs`**: A crash reopens the tabs; one soon after
@@ -361,8 +363,9 @@ its detail there.**
 - **`verify-dns-retry.mjs`**: "Retry without private DNS", and names that
   skip secure DNS.
 - **`verify-error-page.mjs`**: The error page, certificate warnings and the
-  crashed page in the space's colours. Not in the suite until LOAF-636 is
-  fixed.
+  crashed page in the space's colours, and the offline page's dinosaur.
+- **`verify-app-links.mjs`**: A page's link for another app reaches the app,
+  and leaves no empty window.
 - **`verify-scrollbars.mjs`**: The overlay scrollbar takes no room; a page's
   own scrollbar stays.
 - **`verify-autoscroll.mjs`**: Middle-click scrolling, and its switch.
@@ -403,7 +406,9 @@ its detail there.**
 - **`verify-profile-transfer.mjs`**: Export and import: what is in the file,
   its password, merging and replacing.
 - **`verify-sync.mjs`**: Devices paired and kept in step, through a meeting
-  point and on the home network. Skipped without Go.
+  point and on the home network; each keeps its own order of pins and folders,
+  and a relayed link comes back after its pass ran out. Skipped without Go; the
+  relay part without Docker.
 - **`verify-spellcheck.mjs`**: Dictionaries from the system's own files, none
   downloaded.
 - **`verify-ui-font.mjs`**: The font each surface is really drawn in, and
@@ -425,8 +430,18 @@ its detail there.**
 
 ### Privacy, the Web Store, Widevine, the ad blocker and updates
 
+- **`verify-sandbox.mjs`**: Web pages are locked in by the system, and no port
+  is open, on a Loafer started as a person does.
+- **`verify-hostile-pages.mjs`**: Pages that try to reach Loafer's own, fake an
+  address, or read another profile.
 - **`verify-network.mjs`**: An idle launch asks no Google host for anything,
   read from the net log.
+- **`verify-google.mjs`**: Loafer itself asks Google nothing while it is used,
+  but for Widevine once it's on; websites still can.
+- **`verify-cancelled-certs.mjs`**: A site whose certificate was cancelled
+  doesn't open; the list fetched, kept, and a bad one refused.
+- **`verify-location.mjs`**: A site allowed the location hears it isn't
+  available, and Google isn't asked.
 - **`verify-webstore.mjs`**: The Web Store's three modes, what each sends,
   and links to extension files.
 - **`verify-clear-on-quit.mjs`**: Cookies cleared on quit, but for the sites
@@ -436,8 +451,8 @@ its detail there.**
   service; the real download is checked by hand ([widevine.md](widevine.md)).
 - **`verify-widevine-prompt.mjs`**: The prompt for a site that asks for
   Widevine, and for a module that no longer works.
-- **`verify-adblock.mjs`**: What is blocked and hidden, each site's own
-  choice, and the warning before a tracker's site.
+- **`verify-adblock.mjs`**: What is blocked and hidden, frames from listed
+  sites too, each site's own choice, and the warning before a tracker's site.
 - **`verify-adblock-updates.mjs`**: The lists kept current, a bad one
   refused, and scriptlets.
 - **`verify-report-problem.mjs`**: The forms on GitHub, and that nothing is
@@ -499,12 +514,16 @@ its detail there.**
 These run only in the VM.
 
 - **`verify-win-frame.mjs`**: Windows' buttons and the strip they are in,
-  with the sidebar shown, hidden and in F11.
+  with the sidebar shown, hidden and in F11, and the page's corners under it.
 - **`verify-win-identity.mjs`**: The names Windows sees, and the profile's
   folder.
 - **`verify-win-look.mjs`**: The screen's own pixels, at 100% and 150%.
 - **`verify-win-settings-drag.mjs`**: The Settings window moves by its whole
-  top.
+  top, the theme maker's too, and its title lines up with the page's.
+- **`verify-win-settings-resize.mjs`**: The Settings window resizes by every
+  edge and corner.
+- **`verify-win-sandbox.mjs`**: Web pages are locked in by Windows, and no
+  port is open.
 - **`verify-win-tab-drag.mjs`**: A tab dragged out of the sidebar and back,
   and into a split.
 - **`verify-win-touchpad.mjs`**: Two-finger swipes with Windows' own glide.

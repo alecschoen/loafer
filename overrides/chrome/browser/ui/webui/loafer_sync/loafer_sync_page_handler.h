@@ -43,12 +43,17 @@ class LoaferSyncPageHandler : public loafer_sync::mojom::PageHandler,
                   const std::string& remote_fp,
                   const std::string& sig,
                   VerifyDtlsCallback callback) override;
-  void SignPair(const std::string& peer,
-                const std::string& room,
-                SignPairCallback callback) override;
+  void PairCommit(const std::string& peer,
+                  const std::string& room,
+                  PairCommitCallback callback) override;
+  void PairReveal(const std::string& peer,
+                  const std::string& room,
+                  const std::string& peer_commit,
+                  PairRevealCallback callback) override;
   void PairPeer(const std::string& peer,
                 const std::string& name,
                 const std::string& room,
+                const std::string& nonce,
                 const std::string& sig,
                 PairPeerCallback callback) override;
   void PairConfirmedByPeer(bool match) override;

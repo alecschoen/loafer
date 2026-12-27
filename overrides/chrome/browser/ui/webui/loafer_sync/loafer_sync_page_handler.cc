@@ -76,20 +76,32 @@ void LoaferSyncPageHandler::VerifyDtls(const std::string& peer,
                           service_->VerifyDtls(peer, local_fp, remote_fp, sig));
 }
 
-void LoaferSyncPageHandler::SignPair(const std::string& peer,
-                                     const std::string& room,
-                                     SignPairCallback callback) {
-  std::move(callback).Run(service_ ? service_->SignPair(peer, room)
+void LoaferSyncPageHandler::PairCommit(const std::string& peer,
+                                       const std::string& room,
+                                       PairCommitCallback callback) {
+  std::move(callback).Run(service_ ? service_->PairCommit(peer, room)
                                    : std::string());
+}
+
+void LoaferSyncPageHandler::PairReveal(const std::string& peer,
+                                       const std::string& room,
+                                       const std::string& peer_commit,
+                                       PairRevealCallback callback) {
+  std::string nonce, sig;
+  if (service_) {
+    service_->PairReveal(peer, room, peer_commit, &nonce, &sig);
+  }
+  std::move(callback).Run(nonce, sig);
 }
 
 void LoaferSyncPageHandler::PairPeer(const std::string& peer,
                                      const std::string& name,
                                      const std::string& room,
+                                     const std::string& nonce,
                                      const std::string& sig,
                                      PairPeerCallback callback) {
   std::move(callback).Run(service_ &&
-                          service_->PairPeer(peer, name, room, sig));
+                          service_->PairPeer(peer, name, room, nonce, sig));
 }
 
 void LoaferSyncPageHandler::PairConfirmedByPeer(bool match) {

@@ -1,5 +1,5 @@
-/* Loafer sidebar. Palette from brand/kit tokens; --accent is per-space and
-   will be driven by SpacesService in phase C. */
+/* Loafer's sidebar. Palette from brand/kit tokens, until the space's colours
+   arrive (below). */
 
 :root {
   /* First paint only. The space's colour IS the panel: sidebar.ts overwrites
@@ -421,6 +421,18 @@ button {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* A site's name too long for the bar loses its start, not its end, which says
+   whose site it is (LOAF-646). The line runs from the right, so that it is cut
+   on the left; the name in it still reads from the left. */
+.urlchip.site .host {
+  direction: rtl;
+  text-align: left;
+}
+
+.urlchip .host bdi {
+  direction: ltr;
 }
 
 /* No page on screen: a hint, not an address (LOAF-71). */
@@ -1220,7 +1232,7 @@ body.dl-open footer .sp.on:hover {
   opacity: 1;
 }
 
-/* --- drag & drop feedback (phase B.6) --- */
+/* --- drag & drop feedback --- */
 
 /* Drag and drop (pointer-based, see sidebar.ts). */
 body.dragging {
@@ -1350,7 +1362,7 @@ body.dragging:not(.space-reorder) .pinned-list:empty {
   background: var(--drop-line);
 }
 
-/* Spaces (phase C1). All the same size, centred; with too many to fit
+/* Spaces. All the same size, centred; with too many to fit
    they scroll sideways, and "safe" keeps the first ones reachable. The
    glyphs stay emoji or a letter until the space icons (LOAF-74). */
 footer .spaces {
@@ -1362,6 +1374,11 @@ footer .spaces {
   justify-content: safe center;
   overflow-x: auto;
   scrollbar-width: none;
+
+  /* A row that scrolls cuts off what is outside its box: room for the lit
+     icon's shadow, taken back so nothing moves (LOAF-627). */
+  padding-block: 4px;
+  margin-block: -4px;
 }
 
 footer .sp[data-space] {
@@ -2040,7 +2057,7 @@ body.sheet-open footer {
   outline-offset: 2px;
 }
 
-/* Pinned URL slots (phase C3). */
+/* Pinned URL slots. */
 .tab.pin-slot .fi {
   border-radius: 50%;
 }
@@ -2150,7 +2167,7 @@ body.sheet-open footer {
   }
 }
 
-/* Folders (phase C4): our own nested tree per space. A folder pictogram in
+/* Folders: our own nested tree per space. A folder pictogram in
    the folder's colour, closed or open, and a name that reads like a tab
    title -- the same size, the full text colour, the same row (LOAF-82). */
 .folder {
@@ -2318,7 +2335,7 @@ body.sheet-open footer {
   padding-left: calc(10px + var(--depth, 0) * 14px);
 }
 
-/* Empty states (phase C5). */
+/* Empty states. */
 .hint {
   font-size: var(--loafer-text-caption);
   color: var(--text-dim);

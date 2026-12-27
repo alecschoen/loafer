@@ -28,8 +28,14 @@ interface PageHandler {
   SignDtls(string peer, string local_fp, string remote_fp) => (string sig);
   VerifyDtls(string peer, string local_fp, string remote_fp, string sig)
       => (bool ok);
-  SignPair(string peer, string room) => (string sig);
-  PairPeer(string peer, string name, string room, string sig) => (bool ok);
+  // Pairing's lock-in (LOAF-639): this device's seal for |peer|; its number
+  // and signature once |peer|'s seal is in; then |peer|'s own, checked. Empty
+  // when refused.
+  PairCommit(string peer, string room) => (string commit);
+  PairReveal(string peer, string room, string peer_commit)
+      => (string nonce, string sig);
+  PairPeer(string peer, string name, string room, string nonce, string sig)
+      => (bool ok);
   PairConfirmedByPeer(bool match);
   PairClosed(string reason);
   BuildState(string peer) => (string json);

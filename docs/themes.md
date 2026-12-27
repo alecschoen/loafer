@@ -20,6 +20,14 @@ window stays black, in Loafer's look.
 All are named after shoes, in the order Settings and the quick start show them.
 Four have another name in the code and in what is saved.
 
+The same space in each:
+
+| Loafer | Oxford | Slipper |
+|---|---|---|
+| ![A Loafer window in Loafer](screenshots/tour/theme-loafer.webp) | ![A Loafer window in Oxford](screenshots/tour/theme-oxford.webp) | ![A Loafer window in Slipper](screenshots/tour/theme-slipper.webp) |
+| **Plimsoll** | **Clog** | **Brogue** |
+| ![A Loafer window in Plimsoll](screenshots/tour/theme-plimsoll.webp) | ![A Loafer window in Clog](screenshots/tour/theme-clog.webp) | ![A Loafer window in Brogue](screenshots/tour/theme-brogue.webp) |
+
 | | Loafer | Oxford | Slipper | Plimsoll | Clog | Brogue |
 |---|---|---|---|---|---|---|
 | In the code | `loafer` | `oxford` | `pastel` | `notebook` | `poster` | `terminal` |
@@ -121,6 +129,9 @@ What the less obvious ones are:
 - **A hard shadow** has no blur and the text's colour, moved right and down by
   7% of `shadow` in px, 7 at most. Outlined tiles, cards and an open tab that
   isn't soft have it.
+- **Pointed at**, a player and a card get lighter where the tiles are filled.
+  Outlined ones, and those with a hard shadow, keep their background: a fill
+  there is a colour the theme doesn't have (LOAF-643).
 - **Patterns** are painted in the look's `mark` over its background: lines of
   two pixels in four, a grid of 1 px lines every 20 px, dots of 3 px every
   14 px. A gradient runs corner to corner, as a space's own does.

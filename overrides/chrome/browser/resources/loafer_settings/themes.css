@@ -61,6 +61,14 @@ html.worn:not(.flat) .win {
     line-height: 1.1;
   }
 
+  :scope.frame-buttons .title {
+    line-height: 1.1;
+  }
+
+  :scope.frame-buttons .title::before {
+    font-size: calc(40px * var(--loafer-heading-scale) * var(--loafer-caps-scale, 1));
+  }
+
   .sub-heading,
   body.searching .group-page::before {
     margin: 18px 0 0;
@@ -114,6 +122,10 @@ html.worn:not(.flat) .win {
 
   :scope.frame-buttons .content {
     margin-top: 32px;
+  }
+
+  :scope.frame-buttons .side > .drag {
+    padding-top: calc(44px + var(--loafer-line-part));
   }
 
   :scope.frame-buttons .scroll {

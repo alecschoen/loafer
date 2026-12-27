@@ -2,6 +2,56 @@
 
 Every version, newest first. Yours is in Settings, under About.
 
+## 1.1.2 (2026-12-28)
+
+### Better
+
+- **Sites with a cancelled certificate don't open.** A certificate proves a
+  website is the real one. When it was stolen, for example, it gets cancelled.
+  Loafer now knows which were, from Mozilla's list, and looks on your own
+  computer, so nobody hears which site you open.
+- **Safer pairing between your devices.** The six digits you compare when
+  pairing two devices now protect you better against someone in between. Both
+  devices need this version to pair. Devices you've paired already stay
+  paired.
+- **Widevine tells Google less.** When Loafer looks for a new Widevine, it no
+  longer says how much memory you have, what processor, which version of your
+  system, your language or when it last looked. Nor does it report how a
+  download went.
+- **Players and the theme picker fit every theme.** A player keeps its theme's
+  own background when you point at it, and in Settings the ring round a theme
+  follows the drawing's shape, for the mouse and the Tab key.
+
+### Fixed
+
+- **The ad blocker stops frames too.** Small pages from ad and tracking sites,
+  built into the page you're on, could still load and see your IP address. The
+  ad blocker now stops them as well.
+- **Links that open another app.** On KDE, some of these links came back as a
+  website that couldn't be reached. They now go to the app, and the empty
+  window they opened in closes by itself.
+- **A long site name shows whose site it is.** A name too long for the search
+  bar now loses its start instead of its end, which is the part that says
+  whose site you're on.
+- **Small things that looked wrong.** Permission prompts are one colour on a
+  space with a gradient, the chosen space's icon has its whole shadow, the
+  offline dinosaur is always in your space's colours, and no bar across the
+  window asks to continue where you left off, to be your default browser or,
+  on Windows, to be pinned or open your PDFs.
+- **Windows: Settings and Oxford.** The Settings window can be made larger or
+  smaller by its edges and corners, moves by its top while you make a theme,
+  and scrolls its list when it's small. In Oxford the line round the page is
+  no longer doubled at the top left.
+- **Sync keeps your order, and finds its way back.** Pairing two devices, or
+  renaming a pin on one, no longer changes the order of the pins and folders
+  on the other. And devices that sync through your server's relay find each
+  other again when the connection drops after more than ten minutes.
+- **Nothing to Google by itself.** A few things still asked Google when you
+  used them: your location, a site that turns speech into text, and filling in
+  a saved address. Loafer now stops anything it would send to Google itself,
+  unless you switched on the Web Store or Widevine. Websites that use Google
+  work as before.
+
 ## 1.1.1 (2026-12-26)
 
 ### Better

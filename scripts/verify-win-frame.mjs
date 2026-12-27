@@ -20,7 +20,11 @@
 //   the card's top corners are the strip's colour, the page's white past
 //   the curves. With WIN_FRAME_SHOT=<file.png>, a screenshot of it out.
 // - The same in Oxford (LOAF-597): the theme's line round the page along the
-//   strip's bottom and round the corner, where it is with the sidebar docked.
+//   strip's bottom and round the corner, where it is with the sidebar docked;
+//   and there alone (LOAF-650): above the corners, at both sides of the page,
+//   nothing of the page's own line is left beside the strip. The same in Clog,
+//   whose line is 3 px. The strip still comes out only right of the sidebar's
+//   edge.
 // - An empty window with the sidebar hidden (LOAF-507): the sidebar's card is
 //   held out, and the window's top edge still brings the strip, under the
 //   card, which stays; its buttons work, and over the card the window is the
@@ -64,9 +68,10 @@ async function until(fn, ms = 8000, step = 200) {
 const log = path.join(TMP, 'chrome.log');
 // Home in Loafer's look, and an empty space in Oxford.
 fs.mkdirSync(path.join(TMP, 'profile', 'Default'), {recursive: true});
-fs.writeFileSync(path.join(TMP, 'profile', 'Default', 'Preferences'), JSON.stringify({loafer: {spaces: {folders_v2: true, next_id: 3, favorites: [], spaces: [
+fs.writeFileSync(path.join(TMP, 'profile', 'Default', 'Preferences'), JSON.stringify({loafer: {spaces: {folders_v2: true, next_id: 4, favorites: [], spaces: [
   {id: 1, name: 'Home', emoji: 'icon:house', color: '#1e2b4a', color2: '', text: 'auto', folders: [], pins: []},
-  {id: 2, name: 'Oxford', emoji: 'icon:briefcase', color: '#1e2b4a', color2: '', text: 'auto', theme: 'oxford', look: 'oxford', folders: [], pins: []}]}}}));
+  {id: 2, name: 'Oxford', emoji: 'icon:briefcase', color: '#1e2b4a', color2: '', text: 'auto', theme: 'oxford', look: 'oxford', folders: [], pins: []},
+  {id: 3, name: 'Clog', emoji: 'icon:leaf', color: '#1e2b4a', color2: '', text: 'auto', theme: 'poster', look: 'poster', folders: [], pins: []}]}}}));
 const child = spawn(BIN, [
   '--test-type', '--disable-audio-output', '--disable-features=OptimizationHints,MediaRouter',
   '--password-store=basic', '--loafer-no-animations', `--user-data-dir=${path.join(TMP, 'profile')}`,
@@ -354,8 +359,39 @@ console.log('>> hidden, an empty window, in Oxford');
     if (page && process.env.WIN_FRAME_SHOT) {
       spawnSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'win/vm.sh'), ['shot', process.env.WIN_FRAME_SHOT.replace(/\.png$/, '-oxford.png')], {encoding: 'utf8'});
     }
+    // The corners, row by row down each side of the page: the line's own
+    // columns just outside it, and the strip's colour beside them.
+    const corners = async (v, name, line, band, w) => {
+      const L = v.page.x, R = v.page.x + v.page.w, cols = [...Array(w).keys()];
+      const above = [16, 20, 24, STRIP - w - 2], under = STRIP + CORNER + 4;
+      const at = [['left', cols.map(c => L - 1 - c)], ['right', cols.map(c => R + c)]];
+      const pts = at.flatMap(([, xs]) => [...above, under].flatMap(y => xs.map(px_ => [px_, y])));
+      const got = await probe(`Out-Json @(${pts.map(([a, b]) => `[LoaferProbe]::Pixel(${a}, ${b})`).join(', ')})`, `${name}'s corners`);
+      const n = above.length * w;
+      at.forEach(([side], i) => {
+        const part = (got || []).slice(i * (n + w), (i + 1) * (n + w)), top = part.slice(0, n), foot = part.slice(n);
+        check(top.length === n && top.every(p => is(rgb(p), band)), `${name}: beside the page's top ${side} corner the strip alone, no second line (${[...new Set(top)]})`);
+        check(foot.length === w && foot.every(p => is(rgb(p), line)), `${name}: and under the ${side} corner the page's line goes on (${foot})`);
+      });
+      check(v.hotZone?.x >= MARGIN && v.strip.x < v.hotZone.x, `${name}: the strip starts left of the page, over its line; the pointer brings it out only right of the sidebar's edge (${v.strip.x}, ${v.hotZone?.x})`);
+    };
+    if (page) await corners(page, 'Oxford', [0x45, 0x41, 0x3a], [0x0b, 0x0b, 0x0c], 1);
     await probe(`[LoaferProbe]::Move(${x}, 400); Out-Json @{moved = $true}`, 'down');
     if (made) await br.send('Target.closeTarget', {targetId: made});
+
+    await go(3);
+    const clog = (await br.send('Target.createTarget', {url: 'data:text/html,<title>White</title><body style="background:%23fff">'})).result?.targetId;
+    await until(async () => { const v = await snapshot(); return v?.sidebar && v.sidebar.w <= MARGIN; });
+    await probe(`[LoaferProbe]::Move(${x}, 300); Start-Sleep -Milliseconds 600; [LoaferProbe]::Move(${x}, 2); Out-Json @{moved = $true}`, 'top edge');
+    const cp = await until(async () => { const v = await snapshot(); return v?.strip?.visible && v?.buttons?.visible ? v : null; }, 3000, 100);
+    check(!!cp, `Clog: the strip out over a page (${fmt(cp?.strip)})`);
+    await sleep(400);
+    if (cp) await corners(cp, 'Clog', [0x11, 0x11, 0x11], [0xff, 0xd4, 0x00], 3);
+    if (cp && process.env.WIN_FRAME_SHOT) {
+      spawnSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'win/vm.sh'), ['shot', process.env.WIN_FRAME_SHOT.replace(/\.png$/, '-clog.png')], {encoding: 'utf8'});
+    }
+    await probe(`[LoaferProbe]::Move(${x}, 400); Out-Json @{moved = $true}`, 'down');
+    if (clog) await br.send('Target.closeTarget', {targetId: clog});
   }
   await go(1); await sleep(600);
   await key('rawKeyDown'); await key('keyUp');
