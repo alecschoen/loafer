@@ -1,0 +1,17 @@
+--- a/chrome/browser/extensions/updater/extension_updater.h
++++ b/chrome/browser/extensions/updater/extension_updater.h
+@@ -301,7 +301,14 @@
+   // Removes extensions that can't or shouldn't be updated from the `ids`.
+   void EraseUnupdatableIds(std::set<ExtensionId>& ids) const;
+ 
++  // Loafer (LOAF-675): an update check just got an answer about |id|: from
++  // the store, or from its own site.
++  void SetLoaferLastCheck(const ExtensionId& id);
++
+   // Implementation of ExtensionDownloaderDelegate.
++  void OnLoaferStoreMarks(const ExtensionId& id,
++                          const LoaferStoreMarks& marks) override;
++  bool LoaferStoreAllowed(DownloadFetchPriority priority) const override;
+   void OnExtensionDownloadStageChanged(const ExtensionId& id,
+                                        Stage stage) override;
+   void OnExtensionUpdateFound(const ExtensionId& id,

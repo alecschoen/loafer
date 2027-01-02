@@ -1,0 +1,12 @@
+--- a/components/resources/BUILD.gn
++++ b/components/resources/BUILD.gn
+@@ -105,7 +105,8 @@
+     deps += [ "//components/resources/ssl/ssl_error_assistant:make_ssl_error_assistant_protobuf" ]
+   }
+ 
+-  if (safe_browsing_mode > 0) {
++  # Loafer (LOAF-671): the table of file types, on desktop too.
++  if (safe_browsing_mode > 0 || !is_android) {
+     deps += [ "//components/safe_browsing/content/resources/download_file_types:make_file_types_protobuf" ]
+   }
+ 

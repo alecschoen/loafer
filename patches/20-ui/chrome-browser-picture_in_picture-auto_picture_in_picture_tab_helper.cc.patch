@@ -54,3 +54,22 @@
    // Don't try to autopip if picture-in-picture is currently disabled.
    if (PictureInPictureWindowManager::GetInstance()
            ->IsPictureInPictureDisabled()) {
+@@ -1061,7 +1087,8 @@
+ AutoPictureInPictureTabHelper::CreateOverlayPermissionViewIfNeeded(
+     base::OnceClosure close_pip_cb,
+     views::View* anchor_view,
+-    views::BubbleBorder::Arrow arrow) {
++    views::BubbleBorder::Arrow arrow,
++    bool loafer_own_window) {
+   // Check both preconditions and "in pip", since we don't know if pip is
+   // officially ready yet or not.  This might be during the opening of the pip
+   // window, so we might not know about it yet.
+@@ -1077,7 +1104,7 @@
+ 
+   return auto_pip_setting_helper_->CreateOverlayViewIfNeeded(
+       std::move(close_pip_cb), auto_pip_trigger_reason_, GetUkmSourceId(),
+-      anchor_view, arrow);
++      anchor_view, arrow, loafer_own_window);
+ }
+ #endif  // !BUILDFLAG(IS_ANDROID)
+ 

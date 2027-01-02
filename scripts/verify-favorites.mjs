@@ -14,7 +14,7 @@
 //   - With animations on, slowed: a drag held over one place settles there
 //     and stays -- the tile making room glides from under the pointer, and
 //     taken for the place pointed at, it was swapped back and forth ten
-//     times a second (Alec, 2026-10-27).
+//     times a second (2026-10-27).
 //
 //   node scripts/verify-favorites.mjs <chrome binary> <port>
 //

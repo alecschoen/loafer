@@ -106,10 +106,10 @@ function sidebar(): HTMLElement {
   today.append(add, rowOf('Example page', '#e08a50', 'active'), rowOf('Slip-on shoes', '#6aa9e0', ''));
   lists.append(pins, divider, today);
 
-  const card = el('div', 'wn-card'), text = el('span', 'wn-text'), icon = el('span', 'wn-ic');
+  const card = el('div', 'wn-card dl-card'), text = el('span', 'wn-text'), icon = el('span', 'wn-ic');
   icon.append(lucideIcon('arrow-down-to-line'));
-  text.append(el('span', 'wn-title', 'report.pdf'), el('span', 'wn-sub', '64%'));
-  card.append(icon, text, el('span', 'wn-time'));
+  text.append(el('span', 'wn-title', 'report.pdf'), el('span', 'wn-sub', '4.2 of 6.6 MB · 8 s left'));
+  card.append(icon, text, el('span', 'dl-line'));
 
   const foot = el('footer'), spaces = el('span', 'spaces');
   spaces.id = 'spaces';

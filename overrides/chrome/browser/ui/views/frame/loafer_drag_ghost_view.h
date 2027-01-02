@@ -6,14 +6,20 @@
 #ifndef CHROME_BROWSER_UI_VIEWS_FRAME_LOAFER_DRAG_GHOST_VIEW_H_
 #define CHROME_BROWSER_UI_VIEWS_FRAME_LOAFER_DRAG_GHOST_VIEW_H_
 
+#include <memory>
+
 #include "base/functional/callback.h"
+#include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
+#include "build/build_config.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/gfx/geometry/point.h"
+#include "ui/gfx/geometry/vector2d.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/views/view.h"
+#include "ui/views/view_tracker.h"
 
 // How the ghost moves (LOAF-351), as the sidebar's own ghost does
 // (sidebar.ts liftGhost, LOAF-337): lifted as it's picked up, growing to
@@ -21,7 +27,7 @@
 // --loafer-no-animations or reduced motion -- the ghost is then the flat card
 // it always was -- and --loafer-motion-scale stretches it. Shared by the
 // ghost over the window and the desktop drag's picture. (A tilt by sideways
-// speed went in with the lift and came out again: "a bit tacky", Alec,
+// speed went in with the lift and came out again: "a bit tacky",
 // 2026-10-20.)
 class LoaferGhostMotion {
  public:
@@ -49,6 +55,10 @@ class LoaferGhostMotion {
   base::RepeatingTimer timer_;
 };
 
+namespace views {
+class Widget;
+}
+
 class LoaferDragGhostView : public views::View {
   METADATA_HEADER(LoaferDragGhostView, views::View)
 
@@ -75,7 +85,11 @@ class LoaferDragGhostView : public views::View {
   // What to draw: the row as the sidebar drew it, on a card of |card| with
   // corners of |radius| -- the sidebar's .drag-ghost. Hidden until placed;
   // the lift starts.
-  void SetContent(const gfx::ImageSkia& row, SkColor card, int radius);
+  // |from|, if given, is carried on instead.
+  void SetContent(const gfx::ImageSkia& row,
+                  SkColor card,
+                  int radius,
+                  const LoaferGhostMotion* from = nullptr);
   // The card's top left, in the host's coordinates; |visible| false hides it
   // (the pointer has left the window).
   void Place(const gfx::Point& origin, bool visible);
@@ -95,5 +109,40 @@ class LoaferDragGhostView : public views::View {
   int radius_ = 0;
   LoaferGhostMotion motion_;
 };
+
+#if BUILDFLAG(IS_WIN)
+// The same card in a small window of its own, following the pointer over
+// everything on the screen while Windows' own drag runs (LOAF-683). Given to
+// that drag as its picture, Windows draws it half see-through, and fades out
+// one this large (IDragSourceHelper has no setting for either).
+//
+// The mouse passes through it, so the drag finds what is under the pointer.
+class LoaferDragGhostWindow {
+ public:
+  // |host|'s own ghost, over the window, follows the pointer too until this
+  // one is on the screen: no moment without a card.
+  LoaferDragGhostWindow(views::View* host,
+                        const gfx::ImageSkia& row,
+                        SkColor card,
+                        int radius,
+                        const LoaferGhostMotion& from,
+                        const gfx::Vector2d& grab);
+  LoaferDragGhostWindow(const LoaferDragGhostWindow&) = delete;
+  LoaferDragGhostWindow& operator=(const LoaferDragGhostWindow&) = delete;
+  ~LoaferDragGhostWindow();
+
+ private:
+  void Follow();
+  void Shown();
+
+  views::ViewTracker host_;
+  const gfx::Vector2d grab_;
+  gfx::Size size_;
+  gfx::Point at_;
+  std::unique_ptr<views::Widget> widget_;
+  base::RepeatingTimer timer_;
+  base::WeakPtrFactory<LoaferDragGhostWindow> weak_factory_{this};
+};
+#endif  // BUILDFLAG(IS_WIN)
 
 #endif  // CHROME_BROWSER_UI_VIEWS_FRAME_LOAFER_DRAG_GHOST_VIEW_H_

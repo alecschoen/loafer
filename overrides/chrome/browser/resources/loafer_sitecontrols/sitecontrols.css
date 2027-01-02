@@ -182,7 +182,7 @@ button {
   flex: none;
 }
 
-/* A permission's choices, centred under it (Alec, 2026-09-24). */
+/* A permission's choices, centred under it (2026-09-24). */
 .seg {
   position: relative;
   display: flex;

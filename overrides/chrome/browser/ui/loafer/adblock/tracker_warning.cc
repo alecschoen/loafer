@@ -4,14 +4,18 @@
 #include <memory>
 #include <set>
 
+#include "base/callback_list.h"
+#include "base/functional/bind.h"
 #include "base/strings/escape.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/time/time.h"
+#include "base/timer/timer.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/loafer/adblock/adblock_factory.h"
 #include "chrome/browser/ui/loafer/adblock/adblock_service.h"
 #include "chrome/browser/ui/loafer/shell/lucide_icons.h"
 #include "components/prefs/pref_service.h"
@@ -22,6 +26,8 @@
 #include "components/security_interstitials/content/settings_page_helper.h"
 #include "components/security_interstitials/core/controller_client.h"
 #include "components/security_interstitials/core/metrics_helper.h"
+#include "content/public/browser/browser_context.h"
+#include "content/public/browser/loafer_connect_ahead.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/navigation_throttle.h"
@@ -56,11 +62,33 @@ class Passed : public content::WebContentsUserData<Passed> {
 
 WEB_CONTENTS_USER_DATA_KEY_IMPL(Passed);
 
-PrefService* PrefsFor(content::WebContents* contents) {
+PrefService* PrefsFor(content::BrowserContext* context) {
   // The original profile's, so a private window follows the normal one.
-  return Profile::FromBrowserContext(contents->GetBrowserContext())
-      ->GetOriginalProfile()
-      ->GetPrefs();
+  return Profile::FromBrowserContext(context)->GetOriginalProfile()->GetPrefs();
+}
+
+PrefService* PrefsFor(content::WebContents* contents) {
+  return PrefsFor(contents->GetBrowserContext());
+}
+
+// Whether the settings leave |url|'s site to the lists: the warning on, and
+// the site neither opened without one since nor allowed in its site controls.
+bool MayWarn(PrefService* prefs, const GURL& url) {
+  if (!url.SchemeIsHTTPOrHTTPS() || url.host().empty() ||
+      url.HostIsIPAddress()) {
+    return false;
+  }
+  return prefs->GetBoolean(kWarnTrackersPref) &&
+         !prefs->GetDict(kWarnSkipPref).contains(url.host()) &&
+         LevelFor(prefs, url.host()) != SiteLevel::kAllowBoth;
+}
+
+// What the lists have |url|'s site as.
+Kind SiteKind(PrefService* prefs, const GURL& url) {
+  const std::string host(url.host());
+  return Service::Get().Check(
+      GURL(std::string(url.scheme()) + "://" + host + "/"), GURL(kElsewhere),
+      "other", LevelFor(prefs, host));
 }
 
 std::string Icon() {
@@ -289,28 +317,35 @@ class Throttle : public content::NavigationThrottle {
   }
 
  private:
+  // How long a page waits for the lists, right after launch (as a frame does,
+  // adblock_frames.cc).
+  static constexpr base::TimeDelta kHoldLimit = base::Seconds(5);
+
   ThrottleCheckResult Check() {
     content::NavigationHandle* handle = navigation_handle();
     content::WebContents* contents = handle->GetWebContents();
     const GURL& url = handle->GetURL();
-    if (!url.SchemeIsHTTPOrHTTPS() || url.host().empty() ||
-        url.HostIsIPAddress()) {
-      return PROCEED;
-    }
     PrefService* prefs = PrefsFor(contents);
-    const std::string host(url.host());
-    if (!prefs->GetBoolean(kWarnTrackersPref) ||
-        prefs->GetDict(kWarnSkipPref).contains(host)) {
+    if (!MayWarn(prefs, url)) {
       return PROCEED;
     }
     if (const Passed* passed = Passed::FromWebContents(contents);
-        passed && passed->hosts.contains(host)) {
+        passed && passed->hosts.contains(std::string(url.host()))) {
       return PROCEED;
     }
-    // The switch off, or the site allowed in its site controls: kAllowBoth.
-    const Kind kind = Service::Get().Check(
-        GURL(std::string(url.scheme()) + "://" + host + "/"), GURL(kElsewhere),
-        "other", LevelFor(prefs, host));
+    // The first page after launch can come before the lists do; it waits for
+    // them, or a tracker's page would open without the warning (LOAF-686).
+    Service& service = Service::Get();
+    if (!service.ready() && !hold_expired_) {
+      service.Prewarm();
+      lists_loaded_ = service.AddListsChangedCallback(
+          base::BindRepeating(&Throttle::Release, base::Unretained(this)));
+      hold_limit_.Start(
+          FROM_HERE, kHoldLimit,
+          base::BindOnce(&Throttle::OnHoldLimit, base::Unretained(this)));
+      return DEFER;
+    }
+    const Kind kind = SiteKind(prefs, url);
     if (kind == Kind::kNone) {
       return PROCEED;
     }
@@ -321,12 +356,79 @@ class Throttle : public content::NavigationThrottle {
     return ThrottleCheckResult(CANCEL, net::ERR_BLOCKED_BY_CLIENT,
                                std::move(html));
   }
+
+  void OnHoldLimit() {
+    hold_expired_ = true;  // the lists didn't come: the page goes on
+    Release();
+  }
+
+  // The held page, checked now (or let through, past kHoldLimit).
+  void Release() {
+    lists_loaded_ = {};
+    hold_limit_.Stop();
+    const ThrottleCheckResult result = Check();
+    // Either may delete `this`.
+    if (result.action() == PROCEED) {
+      Resume();
+    } else if (result.action() != DEFER) {
+      CancelDeferredNavigation(result);
+    }
+  }
+
+  base::CallbackListSubscription lists_loaded_;
+  base::OneShotTimer hold_limit_;
+  bool hold_expired_ = false;
+};
+
+// A page loaded ahead, whole, before anyone opens it.
+class PrerenderThrottle : public content::NavigationThrottle {
+ public:
+  explicit PrerenderThrottle(content::NavigationThrottleRegistry& registry)
+      : content::NavigationThrottle(registry) {}
+
+  ThrottleCheckResult WillStartRequest() override { return Check(); }
+  ThrottleCheckResult WillRedirectRequest() override { return Check(); }
+
+  const char* GetNameForLogging() override {
+    return "LoaferTrackerPrerenderThrottle";
+  }
+
+ private:
+  ThrottleCheckResult Check() {
+    content::NavigationHandle* handle = navigation_handle();
+    return MayReachAhead(handle->GetWebContents()->GetBrowserContext(),
+                           handle->GetURL())
+               ? PROCEED
+               : CANCEL;
+  }
 };
 
 }  // namespace
 
+bool MayReachAhead(content::BrowserContext* context, const GURL& url) {
+  PrefService* prefs = PrefsFor(context);
+  if (!MayWarn(prefs, url)) {
+    return true;
+  }
+  Service& service = Service::Get();
+  if (!service.ready()) {
+    service.Prewarm();
+    return false;
+  }
+  return SiteKind(prefs, url) == Kind::kNone;
+}
+
+void WatchConnectionsAhead() {
+  content::SetConnectAheadCheck(&MayReachAhead);
+  content::SetHintedFileCheck(&MayFetchHintedFile);
+}
+
 void MaybeAddTrackerWarning(content::NavigationThrottleRegistry& registry) {
   content::NavigationHandle& handle = registry.GetNavigationHandle();
+  if (handle.IsInPrerenderedMainFrame()) {
+    registry.AddThrottle(std::make_unique<PrerenderThrottle>(registry));
+    return;
+  }
   // The interstitial's tab helper is made as the first one shows
   // (AssociateBlockingPage), not with the tab.
   if (!handle.IsInPrimaryMainFrame()) {

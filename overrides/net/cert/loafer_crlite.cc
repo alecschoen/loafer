@@ -8,6 +8,7 @@
 #include "base/containers/span.h"
 #include "base/files/file_util.h"
 #include "base/no_destructor.h"
+#include "base/strings/string_view_util.h"
 #include "base/synchronization/lock.h"
 #include "base/thread_annotations.h"
 #include "crypto/hash.h"
@@ -19,10 +20,11 @@ namespace loafer::crlite {
 
 namespace {
 
-// The list in use. Swapped on the UI thread, read on the verifiers' own.
+// The lists in use. Swapped on the UI thread, read on the verifiers' own.
 struct InUse {
   base::Lock lock;
   scoped_refptr<const List> list GUARDED_BY(lock);
+  scoped_refptr<const OneCrl> one_crl GUARDED_BY(lock);
 };
 
 InUse& GetInUse() {
@@ -101,6 +103,19 @@ bool List::IsRevoked(
          Answer::Revoked;
 }
 
+OneCrl::OneCrl(base::flat_set<Entry> serials, base::flat_set<Entry> keys)
+    : serials_(std::move(serials)), keys_(std::move(keys)) {}
+OneCrl::~OneCrl() = default;
+
+bool OneCrl::Has(const bssl::ParsedCertificate& cert) const {
+  const bssl::ParsedTbsCertificate& tbs = cert.tbs();
+  const std::array<uint8_t, 32> key = crypto::hash::Sha256(tbs.spki_tlv);
+  return serials_.contains(Entry(base::as_string_view(tbs.issuer_tlv),
+                                 base::as_string_view(tbs.serial_number))) ||
+         keys_.contains(Entry(base::as_string_view(tbs.subject_tlv),
+                              base::as_string_view(key)));
+}
+
 void Use(scoped_refptr<const List> list) {
   InUse& in_use = GetInUse();
   {
@@ -110,10 +125,16 @@ void Use(scoped_refptr<const List> list) {
   // The old one, some 25 MB, goes here, outside the lock.
 }
 
+void UseOneCrl(scoped_refptr<const OneCrl> list) {
+  InUse& in_use = GetInUse();
+  base::AutoLock lock(in_use.lock);
+  in_use.one_crl.swap(list);
+}
+
 bool HasList() {
   InUse& in_use = GetInUse();
   base::AutoLock lock(in_use.lock);
-  return !!in_use.list;
+  return in_use.list || in_use.one_crl;
 }
 
 bool IsRevoked(const bssl::ParsedCertificate& cert,
@@ -126,6 +147,23 @@ bool IsRevoked(const bssl::ParsedCertificate& cert,
     list = in_use.list;
   }
   return list && list->IsRevoked(cert, issuer, scts);
+}
+
+std::optional<size_t> FindOnOneCrl(const bssl::ParsedCertificateList& path) {
+  InUse& in_use = GetInUse();
+  scoped_refptr<const OneCrl> list;
+  {
+    base::AutoLock lock(in_use.lock);
+    list = in_use.one_crl;
+  }
+  if (list) {
+    for (size_t i = 0; i + 1 < path.size(); ++i) {
+      if (list->Has(*path[i])) {
+        return i;
+      }
+    }
+  }
+  return std::nullopt;
 }
 
 }  // namespace loafer::crlite

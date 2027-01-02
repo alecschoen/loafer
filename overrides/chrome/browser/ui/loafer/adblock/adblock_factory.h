@@ -6,7 +6,9 @@
 // answered ERR_BLOCKED_BY_CLIENT and never leaves; the rest go on unchanged.
 // Navigations don't pass here: what a frame opens is checked by a throttle
 // (adblock_frames.h, LOAF-647), the tab's own by the tracker warning's
-// (tracker_warning.h, LOAF-421).
+// (tracker_warning.h, LOAF-421). Nor do the files a 103 answer names, which
+// the browser fetches itself, before the page is there: content/ asks about
+// each (loafer_connect_ahead.h, LOAF-702).
 //
 // Before the lists are first loaded (about a third of a second after the
 // browser starts), a request is held, not let through: the page the browser
@@ -34,7 +36,10 @@
 #include "services/network/public/mojom/url_loader_factory.mojom.h"
 #include "url/origin.h"
 
+class GURL;
+
 namespace content {
+class BrowserContext;
 class RenderFrameHost;
 }
 
@@ -47,6 +52,15 @@ class URLLoaderFactoryBuilder;
 }
 
 namespace loafer::adblock {
+
+// Whether a file named in the 103 answer of a page at |page| may be fetched
+// before that page is there: checked as the page's own request for it would
+// be. No while the lists are still loading; the page then asks for it itself.
+// Set beside the tracker warning's (WatchConnectionsAhead).
+bool MayFetchHintedFile(content::BrowserContext* context,
+                        const url::Origin& page,
+                        const GURL& url,
+                        network::mojom::RequestDestination destination);
 
 class URLLoaderFactory : public network::mojom::URLLoaderFactory {
  public:

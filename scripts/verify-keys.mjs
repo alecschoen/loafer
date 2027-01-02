@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Platforms: linux win
-// Loafer's default keys follow Arc for Windows (LOAF-186, Alec 2026-09-29).
+// Loafer's default keys follow Arc for Windows (LOAF-186, 2026-09-29).
 //
 // Ctrl+S shows and hides the sidebar, and Ctrl+B no longer does -- on a page
 // that uses Ctrl+S itself, pressed twice quickly, the first press the page's,

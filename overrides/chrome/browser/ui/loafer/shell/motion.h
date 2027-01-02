@@ -11,7 +11,7 @@
 // When the system asks for less motion (gfx::Animation::
 // PrefersReducedMotion(): on Linux, the desktop's animations switched off;
 // --force-prefers-reduced-motion in tests), an animation keeps only a short
-// fade: reduced, not off (Alec, LOAF-176).
+// fade: reduced, not off (LOAF-176).
 #ifndef CHROME_BROWSER_UI_LOAFER_SHELL_MOTION_H_
 #define CHROME_BROWSER_UI_LOAFER_SHELL_MOTION_H_
 

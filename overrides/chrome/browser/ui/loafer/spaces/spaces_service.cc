@@ -28,6 +28,7 @@
 #include "base/no_destructor.h"
 #include "base/scoped_multi_source_observation.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/command_line.h"
 #include "chrome/browser/browser_process.h"
@@ -63,6 +64,7 @@
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/color/loafer_space_color_mixer.h"
+#include "chrome/browser/ui/loafer/extensions/malware_notice.h"
 #include "chrome/browser/ui/loafer/shell/motion.h"
 #include "chrome/browser/ui/loafer/shell/placeholder_tab.h"
 #include "chrome/browser/ui/loafer/shell/own_themes.h"
@@ -105,6 +107,7 @@
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
+#include "url/url_constants.h"
 
 namespace loafer {
 
@@ -116,8 +119,8 @@ constexpr char kArchiveHoursPref[] = "loafer.spaces_archive_hours";
 // "color2", "text", "theme", "look", "oxford". Empty: kWindowSpaceColor, text
 // on auto, the theme for everywhere.
 constexpr char kWindowLookPref[] = "loafer.window_space_look";
-// Tabs stay until they're cleared, unless the user picks a time (Alec,
-// 2026-10-15; it was 12 hours). 0 is never.
+// Tabs stay until they're cleared, unless the user picks a time
+// (2026-10-15; it was 12 hours). 0 is never.
 constexpr int kDefaultArchiveHours = 0;
 // Set once folders are in the pinned area, holding pins (LOAF-82); a profile
 // without it has the old folders, which held tabs, and is migrated on load.
@@ -199,6 +202,13 @@ base::DictValue SpaceToDict(const Space& s) {
   return d;
 }
 
+// Whether an address can be a pin's or a favourite's. A javascript: one is no
+// page: opened, it would run in whatever page is on screen, with that site's
+// logins (LOAF-682). It could only come from a file someone else made.
+bool CanBeKept(const GURL& url) {
+  return url.is_valid() && !url.SchemeIs(url::kJavaScriptScheme);
+}
+
 std::vector<Favorite> FavoritesFromList(const base::ListValue* list) {
   std::vector<Favorite> out;
   if (!list) {
@@ -216,7 +226,7 @@ std::vector<Favorite> FavoritesFromList(const base::ListValue* list) {
     if (const std::string* t = fd->FindString("title")) {
       f.title = *t;
     }
-    if (f.url.is_valid()) {
+    if (CanBeKept(f.url)) {
       out.push_back(std::move(f));
     }
   }
@@ -525,7 +535,9 @@ DEFINE_SAFE_CAST_SUBCLASS(WindowBackground, views::Background)
 namespace {
 // "#rrggbb" -> SkColor. Anything else -> nullopt.
 std::optional<SkColor> ParseHexColor(const std::string& s) {
-  if (s.size() != 7 || s[0] != '#') {
+  // The digits by hand: HexStringToInt takes a sign and "0x" as well.
+  if (s.size() != 7 || s[0] != '#' ||
+      !std::all_of(s.begin() + 1, s.end(), base::IsHexDigit<char>)) {
     return std::nullopt;
   }
   int rgb = 0;
@@ -751,7 +763,8 @@ void SpacesService::Load() {
     if (const std::string* name = def->FindString("name"); name && !name->empty()) {
       default_profile_.name = *name;
     }
-    if (const std::string* color = def->FindString("color")) {
+    if (const std::string* color = def->FindString("color");
+        color && ParseHexColor(*color)) {
       default_profile_.color = *color;
     }
   }
@@ -763,7 +776,10 @@ void SpacesService::Load() {
       if (id > 0 && name && !name->empty()) {
         const std::string* color = pd->FindString("color");
         space_profiles_.push_back(
-            {id, *name, color ? *color : kProfileColors[id % std::size(kProfileColors)]});
+            {id, *name,
+             color && ParseHexColor(*color)
+                 ? *color
+                 : kProfileColors[id % std::size(kProfileColors)]});
         next_profile_id_ = std::max(next_profile_id_, id + 1);
       }
     }
@@ -795,14 +811,18 @@ void SpacesService::Load() {
     if (s.id <= 0) {
       continue;
     }
-    s.name = *sd->FindString("name");
+    // A damaged one's name and colour are a new space's (LOAF-699).
+    const std::string* name = sd->FindString("name");
+    s.name = name && !name->empty()
+                 ? *name
+                 : "Space " + base::NumberToString(spaces_.size() + 1);
     if (const std::string* e = sd->FindString("emoji")) {
       s.emoji = *e;
     }
-    if (const std::string* c = sd->FindString("color")) {
-      s.color = *c;
-    }
-    if (const std::string* c2 = sd->FindString("color2")) {
+    const std::string* c = sd->FindString("color");
+    s.color = c && ParseHexColor(*c) ? *c : NextColor();
+    if (const std::string* c2 = sd->FindString("color2");
+        c2 && ParseHexColor(*c2)) {
       s.color2 = *c2;
     }
     // Profiles from before LOAF-73 have no text mode: "auto", the old rule.
@@ -828,8 +848,9 @@ void SpacesService::Load() {
           f.name = *n;
         }
         f.parent_id = fd->FindInt("parent").value_or(0);
-        if (const std::string* c = fd->FindString("color")) {
-          f.color = *c;
+        if (const std::string* fc = fd->FindString("color");
+            fc && ParseHexColor(*fc)) {
+          f.color = *fc;
         }
         f.collapsed = fd->FindBool("collapsed").value_or(false);
         f.position = fd->FindInt("pos").value_or(0);
@@ -857,7 +878,7 @@ void SpacesService::Load() {
         if (const std::string* n = pd->FindString("name")) {
           p.name = *n;
         }
-        if (p.url.is_valid()) {
+        if (CanBeKept(p.url)) {
           s.pins.push_back(std::move(p));
         }
       }
@@ -882,9 +903,9 @@ void SpacesService::Load() {
     }
   }
   // Folders moved from Today to the pinned area (LOAF-82). Folders saved
-  // before then held tabs, not pins: they are dissolved, as Alec chose -- the
-  // tabs in them are loose Today tabs again, since a tab's folder is no
-  // longer read -- and the pins keep their order at the top level.
+  // before then held tabs, not pins: they are dissolved, as the maintainer
+  // chose -- the tabs in them are loose Today tabs again, since a tab's folder
+  // is no longer read -- and the pins keep their order at the top level.
   if (!d.FindBool(kPinnedFoldersKey).value_or(false)) {
     for (Space& s : spaces_) {
       s.folders.clear();
@@ -1354,7 +1375,7 @@ int SpacesService::PullTab(content::WebContents* contents,
     return TabStripModel::kNoTab;
   }
   // On screen where it lived: that window keeps a picture of it rather than
-  // jumping to another tab (Alec, 2026-09-25, as Arc does). The picture is
+  // jumping to another tab (2026-09-25, as Arc does). The picture is
   // asked for now, before the page moves, and lands a frame or so later.
   // Half of a split on screen counts, whichever half (LOAF-115): both are,
   // and both go, so the picture is the split -- each half where it was.
@@ -1826,7 +1847,7 @@ void SpacesService::OnBrowserCreated(BrowserWindowInterface* browser) {
     return;
   }
   // A new window -- Ctrl+N, or a second launch -- opens on the space of the
-  // window it came from: the one used last (Alec, 2026-09-25). Not a
+  // window it came from: the one used last (2026-09-25). Not a
   // window session restore brings back: its tabs say where it was.
   if (!ShouldTrackBrowser(browser) || SessionRestore::IsRestoring(profile_)) {
     return;
@@ -1940,6 +1961,7 @@ std::vector<const Space*> SpacesService::SpacesFor(int32_t window_id) const {
 
 void SpacesService::OnBrowserActivated(BrowserWindowInterface* browser) {
   NoteUsed(browser);
+  SayMalwareSwitchedOffIn(browser);
 }
 
 void SpacesService::NoteUsed(BrowserWindowInterface* window) {
@@ -1988,7 +2010,7 @@ int32_t SpacesService::CreateSpace(const std::string& name,
   s.name = name.empty() ? "Space " + base::NumberToString(spaces_.size() + 1)
                         : name;
   s.emoji = emoji;
-  s.color = color.empty() ? NextColor() : color;
+  s.color = ParseHexColor(color) ? color : NextColor();
   if (ParseHexColor(color2)) {
     s.color2 = color2;
   }
@@ -2040,13 +2062,16 @@ bool SpacesService::RenameSpaceProfile(int32_t id, const std::string& name) {
 }
 
 bool SpacesService::SetSpaceProfileColor(int32_t id, const std::string& color) {
-  if (id == 0 && color.size() == 7 && color[0] == '#') {
+  if (!ParseHexColor(color)) {
+    return false;
+  }
+  if (id == 0) {
     default_profile_.color = color;
     NotifySpaces();
     return true;
   }
   for (SpaceProfile& p : space_profiles_) {
-    if (p.id == id && color.size() == 7 && color[0] == '#') {
+    if (p.id == id) {
       p.color = color;
       NotifySpaces();
       return true;
@@ -2513,7 +2538,7 @@ void SpacesService::ApplySpaceOutline(int32_t window_id, bool cross_fade) {
     // (LOAF-14, LOAF-131): the window's user colour, which
     // AddLoaferSpaceColorMixer turns into the sidebar's menu colours. Per
     // window, where the profile's theme was last-switch-wins for all of
-    // them. Always: "Colour the window too" went, Alec wanted them to follow
+    // them. Always: "Colour the window too" went, they are to follow
     // the space (LOAF-195). The saved colour, not a preview: each change
     // re-themes every view in the window and its pages' colours, too much
     // for a drag.
@@ -2548,6 +2573,15 @@ void SpacesService::ApplySpaceOutline(int32_t window_id, bool cross_fade) {
         loafer::shell::SetPlaceholderTint(
             contents, tint ? std::optional<SkColor>(tint->from) : std::nullopt,
             tint ? tint->to : std::nullopt);
+        // And is that space's: left another's, a page typed into it, or a tab
+        // opened over it, had that one's logins (LOAF-681).
+        const SpaceTabData* data = SpaceTabData::FromWebContents(contents);
+        auto active = active_space_by_window_.find(window_id);
+        if (data && data->space_id() &&
+            active != active_space_by_window_.end() &&
+            data->space_id() != active->second) {
+          TagTab(contents, active->second);
+        }
       }
     }
     return;
@@ -3595,7 +3629,8 @@ bool SpacesService::SetFolderColor(int32_t space_id,
                                    int32_t folder_id,
                                    const std::string& color) {
   SpaceFolder* f = FindFolder(FindSpace(space_id), folder_id);
-  if (!f) {
+  // Empty: the space's own.
+  if (!f || (!color.empty() && !ParseHexColor(color))) {
     return false;
   }
   f->color = color;
@@ -3782,7 +3817,7 @@ int32_t SpacesService::AddPin(int32_t space_id,
                               int32_t folder_id,
                               int index) {
   Space* s = FindSpace(space_id);
-  if (!s || !url.is_valid()) {
+  if (!s || !CanBeKept(url)) {
     return 0;
   }
   if (folder_id != 0 && !FindFolder(s, folder_id)) {
@@ -3836,7 +3871,7 @@ bool SpacesService::SetPinUrl(int32_t space_id,
                               int32_t pin_id,
                               const GURL& url) {
   Space* s = FindSpace(space_id);
-  if (!s || !url.is_valid()) {
+  if (!s || !CanBeKept(url)) {
     return false;
   }
   SpacePin* pin = nullptr;
@@ -4151,7 +4186,7 @@ void SpacesService::NotifyFavorites(int32_t profile_id) {
 bool SpacesService::AddFavorite(int32_t profile_id,
                                 const GURL& url,
                                 const std::string& title) {
-  if (!url.is_valid()) {
+  if (!CanBeKept(url)) {
     return false;
   }
   const int32_t key = FavoritesKey(profile_id);
@@ -4211,7 +4246,7 @@ void SpacesService::SetSeparateFavorites(bool on, bool copy) {
       favorites_[p.id] = copy ? shared : std::vector<Favorite>();
     }
   } else {
-    // One list again (Alec, 2026-10-30): the default's, then each profile's
+    // One list again (2026-10-30): the default's, then each profile's
     // in the order they were made, a URL already in it not added twice.
     for (const SpaceProfile& p : space_profiles_) {
       const auto it = favorites_.find(p.id);
@@ -4330,7 +4365,7 @@ bool SpacesService::CanUnload(content::WebContents* contents) {
       !contents->GetPrimaryMainFrame()->IsRenderFrameLive()) {
     return false;  // nothing running: unloaded already, or never loaded
   }
-  // On screen in its window: never (Alec, 2026-10-29). Chromium protects
+  // On screen in its window: never (2026-10-29). Chromium protects
   // the active tab too; said here so it's no matter of its rules.
   tabs::TabInterface* tab = tabs::TabInterface::MaybeGetFromContents(contents);
   if (!tab || tab->IsActivated()) {
@@ -4631,9 +4666,14 @@ void SpacesService::OnTabStripModelChanged(
       }
     }
   }
+  // A tab a page of another space opened came on screen (LOAF-681).
+  bool opened_elsewhere = false;
   if (change.type() == TabStripModelChange::kInserted) {
     for (const auto& inserted : change.GetInsert()->contents) {
-      OnTabInserted(inserted.contents);
+      if (OnTabInserted(inserted.contents) &&
+          inserted.contents == selection.new_contents) {
+        opened_elsewhere = true;
+      }
     }
   }
   // After the inserts, so a tab inserted and activated in one change is
@@ -4684,8 +4724,9 @@ void SpacesService::OnTabStripModelChanged(
     // page under this space's name (LOAF-68). Put the active space back on
     // screen -- its latest remaining tab, or its empty window. Not from
     // inside the model's close notification (its re-entrancy guard, as in
-    // LOAF-57): posted.
-    if (change.type() == TabStripModelChange::kRemoved &&
+    // LOAF-57): posted. The same for a tab opened by a page of a space that
+    // isn't on screen: it's in that space's list, not over this one.
+    if ((change.type() == TabStripModelChange::kRemoved || opened_elsewhere) &&
         !loafer::shell::IsPlaceholderTab(selection.new_contents) &&
         !adopt_from_active_tab_.count(window_id) &&
         GetTabSpace(selection.new_contents) != GetActiveSpace(window_id)) {
@@ -4760,7 +4801,27 @@ bool SpacesService::PinHasOtherTab(content::WebContents* contents,
   return false;
 }
 
-void SpacesService::OnTabInserted(content::WebContents* contents) {
+int32_t SpacesService::OpenersSpace(content::WebContents* contents,
+                                    int32_t window_id) const {
+  content::RenderFrameHost* frame = contents->GetOpener();
+  // Without one (noopener), whose page opened it is still known.
+  content::WebContents* opener =
+      frame ? content::WebContents::FromRenderFrameHost(frame)
+            : contents->GetFirstWebContentsInLiveOriginalOpenerChain();
+  if (!opener || !window_id || !SpaceTabData::FromWebContents(opener) ||
+      sessions::SessionTabHelper::IdForWindowContainingTab(opener).id() !=
+          window_id) {
+    return 0;
+  }
+  const int32_t space = GetTabSpace(opener);
+  // It opened in its opener's storage, so in no space that wants another.
+  return GetSpace(space) && SpaceFitsWindow(space, window_id) &&
+                 ProfileForSpace(space) == SpaceProfileOf(contents)
+             ? space
+             : 0;
+}
+
+bool SpacesService::OnTabInserted(content::WebContents* contents) {
   const SessionID window =
       sessions::SessionTabHelper::IdForWindowContainingTab(contents);
   const int32_t window_id = window.is_valid() ? window.id() : 0;
@@ -4773,7 +4834,7 @@ void SpacesService::OnTabInserted(content::WebContents* contents) {
   }
   // Paint the window now rather than waiting for a space switch: a new
   // window used to open in the theme's colour and only take the space's
-  // colour once something happened (Alec, 2026-09-22).
+  // colour once something happened (2026-09-22).
   if (window_id) {
     ApplySpaceOutline(window_id);
   }
@@ -4804,14 +4865,19 @@ void SpacesService::OnTabInserted(content::WebContents* contents) {
     }
     PlaceInOrder(contents);
     PersistTag(contents);  // the session id is only valid once inserted
-    return;
+    return false;
   }
-  // New tab: it belongs to the window's active space.
+  // New tab: it belongs to the window's active space, or, opened by a page,
+  // to that page's -- which may be off screen by then (LOAF-681): listed in
+  // the space on screen it had the other one's logins.
+  const int32_t active = GetActiveSpace(window_id);
+  const int32_t openers = OpenersSpace(contents, window_id);
   PlaceInOrder(contents);
-  TagTab(contents, GetActiveSpace(window_id));
+  TagTab(contents, openers ? openers : active);
   for (Observer& o : observers_) {
     o.OnTabSpaceChanged(contents);
   }
+  return openers && openers != active;
 }
 
 }  // namespace loafer

@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -279,6 +280,83 @@ func TestRefusesABadRoomName(t *testing.T) {
 	a.send(clientMsg{T: "pair-open", Room: "maple-river-42"})
 	if m := a.expect("error"); m.Code != "bad-room" {
 		t.Fatalf("plain code as a room: %+v", m)
+	}
+}
+
+// Every error PROTOCOL.md lists leaves the connection open, but for hello's.
+func TestRefusedListKeepsTheLast(t *testing.T) {
+	_, url := testHub(t, nil)
+	a, b := connect(t, url), connect(t, url)
+	a.send(clientMsg{T: "peers", Keys: []string{b.key}})
+	b.send(clientMsg{T: "peers", Keys: []string{a.key}})
+	a.expect("presence")
+	b.expect("presence")
+	other, _ := newKey()
+	for _, list := range [][]string{{other, "not a key"}, {other, a.key}} {
+		a.send(clientMsg{T: "peers", Keys: list})
+		if m := a.expect("error"); m.Code != "bad-key" {
+			t.Fatalf("a wrong key in the list: %+v", m)
+		}
+	}
+	many := make([]string, maxPeers+1)
+	for i := range many {
+		many[i], _ = newKey()
+	}
+	a.send(clientMsg{T: "peers", Keys: many})
+	if m := a.expect("error"); m.Code != "too-many-peers" {
+		t.Fatalf("65 keys: %+v", m)
+	}
+	// Still paired with b.
+	a.send(clientMsg{T: "signal", To: b.key, Data: json.RawMessage(`{"n":1}`)})
+	b.expect("signal")
+}
+
+func TestPairMessageToNoOne(t *testing.T) {
+	_, url := testHub(t, nil)
+	a, b := connect(t, url), connect(t, url)
+	room := strings.Repeat("ab", 32)
+	a.send(clientMsg{T: "pair-open", Room: room})
+	a.expect("pair-opened")
+	a.send(clientMsg{T: "pair-msg", Data: json.RawMessage(`{}`)})
+	if m := a.expect("error"); m.Code != "no-peer" {
+		t.Fatalf("alone in the room: %+v", m)
+	}
+	b.send(clientMsg{T: "pair-open", Room: room})
+	if m := b.expect("error"); m.Code != "room-taken" {
+		t.Fatalf("a room of that name: %+v", m)
+	}
+	b.send(clientMsg{T: "pair-open", Room: strings.Repeat("AB", 32)})
+	if m := b.expect("error"); m.Code != "bad-room" {
+		t.Fatalf("upper-case digits: %+v", m)
+	}
+	b.send(clientMsg{T: "nonsense"})
+	if m := b.expect("error"); m.Code != "unknown" {
+		t.Fatalf("an unknown type: %+v", m)
+	}
+}
+
+func TestSaysItIsUp(t *testing.T) {
+	_, url := testHub(t, nil)
+	resp, err := http.Get("http" + strings.TrimSuffix(strings.TrimPrefix(url, "ws"), "/v1/ws") + "/healthz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if b, _ := io.ReadAll(resp.Body); resp.StatusCode != http.StatusOK || string(b) != "ok\n" {
+		t.Fatalf("healthz: %d %q", resp.StatusCode, b)
+	}
+}
+
+func TestMalformedAndHugeClose(t *testing.T) {
+	_, url := testHub(t, nil)
+	for _, raw := range []string{"{not json", `{"t":"pair-msg","data":"` + strings.Repeat("x", maxMessage+5000) + `"}`} {
+		a := connect(t, url)
+		if err := a.ws.Write(context.Background(), websocket.MessageText, []byte(raw)); err != nil {
+			t.Fatal(err)
+		}
+		if m, err := readMsg(a.ws, 3*time.Second); err == nil {
+			t.Fatalf("still open, and answered %+v", m)
+		}
 	}
 }
 

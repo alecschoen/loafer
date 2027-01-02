@@ -15,6 +15,7 @@
 #include "base/strings/string_util.h"
 #include "base/task/thread_pool.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/ui/loafer/stand_in.h"
 #include "chrome/common/chrome_paths.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
@@ -52,10 +53,11 @@ constexpr char kUpdatedPref[] = "loafer.certs.updated";
 constexpr char kLastLookPref[] = "loafer.certs.last_look";
 
 constexpr char kIndexFile[] = "list.json";
+constexpr char kOneCrlFile[] = "onecrl.json";
 constexpr char kFilterSuffix[] = ".filter";
 constexpr char kComingSuffix[] = ".part";
 
-// The index is about 80 kB, the chains with it 15.
+// The index is about 80 kB, the chains with it 15; OneCRL 400 kB in all.
 constexpr size_t kMaxIndexBytes = 2 * 1024 * 1024;
 constexpr base::TimeDelta kEvery = base::Hours(12);
 
@@ -64,8 +66,8 @@ constexpr net::NetworkTrafficAnnotationTag kAnnotation =
       semantics {
         sender: "Loafer's check for cancelled certificates"
         description:
-          "Downloads Mozilla's list of cancelled certificates from Loafer's "
-          "public copy of it on GitHub, so that a site whose certificate was "
+          "Downloads Mozilla's lists of cancelled certificates from Loafer's "
+          "public copy of them on GitHub, so that a site whose certificate was "
           "cancelled isn't opened. The check itself is made on this "
           "computer."
         trigger:
@@ -86,17 +88,14 @@ const base::CommandLine& Cmd() {
 }
 
 std::string BaseUrl() {
-  if (Cmd().HasSwitch(kUrlSwitch)) {
-    std::string base = Cmd().GetSwitchValueASCII(kUrlSwitch);
-    return base.ends_with('/') ? base : base + '/';
-  }
-  return kListUrl;
+  const std::string stand_in = StandInAddress(kUrlSwitch);
+  return stand_in.empty() ? kListUrl : stand_in;
 }
 
 // Another root only with another server: a switch never makes a list from
 // GitHub pass that Mozilla didn't sign.
 std::string Root() {
-  return Cmd().HasSwitch(kUrlSwitch) && Cmd().HasSwitch(kRootSwitch)
+  return !StandInAddress(kUrlSwitch).empty() && Cmd().HasSwitch(kRootSwitch)
              ? Cmd().GetSwitchValueASCII(kRootSwitch)
              : kMozillaRoot;
 }
@@ -128,7 +127,8 @@ scoped_refptr<crlite::List> ReadFiles(const base::FilePath& dir,
 
 // Whatever isn't part of `index` goes.
 void Tidy(const base::FilePath& dir, const SignedList& index) {
-  std::set<base::FilePath> wanted = {dir.AppendASCII(kIndexFile)};
+  std::set<base::FilePath> wanted = {dir.AppendASCII(kIndexFile),
+                                     dir.AppendASCII(kOneCrlFile)};
   for (const ListFile& file : index.files) {
     wanted.insert(PathOf(dir, file));
   }
@@ -141,6 +141,17 @@ void Tidy(const base::FilePath& dir, const SignedList& index) {
   }
 }
 
+std::unique_ptr<network::SimpleURLLoader> LoaderFor(const std::string& name) {
+  auto request = std::make_unique<network::ResourceRequest>();
+  request->url = GURL(BaseUrl() + name);
+  request->credentials_mode = network::mojom::CredentialsMode::kOmit;
+  // At the lowest, the default, a file is written by a best-effort task, which
+  // waits for as long as pages keep loading after a launch.
+  request->priority = net::LOW;
+  request->load_flags = net::LOAD_DISABLE_CACHE;
+  return network::SimpleURLLoader::Create(std::move(request), kAnnotation);
+}
+
 PrefService* LocalState() {
   return g_browser_process ? g_browser_process->local_state() : nullptr;
 }
@@ -150,6 +161,12 @@ double NowMs() {
 }
 
 }  // namespace
+
+CancelledCerts::LoadedOneCrl::LoadedOneCrl() = default;
+CancelledCerts::LoadedOneCrl::LoadedOneCrl(LoadedOneCrl&&) = default;
+CancelledCerts::LoadedOneCrl& CancelledCerts::LoadedOneCrl::operator=(
+    LoadedOneCrl&&) = default;
+CancelledCerts::LoadedOneCrl::~LoadedOneCrl() = default;
 
 CancelledCerts::Loaded::Loaded() = default;
 CancelledCerts::Loaded::Loaded(Loaded&&) = default;
@@ -193,8 +210,8 @@ void CancelledCerts::Start() {
   files_ = base::ThreadPool::CreateSequencedTaskRunner(
       {base::MayBlock(), base::TaskPriority::USER_VISIBLE,
        base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN});
-  may_look_ =
-      !Cmd().HasSwitch(switches::kTestType) || Cmd().HasSwitch(kUrlSwitch);
+  may_look_ = !Cmd().HasSwitch(switches::kTestType) ||
+              !StandInAddress(kUrlSwitch).empty();
   prefs_.Init(local);
   prefs_.Add(kBlockCancelledPref,
              base::BindRepeating(&CancelledCerts::OnSwitched,
@@ -233,6 +250,9 @@ void CancelledCerts::TurnOff() {
   loader_.reset();
   coming_.reset();
   in_use_.reset();
+  one_crl_loader_.reset();
+  one_crl_time_ = 0;
+  crlite::UseOneCrl(nullptr);
   Use(nullptr);
   LocalState()->ClearPref(kUpdatedPref);
   LocalState()->ClearPref(kLastLookPref);
@@ -249,6 +269,10 @@ CancelledCerts::Loaded CancelledCerts::LoadKept(const base::FilePath& dir,
                                                 const std::string& root) {
   Loaded out;
   std::string json;
+  if (base::ReadFileToString(dir.AppendASCII(kOneCrlFile), &json)) {
+    out.one_crl.list =
+        ReadSignedOneCrl(json, root, std::nullopt, &out.one_crl.error);
+  }
   if (!base::ReadFileToString(dir.AppendASCII(kIndexFile), &json)) {
     return out;
   }
@@ -267,6 +291,11 @@ CancelledCerts::Loaded CancelledCerts::LoadKept(const base::FilePath& dir,
 }
 
 void CancelledCerts::OnKeptLoaded(Loaded loaded) {
+  if (!loaded.one_crl.error.empty()) {
+    // Another one at the first look, not half a day after the last.
+    LocalState()->ClearPref(kLastLookPref);
+  }
+  OnOneCrlRead(std::move(loaded.one_crl));
   if (loaded.list) {
     in_use_ = std::move(loaded.index);
     Use(std::move(loaded.list));
@@ -312,11 +341,8 @@ void CancelledCerts::Look() {
   }
   checking_ = true;
   changed_.Notify();
-  auto request = std::make_unique<network::ResourceRequest>();
-  request->url = GURL(BaseUrl() + kIndexFile);
-  request->credentials_mode = network::mojom::CredentialsMode::kOmit;
-  request->load_flags = net::LOAD_DISABLE_CACHE;
-  loader_ = network::SimpleURLLoader::Create(std::move(request), kAnnotation);
+  LookForOneCrl();
+  loader_ = LoaderFor(kIndexFile);
   loader_->SetTimeoutDuration(base::Minutes(1));
   loader_->DownloadToString(
       g_browser_process->shared_url_loader_factory().get(),
@@ -325,8 +351,9 @@ void CancelledCerts::Look() {
 }
 
 void CancelledCerts::OnIndex(std::optional<std::string> body) {
+  const bool usable = body && MayUseAnswer(kUrlSwitch, loader_.get());
   loader_.reset();
-  if (!body) {
+  if (!usable) {
     Done("GitHub couldn't be reached");
     return;
   }
@@ -406,14 +433,7 @@ void CancelledCerts::FetchNext() {
     return;
   }
   const ListFile& file = missing_.back();
-  auto request = std::make_unique<network::ResourceRequest>();
-  request->url = GURL(BaseUrl() + file.sha256 + kFilterSuffix);
-  request->credentials_mode = network::mojom::CredentialsMode::kOmit;
-  // At the lowest, the default, the file is written by a best-effort task,
-  // which waits for as long as pages keep loading after a launch.
-  request->priority = net::LOW;
-  request->load_flags = net::LOAD_DISABLE_CACHE;
-  loader_ = network::SimpleURLLoader::Create(std::move(request), kAnnotation);
+  loader_ = LoaderFor(file.sha256 + kFilterSuffix);
   loader_->SetTimeoutDuration(base::Minutes(5));
   loader_->DownloadToFile(
       g_browser_process->shared_url_loader_factory().get(),
@@ -422,8 +442,10 @@ void CancelledCerts::FetchNext() {
 }
 
 void CancelledCerts::OnFile(base::FilePath path) {
+  const bool usable =
+      !path.empty() && MayUseAnswer(kUrlSwitch, loader_.get());
   loader_.reset();
-  if (path.empty()) {
+  if (!usable) {
     Done("a file of the list couldn't be downloaded");
     return;
   }
@@ -502,6 +524,66 @@ void CancelledCerts::Done(const std::string& error) {
 void CancelledCerts::Use(scoped_refptr<crlite::List> list) {
   crlite::Use(std::move(list));
   content::GetCertVerifierServiceFactory()->LoaferListChanged();
+}
+
+void CancelledCerts::LookForOneCrl() {
+  one_crl_loader_ = LoaderFor(kOneCrlFile);
+  one_crl_loader_->SetTimeoutDuration(base::Minutes(1));
+  one_crl_loader_->DownloadToString(
+      g_browser_process->shared_url_loader_factory().get(),
+      base::BindOnce(&CancelledCerts::OnOneCrl, weak_factory_.GetWeakPtr()),
+      kMaxIndexBytes);
+}
+
+void CancelledCerts::OnOneCrl(std::optional<std::string> body) {
+  const bool usable = body && MayUseAnswer(kUrlSwitch, one_crl_loader_.get());
+  one_crl_loader_.reset();
+  if (!usable) {
+    // Not there, or no connection, which the first list tells about.
+    return;
+  }
+  files_->PostTaskAndReplyWithResult(
+      FROM_HERE,
+      base::BindOnce(&CancelledCerts::InstallOneCrl, dir_, std::move(*body),
+                     Root(), one_crl_time_),
+      base::BindOnce(&CancelledCerts::OnOneCrlRead,
+                     weak_factory_.GetWeakPtr()));
+}
+
+// static
+CancelledCerts::LoadedOneCrl CancelledCerts::InstallOneCrl(
+    const base::FilePath& dir,
+    const std::string& json,
+    const std::string& root,
+    int64_t in_use) {
+  LoadedOneCrl out;
+  out.list = ReadSignedOneCrl(json, root, base::Time::Now(), &out.error);
+  if (!out.list) {
+    return out;
+  }
+  if (out.list->timestamp < in_use) {
+    out.error = "an older list than the one in use";
+  } else if (out.list->timestamp > in_use &&
+             (!base::CreateDirectory(dir) ||
+              !base::ImportantFileWriter::WriteFileAtomically(
+                  dir.AppendASCII(kOneCrlFile), json))) {
+    out.error = "the list couldn't be saved";
+  }
+  if (!out.error.empty() || out.list->timestamp == in_use) {
+    out.list.reset();
+  }
+  return out;
+}
+
+void CancelledCerts::OnOneCrlRead(LoadedOneCrl loaded) {
+  if (loaded.list) {
+    one_crl_time_ = loaded.list->timestamp;
+    crlite::UseOneCrl(std::move(loaded.list->list));
+    content::GetCertVerifierServiceFactory()->LoaferListChanged();
+  } else if (!loaded.error.empty()) {
+    LOG(WARNING) << "Loafer's cancelled certificates: OneCRL isn't used, "
+                 << loaded.error;
+  }
 }
 
 }  // namespace loafer::certs

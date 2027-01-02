@@ -14,6 +14,7 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/ui/loafer/adblock/adblock_lists.h"
 #include "chrome/browser/ui/loafer/adblock/adblock_service.h"
+#include "chrome/browser/ui/loafer/stand_in.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
 #include "content/public/common/content_switches.h"
@@ -70,11 +71,8 @@ int Mode() {
 }
 
 GURL UrlFor(const ListInfo& list) {
-  const base::CommandLine& cmd = *base::CommandLine::ForCurrentProcess();
-  if (cmd.HasSwitch(kListsUrlSwitch)) {
-    return GURL(cmd.GetSwitchValueASCII(kListsUrlSwitch) + list.file);
-  }
-  return GURL(list.url);
+  const std::string stand_in = StandInAddress(kListsUrlSwitch);
+  return GURL(stand_in.empty() ? list.url : stand_in + list.file);
 }
 
 // Due: never fetched, or its own expiry -- at least a day -- has passed.
@@ -93,18 +91,29 @@ bool Due(const ListInfo& list) {
 }
 
 // On a worker: whether `body` replaces the list -- newer than `in_use`, at
-// least half the shipped list's rules -- written if so; and its expiry.
+// least half the shipped list's rules, text all through (LOAF-684) and not
+// dated in the future (LOAF-687) -- written if so; and its expiry.
 struct Written {
   bool newer = false;
   int expires_hours = 24;
 };
 Written CheckAndWrite(const ListInfo* list, uint64_t in_use, std::string body) {
   Written out;
+  if (!IsText(body)) {
+    LOG(WARNING) << "Loafer ad blocker: " << list->file
+                 << " update refused, damaged";
+    return out;
+  }
   if (std::optional<base::TimeDelta> expires = ListExpires(body)) {
     out.expires_hours = std::max(1, static_cast<int>(expires->InHours()));
   }
   const uint64_t version = ListVersion(body).value_or(0);
   if (version <= in_use) {
+    return out;
+  }
+  if (IsFromTheFuture(version)) {
+    LOG(WARNING) << "Loafer ad blocker: " << list->file
+                 << " update refused, dated in the future";
     return out;
   }
   std::string shipped;
@@ -139,7 +148,8 @@ void Updater::Start() {
   const base::CommandLine& cmd = *base::CommandLine::ForCurrentProcess();
   // The suite's browsers never reach the lists' hosts: only a check that
   // points them at its own server.
-  if (cmd.HasSwitch(switches::kTestType) && !cmd.HasSwitch(kListsUrlSwitch)) {
+  if (cmd.HasSwitch(switches::kTestType) &&
+      StandInAddress(kListsUrlSwitch).empty()) {
     return;
   }
   int delay = 5 * 60;
@@ -230,7 +240,8 @@ void Updater::OnFetched(const ListInfo* list,
                         std::optional<std::string> body) {
   const network::mojom::URLResponseHead* head = loader->ResponseInfo();
   if (!body || !head || !head->headers ||
-      head->headers->response_code() != 200) {
+      head->headers->response_code() != 200 ||
+      !MayUseAnswer(kListsUrlSwitch, loader.get())) {
     any_failed_ = true;
     Done();
     return;

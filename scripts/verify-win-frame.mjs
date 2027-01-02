@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Platforms: win
+// Timeout: 1800
 // Windows' window frame, LOAF-471 and LOAF-476, in the win11 VM (LOAF-473):
 // Windows' own caption buttons in a 32px strip along the top.
 //
@@ -25,10 +26,18 @@
 //   nothing of the page's own line is left beside the strip. The same in Clog,
 //   whose line is 3 px. The strip still comes out only right of the sidebar's
 //   edge.
+// - Both once more with the slide slowed (LOAF-667): on its way in and out
+//   there is one line at any moment, the page's own until the strip's bottom
+//   reaches it. With WIN_FRAME_SHOT, a screenshot of each part-way.
 // - An empty window with the sidebar hidden (LOAF-507): the sidebar's card is
 //   held out, and the window's top edge still brings the strip, under the
 //   card, which stays; its buttons work, and over the card the window is the
 //   sidebar's, not the title bar.
+// - A split (LOAF-705): out, the strip curves round each half's top corners,
+//   the gap between them its colour down to their foot; stacked, round the
+//   upper half's two; beside docked DevTools, round the page's corner there.
+//   In Clog each half has its own line, one at any moment while the strip
+//   slides, and with the divider dragged under it.
 // - Fullscreen: no buttons, the page the whole window.
 //
 // Views over UI DevTools; Windows' side (WM_NCHITTEST, the real pointer, the
@@ -65,21 +74,13 @@ async function until(fn, ms = 8000, step = 200) {
 }
 
 // --- the browser, through the stand-in ----------------------------------------
-const log = path.join(TMP, 'chrome.log');
+let log = '';
 // Home in Loafer's look, and an empty space in Oxford.
-fs.mkdirSync(path.join(TMP, 'profile', 'Default'), {recursive: true});
-fs.writeFileSync(path.join(TMP, 'profile', 'Default', 'Preferences'), JSON.stringify({loafer: {spaces: {folders_v2: true, next_id: 4, favorites: [], spaces: [
+const PREFS = JSON.stringify({loafer: {spaces: {folders_v2: true, next_id: 4, favorites: [], spaces: [
   {id: 1, name: 'Home', emoji: 'icon:house', color: '#1e2b4a', color2: '', text: 'auto', folders: [], pins: []},
   {id: 2, name: 'Oxford', emoji: 'icon:briefcase', color: '#1e2b4a', color2: '', text: 'auto', theme: 'oxford', look: 'oxford', folders: [], pins: []},
-  {id: 3, name: 'Clog', emoji: 'icon:leaf', color: '#1e2b4a', color2: '', text: 'auto', theme: 'poster', look: 'poster', folders: [], pins: []}]}}}));
-const child = spawn(BIN, [
-  '--test-type', '--disable-audio-output', '--disable-features=OptimizationHints,MediaRouter',
-  '--password-store=basic', '--loafer-no-animations', `--user-data-dir=${path.join(TMP, 'profile')}`,
-  `--remote-debugging-port=${PORT}`, `--enable-ui-devtools=${UI_PORT}`,
-  '--no-first-run', '--no-default-browser-check', '--window-size=1280,820', '--window-position=40,40',
-], {stdio: ['ignore', fs.openSync(log, 'w'), fs.openSync(log, 'a')]});
-let exited = false;
-child.on('exit', () => { exited = true; });
+  {id: 3, name: 'Clog', emoji: 'icon:leaf', color: '#1e2b4a', color2: '', text: 'auto', theme: 'poster', look: 'poster', folders: [], pins: []}]}}});
+let child = null, exited = true, br, ui, pc, pageId, windowId;
 process.on('exit', () => { if (!exited) child.kill('SIGTERM'); });
 process.on('SIGTERM', () => process.exit(1));
 
@@ -95,27 +96,43 @@ function cdp(wsUrl) {
   return {ready, close: () => ws.close(),
           send: (method, params = {}) => new Promise(res => { const i = ++id; pending.set(i, res); setTimeout(() => pending.delete(i) && res({timedOut: true}), 60000); ws.send(JSON.stringify({id: i, method, params})); })};
 }
-if (!await until(() => fetch(`http://127.0.0.1:${PORT}/json/version`).then(r => r.ok), 120000, 500)) {
-  check(false, 'the browser came up in the VM'); process.exit(1);
-}
-const br = cdp((await (await fetch(`http://127.0.0.1:${PORT}/json/version`)).json()).webSocketDebuggerUrl);
-await br.ready;
 const quit = () => quitCleanly(child, log, check, 'win-frame', () => br.send('Browser.close'));
-
-// A page on screen, white, so the card is there.
-const pageId = (await br.send('Target.createTarget', {url: 'data:text/html,<title>Page</title><body style="background:%23fff">'})).result?.targetId;
-const pageT = await until(async () => (await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json()).find(t => t.id === pageId && t.title === 'Page'));
-check(!!pageT, 'a page on screen');
-if (!pageT) { await quit(); process.exit(1); }
-const pc = cdp(pageT.webSocketDebuggerUrl); await pc.ready;
-const windowId = (await br.send('Browser.getWindowForTarget', {targetId: pageId})).result?.windowId;
 const setState = windowState => br.send('Browser.setWindowBounds', {windowId, bounds: {windowState}});
 const getState = async () => (await br.send('Browser.getWindowBounds', {windowId})).result?.bounds?.windowState;
+// Loafer started with `motion`, a white page on screen, UI DevTools open.
+async function start(name, motion) {
+  const profile = path.join(TMP, name);
+  fs.mkdirSync(path.join(profile, 'Default'), {recursive: true});
+  fs.writeFileSync(path.join(profile, 'Default', 'Preferences'), PREFS);
+  log = path.join(TMP, `${name}.log`);
+  child = spawn(BIN, [
+    '--test-type', '--disable-audio-output', '--disable-features=OptimizationHints,MediaRouter',
+    '--password-store=basic', motion, `--user-data-dir=${profile}`,
+    `--remote-debugging-port=${PORT}`, `--enable-ui-devtools=${UI_PORT}`,
+    '--no-first-run', '--no-default-browser-check', '--window-size=1280,820', '--window-position=40,40',
+  ], {stdio: ['ignore', fs.openSync(log, 'w'), fs.openSync(log, 'a')]});
+  exited = false;
+  child.on('exit', () => { exited = true; });
+  if (!await until(() => fetch(`http://127.0.0.1:${PORT}/json/version`).then(r => r.ok), 120000, 500)) {
+    check(false, 'the browser came up in the VM'); process.exit(1);
+  }
+  br = cdp((await (await fetch(`http://127.0.0.1:${PORT}/json/version`)).json()).webSocketDebuggerUrl);
+  await br.ready;
+  // A page on screen, white, so the card is there.
+  pageId = (await br.send('Target.createTarget', {url: 'data:text/html,<title>Page</title><body style="background:%23fff">'})).result?.targetId;
+  const pageT = await until(async () => (await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json()).find(t => t.id === pageId && t.title === 'Page'));
+  check(!!pageT, 'a page on screen');
+  if (!pageT) { await quit(); process.exit(1); }
+  pc = cdp(pageT.webSocketDebuggerUrl); await pc.ready;
+  windowId = (await br.send('Browser.getWindowForTarget', {targetId: pageId})).result?.windowId;
 
-// --- UI DevTools: the frame's views, in the window's client coordinates -------
-const ui = cdp(`ws://127.0.0.1:${UI_PORT}/0`);
-try { await ui.ready; } catch { check(false, `UI DevTools on ${UI_PORT}`); await quit(); process.exit(1); }
-await ui.send('DOM.enable'); await ui.send('CSS.enable');
+  // --- UI DevTools: the frame's views, in the window's client coordinates -------
+  ui = cdp(`ws://127.0.0.1:${UI_PORT}/0`);
+  try { await ui.ready; } catch { check(false, `UI DevTools on ${UI_PORT}`); await quit(); process.exit(1); }
+  await ui.send('DOM.enable'); await ui.send('CSS.enable');
+}
+await start('profile', '--loafer-no-animations');
+
 const cls = n => { const a = n.attributes || []; const i = a.indexOf('class'); return i >= 0 ? a[i + 1] : n.nodeName; };
 async function props(n) {
   const r = (await ui.send('CSS.getMatchedStylesForNode', {nodeId: n.nodeId})).result || {};
@@ -139,7 +156,7 @@ async function snapshot() {
   };
   findRoot(doc);
   if (!root) return null;
-  const s = {frame: null, buttons: null, captionButtons: [], hotZone: null, strip: null, bv: null, page: null, sidebar: null};
+  const s = {frame: null, buttons: null, captionButtons: [], hotZone: null, strip: null, bv: null, page: null, sidebar: null, halves: [], pages: []};
   const walk = async (n, ox, oy, shown, parentCls) => {
     const c = cls(n), p = await props(n);
     const v = {x: ox + p.x, y: oy + p.y, w: p.w, h: p.h, visible: shown && p.visible};
@@ -153,10 +170,13 @@ async function snapshot() {
     if (c === 'BrowserView') s.bv = v;
     if (parentCls === 'BrowserView' && c === 'MultiContentsView') s.page = v;
     if (parentCls === 'BrowserView' && c === 'VerticalTabStripRegionView') s.sidebar = v;
+    if (c === 'ContentsContainerView' && v.visible && v.w > 0) s.halves.push(v);
+    if (c === 'ContentsWebView' && v.visible && v.w > 0) s.pages.push(v);
     for (const ch of (n.children || [])) await walk(ch, v.x, v.y, v.visible, c);
   };
   await walk(root, 0, 0, true, '');
   s.visibleButtons = s.captionButtons.filter(b => b.visible && b.w > 0);
+  s.halves.sort((a, b) => a.x - b.x || a.y - b.y);
   return s;
 }
 const fmt = v => v ? `${v.x},${v.y} ${v.w}x${v.h}${v.visible ? '' : ' hidden'}` : 'none';
@@ -171,6 +191,36 @@ async function probe(body, what) {
 }
 const hits = pts => probe(`Out-Json @(${pts.map(([x, y]) => `[LoaferProbe]::Hit(${x}, ${y})`).join(', ')})`, 'hit test');
 const info = () => probe('Out-Json ([LoaferProbe]::Info())', 'window info');
+const shot = name => process.env.WIN_FRAME_SHOT &&
+    spawnSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'win/vm.sh'), ['shot', process.env.WIN_FRAME_SHOT.replace(/\.png$/, `-${name}.png`)], {encoding: 'utf8'});
+
+// --- a split, two white pages, by its key and the command bar ------------------
+const targets = async () => (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
+const evalIn = async (c, expression) => (await c.send('Runtime.evaluate', {expression, returnByValue: true}))?.result?.result?.value;
+async function pressIn(c, k, code, vk, modifiers) {
+  for (const type of ['rawKeyDown', 'keyUp']) await c.send('Input.dispatchKeyEvent', {type, modifiers, key: k, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk});
+}
+const pageTarget = title => until(async () => (await targets()).find(t => t.type === 'page' && t.title === title));
+async function makeSplit() {
+  await br.send('Target.createTarget', {url: 'data:text/html,<title>Left</title>'});
+  const left = await pageTarget('Left');
+  if (!left) return null;
+  const c = cdp(left.webSocketDebuggerUrl); await c.ready;
+  await sleep(800);
+  await pressIn(c, 'N', 'KeyN', 78, 1 | 8);
+  const t = await until(async () => (await targets()).find(x => (x.url || '').startsWith('chrome://loafer-commandbar')));
+  if (!t) return null;
+  const bar = cdp(t.webSocketDebuggerUrl); await bar.ready;
+  await until(() => evalIn(bar, `document.visibilityState === 'visible'`));
+  await sleep(900);
+  await evalIn(bar, `(() => { const i = document.getElementById('input'); i.value = 'data:text/html,<title>Right</title>'; i.dispatchEvent(new Event('input', {bubbles: true})); return 1; })()`);
+  await sleep(600);
+  await evalIn(bar, `document.getElementById('input').dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true})), 1`);
+  bar.close();
+  const v = await until(async () => { const v = await snapshot(); return v?.halves.length === 2 && v.halves[1].x > v.halves[0].x ? v : null; });
+  if (!v) console.log(`   (pages: ${(await targets()).filter(x => x.type === 'page').map(x => x.title).join(', ')})`);
+  return v && {v, page: c};
+}
 
 await sleep(1500);
 const w0 = await info();
@@ -396,6 +446,106 @@ console.log('>> hidden, an empty window, in Oxford');
   await go(1); await sleep(600);
   await key('rawKeyDown'); await key('keyUp');
   await until(async () => { const v = await snapshot(); return v?.sidebar && v.sidebar.w > MARGIN && v.buttons?.visible; });
+
+  // ==============================================================================
+  console.log('>> hidden, a split: the strip round each half');
+  const made = await makeSplit();
+  check(!!made, `two white pages side by side (${made?.v.halves.map(fmt).join(' | ')})`);
+  if (made) {
+    const hex = v => v ? [1, 3, 5].map(i => parseInt(v.slice(i, i + 2), 16)) : null;
+    const near = (a, b) => !!a && !!b && a.every((v, i) => Math.abs(v - b[i]) <= 12);
+    const isWhite = a => !!a && a.every(v => v >= 240);
+    const toggle = () => pressIn(made.page, 's', 'KeyS', 83, 2);
+    const hide = async () => { await toggle(); return until(async () => { const v = await snapshot(); return v?.sidebar && v.sidebar.w <= MARGIN ? v : null; }); };
+    const dock = async () => { await toggle(); return until(async () => { const v = await snapshot(); return v?.sidebar && v.sidebar.w > MARGIN && v.buttons?.visible ? v : null; }); };
+    // Out, and the pointer left on it, away from any corner.
+    const bringOut = async v => {
+      const x = Math.round(v.page.x + v.page.w / 3);
+      await probe(`[LoaferProbe]::Move(${x}, 400); Start-Sleep -Milliseconds 700; [LoaferProbe]::Move(${x}, 2); Out-Json @{moved = $true}`, 'top edge');
+      return until(async () => { const v = await snapshot(); return v?.strip?.visible && v?.buttons?.visible ? v : null; }, 3000, 100);
+    };
+    const away = v => probe(`[LoaferProbe]::Move(${Math.round(v.page.x + v.page.w / 3)}, 400); Start-Sleep -Milliseconds 700; Out-Json @{moved = $true}`, 'away');
+    // Each corner: just inside its square the strip's colour; past the curve
+    // along the page's top, and under it down its side, the page's white.
+    const corners = async (what, sides, gaps, band) => {
+      const pts = [band, ...sides.flatMap(([, x, d]) => [[x + d * 1.5, STRIP + 1.5], [x + d * (CORNER + 4), STRIP + 2], [x + d * 2, STRIP + CORNER + 3]]),
+                   ...gaps.flatMap(x => [2, CORNER - 2, CORNER + 4].map(y => [x, STRIP + y]))];
+      const px = await probe(`Out-Json @(${pts.map(([a, b]) => `[LoaferProbe]::Pixel(${a}, ${b})`).join(', ')})`, what) || [];
+      const b = hex(px[0]);
+      check(!!b && !isWhite(b), `${what}: the band is the space's colour (${px[0]})`);
+      sides.forEach(([name], i) => {
+        const [corner, top, side] = px.slice(1 + 3 * i, 4 + 3 * i);
+        check(near(hex(corner), b) && isWhite(hex(top)) && isWhite(hex(side)),
+              `${what}: ${name}, round: the strip's colour in it, the page's white past it (${corner}, ${top}, ${side})`);
+      });
+      if (gaps.length) {
+        const got = px.slice(1 + 3 * sides.length);
+        check(got.length === 3 * gaps.length && got.every(p => near(hex(p), b)), `${what}: the gap one colour with the strip (${[...new Set(got)]})`);
+      }
+    };
+    let v = await hide();
+    let o = v && await bringOut(v);
+    check(o?.halves.length === 2, `the strip out over the split (${fmt(o?.strip)}; ${o?.halves.map(fmt).join(' | ')})`);
+    if (o?.halves.length === 2) {
+      const [a, b] = o.halves;
+      check(b.x - (a.x + a.w) === MARGIN, `the margin between the halves (${b.x - (a.x + a.w)})`);
+      await corners('side by side', [["the left half's left corner", a.x, 1], ["the left half's right corner", a.x + a.w, -1],
+                                     ["the right half's left corner", b.x, 1], ["the right half's right corner", b.x + b.w, -1]],
+                    [a.x + a.w + MARGIN / 2], [a.x + 60, 16]);
+      shot('split');
+      await away(o);
+    }
+
+    // DevTools docked at a half's side, and beside one page, further down.
+    await dock();
+    const line = `[...document.querySelectorAll('.split-pill > .tab')].find(r => r.querySelector('.t')?.textContent.trim() === 'Left')`;
+    const menu = async label => {
+      const at = await evalIn(sc, `(() => { const r = (${line})?.getBoundingClientRect(); return r ? {x: r.x + r.width / 3, y: r.y + r.height / 2} : null; })()`);
+      if (!at) return false;
+      for (const type of ['mousePressed', 'mouseReleased']) await sc.send('Input.dispatchMouseEvent', {type, x: at.x, y: at.y, button: 'right', buttons: type === 'mousePressed' ? 2 : 0, clickCount: 1});
+      await sleep(600);
+      const did = await evalIn(sc, `(() => { const i = [...document.querySelectorAll('.ctx .ctx-item')].find(b => b.textContent.trim().endsWith(${JSON.stringify(label)})); i?.click(); return !!i; })()`);
+      await sleep(900);
+      return did;
+    };
+    check(await menu('Stacked'), 'its menu: Stacked');
+    v = await hide();
+    o = v && await bringOut(v);
+    check(o?.halves.length === 2 && o.halves[0].x === o.halves[1].x, `the strip out over two pages, one above the other (${o?.halves.map(fmt).join(' | ')})`);
+    if (o?.halves.length === 2) {
+      const [a] = o.halves, x = a.x + a.w / 2;
+      await corners('stacked', [["the upper page's left corner", a.x, 1], ["the upper page's right corner", a.x + a.w, -1]], [], [a.x + 60, 16]);
+      const mid_ = await probe(`Out-Json @([LoaferProbe]::Pixel(${x}, ${STRIP + 2}), [LoaferProbe]::Pixel(${x - 40}, ${STRIP + 2}))`, 'its middle');
+      check(mid_?.length === 2 && mid_.every(p => isWhite(hex(p))), `stacked: no corner in the middle of its top (${mid_})`);
+      shot('stacked');
+      await away(o);
+    }
+    await dock();
+    check(await menu('Separate tabs'), 'its menu: Separate tabs');
+    await br.send('Target.activateTarget', {targetId: (await pageTarget('Left')).id});
+    await sleep(800);
+    await pressIn(made.page, 'I', 'KeyI', 73, 2 | 8);
+    const dt = await until(async () => { const v = await snapshot(); return v?.halves.length === 1 && v.pages.length === 1 && v.pages[0].x + v.pages[0].w < v.halves[0].x + v.halves[0].w - MARGIN ? v : null; }, 15000);
+    check(!!dt, `DevTools docked beside the page (page ${fmt(dt?.pages[0])} in ${fmt(dt?.halves[0])})`);
+    if (dt) {
+      await sleep(1500);
+      v = await hide();
+      o = v && await bringOut(v);
+      check(!!o, 'the strip out over both');
+      if (o) {
+        const pg = o.pages[0];
+        await corners('beside DevTools', [["the page's left corner", pg.x, 1], ["the page's right corner, at DevTools", pg.x + pg.w, -1]], [pg.x + pg.w + 4], [pg.x + 60, 16]);
+        shot('devtools');
+        await away(o);
+      }
+      await dock();
+      await pressIn(made.page, 'I', 'KeyI', 73, 2 | 8);
+      await sleep(800);
+    }
+    for (const t of await targets()) if (['Left', 'Right'].includes(t.title)) await br.send('Target.closeTarget', {targetId: t.id});
+    made.page.close();
+    await sleep(800);
+  }
   sc.close();
 }
 
@@ -408,6 +558,84 @@ await setState('normal');
 const n1 = await until(async () => { const v = await snapshot(); return v?.buttons?.visible ? v : null; }, 5000);
 check(!!n1 && n1.page.y === Math.max(STRIP, MARGIN), 'and back, the buttons above the page again');
 
+await quit();
+
+// ================================================================================
+console.log('>> the strip on its way in and out, slowed');
+await until(() => exited, 20000);
+await start('profile-slow', '--loafer-motion-scale=30');  // 180 ms, 5.4 s of it
+{
+  const t = await until(async () => (await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json()).find(x => (x.url || '').startsWith('chrome://loafer-sidebar')));
+  const sc = cdp(t.webSocketDebuggerUrl); await sc.ready;
+  const go = id => sc.send('Runtime.evaluate', {expression: `document.querySelector('.sp[data-space="${id}"]').click(), 1`});
+  const close = (a, b) => [0, 2, 4].every(i => Math.abs(parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16)) <= 12);
+  await key('rawKeyDown'); await key('keyUp');
+  await sleep(1000);
+  for (const [id, name, line, band, w] of [[2, 'Oxford', '45413a', '0b0b0c', 1], [3, 'Clog', '111111', 'ffd400', 3]]) {
+    await go(id); await sleep(8000);
+    await br.send('Target.createTarget', {url: 'data:text/html,<title>White</title><body style="background:%23fff">'});
+    await sleep(1500);
+    const v = await until(async () => { const v = await snapshot(); return v?.sidebar && v.sidebar.w <= MARGIN && v.page ? v : null; }, 20000);
+    check(!!v, `${name}: the sidebar hidden, a white page (${fmt(v?.page)})`);
+    if (!v) continue;
+    await sleep(6000);
+    const mx = Math.round(v.page.x + v.page.w / 3), L = v.page.x, R = v.page.x + v.page.w;
+    // Down the middle of the page, and down the line's own columns beside it.
+    const xs = [mx, L - 1, R];
+    const film = to => probe(`$o = @(); for ($i = 0; $i -lt 26; $i++) { [LoaferProbe]::Move(${mx + 40} + $i % 2, ${to}); $o += [LoaferProbe]::Columns(@(${xs.join(', ')}), 0, 60) -join '|'; Start-Sleep -Milliseconds 230 }; Out-Json $o`, `${name}'s slide`);
+    await probe(`[LoaferProbe]::Move(${mx + 40}, 400); Out-Json @{moved = $true}`, 'down');
+    for (const [way, to] of [['in', 2], ['out', 400]]) {
+      const shots = film(to);
+      if (process.env.WIN_FRAME_SHOT) {
+        await sleep(way === 'in' ? 6500 : 5500);
+        spawnSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'win/vm.sh'), ['shot', process.env.WIN_FRAME_SHOT.replace(/\.png$/, `-${name.toLowerCase()}-${way}.png`)], {encoding: 'utf8'});
+      }
+      const frames = (await shots || []).map(f => f.split('|').map(c => c.split(' ').map(p => close(p, line) ? 'L' : close(p, band) ? 'b' : close(p, 'ffffff') ? 'p' : '?').join('')));
+      // The first pixel is the window's own edge.
+      const at = frames.map(([m]) => m.indexOf('L'));
+      const moving = new Set(at).size;
+      const bad = frames.filter(([m, l, r]) => !new RegExp(`^\\??b*\\??L{${w}}\\??p+$`).test(m) || ![l, r].every(c => /^\??b*\?*L+$/.test(c)));
+      check(frames.length === 26 && moving >= 4, `${name}, ${way}: caught part-way, the line at ${[...new Set(at)].join(', ')}`);
+      check(frames.length && !bad.length, `${name}, ${way}: one line in every picture, and beside the page one too${bad.length ? `, but not in ${bad.length}: ${bad.slice(0, 3).map(f => f.join(' | ')).join('  ;  ')}` : ''}`);
+    }
+    await sleep(3000);
+  }
+  // A split in Clog: each half's own line, at both sides of the gap.
+  const made = await makeSplit();
+  check(!!made, `Clog: two pages side by side (${made?.v.halves.map(fmt).join(' | ')})`);
+  if (made) {
+    const read = c => c.split(' ').map(p => close(p, '111111') ? 'L' : close(p, 'ffd400') ? 'b' : close(p, 'ffffff') ? 'p' : '?').join('');
+    await sleep(6000);
+    const [a, b] = (await snapshot()).halves, aR = a.x + a.w, x = Math.round(a.x + a.w / 2), gap = Math.round(aR + MARGIN / 2);
+    const cols = (l, r) => `[LoaferProbe]::Columns(@(${x}, (${l} + 1), (${r} - 2), (${l} + ${MARGIN / 2})), 0, 60) -join '|'`;
+    // Beside each half the line's middle column: the gap's colour, then the line from the corner's foot on.
+    const whole = ([m, l, r, g]) => /^\??b*\??L{3}\??p+$/.test(m) && [l, r].every(c => /^\??b*\?*L+$/.test(c)) && /^\??b+$/.test(g);
+    const judge = (got, what) => {
+      const frames = (got || []).map(f => f.split('|').map(read)), bad = frames.filter(f => !whole(f));
+      const moving = new Set(frames.map(([m]) => m.indexOf('L'))).size;
+      check(frames.length > 0 && !bad.length, `Clog, a split, ${what}: one line round each half, the gap clear, in all ${frames.length} pictures${bad.length ? `, but not in ${bad.length}: ${bad.slice(0, 3).map(f => f.join(' | ')).join('  ;  ')}` : ''}`);
+      return moving;
+    };
+    await probe(`[LoaferProbe]::Move(${x}, 400); Out-Json @{moved = $true}`, 'down');
+    for (const [way, to] of [['in', 2], ['out', 400]]) {
+      const run = probe(`$o = @(); for ($i = 0; $i -lt 26; $i++) { [LoaferProbe]::Move(${x + 40} + $i % 2, ${to}); $o += ${cols(aR, b.x)}; Start-Sleep -Milliseconds 230 }; Out-Json $o`, `the split's slide ${way}`);
+      if (process.env.WIN_FRAME_SHOT) { await sleep(way === 'in' ? 6500 : 5500); shot(`clog-split-${way}`); }
+      const moving = judge(await run, way);
+      check(moving >= 4, `Clog, a split, ${way}: caught part-way (${moving} places)`);
+    }
+    // The divider dragged while the strip is still on its way up: the corners
+    // go with the halves. The first few steps the divider holds to the middle.
+    await sleep(3000);
+    const steps = 12, step = 8;
+    const got = await probe(`[LoaferProbe]::Move(${x}, 2); Start-Sleep -Milliseconds 6500; [LoaferProbe]::Move(${gap}, 400); Start-Sleep -Milliseconds 100; [LoaferProbe]::Button($true); Start-Sleep -Milliseconds 100; ` +
+      `$o = @(); for ($i = 1; $i -le ${steps}; $i++) { [LoaferProbe]::Move(${gap} - $i * ${step}, 400); Start-Sleep -Milliseconds 200; if ($i -gt 3) { $o += ${cols(`${aR} - $i * ${step}`, `${b.x} - $i * ${step}`)} } }; [LoaferProbe]::Button($false); Out-Json $o`, 'the divider dragged');
+    const after = await snapshot();
+    check(Math.abs((after?.halves[0]?.w ?? 0) - (a.w - steps * step)) <= 2, `the divider dragged ${steps * step} px (${a.w} -> ${after?.halves[0]?.w})`);
+    judge(got, 'its divider dragged');
+    made.page.close();
+  }
+  sc.close();
+}
 await quit();
 console.log(failures ? `\n${failures} Windows frame check(s) failed` : '\nall Windows frame checks passed');
 process.exit(failures ? 1 : 0);

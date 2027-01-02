@@ -318,7 +318,7 @@ void LoaferLoadingLine::Place() {
     y = c.y() - margin + (margin - height) / 2;
   }
   SetBoundsRect(gfx::Rect(c.x() + (c.width() - width) / 2, y, width, height));
-  // A pill, and its glint a pill inside it (Alec, 2026-10-16: the ends of
+  // A pill, and its glint a pill inside it (2026-10-16: the ends of
   // both rounded), at whatever thickness the margin gives.
   fill_->SetRoundedCornerRadius(gfx::RoundedCornersF(height / 2.0f));
   glint_->SetRoundedCornerRadius(gfx::RoundedCornersF(height / 2.0f));
@@ -373,7 +373,7 @@ void LoaferLoadingLine::UpdateColors() {
   if (!colors) {
     return;
   }
-  // The empty window's shade of the space (Loafer's mixer), as Alec chose
+  // The empty window's shade of the space (Loafer's mixer), as the maintainer chose
   // it (2026-10-16): the line matches the window it opens into.
   const SkColor empty = colors->GetColor(kColorWebContentsBackground);
   fill_->SetColor(SkColor4f::FromColor(empty));

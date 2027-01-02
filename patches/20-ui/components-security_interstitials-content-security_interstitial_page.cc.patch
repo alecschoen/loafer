@@ -1,0 +1,31 @@
+--- a/components/security_interstitials/content/security_interstitial_page.cc
++++ b/components/security_interstitials/content/security_interstitial_page.cc
+@@ -7,12 +7,14 @@
+ #include <utility>
+ 
+ #include "base/i18n/rtl.h"
++#include "base/strings/string_util.h"
+ #include "base/values.h"
+ #include "components/grit/components_resources.h"
+ #include "components/prefs/pref_service.h"
+ #include "components/security_interstitials/content/security_interstitial_controller_client.h"
+ #include "components/security_interstitials/core/common_string_util.h"
+ #include "components/security_interstitials/core/metrics_helper.h"
++#include "components/version_info/version_info.h"
+ #include "content/public/browser/page_navigator.h"
+ #include "content/public/browser/web_contents.h"
+ #include "ui/base/resource/resource_bundle.h"
+@@ -66,6 +68,13 @@
+ std::string SecurityInterstitialPage::GetHTMLContents() {
+   base::DictValue load_time_data;
+   PopulateInterstitialStrings(load_time_data);
++  // Loafer (LOAF-668): the shared texts name Chromium.
++  for (auto [key, value] : load_time_data) {
++    if (std::string* text = value.GetIfString()) {
++      base::ReplaceSubstringsAfterOffset(
++          text, 0, "Chromium", version_info::GetProductName());
++    }
++  }
+   webui::SetLoadTimeDataDefaults(controller()->GetApplicationLocale(),
+                                  &load_time_data);
+   std::string html =

@@ -4,8 +4,8 @@ from (LOAF-184).
 
   gen-back-to-opener.py <chromium work tree>
 
-Alec's rules (2026-09-29): a link opens tab B from tab A; back walks through
-B's pages; on B's first page one more back closes B and shows A. It ends
+The maintainer's rules (2026-09-29): a link opens tab B from tab A; back walks
+through B's pages; on B's first page one more back closes B and shows A. It ends
 when B is moved to another space or pinned, and can't apply once A is
 closed. Every way of going back does it: the sidebar's arrow and menu,
 Alt+Left, the mouse's back button, the touchpad's swipe.
@@ -18,7 +18,7 @@ sidebar and Alt+Left. Here:
 
   - features.cc: kBackToOpener on.
   - the controller drops the link when A navigates away from the page it was
-    on. Alec's rules don't: A is returned to wherever it is now. And two
+    on. The maintainer's rules don't: A is returned to wherever it is now. And two
     small public accessors for Loafer (SpacesService): forget the link --
     a space move or a pin ends it for good -- and the opener itself, for the
     sidebar's tooltip.

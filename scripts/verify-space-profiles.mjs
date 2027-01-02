@@ -17,7 +17,7 @@
 // past the hold and its tab's first ten seconds, the browser still running
 // (LOAF-578: it crashed seconds after either). A page with a "Leave
 // site?" handler moves without asking (Undo has it); one playing sound asks
-// first, as Alec's M1 -- "Move it to Work?", "... is playing" -- Cancel
+// first, as the maintainer's M1 -- "Move it to Work?", "... is playing" -- Cancel
 // leaving it, Move it moving it. Home given the Work profile in its editor, "As I
 // open them": the header names Work, its tabs dim, and one opened reopens in
 // Work's storage. Home on the default names no profile.
@@ -43,6 +43,12 @@
 // done: nothing orders the two (LOAF-406). For LOAF-515 the drop is a real
 // drag on Windows; headless, it is the page handler's own calls.
 //
+// LOAF-681: what left a space's storage before -- a page opened from the
+// history or from a file, a page's source, a download retried -- is sent the
+// space's own cookie, and a tab a page opens while another space is on screen
+// joins the page's space, not that one. And an address typed in an empty
+// space opens there, though the blank tab was left by another.
+//
 //   node scripts/verify-space-profiles.mjs <chrome binary> <port>
 //
 // Its own browser, over DevTools.
@@ -53,6 +59,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {quitCleanly} from './lib/browser-exit.mjs';
 import {realDrag, screenOrigin, toScreen} from './win/pointer.mjs';
+import {ssh, vmProfile} from './win/vm-ssh.mjs';
 
 const [BIN, portArg] = process.argv.slice(2);
 if (!BIN || !portArg) { console.error('usage: see the header'); process.exit(2); }
@@ -86,11 +93,21 @@ function cdp(wsUrl) {
 // /set?who=X sets the cookie "who=X"; any page's title is the cookies it was
 // sent ("none" for none), and it links to /read.
 const requests = [];  // [when, url, the cookie sent]
+let fileWhole = false;
+const sentTo = marker => requests.filter(r => r[1].includes(marker)).map(r => r[2] || 'none').join(',') || 'not asked';
 const server = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x');
   requests.push([Date.now(), req.url, (req.headers.cookie || '').match(/who=([^;]*)/)?.[1] || '']);
   // Never from the cache: every load is a request, with the cookie it sends.
   const headers = {'content-type': 'text/html', 'cache-control': 'no-store'};
+  // LOAF-681: a file that never ends, until |fileWhole|: then whose it is.
+  if (u.pathname === '/statement') {
+    const whose = (req.headers.cookie || '').match(/who=([^;]*)/)?.[1] || 'no one';
+    res.writeHead(200, {'content-type': 'application/octet-stream', 'content-disposition': 'attachment; filename=statement.bin',
+                        ...(fileWhole ? {} : {'content-length': '5000000'})});
+    if (fileWhole) res.end(`account of ${whose}`); else res.write(Buffer.alloc(100000));
+    return;
+  }
   if (u.pathname === '/set') headers['set-cookie'] = `who=${u.searchParams.get('who')}; Path=/; Max-Age=3600`;
   const sent = (req.headers.cookie || '').match(/who=([^;]*)/)?.[1];
   const shown = u.pathname === '/set' ? u.searchParams.get('who') : (sent || 'none');
@@ -117,8 +134,13 @@ const ORIGIN = `http://127.0.0.1:${server.address().port}`;
 
 let profile = path.join(TMP, 'p');
 const log = path.join(TMP, 'log');
+// The downloads' folder: in the VM, one of its own, read over SSH.
+const WIN = BIN.endsWith('loafer-vm.mjs'), DL = WIN ? `${vmProfile(profile)}-dl` : path.join(TMP, 'downloads');
+if (WIN) ssh(`rmdir /s /q ${DL} 2>nul & mkdir ${DL}`); else fs.mkdirSync(DL);
 fs.mkdirSync(path.join(profile, 'Default'), {recursive: true});
-fs.writeFileSync(path.join(profile, 'Default', 'Preferences'), JSON.stringify({loafer: {spaces: {
+fs.writeFileSync(path.join(profile, 'Default', 'Preferences'), JSON.stringify({
+  download: {default_directory: DL, prompt_for_download: false},
+  loafer: {spaces: {
   folders_v2: true, next_id: 5, favorites: [], next_profile_id: 2, profiles: [{id: 1, name: 'Work'}],
   spaces: [{id: 1, name: 'Home', emoji: '', color: '#2fda85', folders: [], pins: []},
            {id: 2, name: 'Work', emoji: '', color: '#7fb2ff', profile: 1, folders: [], pins: []},
@@ -230,49 +252,134 @@ if (w2) {
   pg.close();
 }
 
+// The ways a Work page left Work's storage (LOAF-681).
+{
+  const opened = async url => {
+    await br.send('Target.createTarget', {url});
+    const t = await until(async () => (await targets()).find(t => t.type === 'page' && t.url.replace(/^loafer:\/\/history/, 'chrome://loafer-history').startsWith(url)));
+    if (!t) return null;
+    const c = cdp(t.webSocketDebuggerUrl); await c.ready; c.id = t.id;
+    await until(() => c.eval(`document.readyState === 'complete'`));
+    return c;
+  };
+  const closeAll = async marker => { for (const t of (await targets()).filter(t => t.type === 'page' && t.url.includes(marker))) await br.send('Target.closeTarget', {targetId: t.id}); };
+  await br.send('Target.createTarget', {url: `${ORIGIN}/read?n=inhistory`});
+  await readFor('n=inhistory');
+  await closeAll('n=inhistory');
+  const hist = await opened('chrome://loafer-history/');
+  const link = await until(() => hist?.eval(`(() => { const a = [...document.querySelectorAll('.link')].find(a => a.href.includes('n=inhistory')); if (a) a.id = 'hl'; return !!a; })()`));
+  if (link) await click(hist, 'hl');
+  await until(() => requests.filter(r => r[1].includes('n=inhistory')).length > 1, 5000);
+  check(sentTo('n=inhistory') === 'work,work', `a page opened from the history in Work is sent Work's cookie (${sentTo('n=inhistory')})`);
+  hist?.close();
+  await closeAll('n=inhistory');
+  if (!WIN) {
+    const file = path.join(TMP, 'local.html');
+    fs.writeFileSync(file, `<!doctype html><title>local</title><a id=l href="${ORIGIN}/read?from=file" style="display:block;padding:20px">go</a>`);
+    const local = await opened(`file://${file}`);
+    if (local) await click(local, 'l');
+    await until(() => sentTo('from=file') !== 'not asked', 5000);
+    await sleep(500);
+    check(sentTo('from=file') === 'work', `a link in a file of one's own, opened in Work, is too (${sentTo('from=file')})`);
+    check((await pages()).filter(t => t.url.includes('from=file')).length === 1 && !(await targets()).some(t => t.url.includes('local.html')), 'in the file\'s tab, no other left behind');
+    local?.close();
+    await closeAll('from=file');
+  }
+  await br.send('Target.createTarget', {url: `view-source:${ORIGIN}/read?n=source`});
+  await until(() => sentTo('n=source') !== 'not asked', 5000);
+  await sleep(500);
+  check(sentTo('n=source') === 'work', `a page's source, opened in Work, is Work's page (${sentTo('n=source')})`);
+  await closeAll('n=source');
+
+  // A download given up and asked for again.
+  await br.send('Target.createTarget', {url: `${ORIGIN}/read?n=bank`});
+  const bankT = await until(async () => (await pages()).find(t => t.url.includes('n=bank') && t.title === 'read:work'));
+  if (bankT) {
+    const bank = cdp(bankT.webSocketDebuggerUrl); await bank.ready;
+    await bank.eval(`(() => { const a = document.createElement('a'); a.href = '/statement'; a.id = 'dl'; a.textContent = 'statement'; a.style = 'display:block;padding:20px'; document.body.append(a); return 1; })()`);
+    await click(bank, 'dl');
+    await until(() => sentTo('/statement') !== 'not asked', 5000);
+    await sb.eval(`document.querySelector('#downloads').click(), 1`);
+    const act = name => until(() => sb.eval(`(() => { const b = [...document.querySelectorAll('#dl-list .dl .dl-acts button')].find(b => (b.title || b.textContent) === '${name}'); b?.click(); return !!b; })()`), 6000);
+    const row = () => sb.eval(`(() => { const r = document.querySelector('#dl-list .dl'); return r ? r.querySelector('.dl-status').textContent + ' [' + [...r.querySelectorAll('.dl-acts button')].map(b => b.title || b.textContent).join(', ') + ']' : 'no download listed'; })()`);
+    const cancelled = await act('Cancel');
+    fileWhole = true;
+    const again = await act('Retry');
+    await until(() => sentTo('/statement').includes(','), 6000);
+    check(cancelled && again && sentTo('/statement') === 'work,work', `a download from Work, cancelled and retried, is asked for as Work both times (${sentTo('/statement')}; Cancel ${!!cancelled}, Retry ${!!again}; ${await row()})`);
+    const file = () => WIN ? ssh(`type ${DL}\\statement*.bin 2>nul`).stdout.trim() :
+        fs.readdirSync(DL).filter(f => /^statement.*bin$/.test(f)).map(f => fs.readFileSync(path.join(DL, f), 'utf8')).join();
+    const said = await until(() => file().endsWith('of work') && file(), 6000) || file();
+    check(said === 'account of work', `and the file is Work's (${said.slice(0, 60)})`);
+    await sb.eval(`document.querySelector('#downloads').click(), 1`);
+    // A tab it opens once Home is on screen: Work's, in its own list.
+    await bank.send('Runtime.evaluate', {expression: `setTimeout(() => { window.__late = window.open('/read?from=late', '_blank'); }, 2000), 1`, userGesture: true});
+    await toSpace(1);
+    check(await readFor('from=late') === 'read:work', `a tab a Work page opens while Home is on screen has Work's cookie (${await readFor('from=late', 100)})`);
+    await sleep(1200);
+    const list = () => sb.eval(`(() => ({on: document.querySelector('.sp.on')?.dataset.space, rows: [...document.querySelectorAll('.today-list .tab .t')].map(t => t.textContent)}))()`);
+    const home = await list();
+    const seen = [];
+    for (const t of await pages()) { const c = cdp(t.webSocketDebuggerUrl); await c.ready; if (await c.eval(`document.visibilityState === 'visible'`)) seen.push(t.title); c.close(); }
+    check(home.on === '1' && !home.rows.includes('read:work') && !seen.includes('read:work'), `Home stays as it is: its own tabs, its own page on screen (space ${home.on}; ${home.rows.join(', ')}; on screen ${seen.join(', ') || 'nothing'})`);
+    await toSpace(2);
+    await sleep(600);
+    const lateRow = await sb.eval(`[...document.querySelectorAll('.today-list .tab .t')].filter(t => t.textContent === 'read:work').length`);
+    const lateT = (await pages()).find(t => t.url.includes('from=late'));
+    check(!!lateT && lateRow >= 2, `it is in Work's list (${lateRow} of Work's pages there)`);
+    check(await bank.eval(`!!window.__late && !window.__late.closed`), 'and the page that opened it still reaches it');
+    bank.close();
+    await closeAll('from=late');
+    await closeAll('n=bank');
+  } else check(false, 'the page to download from opened in Work');
+}
+
 // Lab, empty, also on the Work profile: a page typed into its blank tab
 // goes in a tab of Work's storage in its place.
-check(!!await toSpace(3), 'switched to Lab, empty');
-await sleep(800);
-const blank = await until(async () => {
-  for (const t of (await targets()).filter(t => t.type === 'page' && !(t.url || '').startsWith('chrome://loafer-') && !t.url.startsWith(ORIGIN))) {
-    const c = cdp(t.webSocketDebuggerUrl); await c.ready;
-    const v = await c.eval(`document.visibilityState === 'visible'`);
-    if (v) return c;
-    c.close();
-  }
-  return null;
-}, 6000);
-if (blank) {
-  await key(blank, 'l', 'KeyL', 76, 2);
-  const barT = await until(async () => {
-    for (const t of (await targets()).filter(t => (t.url || '').startsWith('chrome://loafer-commandbar'))) {
+async function typeInEmpty(marker, want, what) {
+  const blank = await until(async () => {
+    for (const t of (await targets()).filter(t => t.type === 'page' && !(t.url || '').startsWith('chrome://loafer-') && !t.url.startsWith(ORIGIN))) {
       const c = cdp(t.webSocketDebuggerUrl); await c.ready;
-      if (await c.eval(`document.visibilityState === 'visible'`)) return c;
+      const v = await c.eval(`document.visibilityState === 'visible'`);
+      if (v) return c;
       c.close();
     }
     return null;
   }, 6000);
-  if (barT) {
-    // Typed once the bar has opened: its opening, slower than this on a
-    // Dev build, clears the field (an empty window's bar starts empty).
-    await until(async () => {
-      await barT.eval(`(() => { const i = document.getElementById('input');
-          if (!i.value.endsWith('n=typed')) { i.value = ${JSON.stringify(ORIGIN + '/read?n=typed')};
-            i.dispatchEvent(new Event('input', {bubbles: true})); } return 1; })()`);
-      await sleep(400);
-      return barT.eval(`document.getElementById('input').value.endsWith('n=typed') && document.querySelectorAll('.match').length > 0`);
-    }, 8000);
-    const before = await barT.eval(`[...document.querySelectorAll('.match')].slice(0, 4).map(r => r.textContent.trim().slice(0, 60)).join(' / ') + ' | field ' + document.getElementById('input').value.slice(-20) + ' | visible ' + document.visibilityState`).catch(e => String(e));
-    await key(barT, 'Enter', 'Enter', 13, 0);
-    const typed = await readFor('n=typed', 20000);
-    if (typed !== 'read:work') console.log(`   (bar rows at Enter: ${before})`);
-    check(typed === 'read:work', `a page typed into Lab's empty window is in Work's storage (${typed})`);
-    if (typed !== 'read:work') console.log(`   (pages: ${(await targets()).filter(t => t.type === 'page').map(t => `${t.url} "${t.title}"`).join(' ; ')}; bar field ${JSON.stringify(await barT.eval(`document.getElementById('input')?.value`).catch(() => 'gone'))})`);
-    barT.close();
-  } else check(false, 'the command bar opened in Lab');
-  blank.close();
-} else check(false, 'Lab shows its blank tab');
+  if (blank) {
+    await key(blank, 'l', 'KeyL', 76, 2);
+    const barT = await until(async () => {
+      for (const t of (await targets()).filter(t => (t.url || '').startsWith('chrome://loafer-commandbar'))) {
+        const c = cdp(t.webSocketDebuggerUrl); await c.ready;
+        if (await c.eval(`document.visibilityState === 'visible'`)) return c;
+        c.close();
+      }
+      return null;
+    }, 6000);
+    if (barT) {
+      // Typed once the bar has opened: its opening, slower than this on a
+      // Dev build, clears the field (an empty window's bar starts empty).
+      await until(async () => {
+        await barT.eval(`(() => { const i = document.getElementById('input');
+            if (!i.value.endsWith('${marker}')) { i.value = ${JSON.stringify(ORIGIN + '/read?' + marker)};
+              i.dispatchEvent(new Event('input', {bubbles: true})); } return 1; })()`);
+        await sleep(400);
+        return barT.eval(`document.getElementById('input').value.endsWith('${marker}') && document.querySelectorAll('.match').length > 0`);
+      }, 8000);
+      const before = await barT.eval(`[...document.querySelectorAll('.match')].slice(0, 4).map(r => r.textContent.trim().slice(0, 60)).join(' / ') + ' | field ' + document.getElementById('input').value.slice(-20) + ' | visible ' + document.visibilityState`).catch(e => String(e));
+      await key(barT, 'Enter', 'Enter', 13, 0);
+      const typed = await readFor(marker, 20000);
+      if (typed !== want) console.log(`   (bar rows at Enter: ${before})`);
+      check(typed === want, `${what} (${typed})`);
+      if (typed !== want) console.log(`   (pages: ${(await targets()).filter(t => t.type === 'page').map(t => `${t.url} "${t.title}"`).join(' ; ')}; bar field ${JSON.stringify(await barT.eval(`document.getElementById('input')?.value`).catch(() => 'gone'))})`);
+      barT.close();
+    } else check(false, 'the command bar opened over the empty window');
+    blank.close();
+  } else check(false, 'the space shows its blank tab');
+}
+check(!!await toSpace(3), 'switched to Lab, empty');
+await sleep(800);
+await typeInEmpty('n=typed', 'read:work', "a page typed into Lab's empty window is in Work's storage");
 
 // Back in Home, the default storage still has Home's alone.
 check(!!await toSpace(1), 'switched back to Home');
@@ -472,9 +579,9 @@ if (back) {
   }
 } else check(false, 'Work\'s tab came back after the restart');
 
-// Settings > Profiles (LOAF-301), as Alec picked it (V3): a card per profile
-// with its spaces, the chosen one's details in a panel. A new one made from
-// "+ New profile", recoloured and deleted there; the default renamed and
+// Settings > Profiles (LOAF-301), as the maintainer picked it (V3): a card per
+// profile with its spaces, the chosen one's details in a panel. A new one made
+// from "+ New profile", recoloured and deleted there; the default renamed and
 // recoloured, and the sidebar's chips following.
 {
   await br.send('Target.createTarget', {url: 'chrome://settings/'});
@@ -495,7 +602,7 @@ if (back) {
           'the default can be cleared but not deleted');
 
     // A new one: "+ New profile", typed, its colour picked as it's named
-    // (Alec, 2026-10-27), Enter.
+    // (2026-10-27), Enter.
     await st.eval(`document.getElementById('profile-new').click(), 1`);
     await until(() => st.eval(`!!document.getElementById('profile-new-name')`), 3000);
     check(await st.eval(`document.querySelectorAll('#profile-new-colors .profile-swatch').length === 6 &&
@@ -758,7 +865,7 @@ await quitCleanly(child, log, check, 'favourites for each profile, restarted', (
 // in Work's Today or in its pinned area: it reopens in Work's storage as
 // the menu's move does, the fresh tab placed, pinned and shown. The drop
 // went on with the original -- out of the window by then, held for Undo --
-// and the browser crashed (Alec, on Windows, both ways). Through a handler
+// and the browser crashed (on Windows, both ways). Through a handler
 // of the sidebar's own kind, as verify-private-window.mjs drags -- it takes
 // the sidebar's place, so in a browser of its own, on a fresh profile.
 console.log('>> dragged into a space on another profile');
@@ -774,7 +881,7 @@ await titled('set:home');
 // On Windows a tab's drag is Windows' own (DoDragDrop), following the real
 // left button (scripts/win/pointer.mjs): there it is dragged for real, held
 // on Work's switcher button until Work slides in, and let go in Work's
-// list -- Alec's very way. Headless Linux has no desktop drag: a handler of
+// list -- the very way it was done. Headless Linux has no desktop drag: a handler of
 // the sidebar's own kind starts it, switches and drops, as
 // verify-private-window.mjs does.
 const WINDOWS = /Windows/.test((await (await fetch(`http://127.0.0.1:${PORT}/json/version`)).json())['User-Agent'] || '');
@@ -876,6 +983,39 @@ for (const [mv, into, inWindow] of DROPS) {
 }
 sb.close();
 await quitCleanly(child, log, check, 'dragged into another profile', () => br.send('Browser.close'));
+
+// --- an empty window left by another space (LOAF-681) ------------------------
+// Loafer opened with a page in Home, Work visited and emptied again, then
+// Home's page closed: the blank tab Chromium comes to next is the one Work
+// left. An address typed there opened in Work, with Work's logins, and Home
+// stayed empty. In a browser of its own: another tab in between hides it.
+console.log('>> an empty window left by another space');
+profile = path.join(TMP, 'empty');
+fs.mkdirSync(path.join(profile, 'Default'), {recursive: true});
+fs.copyFileSync(path.join(TMP, 'Preferences.seed'), path.join(profile, 'Default', 'Preferences'));
+exited = false;
+child = launch([], `${ORIGIN}/set?who=home`);
+child.on('exit', () => { exited = true; });
+br = await up();
+await sidebar();
+await titled('set:home');
+await toSpace(2);
+await sleep(600);
+await br.send('Target.createTarget', {url: `${ORIGIN}/set?who=work`});
+await titled('set:work');
+await sleep(600);
+for (const t of (await pages()).filter(t => t.title === 'set:work')) await br.send('Target.closeTarget', {targetId: t.id});
+await sleep(800);
+await toSpace(1);
+await sleep(600);
+for (const t of await pages()) await br.send('Target.closeTarget', {targetId: t.id});
+check(!!await until(async () => !(await pages()).length), 'Work emptied, then Home');
+await sleep(800);
+await typeInEmpty('n=inhome', 'read:home', "a page typed into Home's empty window is sent Home's cookie");
+const homes = await sb.eval(`document.querySelector('.sp.on')?.dataset.space + ' ' + [...document.querySelectorAll('.today-list .tab .t')].map(t => t.textContent).join()`);
+check(homes === '1 read:home', `and is in Home's list (${homes})`);
+sb.close();
+await quitCleanly(child, log, check, 'an empty window left by another space', () => br.send('Browser.close'));
 
 server.close();
 if (!process.env.KEEP) fs.rmSync(TMP, {recursive: true, force: true});

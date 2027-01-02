@@ -12,7 +12,7 @@
 // space colour isn't checked here: headless shows the overlay thumb only in
 // its load flash, before a fresh profile has any space theme, and not again
 // on hover -- it read grey, or nothing, while the real window shows the space
-// colour (Alec checked it on screen, 2026-09-24). scrollbar-color bars are
+// colour (checked on a screen, 2026-09-24). scrollbar-color bars are
 // always drawn, so that check does see its thumb.
 import fs from 'node:fs';
 import {decodePng, hex} from './lib/png.mjs';

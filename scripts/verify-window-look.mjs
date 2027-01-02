@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Platforms: linux win
-// A breakout window's look (LOAF-127, Alec 2026-09-29): a window made by
+// A breakout window's look (LOAF-127, 2026-09-29): a window made by
 // dragging a tab out of the sidebar has a space of its own (LOAF-124), and
 // its name now opens that space's editor -- as "Edit window", with no Delete
 // and no "All spaces" settings, and a note that the look carries over. The

@@ -6,7 +6,8 @@
 // or changed unnoticed, without it: scrypt and AES-256-GCM, in the browser
 // (loafer_profile_transfer.cc). Import reads a file, asks its password if
 // it's locked, shows what's in it, and merges it -- or replaces this
-// profile's spaces with it.
+// profile's spaces with it. What it would loosen of this profile's privacy
+// has a switch each, off (LOAF-685).
 import {handler} from '../browser_proxy.js';
 import type {ImportPreview} from '../loafer_settings.mojom-webui.js';
 import {button, card, confirmDialog, el, heading, note, radios, row, toggleRow} from '../rows.js';
@@ -186,13 +187,35 @@ export function buildData(): HTMLElement {
   mode.set('merge');
   const applyButton = button('Import', async () => {
     applyButton.disabled = true;
-    const {message} = await handler.applyImport(replace);
+    const {message} = await handler.applyImport(replace, [...wanted]);
     previewCard.hidden = true;
     say(message);
   }, 'data-apply');
-  const applyRow = row({label: 'Import it', sub: 'Your settings take the file\'s.',
-                        control: applyButton, id: 'data-apply-row'});
-  const previewCard = card(what, ...mode.rows, applyRow);
+  const applyRow = row({label: 'Import it', sub: ' ', control: applyButton, id: 'data-apply-row'});
+  const privacyRow = row({label: 'This file also changes your privacy',
+                          sub: 'These stay as you have them, unless you switch one on.',
+                          id: 'data-privacy'});
+  // The changes switched on, by id.
+  const wanted = new Set<string>();
+  let privacyRows: HTMLElement[] = [];
+  const drawPrivacy = (changes: ImportPreview['privacy']) => {
+    wanted.clear();
+    privacyRows.forEach(r => r.remove());
+    privacyRows = changes.map(c => toggleRow(
+        {id: `data-privacy-${c.id}`, noBarFlip: true, label: c.label, sub: c.sub},
+        on => {
+          if (on) {
+            wanted.add(c.id);
+          } else {
+            wanted.delete(c.id);
+          }
+        }).row);
+    applyRow.before(...privacyRows);
+    privacyRow.hidden = !changes.length;
+    applyRow.querySelector('.row-sub')!.textContent =
+        changes.length ? 'Your other settings take the file\'s.' : 'Your settings take the file\'s.';
+  };
+  const previewCard = card(what, ...mode.rows, privacyRow, applyRow);
   previewCard.hidden = true;
 
   const show = (p: ImportPreview) => {
@@ -216,6 +239,7 @@ export function buildData(): HTMLElement {
         list.textContent = `${parts.join(', ')}. From Loafer ${p.madeBy || '?'}` +
                            (when ? `, ${when}.` : '.');
         applyButton.disabled = false;
+        drawPrivacy(p.privacy);
         mode.set('merge');
         replace = false;
         say('');

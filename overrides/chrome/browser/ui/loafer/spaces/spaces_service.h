@@ -323,7 +323,7 @@ class SpacesService : public KeyedService,
   // editor (LOAF-127) -- instead of the saved ones: no other
   // window lists it, it is never saved, and it goes when its window closes.
   // Its window is left out of the session, so a restart brings back only the
-  // windows with the saved spaces (Alec, 2026-09-25).
+  // windows with the saved spaces (2026-09-25).
   static constexpr char kWindowSpaceName[] = "New window";
   // Its colour until one is chosen in such a window's space editor, which
   // then becomes the look of every one made after (LOAF-127).
@@ -541,8 +541,8 @@ class SpacesService : public KeyedService,
                   int32_t folder_id,
                   int32_t parent_id,
                   int index);
-  // Deletes the folder with everything in it, subfolders and pins (Alec,
-  // 2026-09-24, as Arc does). The pins' open tabs stay open, as Today tabs.
+  // Deletes the folder with everything in it, subfolders and pins
+  // (2026-09-24, as Arc does). The pins' open tabs stay open, as Today tabs.
   bool DeleteFolder(int32_t space_id, int32_t folder_id);
 
   // --- pinned URL slots -----------------------------------------------------
@@ -626,8 +626,8 @@ class SpacesService : public KeyedService,
   // --- back to the tab it came from (LOAF-184) --------------------------------
   // Chromium's BackToOpenerController closes a tab opened from a link in
   // another tab when back has no earlier page, and shows that tab. Loafer
-  // ends that link where Alec decided (2026-09-29): the tab moved to another
-  // space, or bound to a pin -- and it stays ended.
+  // ends that link where the maintainer decided (2026-09-29): the tab moved to
+  // another space, or bound to a pin -- and it stays ended.
   static void ForgetOpener(content::WebContents* contents);
   // The title of the tab back would return to, "" when back has an earlier
   // page or no tab to return to: the sidebar's tooltip (LOAF-185).
@@ -862,7 +862,11 @@ class SpacesService : public KeyedService,
   // the previous space's page showing.
   void ShowSpace(BrowserWindowInterface* window, int32_t space_id);
   BrowserWindowInterface* FindWindow(int32_t window_id) const;
-  void OnTabInserted(content::WebContents* contents);
+  // True if it joined a space that isn't on screen: its opener's.
+  bool OnTabInserted(content::WebContents* contents);
+  // The space of the page that opened |contents|, a tab in the same window;
+  // 0 for a tab no page opened.
+  int32_t OpenersSpace(content::WebContents* contents, int32_t window_id) const;
   // Whether another tab of |contents|' space is |pin_id|'s (LOAF-502).
   bool PinHasOtherTab(content::WebContents* contents, int32_t pin_id) const;
   // A session restore is complete: every restored window is on the tab it

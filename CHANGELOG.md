@@ -2,6 +2,97 @@
 
 Every version, newest first. Yours is in Settings, under About.
 
+## 1.2.0 (2027-01-01)
+
+### New
+
+- **Just the article.** When a page has an article, a small book shows in the
+  search bar. Press it, or F9, to read only the words and pictures, in your
+  space's colours. Under Aa you pick the size, the width, or paper. Press the
+  book again, or Esc, and you're back on the page.
+
+### Better
+
+- **Make Loafer harder to recognise.** Sites can tell browsers apart by how
+  they draw a picture. Loafer can now change a few dots in what they read
+  back, differently on every site and after every restart. It makes following
+  you harder, not impossible. If drawings or photos look wrong on a site, turn
+  it off there, in its site controls.
+- **On Windows, the Settings window snaps.** Drag it to the side or the top of
+  the screen and it takes half of it, or all of it, as your other windows do.
+- **Notifications in every space.** Sites in a space with its own profile can
+  show notifications now, once you allow them. Press one and the site opens
+  with that space's logins, whichever space you are in.
+- **Links you copy without tracking.** Many links carry extra parts that only
+  say where you got them, such as utm_source and fbclid. When you copy a link,
+  Loafer now leaves those out and tells you so. The rest of the link stays the
+  same.
+- **Extensions from other sites update.** An extension you got from its own
+  site now updates from there, whatever you chose for the Chrome Web Store.
+  And one the store calls malware is switched off for as long as it says so.
+  Loafer tells you, and Settings says why.
+- **More cancelled certificates are noticed.** A site's certificate is signed
+  by an authority, which has a certificate too. Loafer now also keeps a site
+  closed when the authority's was cancelled, with Mozilla's list for those, on
+  your own computer.
+- **Programs ask before you keep them.** When downloads are saved without
+  asking where, a program waits for your answer if a page started it by
+  itself, or if you first opened that site today. Keep it or delete it, above
+  your spaces.
+- **An old Loafer tells you.** Part of Loafer's protection comes in lists that
+  stop counting after 70 days. When yours is two months old and a newer Loafer
+  is out, a card above your spaces says so.
+- **See how far a download is.** A download that takes longer than a second
+  shows in a card above your spaces: how much is in, and how long it still
+  takes. Point at it to pause or cancel. When it's done, you can open it from
+  there.
+- **Pins keep their letter.** In themes with letters, a pin keeps its own
+  letter when its tab goes to another page. Point at it for an arrow back to
+  the pin's page. The letter also follows the name you give a pin.
+- **An imported file asks before it changes your privacy.** Another DNS
+  server, another search engine, the ad blocker switched off: each is named
+  before you import, with its own switch, off until you turn it on.
+
+### Fixed
+
+- **Only real sites in the sites you keep.** The list of sites that stay
+  logged in when Loafer quits took endings such as co.uk, which kept every
+  site under it. It now takes only a site, and whatever isn't one stays in the
+  field.
+- **The ad blocker can't close Loafer any more.** Damaged text in a page or in
+  one of the ad blocker's lists could close the whole browser. Loafer now
+  skips it and carries on.
+- **The padlock tells the truth.** A page you opened after a certificate
+  warning still showed a padlock in the sidebar. It shows a warning sign now,
+  as the site controls did already.
+- **A space keeps its logins to itself.** In a space with its own profile, a
+  page opened from your history or from a file, a download you retry, and a
+  tab a page opens after you have moved on all stay signed in as that space.
+  An address typed in an empty space opens there, not in the one you emptied
+  before it.
+- **Some pages stay out of private windows.** Settings, extensions and a few
+  other pages could be asked for in a private window by their loafer://
+  address, and Loafer could close. They open in a normal window now, and
+  extensions can't ask for them.
+- **A site's own floating window asks first.** A playing video still pops out
+  when you switch tabs. If a site wants to float a window of its own making
+  instead, it asks you first.
+- **Extensions only when you ask.** A page that sends an extension by itself
+  no longer brings up the question to add it. The file waits in your
+  downloads, and opening it there asks.
+- **Small safety fixes.** Site controls close when the page goes to another
+  site. Pasted code stays harmless. The tracker warning also shows on the
+  first page you open. Retrying without private DNS counts for that one site.
+  And files you import, or the ad blocker fetches, are checked more closely.
+- **Sync: site searches and history.** Add, change or remove a site search and
+  your other devices follow right away. Ones Loafer only noticed on sites you
+  visited stay on this one. A page you remove from the history stays out, and
+  pages from your other devices keep their titles.
+- **Small things that looked wrong.** On Windows, a split keeps its round
+  corners, a tab you drag out keeps its look, and only one line slides in with
+  the top bar. In themes with hard shadows, these stay in the sidebar. And the
+  last pages that said Chromium say Loafer.
+
 ## 1.1.2 (2026-12-28)
 
 ### Better

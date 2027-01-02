@@ -9,6 +9,7 @@
 #include <string>
 
 #include "base/memory/scoped_refptr.h"
+#include "content/public/browser/loafer_space_storage.h"
 #include "content/public/browser/storage_partition_config.h"
 
 class BrowserWindowInterface;
@@ -16,10 +17,12 @@ namespace base {
 class Time;
 }
 class GURL;
+struct NavigateParams;
 class Profile;
 
 namespace content {
 class BrowsingDataFilterBuilder;
+class NavigationThrottleRegistry;
 class SiteInstance;
 class WebContents;
 }  // namespace content
@@ -36,7 +39,8 @@ class WebContents;
 // another one -- a new tab takes its place.
 namespace loafer {
 
-inline constexpr char kSpaceStorageDomain[] = "loafer";
+inline constexpr const char* kSpaceStorageDomain =
+    content::kLoaferSpaceStorageDomain;
 
 // The partition of |space_profile_id|; 0 or less, the default.
 content::StoragePartitionConfig SpaceStorage(Profile* profile,
@@ -46,7 +50,8 @@ content::StoragePartitionConfig SpaceStorage(Profile* profile,
 // (and for any other that isn't a space's).
 int32_t SpaceProfileOf(content::WebContents* contents);
 
-// Pages kept in a space's storage: the web's. loafer:// and extension pages,
+// Pages kept in a space's storage: the web's, and their source
+// (view-source:). loafer:// and extension pages,
 // files and the like stay in the default partition, where they work.
 bool UsesSpaceStorage(const GURL& url);
 
@@ -86,6 +91,32 @@ bool NeedsOtherStorage(BrowserWindowInterface* window,
 content::WebContents* SwapForStorage(BrowserWindowInterface* window,
                                      content::WebContents* contents,
                                      const GURL& url);
+
+// For a page a site opens with no tab to go by (LOAF-696) -- its worker's
+// clients.openWindow(), a notification pressed once its page is gone: aims
+// |params| at a window showing a space that uses |storage|, the site's
+// logins there, whichever space is on screen. Failing one, the window used
+// last switches to one: the space where |site| is open, else the first. False
+// if no space uses |storage| any more: open nothing. What isn't a space's
+// site -- a private window's, an extension, an app of its own -- is left to
+// Chromium.
+bool AimAtStorage(NavigateParams& params,
+                  const content::StoragePartitionConfig& storage,
+                  const GURL& site);
+
+// The storage a notification was shown from.
+content::StoragePartitionConfig StorageOfNotification(
+    Profile* profile,
+    const std::string& notification_id);
+
+// Whether that storage was a space profile's that is deleted since. Asking
+// for it would make it anew.
+bool NotificationStorageGone(Profile* profile,
+                             const std::string& notification_id);
+
+// Follows a link from a page kept in the default storage (a file, the
+// history) to the web in its space's storage, in a tab in its place.
+void MaybeAddStorageThrottle(content::NavigationThrottleRegistry& registry);
 
 // Clearing browsing data (Chromium's Clear browsing data, Loafer's clear on
 // quit): the same, from each space profile's storage too, which Chromium's

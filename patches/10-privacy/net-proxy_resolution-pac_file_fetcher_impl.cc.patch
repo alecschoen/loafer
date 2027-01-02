@@ -1,0 +1,26 @@
+--- a/net/proxy_resolution/pac_file_fetcher_impl.cc
++++ b/net/proxy_resolution/pac_file_fetcher_impl.cc
+@@ -35,7 +35,8 @@
+ 
+ // The maximum size (in bytes) allowed for a PAC script. Responses exceeding
+ // this will fail with ERR_FILE_TOO_BIG.
+-const int kDefaultMaxResponseBytes = 1048576;  // 1 megabyte
++// Loafer (LOAF-690): Chromium has 1 megabyte.
++const int kDefaultMaxResponseBytes = 16 * 1048576;
+ 
+ // The maximum duration (in milliseconds) allowed for fetching the PAC script.
+ // Responses exceeding this will fail with ERR_TIMED_OUT.
+@@ -367,6 +368,13 @@
+     return false;
+   }
+ 
++  // Loafer (LOAF-690): the limit ungoogled takes out.
++  if (num_bytes + bytes_read_so_far_.size() >
++      static_cast<size_t>(max_response_bytes_)) {
++    result_code_ = ERR_FILE_TOO_BIG;
++    request->Cancel();
++    return false;
++  }
+ 
+   bytes_read_so_far_.append(buf_->data(), num_bytes);
+   return true;

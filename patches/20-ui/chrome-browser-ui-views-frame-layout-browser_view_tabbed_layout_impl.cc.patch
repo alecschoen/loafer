@@ -106,7 +106,7 @@
 +    // The sidebar's resize handle, over its end by the page (LOAF-86,
 +    // LOAF-597); away while a menu reaches over the page there. Laid
 +    // out with the region, in the same pass, so it keeps up with a drag.
-+    // Placed a task later, it trailed the sidebar's edge (Alec's test).
++    // Placed a task later, it trailed the sidebar's edge (seen in a test).
 +    if (LoaferSidebarPeek* peek =
 +            views().vertical_tab_strip_region_view->loafer_peek();
 +        peek && peek->resize_handle()) {

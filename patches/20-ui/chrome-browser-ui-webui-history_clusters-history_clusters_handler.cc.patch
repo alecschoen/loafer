@@ -1,0 +1,23 @@
+--- a/chrome/browser/ui/webui/history_clusters/history_clusters_handler.cc
++++ b/chrome/browser/ui/webui/history_clusters/history_clusters_handler.cc
+@@ -24,6 +24,7 @@
+ #include "chrome/browser/history_clusters/history_clusters_metrics_logger.h"
+ #include "chrome/browser/history_clusters/history_clusters_service_factory.h"
+ #include "chrome/browser/profiles/profile.h"
++#include "chrome/browser/ui/loafer/shell/copy_link.h"
+ #include "chrome/browser/search_engines/template_url_service_factory.h"
+ #include "chrome/browser/sync/device_info_sync_service_factory.h"
+ #include "chrome/browser/sync/sync_service_factory.h"
+@@ -170,7 +171,11 @@
+       }
+       case IDC_CONTENT_CONTEXT_COPYLINKLOCATION: {
+         ui::ScopedClipboardWriter scw(ui::ClipboardBuffer::kCopyPaste);
+-        scw.WriteText(base::UTF8ToUTF16(url_.spec()));
++        // Loafer (LOAF-601): without what only tracks it.
++        scw.WriteText(base::UTF8ToUTF16(
++            loafer::shell::GetLinkToCopy(
++                GetBrowserWindowInterface(interface_)->GetProfile(), url_)
++                .url.spec()));
+         break;
+       }
+       case IDC_CUT:

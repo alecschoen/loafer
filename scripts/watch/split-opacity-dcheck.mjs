@@ -2,7 +2,7 @@
 // Watch: LOAF-177
 //
 // A Chromium compositor DCHECK that Loafer re-tests on every Chromium upgrade
-// until upstream fixes it (Alec, 2026-10-10). Dev builds only: Release
+// until upstream fixes it (2026-10-10). Dev builds only: Release
 // doesn't check DCHECKs, so there it never fires.
 //
 // The bug: a renderer shown and resized from a split half to the full card

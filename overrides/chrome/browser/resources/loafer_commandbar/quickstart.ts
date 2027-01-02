@@ -120,7 +120,7 @@ function steps(): Step[] {
       ['Touch the window\'s left edge with the pointer and the sidebar slides out at once; it goes when you move away.'],
     ]},
     {title: 'Downloads and history', part: 'downloads', lines: [
-      [{key: 'downloads'}, ', the button at the bottom left, or a swipe past your first space. The button fills in while a download runs. Drag a finished one onto a folder to put it there.'],
+      [{key: 'downloads'}, ', the button at the bottom left, or a swipe past your first space. A card above your spaces shows how far a download is. Drag a finished one onto a folder to put it there.'],
       [{key: 'history'}, ' searches your history in the command bar, your latest pages first. All history, at the bottom, shows the whole page.'],
     ]},
     {title: 'Nothing goes to Google until you say', part: 'sitecontrols', lines: [
@@ -349,8 +349,8 @@ function spaceMaker(): HTMLElement {
     });
     icons.appendChild(b);
   }
-  // Tabs below the line: kept, or archived after a while (Alec,
-  // 2026-10-15). For every space, as in the space editor.
+  // Tabs below the line: kept, or archived after a while
+  // (2026-10-15). For every space, as in the space editor.
   const archive = el('div', 'qs-archive');
   archive.appendChild(el('span', 'qs-archive-label', 'Close unused tabs after'));
   const choices = el('div', 'qs-choices');
@@ -370,9 +370,9 @@ function spaceMaker(): HTMLElement {
   return wrap;
 }
 
-// What each engine does with a search, shown on its card (Alec chose cards
-// that say so, 2026-10-15). Checked against the engines' own pages that day:
-// Ecosia anonymises IP addresses after up to 7 days and keeps no profiles;
+// What each engine does with a search, shown on its card (the maintainer chose
+// cards that say so, 2026-10-15). Checked against the engines' own pages that
+// day: Ecosia anonymises IP addresses after up to 7 days and keeps no profiles;
 // Kagi doesn't tie searches to the account, but needs a sign-in; Qwant's
 // results come partly from Staan, the index it builds with Ecosia. Recheck
 // when an engine's policy changes; the reasons are on LOAF-181.
@@ -396,7 +396,7 @@ const ENGINE_INFO: Record<string, {label: string, privacy: Privacy, line: string
            line: 'The biggest index. Your searches feed Google\'s profile of you for ads.'},
 };
 
-// The search step (Alec, 2026-10-15): a new profile searches with nothing
+// The search step (2026-10-15): a new profile searches with nothing
 // until an engine is chosen, so the guide offers the common ones -- the
 // private ones first, Google last -- as cards with their own icons, built in,
 // and what each does with a search; an engine of the user's own; and the
@@ -608,8 +608,8 @@ function setDefault(state: string) {
 }
 
 // A source's card: the browser's own icon or its letter, its name, and the
-// profile's name only when that browser has more than one (Alec,
-// 2026-12-14): a lone profile's is mostly Chromium's own "Profile 1".
+// profile's name only when that browser has more than one
+// (2026-12-14): a lone profile's is mostly Chromium's own "Profile 1".
 function sourceCard(s: QuickStartSource, i: number): HTMLElement {
   const b = el('button', 'qs-engine qs-source' + (i === picked ? ' on' : ''));
   b.dataset['source'] = s.key;

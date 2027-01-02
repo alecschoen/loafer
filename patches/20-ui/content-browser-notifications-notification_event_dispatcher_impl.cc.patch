@@ -1,0 +1,22 @@
+--- a/content/browser/notifications/notification_event_dispatcher_impl.cc
++++ b/content/browser/notifications/notification_event_dispatcher_impl.cc
+@@ -18,6 +18,7 @@
+ #include "content/public/browser/browser_context.h"
+ #include "content/public/browser/browser_task_traits.h"
+ #include "content/public/browser/browser_thread.h"
++#include "content/public/browser/loafer_space_storage.h"
+ #include "content/public/browser/render_frame_host.h"
+ #include "content/public/browser/render_process_host.h"
+ #include "content/public/browser/storage_partition.h"
+@@ -376,8 +377,9 @@
+   CHECK(!notification_id.empty(), base::NotFatalUntil::M159);
+   CHECK(origin.is_valid(), base::NotFatalUntil::M159);
+ 
+-  StoragePartition* partition =
+-      browser_context->GetStoragePartitionForUrl(origin);
++  // Loafer (LOAF-696): the partition it was shown from.
++  StoragePartition* partition = LoaferPartitionOfNotification(
++      browser_context, notification_id, origin);
+ 
+   scoped_refptr<ServiceWorkerContextWrapper> service_worker_context =
+       static_cast<ServiceWorkerContextWrapper*>(

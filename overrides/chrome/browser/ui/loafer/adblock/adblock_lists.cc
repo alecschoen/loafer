@@ -9,6 +9,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
+#include "base/time/time.h"
 #include "chrome/browser/ui/loafer/adblock/adblock_service.h"
 #include "chrome/common/chrome_paths.h"
 
@@ -59,6 +60,15 @@ std::optional<std::string_view> HeaderValue(std::string_view text,
     }
   }
   return std::nullopt;
+}
+
+// A time as a list's version: 202610261322.
+uint64_t VersionAt(base::Time time) {
+  base::Time::Exploded e;
+  time.UTCExplode(&e);
+  return static_cast<uint64_t>(e.year) * 100000000 +
+         static_cast<uint64_t>(e.month) * 1000000 + e.day_of_month * 10000 +
+         e.hour * 100 + e.minute;
 }
 
 }  // namespace
@@ -113,11 +123,11 @@ std::optional<uint64_t> ListVersion(std::string_view text) {
       !base::Time::FromString(std::string(*modified).c_str(), &time)) {
     return std::nullopt;
   }
-  base::Time::Exploded e;
-  time.UTCExplode(&e);
-  return static_cast<uint64_t>(e.year) * 100000000 +
-         static_cast<uint64_t>(e.month) * 1000000 + e.day_of_month * 10000 +
-         e.hour * 100 + e.minute;
+  return VersionAt(time);
+}
+
+bool IsFromTheFuture(uint64_t version) {
+  return version > VersionAt(base::Time::Now() + base::Days(2));
 }
 
 std::optional<base::TimeDelta> ListExpires(std::string_view text) {
@@ -149,6 +159,10 @@ size_t RuleCount(std::string_view text) {
     }
   }
   return rules;
+}
+
+bool IsText(std::string_view text) {
+  return base::IsStringUTF8AllowingNoncharacters(text);
 }
 
 }  // namespace loafer::adblock

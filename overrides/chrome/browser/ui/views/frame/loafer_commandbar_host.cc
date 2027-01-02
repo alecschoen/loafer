@@ -170,12 +170,12 @@ gfx::Rect LoaferCommandBarHost::BarAnchor(BrowserView* browser_view,
 
 bool LoaferCommandBarHost::ShowBubbleNow() {
   // Over the page (LOAF-117): centred across it, and the bar itself 30% of
-  // the way down -- where Spotlight and Raycast sit (Alec chose it over the
-  // middle once the field no longer climbed). The bubble hangs below that
-  // line -- not FLOAT, which centres the whole bubble on its anchor, so the
-  // field climbed as results came in. Hanging, the results grow downward and
-  // the field stays put. A window too short for a full list lifts it only as
-  // far as it has to.
+  // the way down -- where Spotlight and Raycast sit (the maintainer chose it
+  // over the middle once the field no longer climbed). The bubble hangs below
+  // that line -- not FLOAT, which centres the whole bubble on its anchor, so
+  // the field climbed as results came in. Hanging, the results grow downward
+  // and the field stays put. A window too short for a full list lifts it only
+  // as far as it has to.
   last_anchor_ = BarAnchor(browser_view_);
   if (!bubble_manager_->ShowBubble(last_anchor_,
                                   views::BubbleBorder::TOP_CENTER)) {
@@ -228,7 +228,7 @@ void LoaferCommandBarHost::Show() {
   if (views::Widget* widget = bubble_manager_->GetBubbleWidget()) {
     if (widget->IsVisible() && !widget->IsClosed() && !closing_) {
       // The key that opened it, pressed again on a bar really on screen,
-      // closes it as Escape does: fading out (Alec, 2026-10-20).
+      // closes it as Escape does: fading out (2026-10-20).
       FadeOut();
       return;
     }

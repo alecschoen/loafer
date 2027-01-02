@@ -224,7 +224,7 @@ check(await buttonOn(), 'the button shows the panel is open');
 // --- Loafer's own pages: extensions only ------------------------------------
 // The version page opened just now is one of Chromium's own. Chromium's page info
 // must never be built for those -- it DCHECKed there and took the browser
-// down (Alec, 2026-09-24). Since LOAF-87 the button stays, for the
+// down (2026-09-24). Since LOAF-87 the button stays, for the
 // extensions: the panel opens with those alone, and the browser carries on.
 async function extensionsOnly(where) {
   await sleep(1500);

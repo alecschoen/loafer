@@ -1,8 +1,8 @@
 // Loafer (LOAF-512): the installer's card. See loafer_setup_card.h.
 //
-// The look is Alec's pick of three mockups (option A, 2026-12-05): a card in
-// Loafer's navy (#1e2b4a, the Home space's), 14 px corners scaled with it,
-// the logo and "Installing Loafer <version>", a slim bar in the light blue
+// The look is the maintainer's pick of three mockups (option A, 2026-12-05): a
+// card in Loafer's navy (#1e2b4a, the Home space's), 14 px corners scaled with
+// it, the logo and "Installing Loafer <version>", a slim bar in the light blue
 // and the step's words under it. When it's over: a check, "Loafer <version>
 // is installed", a line of what's next, and one button -- Open Loafer, or
 // Restart Loafer when the update waits for a running Loafer -- or after a

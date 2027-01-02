@@ -87,6 +87,7 @@ constexpr NamedCommand kCommands[] = {
     {IDC_SAVE_PAGE, "Save page", "page"},
     {IDC_PRINT, "Print", "page"},
     {IDC_LOAFER_PICTURE_IN_PICTURE, "Picture in picture", "page"},
+    {IDC_LOAFER_READER_VIEW, "Reader view", "page"},
     {IDC_LOAFER_SCREENSHOT, "Screenshot", "page"},
     {IDC_LOAFER_SCREENSHOT_FULL_PAGE, "Full page screenshot", "page"},
     {IDC_BOOKMARK_THIS_TAB, "Bookmark this tab", "data"},
@@ -112,7 +113,7 @@ std::string ShortcutText(const std::optional<ui::Accelerator>& a) {
   }
   // Punctuation as the key shows it: Chromium names these "Comma" and the
   // like on Linux; Ctrl+, reads as it's pressed (LOAF-190).
-  std::string text = base::UTF16ToUTF8(a->GetShortcutText());
+  std::string text = base::UTF16ToUTF8(loafer::shortcuts::KeyText(*a));
   static constexpr std::pair<const char*, const char*> kKeys[] = {
       {"+Comma", "+,"},     {"+Period", "+."}, {"+Slash", "+/"},
       {"+Semicolon", "+;"}, {"+Minus", "+-"},  {"+Equal", "+="},

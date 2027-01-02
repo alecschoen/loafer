@@ -1,0 +1,34 @@
+--- a/extensions/browser/updater/safe_manifest_parser.h
++++ b/extensions/browser/updater/safe_manifest_parser.h
+@@ -12,6 +12,7 @@
+ #include <vector>
+ 
+ #include "base/functional/callback_forward.h"
++#include "extensions/browser/updater/loafer_store_marks.h"
+ #include "extensions/common/extension_id.h"
+ #include "url/gurl.h"
+ 
+@@ -81,6 +82,10 @@
+   // Indicates the outcome of the update check.
+   std::string status;
+ 
++  // Loafer (LOAF-675): what the Chrome Web Store marked it with; nothing
++  // when the answer isn't the store's.
++  std::optional<LoaferStoreMarks> loafer_marks;
++
+   // Attributes for the full update.
+   GURL crx_url;
+   std::string package_hash;
+@@ -143,8 +148,11 @@
+ using ParseUpdateManifestCallback = base::OnceCallback<void(
+     std::unique_ptr<UpdateManifestResults> results,
+     const std::optional<ManifestParseFailure>& failure)>;
++// Loafer (LOAF-675): |from_store| says the Chrome Web Store itself gave this
++// answer; only then are its marks kept.
+ void ParseUpdateManifest(const std::string& xml,
+-                         ParseUpdateManifestCallback callback);
++                         ParseUpdateManifestCallback callback,
++                         bool from_store = false);
+ 
+ }  // namespace extensions
+ 

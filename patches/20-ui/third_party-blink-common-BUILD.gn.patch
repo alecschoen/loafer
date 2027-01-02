@@ -1,0 +1,18 @@
+--- a/third_party/blink/common/BUILD.gn
++++ b/third_party/blink/common/BUILD.gn
+@@ -154,6 +154,7 @@
+     "dom_storage/session_storage_namespace_id.cc",
+     "features.cc",
+     "fenced_frame/fenced_frame_utils.cc",
++    "loafer/picture_noise.cc",
+     "fenced_frame/redacted_fenced_frame_config.cc",
+     "fenced_frame/redacted_fenced_frame_config_mojom_traits.cc",
+     "fetch/fetch_api_request_body_mojom_traits.cc",
+@@ -309,6 +310,7 @@
+     "//base",
+     "//build:android_buildflags",
+     "//build:chromecast_buildflags",
++    "//crypto",
+     "//media",
+     "//media/capture:capture_base",
+     "//media/capture/mojom:video_capture_mojom_support",

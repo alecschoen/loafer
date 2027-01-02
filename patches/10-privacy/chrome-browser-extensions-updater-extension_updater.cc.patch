@@ -1,46 +1,44 @@
 --- a/chrome/browser/extensions/updater/extension_updater.cc
 +++ b/chrome/browser/extensions/updater/extension_updater.cc
-@@ -3,6 +3,7 @@
+@@ -3,6 +3,8 @@
  // found in the LICENSE file.
  
  #include "chrome/browser/extensions/updater/extension_updater.h"
++#include "chrome/browser/ui/loafer/extensions/malware_notice.h"
 +#include "extensions/browser/loafer_webstore_mode.h"
  
  #include <stdint.h>
  
-@@ -448,6 +449,22 @@
-   CHECK(alive_);
-   CHECK(pending_extension_manager_);
+@@ -484,6 +486,19 @@
+   // Filter out extensions that can't or shouldn't be updated.
+   EraseUnupdatableIds(ids_to_update);
  
-+  // Loafer (LOAF-91): every check comes through here -- the timer,
-+  // the one at startup, the external providers' once they are ready,
-+  // an extension's requestUpdateCheck, the Update button. Automatic:
-+  // all of them. On request: only one the user started, which Chrome
-+  // marks as a foreground fetch. Off: none at all.
-+  const loafer_webstore::Mode loafer_mode =
-+      loafer_webstore::GetMode(profile_);
-+  if (loafer_mode == loafer_webstore::Mode::kOff ||
-+      (loafer_mode == loafer_webstore::Mode::kOnRequest &&
-+       params.fetch_priority != DownloadFetchPriority::kForeground)) {
-+    if (params.callback) {
-+      std::move(params.callback).Run();
-+    }
-+    return;
++  // Loafer (LOAF-91, LOAF-675): every check comes through here -- the timer,
++  // the one at startup, the external providers' once they are ready, an
++  // extension's requestUpdateCheck, the Update button. While the store may
++  // not be used for it, what is left are the installed extensions from
++  // elsewhere; nothing pending is fetched either.
++  if (!LoaferStoreAllowed(params.fetch_priority)) {
++    std::erase_if(ids_to_update, [&](const ExtensionId& id) {
++      const Extension* extension = registry_->GetInstalledExtension(id);
++      return !extension || pending_extension_manager_->IsIdPending(id) ||
++             loafer_webstore::IsFromStore(GetEffectiveUpdateURL(*extension));
++    });
 +  }
 +
-   int request_id = next_request_id_++;
-   VLOG(2) << "Starting update check " << request_id;
- 
-@@ -585,6 +602,8 @@
+   // The extension updater is a chimera of two update stacks:
+   // ExtensionDownloader is used for XML v2 extensions-dialect updates, while
+   // update_client is used for JSON v4 updates. Each extension being updated
+@@ -585,6 +600,8 @@
  void ExtensionUpdater::OnExtensionUpdateFound(const ExtensionId& id,
                                                const std::set<int>& request_ids,
                                                const base::Version& version) {
 +  // Loafer (LOAF-91): the update service answered.
-+  loafer_webstore::SetLastCheck(profile_, base::Time::Now());
++  SetLoaferLastCheck(id);
    for (const int request_id : request_ids) {
      InProgressCheck& request = requests_in_progress_[request_id];
      if (request.update_found_callback) {
-@@ -647,6 +666,14 @@
+@@ -647,6 +664,14 @@
        break;
    }
  
@@ -50,12 +48,12 @@
 +      error == Error::CRX_FETCH_FAILED ||
 +      error == Error::CRX_FETCH_URL_EMPTY ||
 +      error == Error::CRX_FETCH_URL_INVALID) {
-+    loafer_webstore::SetLastCheck(profile_, base::Time::Now());
++    SetLoaferLastCheck(id);
 +  }
    UpdatePingData(id, ping);
    bool install_immediately = false;
    for (const int request_id : request_ids) {
-@@ -709,7 +736,9 @@
+@@ -709,7 +734,9 @@
    ping_data->active_days =
        CalculateActivePingDays(extension_prefs_->LastActivePingDay(id),
                                extension_prefs_->GetActiveBit(id));
@@ -66,7 +64,7 @@
  }
  
  bool ExtensionUpdater::IsExtensionPending(const ExtensionId& id) {
-@@ -802,9 +831,10 @@
+@@ -802,9 +829,10 @@
  
    // UpdateService can only update extensions from the store. If `update_url`
    // is empty, we default to checking from the store.
@@ -80,3 +78,69 @@
  }
  
  void ExtensionUpdater::InstallCRXFile(FetchedCRXFile crx_file) {
+@@ -1042,6 +1070,65 @@
+   return ids;
+ }
+ 
++// Loafer (LOAF-91): automatic, all; on request, only what the user started,
++// which Chrome marks as a foreground fetch; off, nothing.
++bool ExtensionUpdater::LoaferStoreAllowed(
++    DownloadFetchPriority priority) const {
++  switch (loafer_webstore::GetMode(profile_)) {
++    case loafer_webstore::Mode::kAutomatic:
++      return true;
++    case loafer_webstore::Mode::kOnRequest:
++      return priority == DownloadFetchPriority::kForeground;
++    case loafer_webstore::Mode::kOff:
++      return false;
++  }
++}
++
++// Loafer (LOAF-675): remembered for Settings; one marked as malware is also
++// switched off, and stays off until the store takes the mark back.
++void ExtensionUpdater::OnLoaferStoreMarks(const ExtensionId& id,
++                                          const LoaferStoreMarks& marks) {
++  const Extension* extension = registry_->GetInstalledExtension(id);
++  if (!extension ||
++      !loafer_webstore::IsFromStore(GetEffectiveUpdateURL(*extension))) {
++    return;
++  }
++  if (loafer_webstore::GetMarks(extension_prefs_, id) != marks) {
++    loafer_webstore::SetMarks(extension_prefs_, id, marks);
++  }
++  const bool was_marked = blocklist_prefs::HasOmahaBlocklistState(
++      id, BitMapBlocklistState::BLOCKLISTED_MALWARE, extension_prefs_);
++  if (marks.malware == was_marked) {
++    return;
++  }
++  if (marks.malware) {
++    const bool was_on = !registry_->disabled_extensions().Contains(id);
++    blocklist_prefs::AddOmahaBlocklistState(
++        id, BitMapBlocklistState::BLOCKLISTED_MALWARE, extension_prefs_);
++    // Loafer says it itself, not in Chromium's own alert.
++    extension_prefs_->AcknowledgeBlocklistedExtension(id);
++    registrar_->OnBlocklistStateAdded(id);
++    // One that was off already isn't switched off now.
++    if (was_on) {
++      loafer_webstore::SetMalwareUnsaid(extension_prefs_, id, true);
++      loafer::SayMalwareSwitchedOff(profile_);
++    }
++  } else {
++    loafer_webstore::SetMalwareUnsaid(extension_prefs_, id, false);
++    blocklist_prefs::RemoveOmahaBlocklistState(
++        id, BitMapBlocklistState::BLOCKLISTED_MALWARE, extension_prefs_);
++    registrar_->OnBlocklistStateRemoved(id);
++  }
++}
++
++void ExtensionUpdater::SetLoaferLastCheck(const ExtensionId& id) {
++  const Extension* extension = registry_->GetInstalledExtension(id);
++  loafer_webstore::SetLastCheck(
++      profile_, base::Time::Now(),
++      !extension ||
++          loafer_webstore::IsFromStore(GetEffectiveUpdateURL(*extension)));
++}
++
+ GURL ExtensionUpdater::GetEffectiveUpdateURL(const Extension& extension) const {
+   ExtensionManagement* extension_management =
+       ExtensionManagementFactory::GetForBrowserContext(profile_);

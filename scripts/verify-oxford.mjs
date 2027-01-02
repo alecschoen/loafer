@@ -8,7 +8,9 @@
 //     spaces by name in the footer, letters for favourites and pinned sites
 //     and a real icon on an open tab, a chosen row the look turned round, the
 //     key at the address's end and site controls in its place when it's
-//     pointed at or reached by keyboard;
+//     pointed at or reached by keyboard; a pin's letter is that of the name it
+//     was given (LOAF-649), kept while its tab is on another page, with an
+//     arrow back to the pin's when it's pointed at (LOAF-648);
 //   - the window as it is painted: the look's colour, and its line round the
 //     page's card;
 //   - a swipe between the two looks shows each space in its own;
@@ -67,7 +69,7 @@ const SPACES = [
   {id: 1, name: 'Personal', emoji: 'icon:house', ...OWN, theme: 'oxford',
    folders: [{id: 20, name: 'Reading', parent: 0, pos: 2}],
    pins: [pin(10, 'Wikipedia'), pin(11, 'GitHub', 0, 1), pin(12, 'arXiv', 20)]},
-  {id: 2, name: 'Work', emoji: 'icon:briefcase', ...OWN, theme: 'oxford', oxford_gold: true, folders: [], pins: [pin(13, 'Tickets')]},
+  {id: 2, name: 'Work', emoji: 'icon:briefcase', ...OWN, theme: 'oxford', oxford_gold: true, folders: [], pins: [{...pin(13, 'Tickets'), name: 'Bugs'}]},
   {id: 3, name: 'Studio', emoji: 'icon:palette', color: '#1e2b4a', color2: '', text: 'auto', folders: [], pins: [pin(14, 'Sketches')]},
   {id: 4, name: 'Travel', emoji: 'icon:plane', color: '#4fb286', color2: '', text: 'auto', theme: 'loafer', folders: [], pins: []},
 ];
@@ -183,7 +185,7 @@ const css = h => `rgb(${rgb(h).join(', ')})`;
 // --- 1 and 2: the two looks ------------------------------------------------
 await start();
 const only = {1: 'Personal', 2: 'Work'};
-for (const [id, look, face, style, letters] of [[1, DARK, 'DM Serif Display', 'normal', 'W'], [2, GOLD, 'Instrument Serif', 'italic', 'T']]) {
+for (const [id, look, face, style, letters] of [[1, DARK, 'DM Serif Display', 'normal', 'W'], [2, GOLD, 'Instrument Serif', 'italic', 'B']]) {
   console.log(`>> ${only[id]}: Oxford's ${look === GOLD ? 'gold' : 'dark'} look`);
   await go(id);
   if (id === 2) {
@@ -233,6 +235,41 @@ check(plain.bg === '#1e2b4a' && plain.name === 'Open Sans' && plain.text === 'Op
 check(!plain.count && plain.foot === '# # # #' && !plain.key && plain.controls && !plain.folder && !/[A-Z]/.test(plain.favs) && plain.favIcon && plain.pinIcon,
       'icons, no letters, count, names or key');
 await shot('loafer');
+
+// --- 3a: a pin on another page ----------------------------------------------
+console.log('>> a pin on another page keeps its letter');
+await go(1);
+{
+  const ROW = `document.querySelector('.pinned-list .pin-slot')`;
+  await sb.eval(`${ROW}.click(), 1`);
+  const tab = await page(x => x.type === 'page' && x.url === site('Wikipedia'));
+  // Its own page first: sent on while that still loads, the tab stays on it.
+  await until(() => tab.eval(`document.readyState === 'complete' && document.title === 'Wikipedia'`));
+  await tab?.eval(`location.href = ${JSON.stringify(site('Zebra'))}, 1`);
+  check(!!await until(() => sb.eval(`${ROW}.classList.contains('wandered') && ${ROW}.querySelector('.t').textContent === 'Zebra'`)), 'its tab is on another page');
+  const READ = `(() => { const r = ${ROW}, box = r.querySelector('.ib'), at = box.getBoundingClientRect();
+      const [fav, home] = box.querySelectorAll('.fi'), arrow = box.querySelector('.ox'), cs = (e, p) => getComputedStyle(e, p);
+      const seen = e => cs(e).display !== 'none' && cs(e).opacity === '1';
+      const text = e => cs(e, '::before').content.replaceAll('"', '');
+      return {letters: [fav, home].map(text).join(''), letter: seen(fav) || seen(home), icon: [fav, home].some(e => cs(e).backgroundImage !== 'none'),
+              arrow: seen(arrow), title: r.querySelector('.t').textContent, x: at.left + at.width / 2, y: at.top + at.height / 2}; })()`;
+  await sb.send('Input.dispatchMouseEvent', {type: 'mouseMoved', x: 5, y: 5});
+  await sleep(200);
+  const rest = await sb.eval(READ);
+  check(rest.letters === 'WW' && rest.letter && !rest.arrow && !rest.icon, `still W, no icon and no arrow (${JSON.stringify(rest)})`);
+  await shot('sidebar-wandered', sb);
+  await sb.send('Input.dispatchMouseEvent', {type: 'mouseMoved', x: rest.x, y: rest.y});
+  await sleep(300);
+  const over = await sb.eval(READ);
+  check(over.arrow && !over.letter, `pointed at, an arrow in its place (${JSON.stringify(over)})`);
+  await shot('sidebar-wandered-hover', sb);
+  for (const type of ['mousePressed', 'mouseReleased']) await sb.send('Input.dispatchMouseEvent', {type, x: rest.x, y: rest.y, button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1});
+  check(!!await until(async () => await tab.eval('location.href') === site('Wikipedia')), "clicked, back on the pin's page");
+  await sb.send('Input.dispatchMouseEvent', {type: 'mouseMoved', x: 5, y: 5});
+  await br.send('Target.closeTarget', {targetId: tab.target});
+  tab.close();
+  await sleep(500);
+}
 
 // --- 3b: both at once, during a swipe --------------------------------------
 console.log('>> a swipe between the two looks');

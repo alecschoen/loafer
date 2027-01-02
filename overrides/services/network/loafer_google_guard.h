@@ -34,7 +34,8 @@ bool LoaferBlocksGoogle(const GURL& url, int32_t annotation_hash);
 
 // A request through a URLLoaderFactory, to |url|: its own or one it was
 // redirected to. |from_browser| says the factory is the browser process's own.
-// Chromium's internal pages count as the browser.
+// Chromium's internal pages count as the browser. The update of an extension
+// that isn't from the Chrome Web Store is also refused when |url| isn't https.
 bool LoaferBlocksGoogleRequest(const ResourceRequest& request,
                                const GURL& url,
                                bool from_browser,

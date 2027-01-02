@@ -28,7 +28,7 @@ class LoaferCommandBarHost : public views::WidgetObserver {
   ~LoaferCommandBarHost() override;
 
   // Toggles: a second call while open closes it as Escape does, fading out
-  // (Alec, 2026-10-20).
+  // (2026-10-20).
   void Show();
   void Close();
   // Escape (LOAF-339): the bar fades out, then closes -- at once under
@@ -83,7 +83,7 @@ class LoaferCommandBarHost : public views::WidgetObserver {
   // Whether |browser|'s bar closes when the focus leaves it: the quick start
   // stays (LOAF-181), the bar closes. Set on the bubble the host showed.
   static void SetCloseOnDeactivate(BrowserWindowInterface* browser, bool close);
-  // A new private window opens with the bar (Alec, 2026-10-15), a moment
+  // A new private window opens with the bar (2026-10-15), a moment
   // after it has its colours; never one that already shows a page, and
   // never closing a bar that's open.
   static void OpenForNewPrivateWindow(BrowserWindowInterface* browser);

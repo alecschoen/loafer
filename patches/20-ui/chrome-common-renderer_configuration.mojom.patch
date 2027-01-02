@@ -1,0 +1,26 @@
+--- a/chrome/common/renderer_configuration.mojom
++++ b/chrome/common/renderer_configuration.mojom
+@@ -51,6 +51,14 @@
+     bool is_instant_process = false;
+ };
+ 
++// Loafer (LOAF-629): what a page reads back of a picture it drew is
++// changed by a number made of |secret| and its site. |sites_off|:
++// the numbers of the sites it is off for.
++struct PictureNoise {
++  array<uint8> secret;
++  array<uint64> sites_off;
++};
++
+ // Event triggering release of blocked requests.
+ // These values are persisted to logs. Entries should not be renumbered and
+ // numeric values should never be reused.
+@@ -114,4 +122,8 @@
+   // Update the renderer configuration with settings that won't
+   // change after being set.
+   SetConfigurationOnProcessLockUpdate(StaticParams params);
++
++  // Loafer (LOAF-629): for the documents and workers started after
++  // it; null turns it off.
++  SetPictureNoise(PictureNoise? noise);
+ };

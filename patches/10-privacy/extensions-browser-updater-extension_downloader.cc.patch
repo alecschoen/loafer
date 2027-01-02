@@ -1,6 +1,18 @@
 --- a/extensions/browser/updater/extension_downloader.cc
 +++ b/extensions/browser/updater/extension_downloader.cc
-@@ -160,8 +160,9 @@
+@@ -115,6 +115,11 @@
+   if (loader->NetError() == net::OK)
+     return false;
+ 
++  // Loafer (LOAF-675): refused by the network service, as it will be again.
++  if (loader->NetError() == net::ERR_BLOCKED_BY_CLIENT) {
++    return false;
++  }
++
+   // If it failed without receiving response headers, retry.
+   if (!loader->ResponseInfo() || !loader->ResponseInfo()->headers)
+     return true;
+@@ -160,8 +165,9 @@
  std::optional<GURL> SanitizeUpdateURL(const ExtensionId& extension_id,
                                        const GURL& update_url) {
    if (update_url.is_empty()) {
@@ -12,7 +24,7 @@
    }
  
    // Skip extensions with non-empty invalid update URLs.
-@@ -179,6 +180,11 @@
+@@ -179,10 +185,82 @@
      return std::nullopt;
    }
  
@@ -21,10 +33,81 @@
 +      !update_url.SchemeIsCryptographic()) {
 +    return extension_urls::GetWebstoreUpdateUrl();
 +  }
++
++  // Loafer (LOAF-675): from elsewhere, only over https.
++  if (!extension_urls::IsWebstoreUpdateUrl(update_url) &&
++      !update_url.SchemeIs(url::kHttpsScheme)) {
++    return std::nullopt;
++  }
  
    return update_url;
  }
-@@ -350,6 +356,13 @@
+ 
++// Loafer (LOAF-675): whether a fetched .crx is the store's: by the address
++// the update was asked at, not by what the answer says.
++bool LoaferIsFromStore(const std::vector<ExtensionDownloaderTask>& tasks) {
++  return std::ranges::any_of(tasks, [](const ExtensionDownloaderTask& task) {
++    return extension_urls::IsWebstoreUpdateUrl(task.update_url);
++  });
++}
++
++// Loafer (LOAF-675): the name a fetch goes by. The network service's Google
++// guard goes by it (services/network/loafer_google_guard.cc): |upstream|
++// is the store's own, for while it may be used. The two here only go over
++// https, and the first, for while the store may not be used, never to
++// Google. Redirects included.
++net::NetworkTrafficAnnotationTag LoaferTrafficAnnotation(
++    const net::NetworkTrafficAnnotationTag& upstream,
++    bool from_store,
++    bool store_allowed) {
++  if (!store_allowed) {
++    return net::DefineNetworkTrafficAnnotation("loafer_extension_elsewhere",
++                                               R"(
++        semantics {
++          sender: "Extension Downloader"
++          description:
++            "Updates an extension that isn't from the Chrome Web Store, at "
++            "its own update address."
++          trigger: "The update timer, or a check asked for."
++          data:
++            "The extension's id and version, the system and the browser's "
++            "version and language. No cookies or logins."
++          destination: WEBSITE
++        }
++        policy {
++          cookies_allowed: NO
++          setting: "Removing the extension."
++          policy_exception_justification: "Not implemented."
++        })");
++  }
++  if (from_store) {
++    return upstream;
++  }
++  return net::DefineNetworkTrafficAnnotation(
++      "loafer_extension_elsewhere_store_on", R"(
++        semantics {
++          sender: "Extension Downloader"
++          description:
++            "The same as loafer_extension_elsewhere, while the Chrome Web "
++            "Store may be used: the extension's own site may then be one "
++            "of Google's."
++          trigger: "The update timer, or a check asked for."
++          data:
++            "The extension's id and version, the system and the browser's "
++            "version and language. No cookies or logins."
++          destination: WEBSITE
++        }
++        policy {
++          cookies_allowed: NO
++          setting: "Removing the extension."
++          policy_exception_justification: "Not implemented."
++        })");
++}
++
+ }  // namespace
+ 
+ const char ExtensionDownloader::kUpdateInteractivityHeader[] =
+@@ -350,6 +428,13 @@
      AddToFetches(fetches_preparing, std::move(task));
    pending_tasks_.clear();
  
@@ -38,16 +121,130 @@
  }
  
  void ExtensionDownloader::SetIdentityManager(
-@@ -1420,6 +1433,12 @@
+@@ -534,16 +619,20 @@
+             UpdateQueryParams::GetProdVersion().c_str()));
+     resource_request->credentials_mode = network::mojom::CredentialsMode::kOmit;
+   } else {
+-    // Non-webstore sources may require HTTP auth.
++    // Loafer (LOAF-675): no cookies, no login and no client certificate for
++    // a check nobody sees.
+     resource_request->credentials_mode =
+-        network::mojom::CredentialsMode::kInclude;
+-    resource_request->site_for_cookies =
+-        net::SiteForCookies::FromUrl(active_request->full_url());
++        network::mojom::CredentialsMode::kOmitBug_775438_Workaround;
+   }
+ 
+   std::unique_ptr<network::SimpleURLLoader> loader =
+-      network::SimpleURLLoader::Create(std::move(resource_request),
+-                                       traffic_annotation);
++      network::SimpleURLLoader::Create(
++          std::move(resource_request),
++          LoaferTrafficAnnotation(
++              traffic_annotation,
++              extension_urls::IsWebstoreUpdateUrl(active_request->full_url()),
++              delegate_->LoaferStoreAllowed(
++                  active_request->fetch_priority())));
+   // Update checks can be interrupted if a network change is detected; this is
+   // common for the retail mode AppPack on ChromeOS. Retrying once should be
+   // enough to recover in those cases; let the fetcher retry up to 3 times
+@@ -717,6 +806,7 @@
+   VLOG(2) << response_code << " " << url;
+ 
+   const int request_failure_count = request.failure_count();
++  const GURL asked_url = request.fetch->full_url();
+ 
+   // We want to try parsing the manifest, and if it indicates updates are
+   // available, we want to fire off requests to fetch those updates.
+@@ -729,7 +819,13 @@
+     auto callback = base::BindOnce(&ExtensionDownloader::HandleManifestResults,
+                                    weak_ptr_factory_.GetWeakPtr(),
+                                    std::move(request.fetch));
+-    ParseUpdateManifest(*response_body, std::move(callback));
++    // Loafer (LOAF-675): the store's own answer, asked of it and given by it.
++    const auto is_store = [](const GURL& address) {
++      return extension_urls::IsWebstoreUpdateUrl(address) &&
++             address.SchemeIsCryptographic();
++    };
++    ParseUpdateManifest(*response_body, std::move(callback),
++                        is_store(asked_url) && is_store(url));
+   } else {
+     VLOG(1) << "Failed to fetch manifest '" << url.possibly_invalid_spec()
+             << "' response code:" << response_code;
+@@ -777,6 +873,24 @@
+   NotifyExtensionsDownloadStageChanged(
+       extension_ids, ExtensionDownloaderDelegate::Stage::MANIFEST_LOADED);
+ 
++  // Loafer (LOAF-675): what the store marked, and what it no longer marks. An
++  // extension its answer doesn't have, or only has an error for, stays as it
++  // is; a mark counts either way.
++  std::map<ExtensionId, LoaferStoreMarks> store_marks;
++  for (const UpdateManifestResult& result : results->update_list) {
++    if (!result.loafer_marks || !extension_ids.contains(result.extension_id) ||
++        (result.parse_error && !result.loafer_marks->any())) {
++      continue;
++    }
++    LoaferStoreMarks& marks = store_marks[result.extension_id];
++    marks.malware |= result.loafer_marks->malware;
++    marks.policy_violation |= result.loafer_marks->policy_violation;
++    marks.potentially_unwanted |= result.loafer_marks->potentially_unwanted;
++  }
++  for (const auto& [id, marks] : store_marks) {
++    delegate_->OnLoaferStoreMarks(id, marks);
++  }
++
+   std::vector<std::pair<ExtensionDownloaderTask, UpdateManifestResult*>>
+       to_update;
+   std::vector<std::pair<ExtensionDownloaderTask, DownloadFailure>> failures;
+@@ -825,6 +939,14 @@
+     const std::vector<const UpdateManifestResult*>& possible_candidates,
+     bool is_corrupt_reinstall,
+     UpdateManifestResult** update_result_out) const {
++  // Loafer (LOAF-675): one the store marked isn't updated or installed.
++  if (std::ranges::any_of(
++          possible_candidates, [](const UpdateManifestResult* update) {
++            return update->loafer_marks && update->loafer_marks->any();
++          })) {
++    return UpdateAvailability::kNoUpdate;
++  }
++
+   const bool is_extension_pending = delegate_->IsExtensionPending(extension_id);
+   std::string extension_version;
+   if (!is_extension_pending) {
+@@ -1043,7 +1165,10 @@
+ void ExtensionDownloader::FetchUpdatedExtension(
+     std::unique_ptr<ExtensionFetch> fetch_data,
+     std::optional<std::string> info) {
+-  if (!fetch_data->url.is_valid()) {
++  // Loafer (LOAF-675): from elsewhere, only over https.
++  if (!fetch_data->url.is_valid() ||
++      (!LoaferIsFromStore(fetch_data->associated_tasks) &&
++       !fetch_data->url.SchemeIs(url::kHttpsScheme))) {
+     // TODO(asargent): This can sometimes be invalid. See crbug.com/40219194.
+     DLOG(WARNING) << "Invalid URL: '" << fetch_data->url.possibly_invalid_spec()
+                   << "' for extension " << fetch_data->id;
+@@ -1243,7 +1368,11 @@
+   network::mojom::URLLoaderFactory* url_loader_factory_to_use =
+       GetURLLoaderFactoryToUse(extension_loader_resource_request_->url);
+   extension_loader_ = network::SimpleURLLoader::Create(
+-      std::move(extension_loader_resource_request_), traffic_annotation);
++      std::move(extension_loader_resource_request_),
++      LoaferTrafficAnnotation(
++          traffic_annotation,
++          LoaferIsFromStore(active_request->associated_tasks),
++          delegate_->LoaferStoreAllowed(active_request->fetch_priority)));
+ 
+   // Remove Authorization headers on redirect to avoid open redirect attacks.
+   extension_loader_->SetOnRedirectCallback(
+@@ -1420,8 +1549,9 @@
    // fetch.
    switch (fetch->credentials) {
      case ExtensionFetch::CREDENTIALS_NONE:
-+      // Loafer (LOAF-91): Google never gets cookies. A refusal from the
-+      // store is the end of that fetch, not a retry with them.
-+      if (extension_urls::IsWebstoreUpdateUrl(fetch->url) ||
-+          extension_urls::IsWebstoreDomain(fetch->url)) {
-+        return false;
-+      }
-       fetch->credentials = ExtensionFetch::CREDENTIALS_COOKIES;
-       return true;
+-      fetch->credentials = ExtensionFetch::CREDENTIALS_COOKIES;
+-      return true;
++      // Loafer (LOAF-91, LOAF-675): no update gets cookies or a login, the
++      // store's or another's. A refusal is the end of that fetch.
++      return false;
      case ExtensionFetch::CREDENTIALS_OAUTH2_TOKEN:
+       fetch->oauth2_attempt_count++;
+       // OAuth2 may fail due to an expired access token, in which case we

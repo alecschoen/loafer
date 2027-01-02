@@ -282,12 +282,36 @@ run_verifier scripts/verify-permission-prompt.mjs "$PORT" "$UI_PORT" "$PROMPT_DU
 stop
 rm -rf "$PROMPT_DUMP"
 
+# Copied links leave out what only tracks where they came from (LOAF-601):
+# by the key, the ⋯ menu and a page's right-click menu, with both messages
+# and the switch. Its own browser, a site on <port>+1, UI DevTools on +2.
+section "verifying copied links"
+run_verifier scripts/verify-copy-link.mjs "$BIN" "$PORT" || RC=1
+
+# What a page reads back of a picture it drew (LOAF-629): exact by default,
+# and with the switch on a little different by site. Its own browser, the
+# sites on <port>+1.
+section "verifying harder to recognise"
+run_verifier scripts/verify-recognise.mjs "$BIN" "$PORT" || RC=1
+
+# The reader view (LOAF-600): where its book is, an article read in the
+# space's colours with nothing of the site running, "Aa", and the way back.
+# Its own browser, the site on <port>+1.
+section "verifying the reader view"
+run_verifier scripts/verify-reader.mjs "$BIN" "$PORT" || RC=1
+
 # The Chrome Web Store behind a choice (LOAF-91): off until the first "Add to
 # Chrome" asks; then automatic, or updates only when asked; and .crx links
 # (LOAF-93). It runs its own browsers, against a stand-in store, update
 # service and self-hosting site on <port>+2, +3 and +4.
 section "verifying the Chrome Web Store modes"
 CHROMIUM_SRC="$CHROMIUM_SRC" run_verifier scripts/verify-webstore.mjs "$BIN" "$PORT" || RC=1
+
+# What the store marks as malware goes off, and an extension from elsewhere
+# updates from its own site whatever the store's mode is (LOAF-675). Its own
+# browser over four launches, the stand-ins on <port>+2 to +5.
+section "verifying extension updates and the store's marks"
+CHROMIUM_SRC="$CHROMIUM_SRC" run_verifier scripts/verify-extension-updates.mjs "$BIN" "$PORT" || RC=1
 
 # Clear cookies and site data on quit, but for the sites kept (LOAF-69). Its
 # own browser over four launches of one profile, the sites on <port>+1.
@@ -582,6 +606,15 @@ run_verifier scripts/verify-swipe-nav.mjs "$BIN" "$PORT" || RC=1
 section "verifying the process names and app id"
 run_verifier scripts/verify-identity.mjs "$BIN" "$PORT" ${LOAFER_OLD_BIN:+"$LOAFER_OLD_BIN"} || RC=1
 
+# No remote debugging on the everyday profile (LOAF-697), however its folder
+# is named; any other as before. Its own browsers, each in a home of its own.
+section "verifying what can be debugged"
+run_verifier scripts/verify-debug-port.mjs "$BIN" "$PORT" || RC=1
+
+# The file a network sets the proxy with is used up to 16 MB (LOAF-690).
+section "verifying the proxy file's limit"
+run_verifier scripts/verify-proxy-file.mjs "$BIN" "$PORT" || RC=1
+
 # Back on a tab opened from a link closes it for the tab it came from
 # (LOAF-184), from the sidebar's arrow, Alt+Left and the mouse's back button;
 # a space move or a pin ends it. The arrows dim only when they'd do nothing
@@ -623,6 +656,11 @@ run_verifier scripts/verify-keys.mjs "$BIN" "$PORT" || RC=1
 # window's own. Its own browser, with a local file server.
 section "verifying the downloads sheet"
 run_verifier scripts/verify-downloads.mjs "$BIN" "$PORT" || RC=1
+
+# A program asks before it is kept (LOAF-671): which kinds, on which sites,
+# Keep and Delete in the card and the list. Its own browser and made-up sites.
+section "verifying the question before a program is kept"
+run_verifier scripts/verify-keep.mjs "$BIN" "$PORT" || RC=1
 
 # History (LOAF-283): the sidebar's history sheet (Ctrl+H, the footer's
 # clock) and Loafer's history page, loafer://history -- by day with folds,
@@ -779,6 +817,10 @@ run_verifier scripts/verify-sidebar-drag-area.mjs "$BIN" "$PORT" || RC=1
 # opens, moves and comes back. Its own browser, twice.
 section "verifying space profiles"
 run_verifier scripts/verify-space-profiles.mjs "$BIN" "$PORT" || RC=1
+# Notifications from two of them (LOAF-696): each pressed, answered and closed
+# in its own. Its own browser, on a session bus of its own.
+section "verifying notifications in spaces with their own logins"
+run_verifier scripts/verify-notifications.mjs "$BIN" "$PORT" || RC=1
 # A tab opened behind (LOAF-376): its row lit for a moment, nothing else
 # changed; hidden, a short mark on the hot zone. Its own browser, twice.
 section "verifying a tab opened behind"
@@ -800,6 +842,11 @@ run_verifier scripts/verify-adblock-updates.mjs "$BIN" "$PORT" || RC=1
 # which is only told of. Its own browsers.
 section "verifying Loafer's own updates"
 run_verifier scripts/verify-updates.mjs "$BIN" "$PORT" || RC=1
+
+# The certificate log list and key pins a Release takes along (LOAF-672).
+# No browser and no network.
+section "verifying the lists a Release refreshes"
+if selected verify-lists.sh; then ./scripts/verify-lists.sh || RC=1; fi
 
 # Dragging out of the sidebar: the dragged row floats over the whole window
 # (LOAF-122), and out of the window a tab moves to a new one (LOAF-123).
@@ -844,7 +891,7 @@ LIGHTEN=$(grep -oE 'kLoaferEmptyPageLighten = [0-9]+\.[0-9]+' \
 [[ -n "$LIGHTEN" ]] || { echo "  FAIL can't read kLoaferEmptyPageLighten from loafer_space_color_mixer.h"; RC=1; LIGHTEN=0.25; }
 # Both colour schemes: under a dark scheme Blink paints a blank page with its
 # own dark background, which is how the first version of the tint (LOAF-66)
-# passed here in light mode and stayed black on Alec's dark desktop.
+# passed here in light mode and stayed black on a dark desktop.
 for SCHEME in light dark; do
   section "verifying startup ($SCHEME)"
   DARK=(); [[ "$SCHEME" == dark ]] && DARK=(--force-dark-mode)
@@ -1043,7 +1090,7 @@ relaunch
 crash_node expect "$CRASH_PROFILE" reopened true "$UI_PORT" a b
 crash
 # 2. A crash inside that minute: no reopen this time, and the launch survives
-#    the "Restore pages?" popup -- the crash loop Alec hit, anchored now.
+#    the "Restore pages?" popup -- a crash loop seen once, anchored now.
 relaunch
 crash_node expect "$CRASH_PROFILE" fresh false "$UI_PORT" a b
 crash_node open "$CRASH_PROFILE" "$ORIGIN" c

@@ -1,0 +1,74 @@
+--- a/chrome/browser/devtools/remote_debugging_server.cc
++++ b/chrome/browser/devtools/remote_debugging_server.cc
+@@ -16,6 +16,7 @@
+ #include "base/metrics/histogram_functions.h"
+ #include "base/path_service.h"
+ #include "base/strings/string_number_conversions.h"
++#include "base/strings/strcat.h"
+ #include "base/strings/string_split.h"
+ #include "base/task/thread_pool.h"
+ #include "base/types/expected.h"
+@@ -48,8 +49,9 @@
+ bool g_tethering_enabled = false;
+ 
+ #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
++// Loafer (LOAF-697): on, as in Chrome.
+ bool g_enable_default_user_data_dir_check_for_chromium_branding_for_testing =
+-    false;
++    true;
+ #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+ 
+ const uint16_t kMinTetheringPort = 9333;
+@@ -157,6 +159,42 @@
+   }
+ };
+ 
++// Loafer (LOAF-697): whether the folder in use is the default one, also when
++// it's named another way: through a symlink, or in other case on Windows.
++bool IsDefaultUserDataDir() {
++  base::FilePath used, usual, real_used, real_usual;
++  if (chrome::IsUsingDefaultDataDirectory().value_or(true) ||
++      !base::PathService::Get(chrome::DIR_USER_DATA, &used) ||
++      !chrome::GetDefaultUserDataDirectory(&usual)) {
++    return true;
++  }
++#if BUILDFLAG(IS_LINUX)
++  // An installed build's everyday profile (scripts/run.sh).
++  constexpr char kInstalled[] = ".local/share/loafer-dev";
++  base::FilePath real_installed;
++  const base::FilePath installed = base::GetHomeDir().Append(kInstalled);
++  if (base::NormalizeFilePath(used, &real_used) &&
++      (real_used.value().ends_with(base::StrCat({"/", kInstalled})) ||
++       (base::NormalizeFilePath(installed, &real_installed) &&
++        real_used == real_installed))) {
++    return true;
++  }
++#endif
++  if (!base::PathExists(usual)) {
++    return false;
++  }
++  if (!base::NormalizeFilePath(used, &real_used) ||
++      !base::NormalizeFilePath(usual, &real_usual)) {
++    return true;
++  }
++#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
++  return base::FilePath::CompareEqualIgnoreCase(real_used.value(),
++                                                real_usual.value());
++#else
++  return real_used == real_usual;
++#endif
++}
++
+ // Returns true, or a reason why remote debugging is not allowed.
+ base::expected<bool, RemoteDebuggingServer::NotStartedReason>
+ IsRemoteDebuggingAllowed(const std::optional<bool>& is_default_user_data_dir,
+@@ -345,8 +383,7 @@
+   // Track whether debugging was started. This determines whether or not to
+   // return an instance of the class.
+   bool debugging_server_started = false;
+-  std::optional<bool> is_default_user_data_dir =
+-      chrome::IsUsingDefaultDataDirectory();
++  std::optional<bool> is_default_user_data_dir = IsDefaultUserDataDir();
+ 
+   auto server = base::WrapUnique(new RemoteDebuggingServer());
+ 

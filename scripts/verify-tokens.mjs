@@ -22,7 +22,8 @@
 //     today's size and the scale doubles it, the heading font reaches the
 //     space's name and not the rows, the line width reaches the divider, and
 //     --loafer-shadows at 0 leaves the chosen space's lift with no darkness;
-//   - the Settings window loads the sheet too, its card 12 px, and its title
+//   - the Settings window loads the sheet too, its card 12 px -- square on
+//     Windows, whose own frame rounds the window (LOAF-669) -- and its title
 //     takes the heading font.
 //
 //   node scripts/verify-tokens.mjs <chrome binary> <port>
@@ -255,8 +256,20 @@ if (!st) check(false, 'the Settings window opened');
 else {
   check(await st.eval(`[...document.styleSheets].some(s => (s.href || '').endsWith('/css/loafer_tokens.css') && s.cssRules.length > 0)`),
         'the Settings page has loafer_tokens.css, with its rules');
-  const card = await st.eval(RADIUS('.win'));
-  check(card === '12px', `its card is 12px (${card})`);
+  if (BIN.endsWith('loafer-vm.mjs')) {
+    // Windows' own frame has the corners and the shadow (LOAF-669): the page
+    // is square in it, once told so (html.flat), and its card's own corner,
+    // which 'flat' covers, is still the shared one.
+    await until(() => st.eval(`document.documentElement.classList.contains('flat')`));
+    const [flat, own] = await st.eval(`(() => { const h = document.documentElement, was = h.classList.contains('flat');
+      const r = () => getComputedStyle(document.querySelector('.win')).borderTopLeftRadius;
+      const flat = was ? r() : 'not flat'; h.classList.remove('flat'); const own = r(); h.classList.toggle('flat', was); return [flat, own]; })()`) || [];
+    check(flat === '0px', `its card is square in Windows' own frame (${flat})`);
+    check(own === '12px', `its card's own corner, without that, is 12px (${own})`);
+  } else {
+    const card = await st.eval(RADIUS('.win'));
+    check(card === '12px', `its card is 12px (${card})`);
+  }
   const title = await st.eval(`(() => { document.documentElement.style.setProperty('--loafer-heading-font', 'monospace');
     const v = getComputedStyle(document.querySelector('.title')).fontFamily; document.documentElement.style.removeProperty('--loafer-heading-font'); return v; })()`);
   check(title === 'monospace', `its title takes the heading font (${title})`);

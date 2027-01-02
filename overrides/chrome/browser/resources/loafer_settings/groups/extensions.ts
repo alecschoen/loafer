@@ -32,12 +32,32 @@ function errorCount(e: Info): number {
   return (e.runtimeErrors || []).length + (e.manifestErrors || []).length;
 }
 
-// The last web store check, as the Privacy group says it (LOAF-91).
+// What the store says is wrong with one of its own (LOAF-675). Only malware
+// is switched off for it.
+type Mark = 'malware'|'policy'|'unwanted';
+
+// The last web store check, as the Privacy group says it (LOAF-91), and where
+// the extensions are from (LoaferWebstoreHandler::BuildState()).
 interface WebstoreState {
   mode: number;  // 0 off, 1 automatic, 2 on request
   lastCheck: number;
   checking: boolean;
   updatable: number;
+  cameFromStoreCount: number;
+  elsewhere: string[];  // ids: updated by their own sites, over https
+  marks: Record<string, Mark>;
+}
+
+const MARK_TEXT: Record<Mark, string> = {
+  malware: 'Switched off: the Chrome Web Store says this is malware.',
+  policy: 'No longer in the Chrome Web Store: it broke the store\'s rules',
+  unwanted: 'Flagged by the Chrome Web Store: it may do things you don\'t want',
+};
+
+// |e| says a warning: the triangle, then |text|, in the warning's colour.
+function warn(e: HTMLElement, text: string) {
+  e.classList.add('warn-line');
+  e.replaceChildren(icon('warning'), text);
 }
 
 export interface ExtensionsGroup {
@@ -58,6 +78,9 @@ export function buildExtensions(): ExtensionsGroup {
 
   let extensions: Info[] = [];
   let shown = '';  // the extension whose details show, '' the list
+  let store: WebstoreState = {mode: 0, lastCheck: 0, checking: false, updatable: 0,
+                              cameFromStoreCount: 0, elsewhere: [], marks: {}};
+  const malware = (e: Info) => store.marks[e.id] === 'malware';
 
   // --- developer mode ---------------------------------------------------------
   const {row: devRow, toggle: devToggle} = toggleRow(
@@ -93,6 +116,13 @@ export function buildExtensions(): ExtensionsGroup {
   const storeStale = el('div', 'warn-row');
   storeStale.id = 'ext-store-stale';
   const drawStore = (s: WebstoreState) => {
+    // What the extensions' own rows say of it (LOAF-675).
+    const inRows = (x: WebstoreState) => JSON.stringify([x.mode === 0, x.elsewhere, x.marks]);
+    const changed = inRows(s) !== inRows(store);
+    store = s;
+    if (changed) {
+      refresh();
+    }
     const days = Math.floor((Date.now() - s.lastCheck) / (24 * 60 * 60 * 1000));
     const when = !s.lastCheck ? 'not checked yet' : days <= 0 ? 'last checked today' :
         days === 1 ? 'last checked yesterday' : `last checked ${days} days ago`;
@@ -101,14 +131,20 @@ export function buildExtensions(): ExtensionsGroup {
     storeCheck.hidden = s.mode !== 2;
     storeCheck.disabled = s.checking;
     storeCheck.textContent = s.checking ? 'Checking…' : 'Check for updates';
-    const stale = s.mode === 2 && s.updatable > 0 && (!s.lastCheck || days >= 30);
-    storeStale.hidden = !stale;
-    storeStale.textContent = !s.lastCheck ?
-        'Your extensions haven\'t been checked for updates yet. Outdated extensions can be a security risk.' :
-        `Your extensions haven't been checked for updates in ${days} days. Outdated extensions can be a security risk.`;
+    let warning = '';
+    if (s.mode === 2 && s.updatable > 0 && !s.lastCheck) {
+      warning = 'Your extensions haven\'t been checked for updates yet. Outdated extensions can be a security risk.';
+    } else if (s.mode === 2 && s.updatable > 0 && days >= 30) {
+      warning = `Your extensions haven't been checked for updates in ${days} days. Outdated extensions can be a security risk.`;
+    } else if (s.mode === 0 && s.cameFromStoreCount === 1) {
+      warning = '1 extension came from the Chrome Web Store. While the store is off it gets no updates, and Loafer can\'t tell you if it turns out to be malware.';
+    } else if (s.mode === 0 && s.cameFromStoreCount > 1) {
+      warning = `${s.cameFromStoreCount} extensions came from the Chrome Web Store. While it's off they get no updates, and Loafer can't tell you if one turns out to be malware.`;
+    }
+    storeStale.textContent = warning;
+    storeStale.hidden = !warning;
   };
   addWebUiListener('loafer-webstore-changed', (s: WebstoreState) => drawStore(s));
-  sendWithPromise<WebstoreState>('getLoaferWebstoreState').then(drawStore);
 
   // --- the list -------------------------------------------------------------
   const list = card();
@@ -177,11 +213,19 @@ export function buildExtensions(): ExtensionsGroup {
       const sub = r.row.querySelector<HTMLElement>('.row-sub') ||
           r.row.querySelector('.row-text')!.appendChild(el('div', 'row-sub'));
       const errors = errorCount(e);
-      sub.textContent = [e.version, e.description, errors ? `${errors} error${errors === 1 ? '' : 's'}` : '']
-                            .filter(Boolean).join(' · ');
+      const mark = store.marks[e.id];
+      if (malware(e)) {
+        warn(sub, MARK_TEXT.malware);
+      } else {
+        sub.classList.remove('warn-line');
+        sub.textContent = [e.version, mark ? MARK_TEXT[mark] : e.description,
+                           errors ? `${errors} error${errors === 1 ? '' : 's'}` : '',
+                           store.mode === 0 && store.elsewhere.includes(e.id) ? 'Updates from its own site' : '']
+                              .filter(Boolean).join(' · ');
+      }
       r.row.querySelector<HTMLImageElement>('.ext-icon')!.src = e.iconUrl;
-      r.toggle.set(enabled(e));
-      r.toggle.el.disabled = !e.userMayModify;
+      r.toggle.set(enabled(e) && !malware(e));
+      r.toggle.el.disabled = !e.userMayModify || malware(e);
       r.row.dataset['search'] = `${e.name} ${e.description} extension add-on`.toLowerCase();
       list.appendChild(r.row);  // in order
     }
@@ -369,10 +413,24 @@ export function buildExtensions(): ExtensionsGroup {
                      id: 'ext-detail-head'});
     top.prepend(img(e));
     const detailToggle = top.querySelector<HTMLButtonElement>('.toggle')!;
-    detailToggle.classList.toggle('on', enabled(e));
-    detailToggle.disabled = !e.userMayModify;
+    detailToggle.classList.toggle('on', enabled(e) && !malware(e));
+    detailToggle.disabled = !e.userMayModify || malware(e);
+
+    const removable = e.userMayModify && !e.mustRemainInstalled;
+    const removeButton = (id: string) => button('Remove', () => {
+      chrome.management.uninstall(e.id, {showConfirmDialog: true}).catch(() => {});
+    }, id);
 
     const parts: HTMLElement[] = [back, card(top)];
+    if (malware(e)) {
+      const why = row({label: 'The Chrome Web Store says this is malware',
+                       sub: 'Loafer switched it off. It can\'t be switched on unless the store takes that back.',
+                       control: removable ? removeButton('ext-malware-remove') : undefined,
+                       id: 'ext-malware'});
+      const label = why.querySelector<HTMLElement>('.row-label')!;
+      warn(label, label.textContent);
+      parts.push(card(why));
+    }
     if (e.description) {
       parts.push(note(e.description));
     }
@@ -479,11 +537,9 @@ export function buildExtensions(): ExtensionsGroup {
                                                                (e.location as string) === 'UNPACKED' ? `Unpacked: ${e.prettifiedPath || e.path || ''}` :
                                                                'Installed from elsewhere'),
                    control: el('span', 'value', e.id), id: 'ext-source'}));
-    if (e.userMayModify && !e.mustRemainInstalled) {
+    if (removable) {
       more.push(row({label: 'Remove extension', keywords: 'uninstall delete remove',
-                     control: button('Remove', () => {
-                       chrome.management.uninstall(e.id, {showConfirmDialog: true}).catch(() => {});
-                     }, 'ext-remove'),
+                     control: removeButton('ext-remove'),
                      id: 'ext-remove-row'}));
     }
     parts.push(card(...more));
@@ -658,6 +714,8 @@ export function buildExtensions(): ExtensionsGroup {
 
   // --- keeping up -------------------------------------------------------------
   const refresh = async () => {
+    // How the store stands, too: an extension more or less counts for it.
+    sendWithPromise<WebstoreState>('getLoaferWebstoreState').then(drawStore);
     extensions = await dp.getExtensionsInfo({includeDisabled: true, includeTerminated: true});
     drawList();
     if (shown) {

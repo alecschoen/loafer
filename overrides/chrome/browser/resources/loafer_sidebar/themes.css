@@ -287,8 +287,7 @@
     line-height: 1;
   }
 
-  .tab.pin-slot:not(.wandered) .ib > .fi,
-  .tab.pin-slot .ib > .fi.home {
+  .tab.pin-slot .ib > .fi {
     border-radius: 0;
     background: none !important;
     font-size: 0;
@@ -296,10 +295,28 @@
     color: inherit;
   }
 
-  .tab.pin-slot:not(.wandered) .ib > .fi::before,
-  .tab.pin-slot .ib > .fi.home::before {
+  .tab.pin-slot .ib > .fi::before {
     content: attr(data-letter);
     font-size: calc(16px * var(--loafer-heading-scale));
+  }
+
+  /* On another page the pin keeps its letter, the slanted bar beside it;
+     pointed at, an arrow back in the letter's place (LOAF-648). */
+  .tab.pin-slot .ib > .ic.ox {
+    display: block;
+    grid-area: 1 / 1;
+    width: 16px;
+    height: 16px;
+    opacity: 0;
+    transition: opacity var(--loafer-motion-fast) var(--loafer-ease);
+  }
+
+  .tab.pin-slot.wandered:has(.ib:hover) .ib > .fi.home {
+    opacity: 0;
+  }
+
+  .tab.pin-slot.wandered:has(.ib:hover) .ib > .ic.ox {
+    opacity: 1;
   }
 
   .folder .ficon > .ic {
@@ -912,6 +929,18 @@
 @scope ([data-parts~='shadow-hard']) to (:scope [data-parts]) {
   .tabs {
     margin-right: max(0px, var(--loafer-hard) - var(--lists-pad, 1px));
+  }
+}
+
+/* The tiles' too (LOAF-665): without it the last one's shadow ran up
+   against the page. In the "+N" card, the card's own edge. */
+@scope ([data-parts~='shadow-hard'][data-parts~='tiles-outlined']) to (:scope [data-parts]) {
+  .favs {
+    margin-right: var(--loafer-hard);
+  }
+
+  .fav-grid {
+    margin: 0 var(--loafer-hard) var(--loafer-hard) 0;
   }
 }
 

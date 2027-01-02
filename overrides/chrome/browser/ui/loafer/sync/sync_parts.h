@@ -20,6 +20,8 @@
 #define CHROME_BROWSER_UI_LOAFER_SYNC_SYNC_PARTS_H_
 
 #include <map>
+#include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -35,9 +37,11 @@
 #include "components/history/core/browser/history_service.h"
 #include "components/history/core/browser/history_service_observer.h"
 #include "components/prefs/pref_change_registrar.h"
+#include "components/search_engines/template_url_service_observer.h"
 
 class PrefRegistrySimple;
 class Profile;
+class TemplateURLService;
 
 namespace content {
 class WebContents;
@@ -57,12 +61,12 @@ struct SettingChange {
   bool added = false;  // nothing before: |to| is what's added
 };
 
-class SettingsPart {
+class SettingsPart : public TemplateURLServiceObserver {
  public:
   explicit SettingsPart(Profile* profile);
   SettingsPart(const SettingsPart&) = delete;
   SettingsPart& operator=(const SettingsPart&) = delete;
-  ~SettingsPart();
+  ~SettingsPart() override;
 
   static void RegisterProfilePrefs(PrefRegistrySimple* registry);
 
@@ -87,6 +91,12 @@ class SettingsPart {
                                   const std::string& version,
                                   bool theirs_win);
 
+  // TemplateURLServiceObserver: a search engine added, changed or removed
+  // (LOAF-693). It's told of far more: the list loaded, a site visited, an
+  // icon found. |engines_seen_| tells those apart.
+  void OnTemplateURLServiceChanged() override;
+  void OnTemplateURLServiceShuttingDown() override;
+
  private:
   void Refresh();
   void RefreshEngines();
@@ -107,6 +117,11 @@ class SettingsPart {
   PrefChangeRegistrar profile_prefs_;
   // The person's own themes (LOAF-592; own_themes_sync.h).
   base::CallbackListSubscription own_themes_;
+  // The person's own search engines as sync sends them, when it last looked;
+  // none until they're loaded.
+  std::optional<std::set<std::string>> engines_seen_;
+  base::ScopedObservation<TemplateURLService, TemplateURLServiceObserver>
+      engines_observation_{this};
 };
 
 // --- site settings' blocks ------------------------------------------------------------

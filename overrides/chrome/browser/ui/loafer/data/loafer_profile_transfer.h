@@ -13,6 +13,7 @@
 #define CHROME_BROWSER_UI_LOAFER_DATA_LOAFER_PROFILE_TRANSFER_H_
 
 #include <optional>
+#include <set>
 #include <string>
 
 #include "base/functional/callback.h"
@@ -72,12 +73,21 @@ struct ProfileSummary {
 };
 ProfileSummary SummarizeProfileExport(const base::DictValue& data);
 
-// Applies an export to |profile|. |replace|: its spaces, favourites and the
-// imported site-setting types are cleared first; otherwise it merges (spaces
-// by name, pins by URL, exceptions added). |done| gets a line for the user.
+struct ImportChoices {
+  // Its spaces, favourites and the imported site-setting types are cleared
+  // first; otherwise it merges (spaces by name, pins by URL, exceptions
+  // added).
+  bool replace = false;
+  // The changes to privacy wanted from it, by id (import_privacy.h). Every
+  // other one is left out, and this profile's own kept.
+  std::set<std::string> privacy;
+  // This profile's own from before (sync's undo): all of it, nothing asked.
+  bool own = false;
+};
+// Applies an export to |profile|. |done| gets a line for the user.
 void ApplyProfileImport(Profile* profile,
                         const base::DictValue& data,
-                        bool replace,
+                        ImportChoices choices,
                         base::OnceCallback<void(const std::string&)> done);
 
 }  // namespace loafer

@@ -128,7 +128,8 @@ What the less obvious ones are:
 
 - **A hard shadow** has no blur and the text's colour, moved right and down by
   7% of `shadow` in px, 7 at most. Outlined tiles, cards and an open tab that
-  isn't soft have it.
+  isn't soft have it, and the last tile in a row its room, so it ends before
+  the page (LOAF-665).
 - **Pointed at**, a player and a card get lighter where the tiles are filled.
   Outlined ones, and those with a hard shadow, keep their background: a fill
   there is a colour the theme doesn't have (LOAF-643).

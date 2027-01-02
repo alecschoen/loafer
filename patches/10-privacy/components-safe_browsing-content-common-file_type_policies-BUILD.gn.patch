@@ -1,0 +1,12 @@
+--- a/components/safe_browsing/content/common/file_type_policies/BUILD.gn
++++ b/components/safe_browsing/content/common/file_type_policies/BUILD.gn
+@@ -4,7 +4,8 @@
+ 
+ import("//components/safe_browsing/buildflags.gni")
+ 
+-if (safe_browsing_mode != 0) {
++# Loafer (LOAF-671): on desktop without the rest of Safe Browsing.
++if (safe_browsing_mode != 0 || !is_android) {
+   source_set("file_type_policies") {
+     sources = [
+       "file_type_policies.cc",

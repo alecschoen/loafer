@@ -51,7 +51,21 @@ struct Note {
   // A Lucide icon for its page: a space's (space_icons.ts) or one of the
   // command bar's own (lucide_icons.ts).
   const char* icon;
+  // The setting it brought (LOAF-670), its row's key in Loafer's Settings
+  // ("cancelled-certs-row"): What's new shows its switch or its choices, on
+  // a new feature's own page, or for the others on "Yours to choose" with
+  // |setting_text| under its name. "" for none.
+  const char* setting = "";
+  const char* setting_text = "";
+  // For what is more than a switch: a button on its page, "Make a theme",
+  // and the place in Settings it opens.
+  const char* button = "";
+  const char* route = "";
 };
+
+// Whether a note names |key| as its setting: the only ones What's new may
+// change.
+bool NamesSetting(const std::string& key);
 
 // The Release a note came in, "0.9.0", or |version| -- this build's -- while
 // it's unreleased.
@@ -89,6 +103,8 @@ struct Update {
 const Update& TakeUpdate(bool new_profile);
 // Whether TakeUpdate() has run and found something.
 bool HasUpdate();
+// Whether one of that update's notes names a setting (LOAF-670).
+bool HasSettings();
 
 // For ⋯ > What's new and Settings > About, any time: every note since the
 // version the last update came from (LOAF-558) -- and at least the latest

@@ -341,7 +341,7 @@ for (const [name, color, textColour] of SPACES) {
   check(c && dist(c, rgb(color)) <= 4, `print preview: its settings are the space's colour (${c ? hex(c) : 'no dump'}, want ${color})`);
   c = boxColour(279, 300, 299, 600);
   check(c && dist(c, ppField) <= 4, `print preview: around the paper is the field (${c ? hex(c) : 'no dump'}, want ${hex(ppField)})`);
-  // LOAF-255, Alec's 3A: one of Loafer's cards -- rounded, and the page
+  // LOAF-255, the maintainer's 3A: one of Loafer's cards -- rounded, and the page
   // card's full height, 16 px in -- found in the window dump against the
   // scrim around it.
   const frame = dialogFrame();
@@ -413,10 +413,11 @@ console.log(`>> ${++n}. a PDF moved from blue to light yellow`);
   await quit();
 }
 
-// --- A gradient space (LOAF-262, Alec's 2A) --------------------------------------
-// The page paints the window's two colours, 7% darker, at 165 degrees: its
-// own shade transparent, the gradient on the document, menus and dialogs
-// solid. Green to purple; the page's top is green, its bottom purple.
+// --- A gradient space (LOAF-262, the maintainer's 2A)
+// -------------------------------------- The page paints the window's two
+// colours, 7% darker, at 165 degrees: its own shade transparent, the gradient
+// on the document, menus and dialogs solid. Green to purple; the page's top is
+// green, its bottom purple.
 console.log(`>> ${++n}. a gradient space, green to purple`);
 {
   const from = '#36e07c', to = '#8a5bb0';

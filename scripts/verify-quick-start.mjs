@@ -220,7 +220,7 @@ await bar.eval(`(() => { const n = document.querySelector('#qs-name'); n.value =
     n.dispatchEvent(new Event('input')); return 1; })()`);
 await click(bar, '.qs-swatch[data-color="#4fb286"]');
 await click(bar, '.qs-icon-btn[data-icon="briefcase"]');
-// Unused tabs: never archived to start (Alec, 2026-10-15), and chosen here.
+// Unused tabs: never archived to start (2026-10-15), and chosen here.
 check(await bar.eval(`document.querySelector('.qs-choice.on')?.textContent`) === 'Never',
       'it offers when unused tabs close, "Never" to start');
 await click(bar, '.qs-choice[data-hours="24"]');
@@ -286,8 +286,8 @@ for (let i = 2; i < STEPS.length; i++) {
   }
   if (i === 3) {
     check(around(await ring(), await box('#urlchip')), 'step 4, the search, rings the search field at once');
-    // The search (Alec, 2026-10-15): a new profile has none chosen; the
-    // engines decided with Alec, in order, with their own icons, and Other…;
+    // The search (2026-10-15): a new profile has none chosen; the
+    // engines decided on, in order, with their own icons, and Other…;
     // suggestions off behind a switch, saying what they send.
     const s = await bar.eval(`({engines: [...document.querySelectorAll('.qs-engine-name')].map(e => e.textContent),
         cards: [...document.querySelectorAll('.qs-engine:not(.qs-engine-other)')].map(e => ({
@@ -300,7 +300,7 @@ for (let i = 2; i < STEPS.length; i++) {
     const want = ['DuckDuckGo', 'Brave Search', 'Startpage', 'Qwant', 'Ecosia', 'Mojeek', 'Kagi', 'Google', 'Other…'];
     check(JSON.stringify(s.engines) === JSON.stringify(want), `step 4 offers the engines, in order (${s.engines.join(', ')})`);
     check(s.icons, 'each with its own icon, built in');
-    // Cards that say what each does with a search (Alec, 2026-10-15).
+    // Cards that say what each does with a search (2026-10-15).
     check(s.cards.length === 8 && s.cards.every(c => c.label && c.line.length > 20),
           `each card says how it treats searches (${s.cards.map(c => `${c.key}: ${c.label}`).join(', ')})`);
     check(s.cards.find(c => c.key === 'google')?.label === 'Tracks you', 'and Google\'s says it tracks you');
@@ -442,7 +442,7 @@ for (const type of ['rawKeyDown', 'keyUp']) {
 await sleep(800);
 check(!await guideShown(bar), 'a real Esc ends it');
 
-// A new private window opens with the command bar (Alec, 2026-10-15), in its
+// A new private window opens with the command bar (2026-10-15), in its
 // black, its outline black's too -- not the last space's.
 const before = new Set(fs.readdirSync(dumpDir));
 for (const type of ['rawKeyDown', 'keyUp']) {

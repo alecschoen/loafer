@@ -191,7 +191,7 @@ await sidebar.eval(`window.__views = 0; 1`);
 await sidebar.eval(`document.getElementById('menu').click(), 1`);
 await sleep(600);
 const fit = await state();
-// It may be wider than the sidebar (Alec, 2026-10-18, LOAF-316: "its fine
+// It may be wider than the sidebar (2026-10-18, LOAF-316: "its fine
 // if its wider than the side bar"): inside, the view stays; past it, the view
 // grows to just hold it. Either way no side menu opens under a pointer that
 // hasn't moved.

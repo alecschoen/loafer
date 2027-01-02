@@ -10,7 +10,7 @@
 //
 // Reduced motion follows the system (prefers-reduced-motion; LOAF-328 does
 // the same): an animation keeps only its opacity, as a short fade. Reduced,
-// not off (Alec, LOAF-176).
+// not off (LOAF-176).
 
 import {loadTimeData} from './load_time_data.js';
 

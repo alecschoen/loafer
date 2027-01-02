@@ -21,6 +21,9 @@
 //     stays, an ad added after load is caught by a rescan, a frame's too; on
 //     another site only the generic rule; "Allow ads" and the switch off
 //     hide nothing;
+//   - names that aren't text (LOAF-684): a page, and a frame from another
+//     site, with a class and an id holding half a character. The browser
+//     goes on, and the page's ordinary names are still looked at;
 //   - sites' own ad boxes left (LOAF-396, Brave's Standard), on
 //     canyoublockit-style bait: generic rules hide first, then an empty
 //     first-party .ad-widget, an empty div[id^="dfp-ad-"] (a rule not keyed
@@ -35,6 +38,15 @@
 //     back goes back; Open it anyway opens it, and that tab isn't asked
 //     again; "Don't warn me" lists it in Settings, Warn again takes it off;
 //     the switch off in Settings, no warning;
+//   - "Preload pages" on (LOAF-694), a site with that warning against an
+//     ordinary one: opened, its link pressed, named in a page's preconnect
+//     hint, and fetched ahead by a page the blocker is off for. The ordinary
+//     one gets a connection each time, the other none before Open it anyway.
+//     Nor with it off, for a page that names both in a 103 answer;
+//   - the files a 103 answer names (LOAF-702): an ad's and a tracker's path on
+//     sites that aren't listed themselves aren't fetched, an ordinary one is;
+//     the same in a private window; the choice of the site being opened
+//     counts, and so does whether the file is its own;
 //   - frames (LOAF-647): a page with a frame from another site, one from the
 //     tracker, one that reaches the tracker by a redirect, one from the ad
 //     server and an ad server's frame inside the other site's. By default
@@ -61,9 +73,11 @@
 // waits a moment first, so a slow machine doesn't fail the checks.
 //
 //   node scripts/verify-adblock.mjs <chrome binary> <port>
-import {spawn} from 'node:child_process';
+import {execFileSync, spawn} from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
+import http2 from 'node:http2';
 import os from 'node:os';
 import path from 'node:path';
 import {quitCleanly} from './lib/browser-exit.mjs';
@@ -118,6 +132,16 @@ const server = http.createServer((req, res) => {
         document.body.append(d); }, 300);</script>`);
     return;
   }
+  // LOAF-684: names holding half a character, and one ordinary ad.
+  if (req.url.startsWith('/names')) {
+    res.writeHead(200, {'content-type': 'text/html'});
+    res.end(`<!doctype html><title>names</title><body>
+      <div id="gen" class="ad-slot">generic rule</div><div class="odd">odd</div>
+      ${req.url.startsWith('/names-frame') ? '' : `<iframe src="http://${OTHER}:${SITE_PORT}/names-frame"></iframe>`}
+      <script>const odd = document.querySelector('.odd');
+        odd.className = 'x' + String.fromCharCode(0xD800) + 'y'; odd.id = 'i' + String.fromCharCode(0xDC00);</script>`);
+    return;
+  }
   // LOAF-396's bait, as canyoublockit's detector has it and more: each box
   // caught by a generic rule of its own (Leave shows a rule again for the
   // whole page), but the site's own rule's (firstpost.com##.newadd).
@@ -160,6 +184,16 @@ const server = http.createServer((req, res) => {
     res.end(`<!doctype html><title>nest</title><body><iframe src="http://${AD}:${SITE_PORT}/landing?nested"></iframe>`);
     return;
   }
+  // LOAF-694: a page that names a site ahead of anyone going there.
+  if (req.url.startsWith('/ahead')) {
+    const q = new URL(req.url, 'http://x').searchParams, to = `http://${q.get('to')}`;
+    res.writeHead(200, {'content-type': 'text/html'});
+    res.end(`<!doctype html><title>ahead</title><body>
+      <a href="${to}/landing" style="display:block;width:300px;height:200px">there</a>
+      ${q.get('how') === 'hint' ? `<link rel="preconnect" href="${to}">` : ''}
+      ${q.get('how') === 'fetch' ? `<script type="speculationrules">{"prefetch": [{"source": "list", "eagerness": "immediate", "urls": ["${to}/landing"]}]}</script>` : ''}`);
+    return;
+  }
   if (req.url.startsWith('/warm')) { res.writeHead(200, {'content-type': 'text/html'}); res.end('<title>warm</title>'); return; }
   hits[host] = (hits[host] || 0) + 1;
   if (req.url.startsWith('/tag.js')) { res.writeHead(200, {'content-type': 'text/javascript'}); res.end('1;'); return; }
@@ -188,7 +222,7 @@ function cdp(wsUrl) {
 
 // One browser, its profile seeded with `prefs`; `cases` run in it.
 // `profile`: a profile of the caller's, used as it is and kept after.
-async function withBrowser(label, prefs, body, {warm = true, start = 'about:blank', profile: given = null, trackerPort = null} = {}) {
+async function withBrowser(label, prefs, body, {warm = true, start = 'about:blank', profile: given = null, trackerPort = null, rules = '', args = []} = {}) {
   const profile = given ?? fs.mkdtempSync(path.join(os.tmpdir(), 'loafer-adblock-'));
   if (!given) {
     fs.mkdirSync(path.join(profile, 'Default'));
@@ -200,8 +234,8 @@ async function withBrowser(label, prefs, body, {warm = true, start = 'about:blan
     '--enable-features=LoaferShell', '--disable-features=OptimizationHints,MediaRouter',
     '--password-store=basic', '--loafer-no-animations', `--user-data-dir=${profile}`,
     `--remote-debugging-port=${PORT}`, '--no-first-run', '--no-default-browser-check',
-    `--host-resolver-rules=MAP ${SITE} 127.0.0.1, MAP ${AD} 127.0.0.1, MAP ${TRACKER} 127.0.0.1${trackerPort ? `:${trackerPort}` : ''}, MAP ${RULED} 127.0.0.1, MAP ${OTHER} 127.0.0.1`,
-    start,
+    `--host-resolver-rules=MAP ${SITE} 127.0.0.1, MAP ${AD} 127.0.0.1, MAP ${TRACKER} 127.0.0.1${trackerPort ? `:${trackerPort}` : ''}, MAP ${RULED} 127.0.0.1, MAP ${OTHER} 127.0.0.1${rules}`,
+    ...args, start,
   ], {stdio: ['ignore', fs.openSync(log, 'w'), fs.openSync(log, 'a')]});
   let exited = false; child.on('exit', () => { exited = true; });
   const kill = () => { if (!exited) child.kill('SIGKILL'); };
@@ -274,6 +308,19 @@ await withBrowser('first page', {}, async (visit, br, first) => {
   check(r.page && !r.hits[AD] && !r.hits[TRACKER] && r.hits[SITE] === 1,
         `the page the browser opens with is blocked too (${show(r)})`);
 }, {warm: false, start: `http://${SITE}:${SITE_PORT}/page0`});
+
+// The lists aren't read yet when that page is asked for (LOAF-686): a
+// tracker's site warns there too, and an ordinary one just opens.
+for (const [host, want] of [[TRACKER, `Warning: ${TRACKER}`], [OTHER, `landing ${OTHER}`]]) {
+  hits = {};
+  await withBrowser(`first page, ${host}`, {}, async (visit, br) => {
+    const seen = () => fetch(`http://127.0.0.1:${PORT}/json/list`).then(r => r.json())
+        .then(l => l.filter(t => t.type === 'page' && !/loafer-/.test(t.url)).map(t => t.title));
+    const got = await until(async () => { const l = await seen(); return l.includes(want) && l; }, 12000);
+    check(!!got && (hits[host] ?? 0) === (host === TRACKER ? 0 : 1),
+          `Loafer started on ${host}: ${host === TRACKER ? 'the warning first, and it got nothing' : 'opens'} (${JSON.stringify(got || await seen())}, ${JSON.stringify(hits)})`);
+  }, {warm: false, start: `http://${host}:${SITE_PORT}/landing`});
+}
 
 console.log('>> blocking on, by default');
 await withBrowser('default', {}, async (visit, br) => {
@@ -439,6 +486,22 @@ await withBrowser('hiding, off', {loafer: {adblock: {enabled: false}}}, async (v
   check(r && !r.site && !r.gen && !r.late, `switched off: nothing hidden (${JSON.stringify(r)})`);
 });
 
+// --- names that aren't text (LOAF-684) -------------------------------------------
+console.log('>> names that are not text');
+await withBrowser('odd names', {}, async (visit, br) => {
+  const t = (await br.send('Target.createTarget', {url: `http://${SITE}:${SITE_PORT}/names`})).result?.targetId;
+  const s = (await br.send('Target.attachToTarget', {targetId: t, flatten: true})).result?.sessionId;
+  const ev = async e => (await br.send('Runtime.evaluate', {returnByValue: true, expression: e}, s)).result?.result?.value;
+  await until(() => ev(`location.protocol === 'http:' && document.readyState === 'complete'`));
+  await sleep(2500);  // the rescans too
+  const r = await ev(`JSON.stringify({odd: document.querySelector('#gen + div').className.charCodeAt(1).toString(16),
+      gen: getComputedStyle(document.getElementById('gen')).display})`);
+  const up = (await br.send('Browser.getVersion')).result?.product;
+  check(!!up, `the browser goes on (${up})`);
+  check(r && JSON.parse(r).odd === 'd800' && JSON.parse(r).gen === 'none', `the page's ordinary ad is still hidden (${r})`);
+  await br.send('Target.closeTarget', {targetId: t});
+});
+
 // --- sites' own ad boxes, hidden or left (LOAF-396) ----------------------------
 const BAIT_IDS = ['bait', 'dfp-ad-bait', 'ownimg', 'words', 'third', 'slot', 'site'];
 // Shown again with Leave: nothing remote, the page's own image, six words.
@@ -496,7 +559,7 @@ await withBrowser('site hides', {loafer: {adblock: {leave_own_boxes: true, site_
 });
 
 // --- the interface (LOAF-381's step 3) --------------------------------------
-// The site controls panel, as Alec chose it (option D): one row with the
+// The site controls panel, as the maintainer chose it (option D): one row with the
 // count, opened for this site's choice and what was blocked; Settings >
 // Privacy's one switch; the choice kept across a restart.
 async function targetsOf() { return (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json(); }
@@ -737,6 +800,118 @@ await withBrowser('tracker warning', {}, async (visit, br) => {
   await d.close();
   await closeSettingsWindow(set);
 });
+
+// "Preload pages" on: Chromium connects to a site before the warning's turn.
+// Each way on a name of its own, so none finds a connection left by another;
+// the names of either site come in on a port of its own, connections counted.
+console.log('>> the warning, with "Preload pages" on (LOAF-694)');
+{
+  const made = {}, ways = ['open', 'press', 'hint', 'fetch'];
+  const counted = async (site, port) => {
+    made[site] = 0;
+    const s = http.createServer((req, res) => server.emit('request', req, res));
+    s.on('connection', () => { made[site]++; });
+    await new Promise(r => s.listen(port, '127.0.0.1', r));
+    return s;
+  };
+  const servers = [await counted(TRACKER, PORT + 3), await counted(OTHER, PORT + 4)];
+  const at = (way, site) => `${way}.${site}:${SITE_PORT}`;
+  // Only a secure address is fetched ahead: these count as one.
+  const secure = [`${SITE}:${SITE_PORT}`, at('fetch', TRACKER), at('fetch', OTHER)].map(h => `http://${h}`).join();
+  await withBrowser('preload, warning', {net: {network_prediction_options: 0}, loafer: {adblock: {sites: {[SITE]: 2}}}}, async (visit, br) => {
+    const got = {[TRACKER]: {}, [OTHER]: {}};
+    let opened = '';
+    for (const site of [OTHER, TRACKER]) {
+      for (const way of ways) {
+        const t = (await br.send('Target.createTarget', {url: 'about:blank'})).result?.targetId;
+        const s = (await br.send('Target.attachToTarget', {targetId: t, flatten: true})).result?.sessionId;
+        await br.send('Page.enable', {}, s);
+        await br.send('Page.bringToFront', {}, s);
+        const ev = async e => (await br.send('Runtime.evaluate', {expression: e, returnByValue: true}, s)).result?.result?.value;
+        const before = made[site];
+        await br.send('Page.navigate', {url: way === 'open' ? `http://${at(way, site)}/landing`
+          : `http://${SITE}:${SITE_PORT}/ahead?how=${way}&to=${at(way, site)}`}, s);
+        await until(() => ev(`document.readyState === 'complete' && !!document.title`));
+        if (way === 'press') {
+          await sleep(900);  // the page knows its links a moment after it loads
+          await br.send('Input.dispatchMouseEvent', {type: 'mouseMoved', x: 100, y: 100}, s);
+          await br.send('Input.dispatchMouseEvent', {type: 'mousePressed', x: 100, y: 100, button: 'left', clickCount: 1}, s);
+        }
+        // Long enough for one that shouldn't come; the control says so.
+        await sleep(2000);
+        got[site][way] = made[site] - before;
+        if (way === 'open' && site === TRACKER) {
+          await ev(`document.getElementById('open').click(), 1`);
+          await until(async () => (opened = await ev('document.title')) === `landing open.${TRACKER}`);
+        }
+        await br.send('Target.closeTarget', {targetId: t});
+      }
+    }
+    check(ways.every(w => got[OTHER][w] > 0), `an ordinary site is connected to ahead, each way (${JSON.stringify(got[OTHER])})`);
+    check(ways.every(w => got[TRACKER][w] === 0), `a site with a warning isn't, any way (${JSON.stringify(got[TRACKER])})`);
+    check(opened === `landing open.${TRACKER}`, `Open it anyway opens it (${opened})`);
+  }, {rules: `, MAP *.${TRACKER} 127.0.0.1:${PORT + 3}, MAP *.${OTHER} 127.0.0.1:${PORT + 4}`,
+      args: ['--window-size=1400,900', `--unsafely-treat-insecure-origin-as-secure=${secure}`]});
+  // A 103 answer's hints are followed with "Preload pages" off as well.
+  const keys = fs.mkdtempSync(path.join(os.tmpdir(), 'loafer-adblock-tls-'));
+  const [key, cert] = [path.join(keys, 'key.pem'), path.join(keys, 'cert.pem')];
+  execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', `/CN=${SITE}`,
+    '-addext', `subjectAltName=DNS:${SITE}`, '-keyout', key, '-out', cert], {stdio: 'ignore'});
+  const spki = crypto.createHash('sha256').update(new crypto.X509Certificate(fs.readFileSync(cert)).publicKey
+    .export({type: 'spki', format: 'der'})).digest('base64');
+  const files = [];  // the scripts asked of this server
+  const hinting = http2.createSecureServer({key: fs.readFileSync(key), cert: fs.readFileSync(cert)}, (req, res) => {
+    const at = new URL(req.url, `https://${req.headers[':authority']}`), to = at.searchParams.get('to');
+    if (at.pathname.endsWith('.js')) {
+      files.push(at.hostname + at.pathname);
+      res.writeHead(200, {'content-type': 'text/javascript'}); res.end('1;'); return;
+    }
+    const link = to ? [`<https://hint.${to}>; rel=preconnect`, `<https://load.${to}/tag.js>; rel=preload; as=script`]
+                    : at.searchParams.getAll('file').map(f => `<https://${f}>; rel=preload; as=script`);
+    if (link.length) {
+      res.stream.additionalHeaders({':status': 103, link});
+    }
+    setTimeout(() => { res.writeHead(200, {'content-type': 'text/html'}); res.end('<title>hinted</title>'); }, 600);
+  });
+  await new Promise(r => hinting.listen(PORT + 5, '127.0.0.1', r));
+  await withBrowser('103, warning', {}, async (visit, br) => {
+    for (const site of [OTHER, TRACKER]) {
+      made[site] = 0;
+      await visit(`https://${SITE}:${PORT + 5}/?to=${site}`);
+      await sleep(1500);
+    }
+    check(made[OTHER] >= 2 && made[TRACKER] === 0,
+          `a 103 answer's hints: the ordinary site is connected to, the other isn't (${JSON.stringify(made)})`);
+  }, {rules: `, MAP *.${TRACKER} 127.0.0.1:${PORT + 3}, MAP *.${OTHER} 127.0.0.1:${PORT + 4}`,
+      args: [`--ignore-certificate-errors-spki-list=${spki}`]});
+  // A file a 103 answer names is checked as one the page asks for (LOAF-702).
+  const AD_FILE = `${OTHER}:${PORT + 5}/pogoadkit.js`, OWN_FILE = `${OTHER}:${PORT + 5}/bread.js`,
+        THIRD = 'swiftypecdn.com', THIRD_FILE = `${THIRD}/cc.js`;  // no port: its rule has the path right after the host
+  await withBrowser('103, files', {loafer: {adblock: {sites: {[OTHER]: 2, [RULED]: 1}}}}, async (visit, br) => {
+    const open = async (host, names, context) => {
+      files.length = 0;
+      await visit(`https://${host}:${PORT + 5}/?${names.map(f => `file=${f}`).join('&')}`, context);
+      await sleep(1200);  // for one that shouldn't come; the ordinary file says so
+      return files.map(f => f.split('/').pop()).sort().join();
+    };
+    const ALL_FILES = [AD_FILE, THIRD_FILE, OWN_FILE];
+    let got = await open(SITE, ALL_FILES);
+    check(got === 'bread.js', `a 103 answer's files: the ordinary one is fetched, an ad's and a tracker's aren't (${got})`);
+    const ctx = (await br.send('Target.createBrowserContext')).result?.browserContextId;
+    got = await open(SITE, ALL_FILES, ctx);
+    check(got === 'bread.js', `a private window the same (${got})`);
+    got = await open(RULED, ALL_FILES);
+    check(got === 'bread.js,pogoadkit.js', `"Allow ads" on the site opened: the ad's too (${got})`);
+    got = await open(OTHER, ALL_FILES);
+    check(got === 'bread.js,cc.js,pogoadkit.js', `"Allow both": all of them (${got})`);
+    got = await open(`www.${THIRD}`, ALL_FILES);
+    check(got === 'bread.js,cc.js', `a rule for other sites' pages leaves the site's own alone (${got})`);
+  }, {rules: `, MAP ${THIRD} 127.0.0.1:${PORT + 5}, MAP *.${THIRD} 127.0.0.1`,
+      args: [`--ignore-certificate-errors-spki-list=${spki}`]});
+  hinting.close();
+  fs.rmSync(keys, {recursive: true, force: true});
+  servers.forEach(s => s.close());
+}
 
 console.log('>> after a restart');
 {

@@ -120,6 +120,10 @@ interface Command {
 const COMMANDS: Command[] = [
   {name: 'pip', title: 'Picture in picture', hint: 'The video on screen, out or back',
    icon: 'picture-in-picture-2', words: ['picture in picture', 'pip', 'pop out', 'video']},
+  // LOAF-600: on any web page: the search bar's book is there only when it is
+  // sure, and a page it wasn't sure of can still be tried.
+  {name: 'reader', title: 'Reader view', hint: 'Just the article, or back to the page',
+   icon: 'book-open', words: ['reader view', 'reading mode', 'article'], pageOnly: true},
   // LOAF-395: saved to Downloads and copied (copied only in a private
   // window), a toast saying which.
   {name: 'screenshot', title: 'Screenshot', hint: 'The page as you see it',
@@ -158,7 +162,7 @@ let pageUrl = '';
 
 // The keys that open the bar -- New tab's and the command bar's own, as the
 // user has them in Settings > Shortcuts -- close it again, as Escape does
-// (Alec, 2026-10-20). Read here, not left to the window's shortcuts: a key
+// (2026-10-20). Read here, not left to the window's shortcuts: a key
 // the page doesn't take reaches them only after the bar has lost its focus
 // and begun to close, so New tab would open it again.
 // Until the browser has answered (a bar opened in the background before it
@@ -813,6 +817,31 @@ async function open() {
   ready = true;
   render();
 }
+
+// "javascript:" at the start of something pasted or dropped, taken off as
+// Chromium's own address bar does (StripJavascriptSchemas): entered over a
+// page, it would run in that page, with its logins (LOAF-682). Typed by hand
+// it still works. An address drops the line ends and tabs inside it, so the
+// word can hold them too.
+const SCRIPT_START = new RegExp(
+    '^(?:[\\s\\x00-\\x1f]*' +
+        [...'javascript:'].join('[\\t\\r\\n]*') + ')+[\\s\\x00-\\x1f]*',
+    'i');
+
+input.addEventListener('beforeinput', e => {
+  if (e.inputType !== 'insertFromPaste' && e.inputType !== 'insertFromDrop') {
+    return;
+  }
+  const text = e.data ?? e.dataTransfer?.getData('text/plain') ?? '';
+  if (!SCRIPT_START.test(text)) {
+    return;
+  }
+  e.preventDefault();
+  input.setRangeText(
+      text.replace(SCRIPT_START, ''), input.selectionStart ?? 0,
+      input.selectionEnd ?? input.value.length, 'end');
+  input.dispatchEvent(new Event('input', {bubbles: true}));
+});
 
 input.addEventListener('input', () => {
   rowsEntering = false;  // typing draws at once (LOAF-339)

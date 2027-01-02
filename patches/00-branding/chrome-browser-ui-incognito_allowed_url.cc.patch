@@ -1,0 +1,21 @@
+--- a/chrome/browser/ui/incognito_allowed_url.cc
++++ b/chrome/browser/ui/incognito_allowed_url.cc
+@@ -12,6 +12,7 @@
+ #include "chrome/common/webui_url_constants.h"
+ #include "components/password_manager/content/common/web_ui_constants.h"
+ #include "components/signin/public/base/signin_metrics.h"
++#include "components/url_formatter/product_scheme.h"
+ #include "url/gurl.h"
+ 
+ #if BUILDFLAG(IS_CHROMEOS)
+@@ -57,6 +58,10 @@
+ }  // namespace
+ 
+ bool IsURLAllowedInIncognito(const GURL& url) {
++  if (url.SchemeIs(url_formatter::kProductInternalScheme)) {
++    return IsURLAllowedInIncognito(
++        url_formatter::InternalUrlFromBranded(url));
++  }
+   if (url.scheme() == content::kViewSourceScheme) {
+     // A view-source URL is allowed in incognito mode only if the URL itself
+     // is allowed in incognito mode. Remove the "view-source:" from the start

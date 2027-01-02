@@ -1,0 +1,34 @@
+--- a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
++++ b/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
+@@ -82,6 +82,7 @@
+ #include "third_party/blink/renderer/core/frame/web_feature.h"
+ #include "third_party/blink/renderer/core/geometry/dom_rect_read_only.h"
+ #include "third_party/blink/renderer/core/html/canvas/canvas_rendering_context_host.h"
++#include "third_party/blink/renderer/core/canvas_interventions/loafer_picture_noise.h"
+ #include "third_party/blink/renderer/core/html/canvas/html_canvas_element.h"
+ #include "third_party/blink/renderer/core/html/canvas/image_data.h"
+ #include "third_party/blink/renderer/core/html/canvas/predefined_color_space.h"
+@@ -5508,6 +5509,23 @@
+     }
+     ContextGL()->ReadPixels(x, y, width, height, format, type, data);
+   }
++  // Loafer: harder to recognise (LOAF-629). What it shows only: a
++  // site's hidden buffers hold its own numbers, not a picture.
++  if (!framebuffer && !buffer && format == GL_RGBA &&
++      type == GL_UNSIGNED_BYTE &&
++      Host()->GetTopExecutionContext()->CanvasNoiseToken()) {
++    const WebGLImageConversion::PixelStoreParams pack =
++        GetPackPixelStoreParams();
++    const size_t alignment = pack.alignment;
++    const size_t stride =
++        (static_cast<size_t>(pack.row_length ? pack.row_length : width) * 4 +
++         alignment - 1) /
++        alignment * alignment;
++    LoaferNoiseRows(Host()->GetTopExecutionContext(),
++                    UNSAFE_TODO(data + pack.skip_rows * stride +
++                                pack.skip_pixels * 4u),
++                    width, height, stride);
++  }
+ }
+ 
+ void WebGLRenderingContextBase::RenderbufferStorageImpl(

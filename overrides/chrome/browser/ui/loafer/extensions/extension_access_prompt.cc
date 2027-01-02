@@ -56,9 +56,13 @@ DOCUMENT_USER_DATA_KEY_IMPL(AskedOnPage);
 // Allow on this site: the site for good ("Always on this site"), as the
 // panel's Allow; the page reloads if its scripts need it.
 void AllowOnSite(base::WeakPtr<content::WebContents> weak,
-                 const std::string& extension_id) {
+                 const std::string& extension_id,
+                 const url::Origin& asked_for) {
   content::WebContents* contents = weak.get();
-  if (!contents) {
+  // The site the question named, not one the tab has gone to since
+  // (LOAF-680).
+  if (!contents || contents->GetPrimaryMainFrame()->GetLastCommittedOrigin() !=
+                       asked_for) {
     return;
   }
   Profile* profile =
@@ -130,7 +134,7 @@ class ExtensionAccessRequest : public permissions::PermissionRequest {
     switch (decision.overall_decision) {
       case PermissionDecision::kAllow:
       case PermissionDecision::kAllowThisTime:
-        AllowOnSite(contents_, extension_id_);
+        AllowOnSite(contents_, extension_id_, origin_);
         break;
       case PermissionDecision::kDeny:
         if (Profile* profile = profile_.get()) {

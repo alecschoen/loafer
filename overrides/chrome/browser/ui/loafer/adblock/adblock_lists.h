@@ -29,7 +29,7 @@ struct ListInfo {
   // What Settings calls it, and what it blocks.
   const char* name;
   Kind kind;
-  // Where an update comes from (Alec, 2026-10-27: easylist.to, and GitHub for
+  // Where an update comes from (2026-10-27: easylist.to, and GitHub for
   // uBlock Origin's lists).
   const char* url;
   // Its rules may call uBO's "trusted" scriptlets (LOAF-384): uBO's own
@@ -57,11 +57,22 @@ base::FilePath DownloadedDir();
 // The version is the list's timestamp, 202610271620, compared as a number;
 // uBO's lists have none, and their "! Last modified:" date is made into one.
 std::optional<uint64_t> ListVersion(std::string_view text);
+// Whether that date is still to come (LOAF-687): every later list would be
+// older than such a one, so taking it would stop the updates for good. Two
+// days of room, for time zones and clocks a little off.
+bool IsFromTheFuture(uint64_t version);
 // "4 days", "12 hours", "1 day (update frequency)"; nothing if it says none.
 std::optional<base::TimeDelta> ListExpires(std::string_view text);
 // Its rules: lines that are neither comments ("!") nor the "[Adblock Plus]"
 // header.
 size_t RuleCount(std::string_view text);
+
+// Whether the engine can be given `text` (LOAF-684). It is Rust, whose
+// strings are UTF-8 and nothing else: handing it other bytes ends the whole
+// browser. So everything from outside -- a page's names, an address, a
+// list -- is asked about here first, in the browser, whatever the page's own
+// process has done with it.
+bool IsText(std::string_view text);
 
 }  // namespace loafer::adblock
 

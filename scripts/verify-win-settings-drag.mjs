@@ -135,10 +135,10 @@ for (const [i, theme] of THEMES.entries()) {
   if (theme.id === 'oxford') {
     await pulls(Math.round((g.x + g.page + 200) * g.dpr), Math.round((g.y + 16) * g.dpr), theme.name);
   }
-  // LOAF-664. The smallest window: 640 x 420 and the shadow's 36 px round it.
+  // LOAF-664. The smallest window: 640 x 420.
   const c = await s.eval(COLUMN);
   check(c && Math.abs(c.title - c.heading) <= 1 && c.title >= 60, `${theme.name}: "Settings" stands on the line of the page's heading (${c?.title} and ${c?.heading} px down)`);
-  await s.send('Emulation.setDeviceMetricsOverride', {width: 712, height: 492, deviceScaleFactor: 0, mobile: false});
+  await s.send('Emulation.setDeviceMetricsOverride', {width: 640, height: 420, deviceScaleFactor: 0, mobile: false});
   await s.eval(`document.querySelector('.group[data-group="about"]').click(), 1`); await sleep(400);
   const low = await s.eval(COLUMN);
   check(low && Math.abs(low.title - low.heading) <= 1 && low.search >= 35 && low.row >= 30 && low.scrolls && low.inside && low.shown,

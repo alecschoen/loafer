@@ -34,7 +34,7 @@ takes to build it at all from a Linux host.
                  against the installed one (pv), and every Release on one
                  Chromium was 158.0.8127.88: a new Release would have been a
                  "repair". Windows' version is Loafer's instead, 0.8.68.0
-                 (Alec, 2026-12-02): chrome/LOAFER_VERSION, written by
+                 (2026-12-02): chrome/LOAFER_VERSION, written by
                  scripts/build.sh, read after chrome/VERSION by every version
                  resource and by the archive's script here, and by
                  kChromeVersion's own header, loafer_install_version.h, and

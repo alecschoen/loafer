@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The footer follows the lit space (LOAF-576, Alec's pick B). With seven
+// The footer follows the lit space (LOAF-576, the maintainer's pick B). With seven
 // spaces at the sidebar's 240 px, four icons fit: the row scrolls so the lit
 // icon is in its middle, as far as the row's ends allow.
 //

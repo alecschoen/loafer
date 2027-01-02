@@ -489,7 +489,7 @@ await sleep(500);
 // site-controls panel, the command bar): any visible window of the browser's
 // own, it counted. The status bubble is one -- a link's address at the
 // page's bottom left while the pointer is on it -- and held the peek out:
-// Alec closed the tab on screen, moved the pointer onto the page that came
+// Someone closed the tab on screen, moved the pointer onto the page that came
 // up, and the peek stayed long after. Here: the pointer off the card and
 // onto a link in the page, which the page's own mouse events stand for.
 {
@@ -525,7 +525,7 @@ await sleep(500);
   await pg.send('Input.dispatchMouseEvent', {type: 'mouseMoved', x: 1200, y: 900});
   await sleep(800);
 
-  // Alec's case: the tab on screen closed from the card, the next one shows,
+  // The case seen: the tab on screen closed from the card, the next one shows,
   // and the pointer goes onto its link.
   const b = await (await fetch(`${base}/json/new?http://127.0.0.1:${sp}/b`, {method: 'PUT'})).json();
   await sleep(800);

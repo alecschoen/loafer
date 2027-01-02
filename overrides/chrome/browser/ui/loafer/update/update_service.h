@@ -24,12 +24,19 @@
 // with --loafer-update-url and no marker named, Linux checks, verifies and
 // downloads as Windows does, and stops before installing.
 //
+// Two of Loafer's own lists, of certificate logs and of Google's keys, stop
+// counting 70 days after they were made, and come with each Release. While a
+// newer Loafer is out and these are 60 days old, the card says that instead,
+// and is back at every start (LOAF-672).
+//
 // Tests: --loafer-update-url=<base> fetches <base>latest/download/latest.json
-// and <base>download/<tag>/<file> instead of GitHub; --loafer-update-key=
+// and <base>download/<tag>/<file> instead of GitHub, on this computer only
+// (stand_in.h: any other is as if not given); --loafer-update-key=
 // <base64 public key> verifies with a key made for the run (only with
 // --loafer-update-url); --loafer-update-delay=<seconds> shortens the first
 // look; --loafer-update-marker=<file> stands in for the package's marker (only
-// with --loafer-update-url, Linux). With --test-type the service never checks without the first: the
+// with --loafer-update-url, Linux); --loafer-update-lists-age=<days> stands in
+// for the lists' own age (only with --loafer-update-url). With --test-type the service never checks without the first: the
 // suite's browsers never reach GitHub.
 
 #ifndef CHROME_BROWSER_UI_LOAFER_UPDATE_UPDATE_SERVICE_H_
@@ -132,10 +139,17 @@ class UpdateService {
   // version found -- a check under way or one that failed doesn't take it
   // away -- and not dismissed.
   bool card_shown() const;
-  // Its x: gone this run, and telling, until a version newer still.
+  // Its x: gone this run, and telling, until a version newer still -- but
+  // for a Loafer whose lists are old.
   void DismissCard();
   // Telling: the card's click, which opened the page. Gone this run.
   void CardFollowed();
+
+  // A newer Loafer is known and this one's lists are old (above): when the
+  // first stops, or stopped, counting. Null otherwise.
+  base::Time OldListsEnd() const;
+  // How old the older of the two is, in whole months.
+  int ListsAgeInMonths() const;
 
   // The running build's version as four numbers, as Windows' installer
   // compares them (1.0.0+47 is 1.0.0.47, 1.0.1 is 1.0.1.0).

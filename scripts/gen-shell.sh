@@ -31,6 +31,9 @@ layer_target patches/20-ui \
   chrome/browser/ui/browser_live_tab_context.cc \
   chrome/browser/ui/navigator/browser_navigator.cc \
   chrome/browser/resource_coordinator/tab_lifecycle_unit.cc \
+  components/download/public/common/download_url_parameters.h \
+  content/browser/download/download_manager_impl.cc \
+  chrome/browser/ui/BUILD.gn \
   chrome/browser/sessions/session_service_base.cc \
   chrome/browser/browsing_data/chrome_browsing_data_remover_delegate.cc \
   chrome/browser/ui/browser.cc \
@@ -48,6 +51,8 @@ layer_target patches/20-ui \
   chrome/browser/ui/browser_command_controller.cc \
   chrome/browser/ui/chrome_pages.cc \
   chrome/browser/renderer_context_menu/render_view_context_menu.cc \
+  chrome/browser/renderer_context_menu/link_to_text_menu_observer.cc \
+  chrome/browser/ui/webui/history_clusters/history_clusters_handler.cc \
   chrome/common/extensions/api/_api_features.json \
   extensions/common/api/_api_features.json \
   chrome/browser/ui/views/download/bubble/download_toolbar_ui_controller.cc \
@@ -102,6 +107,7 @@ layer_target patches/20-ui \
   components/policy/resources/webui/policy_shared_vars.css \
   chrome/browser/ui/webui/about/about_ui.cc \
   components/security_interstitials/core/common/resources/interstitial_core.css \
+  components/security_interstitials/content/security_interstitial_page.cc \
   components/security_interstitials/core/ssl_error_ui.cc \
   components/security_interstitials/core/browser/resources/interstitial_large.js \
   components/security_interstitials/core/browser/resources/interstitial_ssl.css \
@@ -135,6 +141,19 @@ layer_target patches/20-ui \
   chrome/browser/chrome_browser_interface_binders.cc \
   chrome/renderer/chrome_content_renderer_client.cc \
   chrome/renderer/BUILD.gn \
+  chrome/common/renderer_configuration.mojom \
+  chrome/browser/profiles/renderer_updater.cc \
+  chrome/renderer/chrome_render_thread_observer.h \
+  chrome/renderer/chrome_render_thread_observer.cc \
+  third_party/blink/common/BUILD.gn \
+  third_party/blink/public/common/BUILD.gn \
+  third_party/blink/renderer/core/canvas_interventions/build.gni \
+  third_party/blink/renderer/core/loader/document_loader.cc \
+  third_party/blink/renderer/core/workers/worker_global_scope.cc \
+  third_party/blink/renderer/core/html/canvas/html_canvas_element.cc \
+  third_party/blink/renderer/core/html/canvas/canvas_async_blob_creator.cc \
+  third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc \
+  third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc \
   components/permissions/request_type.h \
   components/permissions/request_type.cc \
   components/permissions/permission_uma_constants.h \
@@ -180,6 +199,10 @@ layer_target patches/20-ui \
   components/content_settings/core/browser/content_settings_registry.cc \
   media/base/media_switches.cc \
   chrome/browser/picture_in_picture/auto_picture_in_picture_tab_helper.cc \
+  chrome/browser/picture_in_picture/auto_picture_in_picture_tab_helper.h \
+  chrome/browser/picture_in_picture/auto_pip_setting_helper.cc \
+  chrome/browser/picture_in_picture/auto_pip_setting_helper.h \
+  chrome/browser/picture_in_picture/picture_in_picture_window_manager.cc \
   chrome/browser/picture_in_picture/picture_in_picture_occlusion_tracker.cc \
   chrome/browser/ui/views/overlay/constants.h \
   chrome/browser/ui/views/overlay/overlay_window_image_button.cc \
@@ -195,6 +218,19 @@ layer_target patches/20-ui \
   content/browser/web_contents/web_contents_impl.cc \
   content/browser/web_contents/aura/gesture_nav_simple.cc \
   content/browser/BUILD.gn \
+  content/public/browser/BUILD.gn \
+  content/browser/renderer_host/navigation_request.cc \
+  content/browser/preloading/preconnect/preconnect_manager_impl.cc \
+  content/browser/preloading/prefetch/prefetch_service.cc \
+  content/browser/loader/navigation_early_hints_manager.cc \
+  content/browser/file_system_access/file_system_access_safe_move_helper.cc \
+  content/browser/notifications/notification_id_generator.h \
+  content/browser/notifications/notification_id_generator.cc \
+  content/browser/notifications/notification_event_dispatcher_impl.cc \
+  content/browser/notifications/devtools_event_logging.cc \
+  content/browser/storage_partition_impl.cc \
+  chrome/browser/notifications/persistent_notification_handler.cc \
+  chrome/browser/notifications/non_persistent_notification_handler.cc \
   content/browser/web_contents/web_contents_view_aura.h \
   content/browser/web_contents/web_contents_view_aura.cc \
   content/browser/renderer_host/overscroll_controller.cc \
@@ -302,6 +338,9 @@ python3 ./scripts/lib/gen-back-to-opener.py "$WORK"
 echo ">> the touchpad swipe slides the page, the previous one's picture underneath (LOAF-345)"
 python3 ./scripts/lib/gen-swipe-nav.py "$WORK"
 
+echo ">> Windows' mark on a file a page saves (LOAF-671)"
+python3 ./scripts/lib/gen-saved-file-mark.py "$WORK"
+
 echo ">> Widevine's prompts: the site asks, Loafer offers (LOAF-8)"
 python3 ./scripts/lib/gen-widevine-prompt.py "$WORK"
 
@@ -311,8 +350,14 @@ python3 ./scripts/lib/gen-app-links.py "$WORK"
 echo ">> the ad blocker hides what's left of ads (LOAF-383)"
 python3 ./scripts/lib/gen-adblock-cosmetic.py "$WORK"
 
-echo ">> loafer:// pages that crash or are dead don't open in a tab (LOAF-302)"
+echo ">> loafer:// pages that crash or are dead don't open in a tab (LOAF-302); no connection ahead to a site with a warning (LOAF-694)"
 python3 ./scripts/lib/gen-blocked-pages.py "$WORK"
+
+echo ">> harder to recognise: a picture read back is a little different on every site (LOAF-629)"
+python3 ./scripts/lib/gen-picture-noise.py "$WORK"
+
+echo ">> notifications in a space with its own logins; a worker's page in its own space (LOAF-696)"
+python3 ./scripts/lib/gen-space-notifications.py "$WORK"
 
 echo ">> Chrome and its family in Chromium's importer (LOAF-527)"
 python3 ./scripts/lib/gen-chromium-import.py "$WORK"

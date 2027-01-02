@@ -31,6 +31,15 @@
 //     it stays away over a restart, until a version newer still. No card for a
 //     release without a package or signed by another key, nor when off; and
 //     without the marker nothing is asked for, and there is no card or block.
+//   - A Loafer whose own lists are old (LOAF-672), their age stood in for by
+//     --loafer-update-lists-age: from 60 days, with a newer version out, the
+//     card says how old it is, on which day part of its protection stops, or
+//     stopped, and "Update"; put away it is back at the next start. Not at 59
+//     days, and never without a newer version.
+//   - Only a server on this computer stands in (LOAF-698): with any other
+//     address, by name or number, nothing is asked for and the switches
+//     count as not given; and what a stand-in sends on to another isn't used,
+//     neither the manifest nor the installer.
 //
 //   node scripts/verify-updates.mjs <chrome binary> <port> [folder for pictures]
 import {inProfile} from './lib/profile-file.mjs';
@@ -59,6 +68,7 @@ async function until(fn, ms = 15000) {
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'loafer-updates-'));
 const KEY = makeKeyPair(), OTHER = makeKeyPair();
 const NEWER = '99.0.0';
+const ELSEWHERE = 'elsewhere.test';  // this server too, under a name not this computer's
 // An "installer": any bytes, as Linux never runs it.
 const INSTALLER = path.join(TMP, `Loafer-${NEWER}-setup.exe`);
 fs.writeFileSync(INSTALLER, Buffer.alloc(3 * 1024 * 1024 + 17, 7));
@@ -70,6 +80,7 @@ let running = '';     // the browser's own four numbers, read from About
 let newer = NEWER;    // what 'newer' serves
 let kind = PLATFORM;  // the file it names: 'arch-x64' is the package
 let asked = [];
+let sendOn = null;    // what's sent on to another host: a pattern of paths
 function release() {
   const version = serve === 'same' ? running.split('.').slice(0, 3).join('.') : newer;
   const windowsVersion = serve === 'same' ? running : `${newer}.0`;
@@ -79,6 +90,11 @@ function release() {
 }
 const server = http.createServer((req, res) => {
   asked.push({url: req.url, headers: req.headers});
+  if (sendOn?.test(req.url) && !req.headers.host.startsWith(ELSEWHERE)) {
+    res.writeHead(302, {location: `http://${ELSEWHERE}:${SP}${req.url}`});
+    res.end();
+    return;
+  }
   const {body, sig} = release();
   if (req.url === '/latest/download/latest.json') {
     res.writeHead(200, {'content-type': 'application/json'});
@@ -116,7 +132,7 @@ function cdp(wsUrl) {
 }
 const targets = async () => (await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json());
 
-async function withBrowser(label, profile, local, body, {url = true, marker = ''} = {}) {
+async function withBrowser(label, profile, local, body, {url = true, base = `http://127.0.0.1:${SP}/`, marker = '', listsAge = 0} = {}) {
   if (local) {
     fs.writeFileSync(path.join(profile, 'Local State'), JSON.stringify(local));
   }
@@ -128,9 +144,11 @@ async function withBrowser(label, profile, local, body, {url = true, marker = ''
     `--user-data-dir=${profile}`, `--remote-debugging-port=${PORT}`,
     '--no-first-run', '--no-default-browser-check',
     '--window-size=1400,900', '--ozone-override-screen-size=1920,1200',
-    ...(url ? [`--loafer-update-url=http://127.0.0.1:${SP}/`, `--loafer-update-key=${KEY.publicBase64}`,
+    ...(url ? [`--loafer-update-url=${base}`, `--loafer-update-key=${KEY.publicBase64}`,
                '--loafer-update-delay=3'] : []),
     ...(marker ? [`--loafer-update-marker=${marker}`] : []),
+    ...(listsAge ? [`--loafer-update-lists-age=${listsAge}`] : []),
+    `--host-resolver-rules=MAP ${ELSEWHERE} 127.0.0.1, MAP *.${ELSEWHERE} 127.0.0.1`,
     'about:blank',
   ], {stdio: ['ignore', fs.openSync(log, 'w'), fs.openSync(log, 'a')]});
   let exited = false; child.on('exit', () => { exited = true; });
@@ -156,6 +174,8 @@ async function withBrowser(label, profile, local, body, {url = true, marker = ''
 const shot = async (c, name) => {
   if (!SHOTS) return;
   fs.mkdirSync(SHOTS, {recursive: true});
+  // The sidebar's page is see-through: on a space's colour.
+  await c.eval(`location.host.startsWith('loafer-sidebar') && (document.documentElement.style.background = '#5b8def'), 1`);
   const png = (await c.send('Page.captureScreenshot', {format: 'png'})).result?.data;
   if (png) fs.writeFileSync(path.join(SHOTS, `${name}.png`), Buffer.from(png, 'base64'));
 };
@@ -410,6 +430,81 @@ console.log('>> Linux, the package from a GitHub release');
     check(asked.length === 0 && !st.shown && !(await updateCard(sb)).shown, `without the marker nothing is asked for, no card, no block in About (${asked.map(a => a.url)})`);
     await closeSettingsWindow(s);
   }, {marker: path.join(TMP, 'not-there')});
+}
+
+console.log('>> an old Loafer');
+{
+  const marker = path.join(TMP, 'loafer_from_github');
+  const day = n => new Date(Date.now() + n * 86_400_000).toLocaleDateString('en-GB', {day: 'numeric', month: 'long', ...(n < -180 ? {year: 'numeric'} : {})});
+  const oldCard = sb => sb.eval(`JSON.stringify((() => { const c = document.querySelector('#up-card'), b = c.querySelector('.dl-ask'), s = c.querySelector('.wn-sub');
+      return {shown: !c.hidden, title: c.querySelector('.wn-title').textContent, sub: s.textContent, button: b && b.getClientRects().length ? b.textContent : '', cut: s.scrollHeight > s.clientHeight + 1,
+              gap: b ? Math.round(c.getBoundingClientRect().bottom - b.getBoundingClientRect().bottom) : 0}; })())`).then(JSON.parse);
+  const shown = sb => until(async () => { const c = await oldCard(sb); return c.shown && c; }, 20000);
+  serve = 'newer'; kind = 'arch-x64';
+  const p = newProfile();
+  await withBrowser('61 days', p, null, async ({sb}) => {
+    const c = await shown(sb);
+    check(c?.title === 'Loafer is 2 months old' && c.sub === `Part of its protection stops on ${day(9)}. Update to keep it.` && c.button === 'Update' && !c.cut && c.gap <= 12, `61 days: ${JSON.stringify(c ?? await oldCard(sb))}`);
+    await sleep(400);  // it has come in
+    await shot(sb, 'old');
+    await sb.eval(`document.querySelector('#up-card .wn-x').click(), 1`);
+    check(!(await oldCard(sb)).shown, 'its x puts it away');
+  }, {marker, listsAge: 61});
+  await withBrowser('400 days, the next start', p, null, async ({sb}) => {
+    const c = await shown(sb);
+    check(c?.title === 'Loafer is 13 months old' && c.sub === `Part of its protection stopped on ${day(-330)}. Update to get it back.`, `put away, it is back at the next start; 400 days: ${JSON.stringify(c ?? await oldCard(sb))}`);
+    await sb.eval(`document.querySelector('#up-card .dl-ask').click(), 1`);
+    check(!!await until(async () => (await targets()).some(t => t.type === 'page' && t.url === `http://127.0.0.1:${SP}/tag/v${NEWER}`)), '"Update" opens the release\'s page');
+  }, {marker, listsAge: 400});
+  await withBrowser('59 days', newProfile(), null, async ({sb}) => {
+    const c = await shown(sb);
+    check(c?.title === `Loafer ${NEWER} is out` && !c.button, `59 days: the usual card (${JSON.stringify(c)})`);
+  }, {marker, listsAge: 59});
+  serve = 'same'; asked = [];
+  await withBrowser('old, nothing newer', newProfile(), null, async ({sb}) => {
+    await until(() => asked.length >= 2, 20000);
+    await sleep(1500);
+    check(asked.length >= 2 && !(await oldCard(sb)).shown, 'nothing newer out: no card');
+  }, {marker, listsAge: 75});
+  // As on Windows: installed, waiting for a restart.
+  serve = 'newer'; kind = PLATFORM;
+  await withBrowser('old, installed', newProfile(), null, async ({sb}) => {
+    const c = await shown(sb);
+    check(c?.title === 'Loafer is 2 months old' && c.button === 'Update', `installed and waiting: the same card (${JSON.stringify(c ?? await oldCard(sb))})`);
+  }, {listsAge: 75});
+}
+
+console.log('>> only this computer stands in (LOAF-698)');
+{
+  serve = 'newer'; kind = PLATFORM;
+  for (const base of [`http://${ELSEWHERE}:${SP}/`, `http://localhost.${ELSEWHERE}:${SP}/`, `http://127.0.0.1@${ELSEWHERE}:${SP}/`, `http://0.0.0.0:${SP}/`]) {
+    asked = [];
+    await withBrowser(`not this computer's: ${base}`, newProfile(), null, async ({sb}) => {
+      await sleep(6000);
+      const s = await openSettingsWindow(PORT, {group: 'about'});
+      const st = await about(s);
+      check(asked.length === 0 && !st.shown && !(await updateCard(sb)).shown,
+            `nothing asked for, no Updates block, no card (${asked.map(a => a.url)}; ${JSON.stringify(st)})`);
+      await closeSettingsWindow(s);
+    }, {base, listsAge: 75});
+  }
+  asked = [];
+  await withBrowser('localhost', newProfile(), null, async () => {
+    check(!!await until(() => downloads() === 1, 30000), `localhost stands in, given without a slash after it (${asked.map(a => a.url)})`);
+  }, {base: `http://localhost:${SP}`});
+  for (const [what, pattern] of [['the manifest', /^\/latest\//], ['the installer', /^\/download\//]]) {
+    const p = newProfile();
+    asked = [];
+    sendOn = pattern;
+    await withBrowser(`${what}, sent on`, p, null, async ({sb}) => {
+      const followed = await until(() => asked.some(a => pattern.test(a.url) && a.headers.host.startsWith(ELSEWHERE)), 20000);
+      await sleep(4000);
+      check(!!followed && !(await updateCard(sb)).shown && !await inProfile(PORT, p, `Loafer Update/${entry.name}`),
+            `${what} from another address isn't used (${asked.map(a => a.headers.host.split(':')[0] + a.url)})`);
+      if (what === 'the manifest') check(downloads() === 0, 'and no installer is asked for on its word');
+    });
+    sendOn = null;
+  }
 }
 
 server.close();

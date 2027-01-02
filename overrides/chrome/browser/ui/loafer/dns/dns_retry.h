@@ -1,17 +1,23 @@
-// "Retry without private DNS" (LOAF-9): the hosts this session lets resolve
-// through the system's resolver instead of secure DNS.
+// "Retry without private DNS" (LOAF-9): the names this session looks up with
+// the system's resolver instead of secure DNS.
 //
 // Loafer resolves names with DoH in secure mode, so a name only the local
 // network knows -- a NAS, a router, a work intranet -- fails. Its error page
 // then offers a retry without private DNS (gen-dns-retry.py); a click lists
-// the host here, for this profile, until Loafer quits. A private window has
-// its own list. Nothing else changes: every other host stays on secure DNS.
+// the host here until Loafer quits, or, from a private window, until that's
+// closed.
+//
+// The names go to the network service with the ones listed in Settings
+// (gen-dns-exceptions.py), which decides per lookup: only a listed name goes
+// to the system's resolver, whatever asks for it, and every other name a
+// listed host's page loads from stays on secure DNS (LOAF-689).
 #ifndef CHROME_BROWSER_UI_LOAFER_DNS_DNS_RETRY_H_
 #define CHROME_BROWSER_UI_LOAFER_DNS_DNS_RETRY_H_
 
-#include <memory>
+#include <string>
+#include <vector>
 
-#include "third_party/blink/public/common/loader/url_loader_throttle.h"
+#include "base/functional/callback_forward.h"
 #include "url/gurl.h"
 
 namespace content {
@@ -20,17 +26,15 @@ class BrowserContext;
 
 namespace loafer::dns_retry {
 
-// Lists |url|'s host for |context| until it's destroyed. Only http(s) URLs
-// with a host name: an IP address never needed DNS.
+// Lists |url|'s host until |context| is destroyed. Only http(s) URLs with a
+// host name: an IP address never needed DNS.
 void Allow(content::BrowserContext* context, const GURL& url);
-bool IsAllowed(content::BrowserContext* context, const GURL& url);
 
-// A request to a listed host, made by the browser: page loads above all.
-// Sets the request's disable_secure_dns -- the captive-portal window's
-// mechanism -- so the network service resolves it without DoH.
-std::unique_ptr<blink::URLLoaderThrottle> MaybeCreateThrottle(
-    content::BrowserContext* context,
-    const GURL& url);
+// Every host listed now.
+std::vector<std::string> Names();
+
+// Run whenever Names() changes: StubResolverConfigReader sends them on.
+void SetChangedCallback(base::RepeatingClosure callback);
 
 }  // namespace loafer::dns_retry
 

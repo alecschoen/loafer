@@ -16,7 +16,11 @@
 //     the same day, nothing is asked for and the update still blocks.
 //   - A "newer" list with too few rules (cut short) is refused: the shipped
 //     list stays in use.
+//   - A newer list with a byte that isn't text is refused (LOAF-684), and
+//     one already saved isn't used: the browser starts, on the shipped list.
 //   - Switched to Off, the update is deleted and the shipped lists are back.
+//   - Only a server on this computer stands in (LOAF-698): with another
+//     address nothing is asked for, and a list sent on to one isn't used.
 //
 // Scriptlets (LOAF-384), from quick fixes served with test rules: they run
 // before the page's first script; a trusted one runs from uBO's list and not
@@ -70,19 +74,30 @@ const EASYLIST_TRUSTED = `news.example##+js(trusted-set-constant, loaferFromEasy
 const bump = text => text.replace(/^! Version: (\d+)/m, (_, v) => `! Version: ${BigInt(v) + 1n}`);
 const NEWER = bump(EASYLIST) + `\n||${NEW_AD}^\n`;
 const TINY = bump(EASYLIST).split('\n').slice(0, 40).join('\n') + `\n||${NEW_AD}^\n`;
-let serve = 'same';  // 'same' | 'newer' | 'tiny' | 'scriptlets'
+// Newer, whole, and with one byte in a comment that isn't UTF-8 (LOAF-684).
+const DAMAGED = Buffer.concat([Buffer.from(NEWER), Buffer.from([0x21, 0x20, 0xe9, 0x0a])]);
+// Newer by 70 years (LOAF-687): once in, no real list would ever be newer.
+const FUTURE = EASYLIST.replace(/^! Version: \d+/m, '! Version: 209601010000') + `\n||${NEW_AD}^\n`;
+let serve = 'same';  // 'same' | 'newer' | 'tiny' | 'damaged' | 'future' | 'scriptlets'
 let asked = [];
+let sendOn = false;  // every list is sent on to ELSEWHERE
+const ELSEWHERE = 'elsewhere.test';  // this server too, under a name not this computer's
 
 const GIF = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64');
 const server = http.createServer((req, res) => {
   if (req.url.startsWith('/lists/')) {
     asked.push({file: req.url.slice(7), headers: req.headers});
+    if (sendOn && !req.headers.host.startsWith(ELSEWHERE)) {
+      res.writeHead(302, {location: `http://${ELSEWHERE}:${SP}${req.url}`});
+      res.end();
+      return;
+    }
     const file = req.url.slice(7);
     const body = file === 'easyprivacy.txt' ? EASYPRIVACY :
         file === 'ublock-filters.txt' ? UBLOCK :
         file === 'ublock-quick-fixes.txt' ?
             (serve === 'scriptlets' ? later(QUICK) + '\n' + SCRIPTLET_RULES + '\n' : QUICK) :
-        serve === 'newer' ? NEWER : serve === 'tiny' ? TINY :
+        serve === 'newer' ? NEWER : serve === 'tiny' ? TINY : serve === 'damaged' ? DAMAGED : serve === 'future' ? FUTURE :
         serve === 'scriptlets' ? bump(EASYLIST) + '\n' + EASYLIST_TRUSTED + '\n' : EASYLIST;
     res.writeHead(200, {'content-type': 'text/plain'});
     res.end(body);
@@ -122,7 +137,7 @@ function cdp(wsUrl) {
 }
 
 // One browser on `profile`, its Local State seeded with `local` if given.
-async function withBrowser(label, profile, local, body) {
+async function withBrowser(label, profile, local, body, base = `http://127.0.0.1:${SP}/lists/`) {
   if (local) {
     fs.writeFileSync(path.join(profile, 'Local State'), JSON.stringify(local));
   }
@@ -132,8 +147,8 @@ async function withBrowser(label, profile, local, body) {
     '--enable-features=LoaferShell', '--disable-features=OptimizationHints,MediaRouter',
     '--password-store=basic', '--loafer-no-animations', `--user-data-dir=${profile}`,
     `--remote-debugging-port=${PORT}`, '--no-first-run', '--no-default-browser-check',
-    `--loafer-adblock-lists-url=http://127.0.0.1:${SP}/lists/`, '--loafer-adblock-update-delay=2',
-    `--host-resolver-rules=MAP ${SITE} 127.0.0.1, MAP ${NEW_AD} 127.0.0.1`,
+    `--loafer-adblock-lists-url=${base}`, '--loafer-adblock-update-delay=2',
+    `--host-resolver-rules=MAP ${SITE} 127.0.0.1, MAP ${NEW_AD} 127.0.0.1, MAP ${ELSEWHERE} 127.0.0.1`,
     'about:blank',
   ], {stdio: ['ignore', fs.openSync(log, 'w'), fs.openSync(log, 'a')]});
   let exited = false; child.on('exit', () => { exited = true; });
@@ -212,7 +227,58 @@ console.log('>> on request');
     await sleep(1000);
     st = await settingsLists(s);
     check(/EasyList, ads: came with Loafer/.test(st.lists), `a list with too few rules is refused (${JSON.stringify(st)})`);
+    // So is one with a byte that isn't text.
+    serve = 'damaged';
+    asked = [];
+    await s.eval(`document.querySelector('#adblock-check').click(), 1`);
+    await until(() => asked.length === LISTS && settingsLists(s).then(x => !/Checking/.test(x.status)));
+    await sleep(1000);
+    st = await settingsLists(s);
+    check(asked.length === LISTS && /EasyList, ads: came with Loafer/.test(st?.lists), `a damaged list is refused (${JSON.stringify(st)})`);
+    // And one dated years ahead.
+    serve = 'future';
+    asked = [];
+    await s.eval(`document.querySelector('#adblock-check').click(), 1`);
+    await until(() => asked.length === LISTS && settingsLists(s).then(x => !/Checking/.test(x.status)));
+    await sleep(1000);
+    st = await settingsLists(s);
+    check(asked.length === LISTS && /EasyList, ads: came with Loafer/.test(st?.lists), `a list dated years ahead is refused (${JSON.stringify(st)})`);
     await closeSettingsWindow(s);
+  });
+  check(!fs.existsSync(path.join(p, 'Loafer Ad Block Lists', 'easylist.txt')), 'neither is saved');
+  fs.rmSync(p, {recursive: true, force: true});
+}
+
+console.log('>> a damaged list saved by an older Loafer');
+for (const [what, list, blocks] of [['damaged', DAMAGED, false], ['the same, whole', NEWER, true]]) {
+  const p = newProfile();
+  fs.mkdirSync(path.join(p, 'Loafer Ad Block Lists'));
+  fs.writeFileSync(path.join(p, 'Loafer Ad Block Lists', 'easylist.txt'), list);
+  await withBrowser(`saved, ${what}`, p, {loafer: {adblock: {update_mode: 1}}}, async ({adLoads}) => {
+    await sleep(4000);
+    const loads = await adLoads();
+    check(loads === !blocks, `${what}: ${blocks ? 'used' : 'the browser starts, on the shipped list'} (${NEW_AD} ${loads ? 'loads' : 'blocked'})`);
+  });
+  fs.rmSync(p, {recursive: true, force: true});
+}
+
+console.log('>> a list dated years ahead, saved by an older Loafer (LOAF-687)');
+{
+  const p = newProfile();
+  fs.mkdirSync(path.join(p, 'Loafer Ad Block Lists'));
+  fs.writeFileSync(path.join(p, 'Loafer Ad Block Lists', 'easylist.txt'), FUTURE.replace(`||${NEW_AD}^`, ''));
+  asked = [];
+  serve = 'newer';
+  await withBrowser('saved, dated ahead', p, {loafer: {adblock: {update_mode: 1}}}, async ({adLoads}) => {
+    await sleep(3000);
+    const s = await openSettingsWindow(PORT, {group: 'privacy'});
+    let st = await settingsLists(s);
+    check(/EasyList, ads: came with Loafer/.test(st.lists), `it isn't used (${JSON.stringify(st)})`);
+    await s.eval(`document.querySelector('#adblock-check').click(), 1`);
+    st = await until(async () => { const x = await settingsLists(s); return /EasyList, ads: updated/.test(x.lists) && x; });
+    check(!!st, `a real newer list still comes in over it (${JSON.stringify(st)})`);
+    await closeSettingsWindow(s);
+    check(await until(async () => !(await adLoads()), 15000), `and its rule is used: ${NEW_AD} blocked`);
   });
   fs.rmSync(p, {recursive: true, force: true});
 }
@@ -291,6 +357,29 @@ console.log('>> scriptlets, from updated lists (LOAF-384)');
     check(v && v.setConstant === null && v.trusted === null && 'ads' in (v.pruned ?? {}),
           `"Allow ads": no scriptlet ran (${JSON.stringify(v)})`);
   });
+  fs.rmSync(p, {recursive: true, force: true});
+}
+
+console.log('>> only this computer stands in (LOAF-698)');
+{
+  serve = 'newer';
+  let p = newProfile();
+  asked = [];
+  await withBrowser('another address', p, null, async ({adLoads}) => {
+    await sleep(6000);
+    check(asked.length === 0 && await adLoads(), `nothing asked for, the shipped lists in use (${asked.map(a => a.file)})`);
+  }, `http://${ELSEWHERE}:${SP}/lists/`);
+  fs.rmSync(p, {recursive: true, force: true});
+  p = newProfile();
+  asked = [];
+  sendOn = true;
+  await withBrowser('sent on to another', p, null, async ({adLoads}) => {
+    const followed = await until(() => asked.filter(a => a.headers.host.startsWith(ELSEWHERE)).length === LISTS, 20000);
+    await sleep(4000);
+    check(!!followed && await adLoads() && !await inProfile(PORT, p, 'Loafer Ad Block Lists/easylist.txt'),
+          `a list from another address isn't used (${asked.map(a => a.headers.host.split(':')[0] + '/' + a.file)})`);
+  });
+  sendOn = false;
   fs.rmSync(p, {recursive: true, force: true});
 }
 

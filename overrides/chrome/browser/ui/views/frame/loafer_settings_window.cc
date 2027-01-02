@@ -19,8 +19,8 @@
 #include "chrome/browser/shell_integration_linux.h"
 #endif
 #if BUILDFLAG(IS_WIN)
+#include "chrome/browser/ui/views/frame/loafer_settings_host_win.h"  // nogncheck
 #include "chrome/browser/ui/views/frame/loafer_window_buttons_win.h"  // nogncheck
-#include "chrome/browser/ui/views/frame/loafer_window_resizer_win.h"  // nogncheck
 #endif
 #include "chrome/browser/ui/singleton_tabs.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
@@ -70,6 +70,17 @@ std::map<Profile*, std::unique_ptr<LoaferSettingsWindow>>& Windows() {
       std::map<Profile*, std::unique_ptr<LoaferSettingsWindow>>>
       windows;
   return *windows;
+}
+
+// Whether the window is see-through round its card, for the shadow and the
+// round corners the page draws. Not on Windows (LOAF-669): it is a window of
+// Windows' own there, which draws both.
+bool SeeThrough() {
+#if BUILDFLAG(IS_WIN)
+  return false;
+#else
+  return views::Widget::IsWindowCompositingSupported();
+#endif
 }
 
 bool IsNormal(BrowserWindowInterface* browser) {
@@ -214,9 +225,8 @@ class LoaferSettingsWidget : public views::Widget {
   gfx::Insets GetCustomInsetsInDIP() const override {
     // Asked with the state the platform is heading for: maximised, the
     // Linux host asks nothing of this.
-    return views::Widget::IsWindowCompositingSupported()
-               ? gfx::Insets(LoaferSettingsWindow::kShadow)
-               : gfx::Insets();
+    return SeeThrough() ? gfx::Insets(LoaferSettingsWindow::kShadow)
+                        : gfx::Insets();
   }
 };
 
@@ -482,8 +492,7 @@ LoaferSettingsWindow::LoaferSettingsWindow(Profile* profile,
                           base::Unretained(this)),
       base::BindRepeating(&LoaferSettingsWindow::Close,
                           base::Unretained(this))));
-  buttons_->SetMaximized(false, kCornerRadius);
-  root_ = root.get();
+  buttons_->SetResizeEdge(kResizeEdge);
   SetContentsView(std::move(root));
 #else
   SetContentsView(std::move(web_view));
@@ -499,7 +508,6 @@ LoaferSettingsWindow::LoaferSettingsWindow(Profile* profile,
   params.delegate = this;
   params.name = "LoaferSettingsWindow";
   params.remove_standard_frame = true;
-  params.opacity = views::Widget::InitParams::WindowOpacity::kTranslucent;
 #if BUILDFLAG(IS_LINUX)
   // The desktop groups it with the browser's own windows, under its icon.
   params.wm_class_name = shell_integration_linux::GetProgramClassName();
@@ -519,10 +527,15 @@ LoaferSettingsWindow::LoaferSettingsWindow(Profile* profile,
       area.x() + (area.width() - size.width()) / 2,
       area.y() + (area.height() - size.height()) / 2, size.width(),
       size.height());
-  if (views::Widget::IsWindowCompositingSupported()) {
+  if (SeeThrough()) {
     params.bounds.Outset(kShadow);
   }
   widget_ = std::make_unique<LoaferSettingsWidget>();
+#if BUILDFLAG(IS_WIN)
+  UseWindowsBorder(widget_.get(), &params);
+#else
+  params.opacity = views::Widget::InitParams::WindowOpacity::kTranslucent;
+#endif
   widget_->Init(std::move(params));
   widget_observation_.Observe(widget_.get());
   // Clicks go to the card and its outer resize band, and through the shadow
@@ -530,11 +543,6 @@ LoaferSettingsWindow::LoaferSettingsWindow(Profile* profile,
   // from this targeter at every change of bounds.
   widget_->GetNativeWindow()->SetEventTargeter(
       std::make_unique<LoaferSettingsTargeter>(this));
-#if BUILDFLAG(IS_WIN)
-  resizer_ = std::make_unique<LoaferWindowResizer>(
-      widget_.get(), base::BindRepeating(&LoaferSettingsWindow::HitTest,
-                                         base::Unretained(this)));
-#endif
   browsers_observation_.Observe(GlobalBrowserCollection::GetInstance());
 }
 
@@ -543,9 +551,7 @@ LoaferSettingsWindow::~LoaferSettingsWindow() {
   browsers_observation_.Reset();
   web_view_ = nullptr;
 #if BUILDFLAG(IS_WIN)
-  resizer_.reset();
   buttons_ = nullptr;
-  root_ = nullptr;
 #endif
   widget_.reset();
 }
@@ -596,13 +602,12 @@ bool LoaferSettingsWindow::IsMaximized() const {
 }
 
 int LoaferSettingsWindow::ShadowMargin() const {
-  return IsMaximized() || !views::Widget::IsWindowCompositingSupported()
-             ? 0
-             : kShadow;
+  return IsMaximized() || !SeeThrough() ? 0 : kShadow;
 }
 
 gfx::Rect LoaferSettingsWindow::CardBounds() const {
-  gfx::Rect card(widget_ ? widget_->GetWindowBoundsInScreen().size()
+  // Its client area: on Windows the border round it isn't the page's.
+  gfx::Rect card(widget_ ? widget_->GetClientAreaBoundsInScreen().size()
                          : gfx::Size());
   card.Inset(ShadowMargin());
   return card;
@@ -668,7 +673,8 @@ int LoaferSettingsWindow::HitTest(const gfx::Point& point) {
   }
   if (!IsMaximized()) {
     // The shadow, beyond the resize band, is nothing of the window's: the
-    // input region already lets clicks there through.
+    // input region already lets clicks there through. On Windows its border
+    // is there instead, and Windows says which edge it is.
     gfx::Rect band = card;
     band.Outset(ShadowMargin() ? kResizeEdge : 0);
     if (!band.Contains(point)) {
@@ -756,6 +762,7 @@ void LoaferSettingsWindow::OnWidgetBoundsChanged(views::Widget* widget,
 
 void LoaferSettingsWindow::OnWidgetShowStateChanged(views::Widget* widget) {
   NoteMaximized();
+#if BUILDFLAG(IS_LINUX)
   // The Linux host takes the input region from LoaferSettingsTargeter when
   // the bounds change, which can come before the state does: maximised
   // then, the shadow's room would stay unclickable at the screen's edges.
@@ -776,6 +783,7 @@ void LoaferSettingsWindow::OnWidgetShowStateChanged(views::Widget* widget) {
   region.Inset(margin - kResizeEdge);
   host->platform_window()->SetInputRegion(std::vector<gfx::Rect>(
       {gfx::ScaleToEnclosingRect(region, host->device_scale_factor())}));
+#endif
 }
 
 void LoaferSettingsWindow::OnWidgetActivationChanged(views::Widget* widget,
@@ -796,11 +804,9 @@ void LoaferSettingsWindow::OnWidgetActivationChanged(views::Widget* widget,
 void LoaferSettingsWindow::NoteMaximized() {
   const bool maximized = IsMaximized();
 #if BUILDFLAG(IS_WIN)
-  // Restore's glyph, square corners, and the card's corner moved with the
-  // shadow's room.
+  // Restore's glyph. Windows rounds the window's corners, close's hover too.
   if (buttons_ && maximized != buttons_->maximized()) {
-    buttons_->SetMaximized(maximized, kCornerRadius);
-    root_->InvalidateLayout();
+    buttons_->SetMaximized(maximized);
   }
 #endif
   if (maximized != maximized_) {
@@ -815,9 +821,7 @@ void LoaferSettingsWindow::OnWidgetDestroying(views::Widget* widget) {
   // Its page and views go with the widget's native window; this goes after.
   web_view_ = nullptr;
 #if BUILDFLAG(IS_WIN)
-  resizer_.reset();
   buttons_ = nullptr;
-  root_ = nullptr;
 #endif
   widget_observation_.Reset();
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
@@ -858,9 +862,7 @@ void LoaferSettingsWindow::OnBrowserClosed(BrowserWindowInterface* browser) {
     widget_observation_.Reset();
     web_view_ = nullptr;
 #if BUILDFLAG(IS_WIN)
-    resizer_.reset();
     buttons_ = nullptr;
-    root_ = nullptr;
 #endif
     widget_->CloseNow();
   }

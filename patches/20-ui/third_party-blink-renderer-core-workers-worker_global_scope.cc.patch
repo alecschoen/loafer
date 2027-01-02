@@ -1,0 +1,22 @@
+--- a/third_party/blink/renderer/core/workers/worker_global_scope.cc
++++ b/third_party/blink/renderer/core/workers/worker_global_scope.cc
+@@ -45,6 +45,7 @@
+ #include "third_party/blink/renderer/bindings/core/v8/v8_union_trustedscripturl_usvstring.h"
+ #include "third_party/blink/renderer/bindings/core/v8/v8_void_function.h"
+ #include "third_party/blink/renderer/bindings/core/v8/worker_or_worklet_script_controller.h"
++#include "third_party/blink/renderer/core/canvas_interventions/loafer_picture_noise.h"
+ #include "third_party/blink/renderer/core/clipboard/system_clipboard.h"
+ #include "third_party/blink/renderer/core/css/font_face_set_worker.h"
+ #include "third_party/blink/renderer/core/css/offscreen_font_selector.h"
+@@ -990,6 +991,11 @@
+   DCHECK(creation_params->worker_permissions_policy);
+   GetSecurityContext().SetPermissionsPolicy(
+       std::move(creation_params->worker_permissions_policy));
++
++  // Loafer: harder to recognise (LOAF-629).
++  SetCanvasNoiseToken(LoaferPictureNoiseForWorker(
++      GetSecurityOrigin(), top_level_frame_security_origin_.get(),
++      web_worker_fetch_context()));
+ }
+ 
+ void WorkerGlobalScope::ExceptionThrown(

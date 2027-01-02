@@ -1,0 +1,26 @@
+--- a/components/download/internal/common/base_file.cc
++++ b/components/download/internal/common/base_file.cc
+@@ -30,6 +30,10 @@
+ #include "components/download/public/common/download_stats.h"
+ #include "crypto/hash.h"
+ 
++#if BUILDFLAG(IS_WIN)
++#include "components/services/quarantine/quarantine.h"
++#endif
++
+ #if BUILDFLAG(IS_ANDROID)
+ #include "base/android/content_uri_utils.h"
+ #include "components/download/internal/common/android/download_collection_bridge.h"
+@@ -611,6 +615,12 @@
+     const std::optional<url::Origin>& request_initiator,
+     mojo::PendingRemote<quarantine::mojom::Quarantine> remote_quarantine,
+     OnAnnotationDoneCallback on_annotation_done_callback) {
++#if BUILDFLAG(IS_WIN)
++  // Loafer (LOAF-671): Windows' mark for a file from the internet, so that
++  // it is careful with a program or a document opened later. No address in
++  // it, and a disk that can't keep it (FAT) never fails the download.
++  quarantine::SetInternetZoneIdentifierDirectly(full_path_, GURL(), GURL());
++#endif
+   std::move(on_annotation_done_callback)
+       .Run(DOWNLOAD_INTERRUPT_REASON_NONE);
+ }

@@ -1,6 +1,6 @@
 --- a/tools/gritsettings/resource_ids.spec
 +++ b/tools/gritsettings/resource_ids.spec
-@@ -1810,6 +1810,33 @@
+@@ -1810,6 +1810,36 @@
      "includes": [10140],
    },
  
@@ -8,6 +8,9 @@
 +  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/loafer_commandbar/resources.grd": {
 +    "META": {"sizes": {"includes": [80]}},
 +    "includes": [11800],
++  },
++  "chrome/browser/resources/loafer_reader/loafer_reader_resources.grd": {
++    "includes": [11880],
 +  },
 +  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/loafer_history/resources.grd": {
 +    "META": {"sizes": {"includes": [10]}},

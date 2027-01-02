@@ -71,7 +71,7 @@ class LoaferPopupBar : public views::View,
   static constexpr int kButtonSize = 26;
   // The margin round the page's card: 85% of Settings' "Space around the
   // page", never under 4 px -- in proportion to the main window's, a little
-  // slimmer for a small window (Alec, 2026-10-16: the main window's own made
+  // slimmer for a small window (2026-10-16: the main window's own made
   // the frame thick, a fixed 8 px too thin and deaf to the slider).
   static int Margin();
   // The room above and below the pill: three quarters of that, at least 6.

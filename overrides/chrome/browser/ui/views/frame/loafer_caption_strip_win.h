@@ -1,4 +1,4 @@
-// Loafer (LOAF-471, Alec's option B, 2026-11-30): Windows' own caption
+// Loafer (LOAF-471, the maintainer's option B, 2026-11-30): Windows' own caption
 // buttons, in a strip along the top of the window.
 //
 // With the sidebar docked the buttons sit in a 32px strip above the page
@@ -23,6 +23,7 @@
 
 #include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
+#include "base/scoped_multi_source_observation.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "chrome/browser/ui/loafer/shell/space_pattern.h"
@@ -32,6 +33,7 @@
 #include "ui/gfx/animation/slide_animation.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/views/view_observer.h"
 #include "ui/views/view_tracker.h"
 
 class BrowserView;
@@ -42,7 +44,8 @@ namespace views {
 class View;
 }
 
-class LoaferCaptionStrip : public gfx::AnimationDelegate {
+class LoaferCaptionStrip : public gfx::AnimationDelegate,
+                           public views::ViewObserver {
  public:
   // The window's top edge that brings the strip out.
   static constexpr int kHotZone = 6;
@@ -77,6 +80,13 @@ class LoaferCaptionStrip : public gfx::AnimationDelegate {
   // gfx::AnimationDelegate:
   void AnimationProgressed(const gfx::Animation* animation) override;
   void AnimationEnded(const gfx::Animation* animation) override;
+
+  // views::ViewObserver, of the pages: the strip curves round each.
+  void OnViewBoundsChanged(views::View* page) override;
+  void OnViewVisibilityChanged(views::View* page,
+                               views::View* starting_view,
+                               bool visible) override;
+  void OnViewIsDeleting(views::View* page) override;
 
  private:
   class HotZone;
@@ -133,6 +143,9 @@ class LoaferCaptionStrip : public gfx::AnimationDelegate {
   // What it was last painted in, to paint it again when that changes.
   std::optional<std::pair<SkColor, std::optional<SkColor>>> painted_colors_;
   loafer::SpacesService::Edge painted_edge_;
+  // The pages it ends on, once it has been out.
+  base::ScopedMultiSourceObservation<views::View, views::ViewObserver> pages_{
+      this};
   raw_ptr<HotZone> hot_zone_ = nullptr;
   bool shown_ = false;
   gfx::SlideAnimation slide_{this};

@@ -92,6 +92,10 @@ optional second colour for a gradient, and its text ("auto", "light" or
 - **The empty window** is the space lightened 25% towards white
   (`kLoaferEmptyPageLighten`). A private window is `#000000`; a breakout
   window starts at `#1e2b4a`.
+- **The reader view** (`Shade()`, reader.cc) is the space lightened 25% with
+  dark text, 6% with light text, and darker where light text would read below
+  4.5:1. "Paper" is `#fcfbf8` with `#1d1d1f`, or `#1b1b1d` with `#e8e6e3` when
+  the computer is set to dark.
 - **Buttons.** The main one is a solid pill in the text colour with the
   space's colour on it; the others are `--field`.
 - **Contrast floor.** Text, links and buttons are at least 3:1. The
@@ -100,7 +104,7 @@ optional second colour for a gradient, and its text ("auto", "light" or
 
 Guards: verify-window-colour, verify-webui-colors, verify-page-colors,
 verify-error-page, verify-popup-text, verify-autofill-popup,
-verify-commandbar (gradient ends), verify-devtools.
+verify-commandbar (gradient ends), verify-devtools, verify-reader.
 
 ## Space and corners
 
@@ -122,7 +126,8 @@ verify-commandbar (gradient ends), verify-devtools.
   - **11 px** for the URL chip and favourites (`--loafer-radius-field`);
   - **8 px** for 30 px buttons (`--loafer-radius-button`);
   - **7 px** for small buttons and menu items (`--loafer-radius-sm`);
-  - **12 px** for the Settings window and its cards (`--loafer-radius-lg`);
+  - **12 px** for the Settings window, on Linux, and its cards
+    (`--loafer-radius-lg`);
   - 6 px for chips and a field inside a row (`--loafer-radius-xs`), 5 px
     for a site's icon in a row (`--loafer-radius-icon`).
 
@@ -189,7 +194,7 @@ verify-commandbar (gradient ends), verify-devtools.
   takes the soft one's place, moved down and right as its tiles' are.
 - **Fixed sizes:**
   - the command bar is 640 px wide, its field 30% down the page;
-  - the Settings window has 36 px of shadow room;
+  - the Settings window has 36 px of shadow room, on Linux;
   - the resize pill is 4×48.
 - **On Windows** (LOAF-471, option B): Windows' own minimise,
   maximise and close, in a **32 px** strip along the window's top
@@ -205,10 +210,15 @@ verify-commandbar (gradient ends), verify-devtools.
   the peek out: there it slides out under the sidebar's card, which stays
   (LOAF-507). A theme's line round the page follows its bottom and its
   corners; the strip starts the line's width left of the page, to lie over
-  the page's own (LOAF-650). Under its two ends it curves into
+  the page's own (LOAF-650). While it slides, the line and the corners stay
+  the page's until the strip's bottom reaches them, and move with it from
+  there: one line at any moment (LOAF-667). Under its two ends it curves into
   the page, the card's 10 px corners (`ContentCornerRadius()`) drawn in
   the strip's colour, so the page reads as a card with rounded top corners
-  while the strip is out (LOAF-490, 2026-12-02). Only the band is
+  while the strip is out (LOAF-490, 2026-12-02). In a split it curves so
+  round each half that reaches the top, the theme's line with it, and fills
+  the gap between them down to the corners' foot; the page beside docked
+  DevTools keeps its corner there too (LOAF-705). Only the band is
   the strip: a press in a corner is the page's. No dots in the sidebar there. The
   window's corners are **8 px**, as Windows 11 draws them.
   - **A popup** (LOAF-481) has Loafer's bar there too, with no title bar
@@ -217,9 +227,10 @@ verify-commandbar (gradient ends), verify-devtools.
     the bar's full height, at its right end.
   - **The Settings window** (LOAF-481) has no dots either: Windows'
     buttons, 46×32, in the card's top right corner over the content's drag
-    strip, which grows to 32 px. Close's hover is clipped to the card's
-    12 px corner while restored. The page scrolls below them, its
+    strip, which grows to 32 px. The page scrolls below them, its
     first line still 44 px down, and the title is on that line (LOAF-664).
+    Its corners, shadow and border are Windows' own (LOAF-669), so it snaps
+    to the screen's sides and resizes as any window there.
   - Both hover as the main window's do, with Loafer's tooltips, and keep
     Snap Layouts on maximise.
 
@@ -260,7 +271,9 @@ line or soft shadow written into a page).
   fades in over the page's, the bar out, the title rises 6 px and "Back to
   the pinned page" (Ctrl held: "Keep this page in a new tab") shows under
   it, 11 px at 60 %. A click there goes back; Ctrl-click first keeps the
-  page as a tab of its own at the end of Today, shown. sidebar.css
+  page as a tab of its own at the end of Today, shown. In a theme with
+  letters the pin's own letter stays throughout, and hovered it is an arrow,
+  Lucide's `undo-2` (LOAF-648). sidebar.css
   `.pin-slot.wandered`, verify-pins.
 - **Hover-only controls.** What isn't needed at rest isn't drawn:
   - A row's × and Pin float over its title's end in an `.acts` cluster, and
@@ -272,6 +285,20 @@ line or soft shadow written into a page).
     yellow and green.
   - The media player unfolds on hover; folded, the strips show above the
     "N playing" strip on hover.
+- **The download card** (LOAF-666) is the "Loafer updated" card's shape above
+  the footer, over the players: the name, "42 of 66 MB · 8 s left" and a
+  3 px line filling along its foot, a quarter of it going back and forth
+  when the size isn't known. It comes after a second, so a quick download
+  shows none; several share one card. Pointed at, pause and cancel; done,
+  "Downloaded" and Open for 6 seconds. Never while the Downloads sheet is
+  open. The footer's button only has the dot for a finished one.
+  A program that needs a yes first (LOAF-671) asks in the same card: a
+  triangle, "Keep setup.exe?", the site it is from over as many lines as it
+  takes, and Keep and Delete side by side in equal widths. It comes at once
+  and stays until it's answered; a press in its first 700 ms doesn't count.
+  Several share it, "Keep 2 programs?" with Show them, and each has its own
+  two in the list. An old Loafer's update card (LOAF-672) is the same shape
+  with one button, Update.
 - **Cards** are `--field`, in Settings, the certificate viewer and DevTools.
   DevTools' panels are cards in the space's lighter shade.
 - **The theme cards in Settings** are marked on their drawing, never round the
@@ -289,7 +316,8 @@ line or soft shadow written into a page).
   does: Privacy's "Sites' own ad boxes", Hide / Leave (LOAF-396).
 - **Shadows.**
   - The window and the Settings window: `0 10px 26px` at .3 and
-    `0 2px 6px` at .2, with hairlines.
+    `0 2px 6px` at .2, with hairlines. On Windows the Settings window has
+    Windows' own shadow.
   - The peek: elevation 16, key .3 and ambient .2 (LOAF-205), under its
     card (LOAF-313).
   - Menus are kept tight.
@@ -413,7 +441,7 @@ Short and eased-out; nothing loops for show.
 | Space by its icon or a key | the sidebar's colours blend into the new space's over 200 ms, ease-out cubic, in step with the window's cross-fade -- one change, as a swipe blends them (a circle from the icon was tried and was too busy, LOAF-349). The text turns once, half-way, and only when the two spaces' text differs: each end's as it shows settled, Auto never judged on the colours part-way (LOAF-483) | a 120 ms blend | sidebar.ts `runSpread` |
 | Footer highlight | 340 ms, `cubic-bezier(.5, 0, .3, 1)`; a drop spanning both buttons, 6 px thinner, at 45 %; with more spaces than fit, the row glides with it, same length and easing, to keep the lit icon in the middle as far as its ends allow (LOAF-576) | fades in on the new button, no travel; the row is there at once | sidebar.ts `moveFootLit`, `footRowTo` |
 | Press | 90 ms to scale .95 (`:active`) | dims to 80 % instead of shrinking | sidebar.css, `--loafer-motion-press` |
-| Drag | lift 150 ms to 1.04 (the browser's ghost's shadow deepening to 0 10px 28px at 50 %); no tilt -- one by sideways speed was tried and taken out, "a bit tacky" (LOAF-351); settle 200 ms from the drop | no lift; the ghost fades in, upright | sidebar.ts `liftGhost`, `settleDrop`; the browser's ghost and the desktop drag's picture (Wayland), `LoaferGhostMotion` in loafer_drag_ghost_view.cc |
+| Drag | lift 150 ms to 1.04 (the browser's ghost's shadow deepening to 0 10px 28px at 50 %); no tilt -- one by sideways speed was tried and taken out, "a bit tacky" (LOAF-351); settle 200 ms from the drop | no lift; the ghost fades in, upright | sidebar.ts `liftGhost`, `settleDrop`; the browser's ghost and the desktop drag's picture (Wayland) or window (Windows, LOAF-683), `LoaferGhostMotion` in loafer_drag_ghost_view.cc |
 | Undo bar | in 200 ms (10 px up, fading); out 150 ms fade | fades in and out, no rise | sidebar.ts `showUndo`, `hideUndo` |
 | Command bar opens (and quick start, What's new) | 180 ms fade from 0.97, ease-out; first rows drop 4 px, 150 ms each, 60 ms in, 30 ms apart | a fade without the grow; its rows fade in together | loafer_commandbar_host.cc `kFadeIn*`, commandbar.ts `ROWS_*` |
 | Command bar Esc | 120 ms fade-out, then closes | the same fade | loafer_commandbar_host.cc `kFadeOutLength` |
@@ -464,5 +492,9 @@ verify-drag-space, verify-media-player.
   sentence case with no full stop, then a sentence or two, short, warm and
   concrete. No issue numbers or file names; `release-notes.py` flags them.
   See CONTRIBUTING.md, "What's new stays current".
+- **A setting in What's new** (LOAF-670) is Settings' own, under its name
+  there, as it is set now: a new feature's on its page, the others together
+  on "Yours to choose", before "And also", each with a line of a few words.
+  Nothing asks for an answer; closing the card changes nothing.
 - **The quick start** covers what Loafer can do; a feature is checked against
   it (CONTRIBUTING.md, "The quick start stays current").

@@ -17,6 +17,10 @@
 
 #include "build/build_config.h"
 
+#if BUILDFLAG(IS_WIN)
+#include <windows.h>
+#endif
+
 #include "chrome/browser/ui/webui/loafer_sidebar/loafer_downloads_bridge.h"
 #include "chrome/browser/ui/webui/loafer_history/loafer_history_ui.h"
 #include "base/containers/fixed_flat_map.h"
@@ -34,6 +38,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
 #include <algorithm>
 
 #include "chrome/browser/profiles/profile.h"
@@ -49,6 +54,7 @@
 #include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_delegate.h"
+#include "chrome/browser/ui/loafer/extensions/malware_notice.h"
 #include "chrome/browser/ui/loafer/shell/pip_bring_back.h"
 #include "chrome/browser/ui/loafer/shell/placeholder_tab.h"
 #include "chrome/browser/ui/navigator/browser_navigator.h"
@@ -101,6 +107,7 @@
 #include "chrome/browser/ui/views/frame/loafer_commandbar_host.h"
 #include "chrome/browser/ui/views/frame/loafer_extensions_bridge.h"
 #include "chrome/browser/ui/views/frame/loafer_settings_window.h"
+#include "chrome/browser/ui/webui/loafer_settings/loafer_settings_index.h"
 #include "chrome/browser/ui/views/frame/loafer_sidebar_peek.h"
 #include "chrome/browser/ui/views/frame/loafer_sitecontrols_host.h"
 #include "chrome/browser/ui/views/frame/multi_contents_drop_target_view.h"
@@ -134,6 +141,9 @@
 #include "components/performance_manager/public/user_tuning/prefs.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_observer.h"
+#include "components/security_state/content/content_utils.h"
+#include "components/security_state/core/security_state.h"
 
 namespace {
 
@@ -439,6 +449,21 @@ class LoaferSidebarPageHandler::SwipeFingers
       host_observation_{this};
 };
 
+class LoaferSidebarPageHandler::ConnectionWatcher
+    : public content::WebContentsObserver {
+ public:
+  explicit ConnectionWatcher(base::RepeatingClosure changed)
+      : changed_(std::move(changed)) {}
+
+  void Watch(content::WebContents* contents) { Observe(contents); }
+
+  // content::WebContentsObserver:
+  void DidChangeVisibleSecurityState() override { changed_.Run(); }
+
+ private:
+  base::RepeatingClosure changed_;
+};
+
 LoaferSidebarPageHandler::LoaferSidebarPageHandler(
     mojo::PendingReceiver<loafer_sidebar::mojom::PageHandler> receiver,
     mojo::PendingRemote<loafer_sidebar::mojom::Page> page,
@@ -525,6 +550,13 @@ LoaferSidebarPageHandler::LoaferSidebarPageHandler(
       base::BindRepeating(&LoaferSidebarPageHandler::PushPinnedExtensions,
                           base::Unretained(this)));
   PushPinnedExtensions();
+  reader_changed_ = loafer::reader::OnChanged(base::BindRepeating(
+      [](LoaferSidebarPageHandler* self, content::WebContents*) {
+        self->PushReader();
+      },
+      // The subscription is ours and goes with us.
+      base::Unretained(this)));
+  PushReader();
   downloads_ = std::make_unique<LoaferDownloadsBridge>(
       browser_->GetProfile(), sidebar_contents_,
       base::BindRepeating(
@@ -570,8 +602,11 @@ LoaferSidebarPageHandler::LoaferSidebarPageHandler(
         [](LoaferSidebarPageHandler* self) {
           const loafer::update::UpdateService& update =
               loafer::update::UpdateService::Get();
-          self->page_->OnUpdateReady(update.card_shown(), update.version(),
-                                     update.Tells());
+          const base::Time ends = update.OldListsEnd();
+          self->page_->OnUpdateReady(
+              update.card_shown(), update.version(), update.Tells(),
+              ends.is_null() ? 0 : update.ListsAgeInMonths(),
+              ends.is_null() ? 0 : ends.InMillisecondsFSinceUnixEpoch());
         },
         base::Unretained(this));
     update_changed_ =
@@ -599,7 +634,7 @@ void LoaferSidebarPageHandler::MaybeShowWhatsNew() {
   if (update.empty()) {
     return;
   }
-  // A few minutes (Alec, 2026-10-16); --loafer-whats-new-seconds for the
+  // A few minutes (2026-10-16); --loafer-whats-new-seconds for the
   // verifier, which can't wait that long.
   int seconds = 5 * 60;
   const base::CommandLine& cl = *base::CommandLine::ForCurrentProcess();
@@ -608,7 +643,7 @@ void LoaferSidebarPageHandler::MaybeShowWhatsNew() {
                  n > 0) {
     seconds = n;
   }
-  // Short enough for the narrowest sidebar's card (Alec's first look cut
+  // Short enough for the narrowest sidebar's card (the first try cut
   // "Version 0.4.68 · See what's new" off at "See w...").
   // After skipped updates, the version they start from (LOAF-558).
   std::string line = update.chromium_line;
@@ -622,6 +657,16 @@ void LoaferSidebarPageHandler::MaybeShowWhatsNew() {
 
 void LoaferSidebarPageHandler::OpenWhatsNew(bool update) {
   LoaferCommandBarHost::ShowWhatsNew(browser_, update);
+}
+
+void LoaferSidebarPageHandler::PrepareWhatsNew() {
+  if (!loafer::whats_new::HasSettings()) {
+    return;
+  }
+  if (LoaferSettingsIndex* index =
+          LoaferSettingsIndex::Get(browser_->GetProfile())) {
+    index->Prepare();
+  }
 }
 
 void LoaferSidebarPageHandler::RestartToUpdate() {
@@ -799,7 +844,7 @@ void LoaferSidebarPageHandler::CloseTab(int32_t tab_id) {
       model ? model->GetIndexOfWebContents(contents) : TabStripModel::kNoTab;
   if (index != TabStripModel::kNoTab) {
     // Recorded as Ctrl+W's close is, so Ctrl+Shift+T brings it back -- a
-    // pin's tab to its pin (Alec, 2026-12-03, LOAF-502). Without the flag
+    // pin's tab to its pin (2026-12-03, LOAF-502). Without the flag
     // the sidebar's ×, a pin's – and a middle-click left no trace.
     model->CloseWebContentsAt(index,
                               TabCloseTypes::CLOSE_USER_GESTURE |
@@ -941,6 +986,24 @@ void LoaferSidebarPageHandler::DropTab(int32_t tab_id,
   }
 }
 
+void LoaferSidebarPageHandler::ToggleReader() {
+  loafer::reader::Toggle(browser_);
+}
+
+void LoaferSidebarPageHandler::PushReader() {
+  TabStripModel* model = browser_ ? browser_->GetTabStripModel() : nullptr;
+  const loafer::reader::State state =
+      model ? loafer::reader::StateOf(model->GetActiveWebContents())
+            : loafer::reader::State();
+  if (reader_ == state) {
+    return;
+  }
+  reader_ = state;
+  page_->OnReader(state.offered, state.shown,
+                  base::UTF16ToUTF8(loafer::shortcuts::ShortcutText(
+                      IDC_LOAFER_READER_VIEW)));
+}
+
 void LoaferSidebarPageHandler::ToggleSiteControls(
     int32_t x,
     int32_t y,
@@ -1030,6 +1093,27 @@ void LoaferSidebarPageHandler::SetPeekState(bool pointer_inside, bool hold) {
   }
 }
 
+void LoaferSidebarPageHandler::PeekOut() {
+  // Each window's sidebar has the card: only the one last used comes out. By
+  // when they were used, on purpose -- a popup has no sidebar, and the window
+  // it came from is the next one.
+  BrowserWindowInterface* last = nullptr;
+  ForEachCurrentBrowserWindowInterfaceOrderedByActivation(
+      [this, &last](BrowserWindowInterface* browser) {
+        if (browser->GetProfile() == browser_->GetProfile() &&
+            browser->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL) {
+          last = browser;
+        }
+        return !last;
+      });
+  if (last != browser_) {
+    return;
+  }
+  if (LoaferSidebarPeek* peek = LoaferSidebarPeek::ForBrowser(browser_)) {
+    peek->PeekOut();
+  }
+}
+
 void LoaferSidebarPageHandler::SetMenuOverhang(int32_t px) {
   views::View* web = SidebarView();
   if (auto* region = web ? views::AsViewClass<VerticalTabStripRegionView>(
@@ -1083,6 +1167,7 @@ void LoaferSidebarPageHandler::OnTabStripModelChanged(
     site_controls_->Close();
   }
   PushTabs();
+  PushReader();
   // A tab opened behind, from a link (LOAF-376): inserted, not the one on
   // screen, and with an opener -- New Tab comes to the front, and session
   // restore or a tab moved from another window has none.
@@ -1945,6 +2030,11 @@ void LoaferSidebarPageHandler::DragGhostMoved(int32_t x,
 }
 
 void LoaferSidebarPageHandler::DragGhostEnded() {
+#if BUILDFLAG(IS_WIN)
+  if (drag_window_) {
+    return;  // it lets go of the ghost here once it's on the screen itself
+  }
+#endif
   if (BrowserView* view = browser_view()) {
     for (views::View* child : view->children()) {
       if (views::IsViewClass<LoaferDragGhostView>(child)) {
@@ -2010,12 +2100,19 @@ void LoaferSidebarPageHandler::RunOsDrag(const gfx::Vector2d& grab) {
   // web pages see nothing to take, and other apps nothing they know.
   auto data = std::make_unique<ui::OSExchangeData>();
   data->SetPickledData(LoaferTabFormat(), base::Pickle());
-  const float scale = view->GetWidget()->GetCompositor()
-                          ? view->GetWidget()->GetCompositor()->device_scale_factor()
-                          : 1.0f;
   // As far lifted as the ghost over the window is now (LOAF-351), and
   // lifting on where the picture can change (Wayland).
   const LoaferGhostMotion& motion = LoaferDragGhostView::For(view)->motion();
+#if BUILDFLAG(IS_WIN)
+  // Windows' drag gets no picture: Loafer shows its own card (LOAF-683).
+  if (!drag_row_.isNull()) {
+    drag_window_ = std::make_unique<LoaferDragGhostWindow>(
+        view, drag_row_, drag_card_, drag_radius_, motion, grab);
+  }
+#else
+  const float scale = view->GetWidget()->GetCompositor()
+                          ? view->GetWidget()->GetCompositor()->device_scale_factor()
+                          : 1.0f;
   const gfx::Vector2d offset =
       grab + gfx::Vector2d(LoaferDragGhostView::kShadowRoom,
                            LoaferDragGhostView::kShadowRoom);
@@ -2029,6 +2126,7 @@ void LoaferSidebarPageHandler::RunOsDrag(const gfx::Vector2d& grab) {
     }
   }
   DragGhostEnded();
+#endif
   auto alive = weak_factory_.GetWeakPtr();
   const gfx::Point at = display::Screen::Get()->GetCursorScreenPoint();
   {
@@ -2049,10 +2147,21 @@ void LoaferSidebarPageHandler::RunOsDrag(const gfx::Vector2d& grab) {
   if (!alive) {
     return;
   }
+#if BUILDFLAG(IS_WIN)
+  drag_window_.reset();
+  // Ended with the button still down: Esc. The tab stays where it was; let go
+  // outside every window reads the same to Chromium, and tears out.
+  if (::GetAsyncKeyState(::GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON
+                                                           : VK_LBUTTON) &
+          0x8000 &&
+      CurrentTabDrag()) {
+    CurrentTabDrag()->landed = true;
+  }
+#endif
   os_drag_ghost_.reset();
   // Not settled yet: the drag here ends as soon as the drop is done at the
   // window level, before the sidebar it fell on has had its drop event --
-  // which then found the drag gone and did nothing (Alec's test: the slot
+  // which then found the drag gone and did nothing (seen in a test: the slot
   // showed, the tab never landed). So the drag stays on a moment longer for
   // that sidebar to take it, and only then is it a drop onto nothing.
   base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
@@ -2711,6 +2820,7 @@ void LoaferSidebarPageHandler::SetPinUrl(int32_t space_id,
                                          const std::string& text,
                                          SetPinUrlCallback callback) {
   if (private_) {
+    std::move(callback).Run(false);
     return;  // a private window saves nothing (LOAF-140)
   }
   loafer::SpacesService* service = spaces();
@@ -2760,6 +2870,7 @@ void LoaferSidebarPageHandler::PinCurrentPage(
     int32_t pin_id,
     PinCurrentPageCallback callback) {
   if (private_) {
+    std::move(callback).Run(false);
     return;  // a private window saves nothing (LOAF-140)
   }
   loafer::SpacesService* service = spaces();
@@ -2814,8 +2925,8 @@ void LoaferSidebarPageHandler::SetLook(
       !service->HasWindowSpace(window_id())) {
     LoaferCommandBarHost::MaybeShowFirstQuickStart(browser_);
   }
-  // A new private window opens with the command bar, once (Alec,
-  // 2026-10-15): there's nothing in it yet but somewhere to go.
+  // A new private window opens with the command bar, once
+  // (2026-10-15): there's nothing in it yet but somewhere to go.
   if (private_ && !look.empty() && !opened_private_bar_) {
     opened_private_bar_ = true;
     LoaferCommandBarHost::OpenForNewPrivateWindow(browser_);
@@ -2837,6 +2948,10 @@ void LoaferSidebarPageHandler::SetLook(
       browser_, background && text ? std::optional<toasts::ToastView::LoaferColors>(
                                          {*background, *text})
                                    : std::nullopt);
+  // The window is up: an extension switched off while there was none (LOAF-675).
+  if (background && text) {
+    loafer::SayMalwareSwitchedOffIn(browser_);
+  }
   // "Bring it back" in the same colours (LOAF-389).
   if (background && text &&
       pill_colors_ != std::make_pair(*background, *text)) {
@@ -3074,6 +3189,26 @@ void LoaferSidebarPageHandler::ClearSpaceTabs(int32_t space_id) {
   }
 }
 
+namespace {
+
+// Of the page that came, not of one on its way: the address beside the
+// padlock is the same page's (LOAF-678).
+loafer_sidebar::mojom::Connection ConnectionOf(content::WebContents* contents) {
+  using loafer_sidebar::mojom::Connection;
+  switch (security_state::GetSecurityLevel(
+      *security_state::GetCommittedSecurityState(contents))) {
+    case security_state::SECURE:
+      return Connection::kSecure;
+    case security_state::WARNING:
+    case security_state::DANGEROUS:
+      return Connection::kNotSecure;
+    default:
+      return Connection::kNone;
+  }
+}
+
+}  // namespace
+
 void LoaferSidebarPageHandler::PushTabs() {
   push_tabs_pending_ = false;
   TabStripModel* model = tab_strip_model();
@@ -3087,6 +3222,13 @@ void LoaferSidebarPageHandler::PushTabs() {
   // opened, so it gets no row (ListedTabs leaves it out): the window reads
   // as empty, which is the point of keeping it open.
   content::WebContents* on_screen = model->GetActiveWebContents();
+  if (!connection_watcher_) {
+    connection_watcher_ =
+        std::make_unique<ConnectionWatcher>(base::BindRepeating(
+            &LoaferSidebarPageHandler::OnListedTabsChanged,
+            base::Unretained(this)));  // owned by this
+  }
+  connection_watcher_->Watch(on_screen);
   Profile* profile = browser_ ? browser_->GetProfile() : nullptr;
   const bool unloading =
       !private_ && loafer::SpacesService::UnloadingOn(profile);
@@ -3174,6 +3316,7 @@ void LoaferSidebarPageHandler::PushTabs() {
         entry->favicon_key = favicon.url.spec();
       }
     }
+    entry->connection = ConnectionOf(contents);
     // The same tabs everywhere (LOAF-437). Both change through the sync's
     // MirrorPart, which pushes (SpacesService::NotifyTabStateChanged).
     if (const loafer::SpaceTabData* data =

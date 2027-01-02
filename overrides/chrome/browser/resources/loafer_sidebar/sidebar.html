@@ -43,6 +43,8 @@
     <span class="bar-exts" id="bar-exts"></span>
     <!-- What is .ox shows with the part of a theme that uses it (themes.css). -->
     <span class="key ox" id="address-key" aria-hidden="true"></span>
+    <!-- The reader view's book (LOAF-600), only where there's an article. -->
+    <button class="sc-btn" id="reader" aria-pressed="false" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" data-lucide="book-open"></svg></button>
     <button class="sc-btn" id="site-controls" aria-label="Site controls" title="Site controls" aria-expanded="false"></button>
   </div>
   </header>
@@ -185,6 +187,17 @@
     <div class="ma-btns"><button class="ma-btn" id="move-no">Cancel</button><button class="ma-btn go" id="move-go">Move it</button></div>
   </div>
 
+  <!-- What is downloading (LOAF-666): how far it is, a line filling along
+       its foot; pointed at, pause and cancel; done, Open for a few seconds. A
+       click on it opens the sheet. A program asks here before it's kept, and
+       stays until it's answered (LOAF-671). -->
+  <div class="wn-card dl-card" id="dl-card" role="button" tabindex="0" hidden>
+    <span class="wn-ic" aria-hidden="true"></span>
+    <span class="wn-text"><span class="wn-title"></span><span class="wn-sub"></span></span>
+    <span class="dl-card-acts"></span>
+    <span class="dl-line"></span>
+  </div>
+
   <!-- What's new (LOAF-279): after an update, a card like the players' for
        a few minutes, a thin bar along its foot running down the time left;
        clicked, the notes open in the command bar's popup as pages. -->
@@ -201,6 +214,7 @@
   <div class="wn-card up-card" id="up-card" role="button" tabindex="0" hidden>
     <span class="wn-ic" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" data-lucide="circle-arrow-up"></svg></span>
     <span class="wn-text"><span class="wn-title">Update ready</span><span class="wn-sub"></span></span>
+    <span class="dl-card-acts"></span>
     <button class="pl-btn wn-x" aria-label="Dismiss" title="Dismiss"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" data-lucide="x"></svg></button>
   </div>
 
@@ -246,7 +260,7 @@
   <!-- Downloads, the spaces centred, a new space (LOAF-75). Settings and the
        profile moved into the menu. -->
   <footer>
-    <button class="nb" id="downloads" aria-label="Downloads" title="Downloads"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" data-lucide="arrow-down-to-line"></svg><svg class="dl-ring" viewBox="0 0 30 30" aria-hidden="true"><circle class="track" cx="15" cy="15" r="13"/><circle class="bar" cx="15" cy="15" r="13" pathLength="100"/></svg><span class="dl-dot"></span></button>
+    <button class="nb" id="downloads" aria-label="Downloads" title="Downloads"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" data-lucide="arrow-down-to-line"></svg><span class="dl-dot"></span></button>
     <span class="spaces" id="spaces"></span>
     <button class="nb" id="newspace" aria-label="New space" title="New space (Ctrl+Alt+← / → switch spaces)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" data-lucide="plus"></svg></button>
   </footer>

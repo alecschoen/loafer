@@ -2,8 +2,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <initializer_list>
 #include <memory>
 #include <utility>
+#include <vector>
 
 #include "base/functional/bind.h"
 #include "base/numerics/safe_conversions.h"
@@ -16,6 +18,8 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/browser/ui/views/frame/contents_container_view.h"
+#include "chrome/browser/ui/views/frame/contents_web_view.h"
 #include "chrome/browser/ui/views/frame/loafer_sidebar_peek.h"
 #include "chrome/browser/ui/views/frame/multi_contents_view.h"
 #include "ui/base/metadata/metadata_header_macros.h"
@@ -56,20 +60,27 @@ class LoaferCaptionStrip::HotZone : public views::View {
 BEGIN_METADATA(LoaferCaptionStrip, HotZone)
 END_METADATA
 
-// The strip's background (LOAF-471, Alec 2026-12-01): the window's space
+// The strip's background (LOAF-471, 2026-12-01): the window's space
 // behind it -- its colour, or the slice of its gradient that lies there,
 // laid out over the window as the page's is (linear-gradient(165deg) over
 // the window's size, as the sidebar's peek paints it). Anchored to the
 // window, not the strip, so sliding in reveals the gradient in place.
 //
-// Its shape (LOAF-490, Alec 2026-12-02): the band, and under it at each of
+// Its shape (LOAF-490, 2026-12-02): the band, and under it at each of
 // the page card's sides an inward corner -- an r x r square less the
 // quarter circle of the card's corner -- so the page under the strip reads
 // as a card with rounded top corners, as it does docked. The band runs on
 // to the window's right edge, past the card and over the margin, so the
 // margin beside the corner is filled in too. One path, one paint: a
 // gradient runs on unbroken into the corners, and past their curves the
-// layer is clear.
+// layer is clear. In a split each half that reaches the page area's top is a
+// card of its own there (LOAF-705): both side by side, the upper one of two
+// stacked, the gap between them filled down to the corners' foot. So is the
+// page beside docked DevTools, which paints the window's colours itself.
+//
+// Sliding, the card's top is the page's own until the band's bottom reaches
+// it, and the band's bottom from there (LOAF-667): a line of the band's, or
+// its corners, coming in above the page's was a second one beside it.
 class LoaferCaptionStrip::StripBackground : public views::Background {
  public:
   explicit StripBackground(LoaferCaptionStrip* strip) : strip_(strip) {}
@@ -132,15 +143,17 @@ class LoaferCaptionStrip::StripBackground : public views::Background {
     if (!edge.line) {
       return;
     }
-    const auto [left, right, r] = Card(view);
-    const float band = loafer::shell::CaptionStripHeight();
     const float o = edge.width / 2;
-    constexpr float kQuarter = 0.70710678f;
+    const Cards cards = FindCards(view);
+    const float top = cards.top;
     SkPathBuilder path;
-    path.moveTo(right + o, band + r)
-        .conicTo(right + o, band - o, right - r, band - o, kQuarter)
-        .lineTo(left + r, band - o)
-        .conicTo(left - o, band - o, left - o, band + r, kQuarter);
+    for (const CardEdges& card : cards.cards) {
+      const auto [left, right, r] = card;
+      path.moveTo(right + o, top + r)
+          .conicTo(right + o, top - o, right - r, top - o, kQuarter)
+          .lineTo(left + r, top - o)
+          .conicTo(left - o, top - o, left - o, top + r, kQuarter);
+    }
     cc::PaintFlags flags;
     flags.setAntiAlias(true);
     flags.setStyle(cc::PaintFlags::kStroke_Style);
@@ -149,49 +162,116 @@ class LoaferCaptionStrip::StripBackground : public views::Background {
     canvas->DrawPath(path.detach(), flags);
   }
 
-  struct CardSides {
+  // A conic of this weight, sqrt(2)/2, through a square's corner is the
+  // quarter circle.
+  static constexpr float kQuarter = 0.70710678f;
+
+  struct CardEdges {
     float left, right, radius;
   };
-  // The band, then down the window's side to the corners' foot, in to the
-  // card's right side, round its top right corner, along its top, round its
-  // top left corner and out to the strip's left end. A conic of weight
-  // sqrt(2)/2 through the square's corner is the quarter circle.
+  struct Cards {
+    // Where every card's top is.
+    float top;
+    // Left to right, never none.
+    std::vector<CardEdges> cards;
+    // The page's own corners at docked DevTools' side, inside a card: where
+    // it ends, and whether that is its right side.
+    std::vector<std::pair<float, bool>> inner;
+  };
+
+  // The band, then down the window's side to the corners' foot and along it
+  // to the left: up over each card on the way, round its top right corner,
+  // along its top and round its top left one.
   SkPath Shape(views::View* view) const {
     const float w = view->width();
-    const float band = loafer::shell::CaptionStripHeight();
-    const auto [left, right, r] = Card(view);
-    constexpr float kQuarter = 0.70710678f;
+    const Cards cards = FindCards(view);
+    const float top = cards.top;
+    const float foot = top + loafer::shell::ContentCornerRadius();
     SkPathBuilder path;
-    path.moveTo(0, 0)
-        .lineTo(w, 0)
-        .lineTo(w, band + r)
-        .lineTo(right, band + r)
-        .conicTo(right, band, right - r, band, kQuarter)
-        .lineTo(left + r, band)
-        .conicTo(left, band, left, band + r, kQuarter)
-        .lineTo(0, band + r)
-        .close();
+    path.moveTo(0, 0).lineTo(w, 0).lineTo(w, foot);
+    for (auto card = cards.cards.rbegin(); card != cards.cards.rend(); ++card) {
+      const auto [left, right, r] = *card;
+      path.lineTo(right, foot)
+          .lineTo(right, top + r)
+          .conicTo(right, top, right - r, top, kQuarter)
+          .lineTo(left + r, top)
+          .conicTo(left, top, left, top + r, kQuarter)
+          .lineTo(left, foot);
+    }
+    path.lineTo(0, foot).close();
+    // A pixel up into the band, so no seam shows between them.
+    const float r = loafer::shell::ContentCornerRadius();
+    for (const auto& [x, right_side] : cards.inner) {
+      const float in = right_side ? -r : r;
+      path.moveTo(x, top - 1)
+          .lineTo(x, top + r)
+          .conicTo(x, top, x + in, top, kQuarter)
+          .lineTo(x + in, top - 1)
+          .close();
+    }
     return path.detach();
   }
 
-  // The card's sides, in the strip's coordinates: the page's own view
-  // where there is one, else a margin in from the window's right edge.
-  CardSides Card(views::View* view) const {
+  // The cards the band ends on, in the strip's coordinates. Their sides are
+  // the page's own view's where there is one -- a split's halves', those that
+  // reach the top -- else a margin in from the window's right edge; their top
+  // is the margin from the window's, or the band's bottom once that is lower.
+  // An infobar starts at that margin too, over both halves of a split: the
+  // card is then the whole page area's width.
+  Cards FindCards(views::View* view) const {
     const float w = view->width();
-    float left = 0, right = w - loafer::shell::ContentMargin();
-    if (BrowserView* browser = strip_->browser_view_.get();
-        browser && browser->multi_contents_view()) {
-      const gfx::RectF page = views::View::ConvertRectToTarget(
-          browser->multi_contents_view(), view,
-          gfx::RectF(browser->multi_contents_view()->GetLocalBounds()));
-      left = page.x();
-      right = page.right();
+    const float radius = loafer::shell::ContentCornerRadius();
+    Cards found{.top = static_cast<float>(loafer::shell::CaptionStripHeight())};
+    const auto add = [&](float left, float right) {
+      left = std::clamp<float>(left, 0, w);
+      right = std::clamp<float>(right, left, w);
+      found.cards.push_back(
+          {left, right, std::min<float>(radius, (right - left) / 2)});
+    };
+    BrowserView* browser = strip_->browser_view_.get();
+    MultiContentsView* area = browser ? browser->multi_contents_view() : nullptr;
+    if (!area) {
+      add(0, w - loafer::shell::ContentMargin());
+      return found;
     }
-    left = std::clamp<float>(left, 0, w);
-    right = std::clamp<float>(right, left, w);
-    return {left, right,
-            std::min<float>(loafer::shell::ContentCornerRadius(),
-                            (right - left) / 2)};
+    const auto in_strip = [&](views::View* from) {
+      return views::View::ConvertRectToTarget(
+          from, view, gfx::RectF(from->GetLocalBounds()));
+    };
+    const float page_top =
+        views::View::ConvertRectToTarget(
+            browser, view, gfx::RectF(0, 0, w, loafer::shell::ContentMargin()))
+            .bottom();
+    found.top = std::max(found.top, page_top);
+    const auto at_top = [&](const gfx::RectF& r) {
+      return !r.IsEmpty() && r.y() < page_top + 0.5f;
+    };
+    const bool split = area->IsInSplitView();
+    for (ContentsContainerView* half : area->contents_container_views()) {
+      const gfx::RectF card = in_strip(half);
+      if (!half->GetVisible() || !at_top(card)) {
+        continue;
+      }
+      if (split) {
+        add(card.x(), card.right());
+      }
+      const gfx::RectF page = in_strip(half->contents_view());
+      if (!half->contents_view()->GetVisible() || !at_top(page)) {
+        continue;
+      }
+      if (page.right() < card.right() - 0.5f) {
+        found.inner.emplace_back(page.right(), true);
+      }
+      if (page.x() > card.x() + 0.5f) {
+        found.inner.emplace_back(page.x(), false);
+      }
+    }
+    if (found.cards.empty()) {
+      const gfx::RectF whole = in_strip(area);
+      add(whole.x(), whole.right());
+    }
+    std::ranges::sort(found.cards, {}, &CardEdges::left);
+    return found;
   }
 
   const raw_ptr<LoaferCaptionStrip> strip_;
@@ -237,6 +317,34 @@ void LoaferCaptionStrip::MakeStrip() {
   views::View* parent = peek->region()->parent();
   const std::optional<size_t> at = parent->GetIndexOf(peek->region());
   strip_.SetView(parent->AddChildViewAt(std::move(view), at.value_or(0)));
+  // Its corners are the pages' (LOAF-705): a split's divider dragged, a split
+  // made or ended, DevTools docked, while it is out.
+  if (MultiContentsView* area = browser_view_->multi_contents_view()) {
+    for (ContentsContainerView* half : area->contents_container_views()) {
+      for (views::View* page :
+           std::initializer_list<views::View*>{half, half->contents_view()}) {
+        if (!pages_.IsObservingSource(page)) {
+          pages_.AddObservation(page);
+        }
+      }
+    }
+  }
+}
+
+void LoaferCaptionStrip::OnViewBoundsChanged(views::View* page) {
+  if (views::View* view = strip(); view && view->GetVisible()) {
+    view->SchedulePaint();
+  }
+}
+
+void LoaferCaptionStrip::OnViewVisibilityChanged(views::View* page,
+                                                 views::View* starting_view,
+                                                 bool visible) {
+  OnViewBoundsChanged(page);
+}
+
+void LoaferCaptionStrip::OnViewIsDeleting(views::View* page) {
+  pages_.RemoveObservation(page);
 }
 
 bool LoaferCaptionStrip::PeekInTheWay() const {

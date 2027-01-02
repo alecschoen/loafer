@@ -1,0 +1,43 @@
+--- a/chrome/browser/notifications/persistent_notification_handler.cc
++++ b/chrome/browser/notifications/persistent_notification_handler.cc
+@@ -64,6 +64,8 @@
+ 
+ #if BUILDFLAG(IS_ANDROID)
+ #include "chrome/browser/safe_browsing/android/notification_content_detection_manager_android.h"
++#else  // Loafer (LOAF-696)
++#include "chrome/browser/ui/loafer/spaces/space_storage.h"
+ #endif  // BUILDFLAG(IS_ANDROID)
+ 
+ using content::BrowserThread;
+@@ -128,6 +130,14 @@
+     return;
+   }
+ 
++#if !BUILDFLAG(IS_ANDROID)  // desktop for now (LOAF-426)
++  // Loafer (LOAF-696): its space's profile is deleted, its worker with it.
++  if (loafer::NotificationStorageGone(profile, notification_id)) {
++    std::move(completed_closure).Run();
++    return;
++  }
++#endif
++
+ #if BUILDFLAG(ENABLE_BACKGROUND_MODE)
+   close_event_keep_alive_state_.AddKeepAlive(profile);
+ #endif  // BUILDFLAG(ENABLE_BACKGROUND_MODE)
+@@ -193,6 +203,16 @@
+     return;
+   }
+ 
++#if !BUILDFLAG(IS_ANDROID)  // desktop for now (LOAF-426)
++  // Loafer (LOAF-696): its space's profile is deleted, its worker with it.
++  if (loafer::NotificationStorageGone(profile, notification_id)) {
++    PlatformNotificationServiceFactory::GetForProfile(profile)
++        ->ClosePersistentNotification(notification_id);
++    std::move(completed_closure).Run();
++    return;
++  }
++#endif
++
+   NotificationMetricsLogger* metrics_logger =
+       NotificationMetricsLoggerFactory::GetForBrowserContext(profile);
+ 

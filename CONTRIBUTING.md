@@ -96,6 +96,13 @@ kept right per Release by the release process (LOAF-281):
   Better and Fixed share the last page. After skipped updates the pages
   cover every Release since the one last run, each feature naming its own
   (LOAF-558).
+- **A note about something with a setting names it** (LOAF-670), after the
+  icon: `.setting = "top-buttons-row"`, the row's id in Loafer's Settings,
+  and for a Better or Fixed note `.setting_text`, a line of a few words. The
+  switch, or its few choices, then shows in What's new as it is set, so a
+  person can change it right there; the words needn't say where in Settings
+  it is. What is more than a switch gets a button instead: `.button = "Make a
+  theme", .route = "look/make-theme"`, a place in Settings.
 - **Work no one using Loafer sees** gets a line in `no_note.txt` beside it
   instead: `LOAF-<n> developer-only: <what>.`
 - **Never write a version on a note.** A release is the commits since the

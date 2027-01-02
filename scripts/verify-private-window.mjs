@@ -11,7 +11,8 @@
 //     handler made straight from the private sidebar asks to add a
 //     favourite, a space, a folder and a pin, rename the space and switch the
 //     window colouring off, and none of it happens. A tab rename, which isn't
-//     saved, works.
+//     saved, works. What asks for an answer gets a no: a pin's address
+//     changed, a pin put on its tab's page (LOAF-699).
 //   - Apart: normal and private windows never list each other's tabs, and a
 //     tab can't be dragged from one to the other either way.
 //   - A tab torn out of a private window lands in another private window,
@@ -237,6 +238,10 @@ const thrown = await priv.c.eval(`(() => {
   return thrown;
 })()`);
 check(Array.isArray(thrown) && thrown.length === 0, `every call reached the browser (${JSON.stringify(thrown)})`);
+for (const call of [`setPinUrl(${privSpace}, 1, '${SITE}/leaked')`, `pinCurrentPage(${privSpace}, 1)`]) {
+  const answer = await priv.c.eval(`Promise.race([window.__h.${call}.then(r => JSON.stringify(r)), new Promise(r => setTimeout(r, 4000, 'no answer'))])`);
+  check(answer === '{"ok":false}', `${call.split('(')[0]} answers no (${answer})`);
+}
 await sleep(1500);
 // The tiles alone: since LOAF-357 each sits in a row of #favs.
 const normalFavs = await normal.c.eval(`document.querySelectorAll('#favs .fav').length`);

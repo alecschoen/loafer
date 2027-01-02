@@ -15,6 +15,7 @@
 #define CHROME_BROWSER_UI_LOAFER_SHELL_UI_FONT_H_
 
 #include <string>
+#include <vector>
 
 namespace loafer::shell {
 
@@ -30,6 +31,17 @@ void StopNativeUiFont();
 // face's own family name (so UiFontStack() names it). Empty for the system
 // font.
 std::string UiFontFaceCss();
+
+// The same files one by one, for a page that takes only those it has text
+// for (the reader view, LOAF-600): each one's alphabet and weights as
+// loafer_fonts.css has them. None for the system font.
+struct UiFontFile {
+  std::string range;
+  std::string weight;
+  std::string path;
+};
+std::vector<UiFontFile> UiFontFiles();
+std::string UiFontFileBase64(const UiFontFile& file);
 
 }  // namespace loafer::shell
 

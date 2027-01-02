@@ -221,4 +221,23 @@ std::string UiFontFaceCss() {
   return css;
 }
 
+std::vector<UiFontFile> UiFontFiles() {
+  std::vector<UiFontFile> files;
+  const std::string css_family = ChosenCssFamily();
+  if (css_family.empty()) {
+    return files;
+  }
+  for (const FaceRule& face : FaceRules()) {
+    if (face.family == css_family) {
+      files.push_back({Value(face.rule, "unicode-range:"),
+                       Value(face.rule, "font-weight:"), face.path});
+    }
+  }
+  return files;
+}
+
+std::string UiFontFileBase64(const UiFontFile& file) {
+  return base::Base64Encode(LoadResource(file.path));
+}
+
 }  // namespace loafer::shell

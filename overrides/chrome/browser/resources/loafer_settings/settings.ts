@@ -32,7 +32,7 @@ import {buildSearch} from './groups/search.js';
 import {buildShortcuts} from './groups/shortcuts.js';
 import {buildSiteSettings} from './groups/site_settings.js';
 import {buildStartup} from './groups/startup.js';
-import {leaveCreator} from './groups/themes.js';
+import {leaveCreator, openCreator} from './groups/themes.js';
 
 // The icons settings.html names (<svg data-lucide>), Lucide's (LOAF-294).
 fillLucide(document);
@@ -54,10 +54,16 @@ let extensionsRoute: ((sub: string) => void)|null = null;
 let siteSettingsRoute: ((sub: string) => void)|null = null;
 
 // Routes that open a dialog over their group (LOAF-273).
-const DIALOGS = new Set(['privacy/clear', 'data/import']);
+const DIALOGS = new Set(['privacy/clear', 'data/import', 'look/make-theme']);
 
 const GROUPS: Group[] = [
-  {id: 'look', label: 'Look and feel', icon: 'look', build: buildLook},
+  // What's new's "Make a theme" (LOAF-670): with the theme maker open.
+  {id: 'look', label: 'Look and feel', icon: 'look', build: buildLook,
+   route: sub => {
+     if (sub === 'make-theme' && !document.getElementById('theme-creator')) {
+       void openCreator();
+     }
+   }},
   {id: 'search', label: 'Search', icon: 'search', build: buildSearch},
   {id: 'languages', label: 'Languages', icon: 'languages', build: buildLanguages},
   // Ctrl+Shift+Del and Chromium's other ways to "Clear browsing data"
@@ -256,6 +262,16 @@ function shownRows(page: HTMLElement): HTMLElement[] {
   });
 }
 
+// A row's few choices side by side, when they may be changed from outside the
+// window: not ones that ask first, nor locked (LOAF-670).
+function choicesOf(r: HTMLElement): HTMLButtonElement[] {
+  if (r.dataset['noBarFlip'] || r.closest('.card.locked')) {
+    return [];
+  }
+  const all = [...r.querySelectorAll<HTMLButtonElement>(':scope > .seg > button')];
+  return all.some(b => b.disabled) ? [] : all;
+}
+
 async function settingsIndex() {
   await Promise.all(GROUPS.map(pageOf));
   const groups = GROUPS.map(g => ({id: g.id, label: g.label, icon: lucideName(g.icon)}));
@@ -285,6 +301,8 @@ async function settingsIndex() {
         kind: sw ? 'toggle' : radio ? 'choice' : e.classList.contains('link') ? 'link' : 'row',
         on: sw ? sw.classList.contains('on') : radio ? !!e.querySelector('.radio.on') : false,
         flip: !!sw && !e.dataset['noBarFlip'] && !locked,
+        options: choicesOf(e).map(b => b.textContent || ''),
+        option: choicesOf(e).findIndex(b => b.classList.contains('on')),
       });
     }
   }
@@ -313,6 +331,31 @@ callbackRouter.flipRow.addListener(async (key: string) => {
   }
   sw.click();
   return {ok: true, on: sw.classList.contains('on')};
+});
+
+// What's new's (LOAF-670): set, not flipped, so a change made in the window
+// meanwhile isn't turned round.
+callbackRouter.setRow.addListener(async (key: string, value: number) => {
+  await Promise.all(GROUPS.map(pageOf));
+  const row = findRow(key)?.row;
+  const sw = row?.querySelector<HTMLButtonElement>('.toggle');
+  if (!row || (sw && (row.dataset['noBarFlip'] || sw.disabled || row.closest('.card.locked')))) {
+    return {ok: false, value: 0};
+  }
+  if (sw) {
+    if (sw.classList.contains('on') !== (value === 1)) {
+      sw.click();
+    }
+    return {ok: true, value: sw.classList.contains('on') ? 1 : 0};
+  }
+  const choices = choicesOf(row);
+  if (!choices[value]) {
+    return {ok: false, value: 0};
+  }
+  if (!choices[value].classList.contains('on')) {
+    choices[value].click();
+  }
+  return {ok: true, value: choices.findIndex(b => b.classList.contains('on'))};
 });
 
 // The window, sent to a row: its group, the row scrolled to and ringed until

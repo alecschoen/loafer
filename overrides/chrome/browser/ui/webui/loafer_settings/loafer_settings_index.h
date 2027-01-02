@@ -36,6 +36,7 @@ class LoaferSettingsIndex : public ProfileObserver {
       std::vector<loafer_settings::mojom::SettingGroupPtr> groups,
       std::vector<loafer_settings::mojom::SettingRowPtr> rows)>;
   using FlipCallback = base::OnceCallback<void(bool ok, bool on)>;
+  using SetCallback = base::OnceCallback<void(bool ok, int32_t value)>;
 
   // |profile|'s, the normal profile's for a private one; made if needed.
   static LoaferSettingsIndex* Get(Profile* profile);
@@ -59,6 +60,9 @@ class LoaferSettingsIndex : public ProfileObserver {
   void GetIndex(IndexCallback callback);
   // The switch |key| flipped, as a click on it.
   void Flip(const std::string& key, FlipCallback callback);
+  // The switch |key| on (1) or off (0), or its choice |value| taken, as a
+  // click on it (LOAF-670).
+  void Set(const std::string& key, int32_t value, SetCallback callback);
 
  private:
   explicit LoaferSettingsIndex(Profile* profile);

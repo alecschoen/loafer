@@ -40,7 +40,9 @@
 //      first -- Cancel installs nothing and leaves no file, a choice sets the
 //      mode and goes on to the install prompt -- and once it's on, just the
 //      prompt; one from another site (self.test, a stand-in of its own) no
-//      asking, the prompt saying it isn't from the store; and with ungoogled's
+//      asking, the prompt saying it isn't from the store; one that comes by
+//      both says so too, whichever sent it on (LOAF-699), while the store's
+//      own file server is the store; and with ungoogled's
 //      flag on "Download as regular file", a plain download.
 import {spawn, execFileSync} from 'node:child_process';
 import fs from 'node:fs';
@@ -60,6 +62,10 @@ const CHROMIUM = process.env.CHROMIUM_SRC || path.join(os.homedir(), 'src/chromi
 const CRX = fs.readFileSync(path.join(CHROMIUM, 'components/test/data/crx_file/valid_test_publisher.crx3'));
 const ID = 'jlnmailbicnpnbggmhfebbomaddckncf';
 const UPDATE_HOST = 'omaha-qa.sandbox.google.com';
+// Where the store's downloads really come from: its update address sends
+// there. Here, the other site's stand-in.
+const FILES_HOST = 'clients2.googleusercontent.com';
+const FILES_URL = `https://${FILES_HOST}/crx/blobs/x/ext.crx`;
 const UPDATE_URL = `https://${UPDATE_HOST}/service/update2/crx`;
 const STORE = `http://127.0.0.1:${STORE_PORT}`;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -109,6 +115,12 @@ const STORE_PAGE = `<!doctype html><title>Store stand-in</title><p>The Chrome We
 </script>`;
 http.createServer((req, res) => {
   requests.push({host: 'store', url: req.url, cookie: req.headers.cookie || ''});
+  const on = {'/crx/on-to-self': `https://${SELF_HOST}/ext.crx`, '/crx/on-to-files': FILES_URL,
+              '/crx/on-to-files-page': `https://${FILES_HOST}/ext.crx`}[req.url];
+  if (on) {
+    res.writeHead(302, {location: on});
+    return res.end();
+  }
   if (req.url.startsWith('/crx/')) {
     res.writeHead(200, {'content-type': 'application/x-chrome-extension'});
     return res.end(CRX);
@@ -153,12 +165,17 @@ https.createServer({key: fs.readFileSync(key), cert: fs.readFileSync(cert)}, (re
 // Keep as an insecure one, before any of this.
 https.createServer({key: fs.readFileSync(key), cert: fs.readFileSync(cert)}, (req, res) => {
   requests.push({host: 'self', url: req.url, cookie: req.headers.cookie || ''});
-  if (req.url === '/ext.crx') {
+  if (req.url === '/on-to-store') {
+    res.writeHead(302, {location: `${STORE}/crx/${ID}`});
+    return res.end();
+  }
+  if (req.url === '/ext.crx' || req.url === new URL(FILES_URL).pathname) {
     res.writeHead(200, {'content-type': 'application/x-chrome-extension'});
     return res.end(CRX);
   }
   res.writeHead(200, {'content-type': 'text/html'});
-  res.end('<!doctype html><title>Self-hosted</title><a href="/ext.crx">Install</a>');
+  // /auto sends the file by itself, without a click (LOAF-674).
+  res.end(`<!doctype html><title>Self-hosted</title><a href="/ext.crx">Install</a>${req.url === '/auto' ? '<script>location.href = "/ext.crx"</script>' : ''}`);
 }).listen(SELF_PORT, '127.0.0.1');
 const since = n => requests.slice(n);
 const updateRequests = (from, kind) => since(from).filter(r => r.host === 'update' && (!kind || r.kind === kind));
@@ -175,11 +192,11 @@ async function launch(profile, tag, extra = []) {
     // one --enable-features (a second would replace the first).
     '--enable-features=LoaferShell,ui-debug-tools-enable-synthetic-events',
     '--disable-features=OptimizationHints,MediaRouter',
-    '--password-store=basic', '--loafer-no-animations', `--user-data-dir=${profile}`, `--remote-debugging-port=${PORT}`, `--enable-ui-devtools=${UI_PORT}`,
+    '--password-store=basic', '--disable-audio-output', '--loafer-no-animations', `--user-data-dir=${profile}`, `--remote-debugging-port=${PORT}`, `--enable-ui-devtools=${UI_PORT}`,
     '--no-first-run', '--no-default-browser-check', '--window-size=1600,1000',
     `--apps-gallery-url=${STORE}`, `--apps-gallery-download-url=${STORE}/crx/%s`,
     `--apps-gallery-update-url=${UPDATE_URL}`,
-    `--host-resolver-rules=MAP ${UPDATE_HOST} 127.0.0.1:${UPDATE_PORT}, MAP ${SELF_HOST} 127.0.0.1:${SELF_PORT}, MAP * ~NOTFOUND, EXCLUDE 127.0.0.1`,
+    `--host-resolver-rules=MAP ${UPDATE_HOST} 127.0.0.1:${UPDATE_PORT}, MAP ${SELF_HOST} 127.0.0.1:${SELF_PORT}, MAP ${FILES_HOST} 127.0.0.1:${SELF_PORT}, MAP * ~NOTFOUND, EXCLUDE 127.0.0.1`,
     '--ignore-certificate-errors',
     `--log-net-log=${path.join(profile, `netlog-${tag}.json`)}`,
     ...extra,
@@ -684,7 +701,7 @@ check(!!prompt, `a .crx from another site gets the install prompt (${prompt ? JS
 check(prompt && prompt.labels.some(l => l.includes(NOT_STORE)),
       `the prompt says it isn't from the store (${prompt ? JSON.stringify(prompt.labels.filter(l => l.length > 30)) : '-'})`);
 if (prompt) prompt.ws.close();  // one UI DevTools client at a time
-// Its place, over the page just below its top (Alec, 2026-09-30), is
+// Its place, over the page just below its top (2026-09-30), is
 // checked by hand: headless moves a dialog back onto the display, and UI
 // DevTools gives a dialog window's bounds in its own coordinates.
 check(!(await dialog(CONSENT)), 'with no question about the store');
@@ -703,6 +720,71 @@ check(since(n).every(r => r.host === 'self'), `nothing but the site was reached 
 tab.close();
 await quit();
 
+// A page that sends the file by itself, no one having clicked (LOAF-674): no
+// prompt over whatever is on screen, just a file in the downloads. Opened
+// from there, the prompt; Cancel leaves the file where it is.
+const F = crxProfile('f');
+await launch(F, '1');
+tab = await openTab(`https://${SELF_HOST}/auto`);
+{
+  const byItself = await until(() => dialog('Add extension'), 6000);
+  check(!byItself, `a .crx a page sends by itself brings no prompt (${byItself ? JSON.stringify(byItself.labels.slice(0, 2)) : 'none'})`);
+  if (byItself) await click(byItself, 'Cancel');
+  const side = await (async () => {
+    const t = await until(async () => (await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json()).find(x => x.url.startsWith('chrome://loafer-sidebar')));
+    const c = cdp(t.webSocketDebuggerUrl); await c.ready;
+    c.eval = async expression => (await c.send('Runtime.evaluate', {expression, returnByValue: true, awaitPromise: true, userGesture: true}))?.result?.result?.value;
+    return c;
+  })();
+  await side.eval(`document.querySelector('#downloads').click(), 1`);
+  const row = () => side.eval(`(() => { const r = document.querySelector('#dl-list .dl'); return r && {name: r.querySelector('.dl-name').textContent, status: r.querySelector('.dl-status').textContent,
+      acts: [...r.querySelectorAll('.dl-acts button')].map(b => b.title || b.textContent)}; })()`);
+  let r = await until(row, 6000);
+  console.log(`   (in the downloads: ${JSON.stringify(r)})`);
+  if (r?.acts.includes('Keep')) {
+    await side.eval(`[...document.querySelectorAll('#dl-list .dl .dl-acts button')].find(b => b.textContent === 'Keep').click(), 1`);
+    await sleep(1500);
+    check(!(await dialog('Add extension')), 'kept, it still asks nothing');
+  }
+  const kept = await until(() => dlFiles(F).length === 1 && dlFiles(F), 6000);
+  check(!!kept && kept[0].endsWith('.crx') && !(await extensions()).some(e => e.id === ID), `it's a file in the downloads, not installed (${kept ? kept[0] : 'no file'})`);
+  const openIt = () => side.eval(`document.querySelector('#dl-list .dl')?.click(), 1`);
+  await until(async () => (await row())?.acts.includes('Show in folder'));
+  await openIt();
+  prompt = await until(() => dialog('Add extension'), 15000);
+  check(!!prompt && prompt.labels.some(l => l.includes(NOT_STORE)), `opened from there, the install prompt comes (${prompt ? JSON.stringify(prompt.labels.slice(0, 2)) : 'none'})`);
+  if (prompt) await click(prompt, 'Cancel');
+  await sleep(1500);
+  check(dlFiles(F).length === 1 && !(await extensions()).some(e => e.id === ID), 'Cancel installs nothing and leaves the file');
+  await openIt();
+  prompt = await until(() => dialog('Add extension'), 15000);
+  if (prompt) await click(prompt, 'Add extension');
+  ext = await until(async () => (await extensions()).find(e => e.id === ID), 15000);
+  check(ext && ext.state === 'ENABLED' && dlFiles(F).length === 1, `Add extension installs it, the file still there (${JSON.stringify(ext)}, ${dlFiles(F).join(', ') || 'no file'})`);
+  side.close();
+}
+tab.close();
+await quit();
+
+// One that is sent on, on its way (LOAF-699): the store's only if every
+// address was.
+const G = crxProfile('g', 2);
+await launch(G, '1');
+for (const [what, page, href, store] of [
+  ["the store's address, sent on to another site", `${STORE}/`, `${STORE}/crx/on-to-self`, false],
+  ["another site's, sent on to the store", `https://${SELF_HOST}/`, `https://${SELF_HOST}/on-to-store`, false],
+  ["the store's, sent on to where its files are", `${STORE}/`, `${STORE}/crx/on-to-files`, true],
+  ["the store's, sent on to something else there", `${STORE}/`, `${STORE}/crx/on-to-files-page`, false]]) {
+  tab = await openCrx(page, href);
+  prompt = await until(() => dialog('Add extension'), 15000);
+  check(prompt && prompt.labels.some(l => l.includes(NOT_STORE)) !== store,
+        `${what}: the prompt ${store ? "doesn't say" : 'says'} it isn't from the store (${prompt ? JSON.stringify(prompt.labels.filter(l => l.length > 30)) : 'no prompt'})`);
+  if (prompt) await click(prompt, 'Cancel');
+  await sleep(1500);
+  tab.close();
+}
+await quit();
+
 // ungoogled's flag, set on purpose: a plain download.
 const E = crxProfile('e');
 await launch(E, '1', ['--extension-mime-request-handling=download-as-regular-file']);
@@ -717,18 +799,18 @@ await quit();
 
 // What reached for Google, launch by launch: every other host was made
 // unresolvable, so any request shows in the net logs as an attempt. The
-// stand-in update service is left out. With the store on, extension update
+// stand-ins under Google's names are left out. With the store on, extension update
 // checks are what it allows -- this machine's own external extensions
 // (/usr/share/chromium/extensions, say) are checked too; with it off
 // throughout (b/3), nothing at all.
 const google = /^https?:\/\/[a-z0-9.-]*(?:google|gstatic|gvt1|youtube|doubleclick)[a-z0-9.-]*(?::\d+)?\//;
 const reached = {};
-for (const p of [A, B, C, C2, D, E]) {
+for (const p of [A, B, C, C2, D, E, F, G]) {
   for (const f of fs.readdirSync(p).filter(f => f.startsWith('netlog-'))) {
     const tag = `${path.basename(p)[0]}/${f.slice(7, -5)}`;
     const log = fs.readFileSync(path.join(p, f), 'utf8');
     for (const m of log.matchAll(/"url":"([^"]+)"/g)) {
-      if (google.test(m[1]) && new URL(m[1]).host !== UPDATE_HOST) (reached[tag] ||= new Set()).add(m[1]);
+      if (google.test(m[1]) && ![UPDATE_HOST, FILES_HOST].includes(new URL(m[1]).host)) (reached[tag] ||= new Set()).add(m[1]);
     }
   }
 }

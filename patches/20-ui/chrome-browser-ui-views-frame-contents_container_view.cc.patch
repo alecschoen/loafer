@@ -14,8 +14,8 @@
  
 -  if (!is_in_split) {
 +  // Loafer: a half is dressed as the single page is -- no padding,
-+  // outline or mini toolbar; nothing marks the active one (Alec,
-+  // 2026-09-28, LOAF-112).
++  // outline or mini toolbar; nothing marks the active one
++  // (2026-09-28, LOAF-112).
 +  if (!is_in_split || loafer::shell::AlwaysCustomFrame()) {
      if (split_changed) {
        SetBorder(nullptr);

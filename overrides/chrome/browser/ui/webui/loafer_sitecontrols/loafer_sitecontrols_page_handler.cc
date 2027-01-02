@@ -16,8 +16,10 @@
 #include "base/task/sequenced_task_runner.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/loafer/adblock/adblock_service.h"
+#include "chrome/browser/ui/loafer/data/kept_sites.h"
 #include "chrome/browser/ui/loafer/dns/dns_names.h"
 #include "chrome/browser/ui/loafer/shell/own_themes.h"
+#include "chrome/browser/ui/loafer/shell/recognise.h"
 #include "chrome/browser/ui/page_info/chrome_page_info_delegate.h"
 #include "chrome/browser/ui/page_info/chrome_page_info_ui_delegate.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -140,7 +142,8 @@ LoaferSiteControlsPageHandler::LoaferSiteControlsPageHandler(
     for (const char* name :
          {loafer::adblock::kEnabledPref, loafer::adblock::kSitesPref,
           loafer::adblock::kLeaveOwnBoxesPref,
-          loafer::adblock::kSiteOwnBoxesPref}) {
+          loafer::adblock::kSiteOwnBoxesPref, loafer::recognise::kEnabledPref,
+          loafer::recognise::kSitesOffPref}) {
       adblock_prefs_.Add(
           name,
           base::BindRepeating(&LoaferSiteControlsPageHandler::OnAdblockChanged,
@@ -213,6 +216,9 @@ void LoaferSiteControlsPageHandler::ManageExtensions() {
 void LoaferSiteControlsPageHandler::SetExtensionSiteAccess(
     const std::string& id,
     const std::string& access) {
+  if (!IsForTabOnScreen()) {
+    return;
+  }
   if (auto* bridge = LoaferExtensionsBridge::ForBrowser(browser_);
       bridge && bridge->SetSiteAccess(id, access)) {
     needs_reload_ = true;
@@ -221,6 +227,9 @@ void LoaferSiteControlsPageHandler::SetExtensionSiteAccess(
 }
 
 void LoaferSiteControlsPageHandler::AllowExtensionAccess(const std::string& id) {
+  if (!IsForTabOnScreen()) {
+    return;
+  }
   if (auto* bridge = LoaferExtensionsBridge::ForBrowser(browser_);
       bridge && bridge->AllowAccess(id)) {
     needs_reload_ = true;
@@ -230,6 +239,9 @@ void LoaferSiteControlsPageHandler::AllowExtensionAccess(const std::string& id) 
 
 void LoaferSiteControlsPageHandler::DismissExtensionRequest(
     const std::string& id) {
+  if (!IsForTabOnScreen()) {
+    return;
+  }
   if (auto* bridge = LoaferExtensionsBridge::ForBrowser(browser_)) {
     bridge->DismissRequest(id);
   }
@@ -273,6 +285,7 @@ void LoaferSiteControlsPageHandler::Refresh() {
     return;
   }
   const GURL url = contents->GetLastCommittedURL();
+  site_ = url;
   ui_delegate_ = std::make_unique<ChromePageInfoUiDelegate>(contents, url);
   presenter_ = std::make_unique<PageInfo>(
       std::make_unique<ChromePageInfoDelegate>(contents), contents, url);
@@ -298,6 +311,34 @@ void LoaferSiteControlsPageHandler::Forget() {
   third_party_state_ = CookieControlsState::kHidden;
   third_party_enforcement_ = CookieControlsEnforcement::kNoEnforcement;
   ready_ = false;
+}
+
+// The page went to another site under the open panel (LOAF-680): what it
+// shows, and what a press would change, is the site before. It lets go of
+// that at once, so a press already on its way changes nothing, and closes. A
+// reload, or another page of the same site, leaves it open.
+void LoaferSiteControlsPageHandler::PrimaryPageChanged(content::Page& page) {
+  content::WebContents* contents = contents_.get();
+  if (!contents) {
+    return;
+  }
+  const GURL url = contents->GetLastCommittedURL();
+  if (url.scheme() == site_.scheme() && url.host() == site_.host() &&
+      url.EffectiveIntPort() == site_.EffectiveIntPort()) {
+    return;
+  }
+  Forget();
+  adblock_changed_ = {};
+  contents_ = nullptr;
+  needs_reload_ = false;
+  if (auto* host = LoaferSiteControlsHost::ForBrowser(browser_);
+      host && host->IsShowing()) {
+    host->Close();
+  }
+}
+
+bool LoaferSiteControlsPageHandler::IsForTabOnScreen() {
+  return contents_ && contents_.get() == ActiveTab();
 }
 
 void LoaferSiteControlsPageHandler::WebContentsDestroyed() {
@@ -392,9 +433,9 @@ void LoaferSiteControlsPageHandler::Push() {
         if (ui_delegate_->ShouldShowAllow(p.type)) {
           out->options.push_back("allow");
         }
-        // Ask as well where it is the default (Alec's mockup has Allow / Ask
-        // / Block): choosing it clears the site's own setting, as Reset
-        // does for it -- page info itself only toggles Allow and Block.
+        // Ask as well where it is the default (the maintainer's mockup has
+        // Allow / Ask / Block): choosing it clears the site's own setting, as
+        // Reset does for it -- page info itself only toggles Allow and Block.
         if (ui_delegate_->ShouldShowAsk(p.type) ||
             std::get<ContentSetting>(p.default_setting) ==
                 CONTENT_SETTING_ASK) {
@@ -528,14 +569,16 @@ void LoaferSiteControlsPageHandler::SetKept(bool kept) {
   if (kept) {
     // The whole site, its subdomains too -- a login often lives on one
     // (accounts.example.com) -- on any scheme and port: [*.]example.com,
-    // or the address itself for an IP.
+    // or the address itself for an IP, or for an ending with a page of its
+    // own (LOAF-699).
     std::string domain = net::registry_controlled_domains::GetDomainAndRegistry(
         site, net::registry_controlled_domains::INCLUDE_PRIVATE_REGISTRIES);
     if (domain.empty()) {
       domain = site.GetHost();
     }
-    const ContentSettingsPattern pattern = ContentSettingsPattern::FromString(
-        site.HostIsIPAddress() ? site.GetHost() : "[*.]" + domain);
+    const ContentSettingsPattern pattern =
+        loafer::KeptSitePattern(domain).value_or(
+            ContentSettingsPattern::FromString(domain));
     map->SetContentSettingCustomScope(pattern, ContentSettingsPattern::Wildcard(),
                                       ContentSettingsType::COOKIES,
                                       CONTENT_SETTING_ALLOW);
@@ -607,6 +650,9 @@ loafer_sitecontrols::mojom::AdblockPtr LoaferSiteControlsPageHandler::Adblock() 
       prefs, contents->GetLastCommittedURL().host()));
   out->leave_own_boxes = loafer::adblock::LeavesOwnBoxes(
       prefs, contents->GetLastCommittedURL().host());
+  out->recognise_enabled = prefs->GetBoolean(loafer::recognise::kEnabledPref);
+  out->recognise_here = loafer::recognise::OnFor(
+      prefs, loafer::recognise::SiteOf(contents->GetLastCommittedURL()));
   if (auto* data = loafer::adblock::TabData::FromWebContents(contents)) {
     out->ads = data->ads();
     out->trackers = data->trackers();
@@ -677,6 +723,19 @@ void LoaferSiteControlsPageHandler::SetLeaveOwnBoxes(bool leave) {
   loafer::adblock::SetSiteLeavesOwnBoxes(
       browser_->GetProfile()->GetOriginalProfile()->GetPrefs(),
       contents->GetLastCommittedURL().host(), leave);
+  Push();
+}
+
+void LoaferSiteControlsPageHandler::SetRecogniseHere(bool on) {
+  content::WebContents* contents = contents_.get();
+  if (!presenter_ || !contents || !browser_) {
+    return;
+  }
+  // A page keeps the number it started with.
+  needs_reload_ = true;
+  loafer::recognise::SetSiteOff(
+      browser_->GetProfile()->GetOriginalProfile()->GetPrefs(),
+      loafer::recognise::SiteOf(contents->GetLastCommittedURL()), !on);
   Push();
 }
 

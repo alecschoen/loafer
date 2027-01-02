@@ -93,6 +93,15 @@ regeneration touches nothing; while a build is running it generates patches but 
 file that is neither the baseline nor the previous generated content is a
 local edit and stops the sync unless `--force` is given.
 
+`sync.sh --discard` still has to reset the tree and apply every patch again,
+but it no longer costs a rebuild. `scripts/lib/keep-times.py` notes the size,
+hash and time of each file Loafer changes before the reset, and gives the old
+time back to those that come out with the same bytes (LOAF-423). Measured on a
+Dev build with nothing changed in Chromium: 39 build steps instead of 16,810.
+When Chromium itself moves, what it changed is rebuilt as before. The record
+belongs to one run of `sync.sh`; keeping one for a later run could hide a
+real change from the build.
+
 ## Platform layers
 
 Edits to files only one platform compiles have their own layer, after the

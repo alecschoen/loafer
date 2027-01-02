@@ -254,7 +254,7 @@ check(await ev(c, Q(TODAY)) === 2, 'the other tabs are untouched');
 check(await ev(c, `document.querySelector('.pinned-list .pin-slot .x.unload').hidden`) &&
       await ev(c, `!document.querySelector('.pinned-list .pin-slot .x.remove').hidden`),
       'a closed pin shows only the cross (✕)');
-// LOAF-387: nothing of it faded, the title or the icon (Alec, 2026-10-27):
+// LOAF-387: nothing of it faded, the title or the icon (2026-10-27):
 // the whole row was at 80% since the first pins.
 {
   const look = await ev(c, `(() => { const p = document.querySelector('.pinned-list .pin-slot');
@@ -567,7 +567,7 @@ await open('Y');
 // got the globe, and never asked again: a pin's URL and label don't change,
 // and the sidebar heard nothing of the icon. Only a relaunch drew it. Here
 // the page's own server holds its icon back; the tab is pinned at once, as
-// Alec does, and the pin's icon must turn into the page's -- read as
+// a person does, and the pin's icon must turn into the page's -- read as
 // pixels from a screenshot of the sidebar, as the globe is grey.
 {
   const crc = b => { const t = Buffer.alloc(4); t.writeUInt32BE(zlib.crc32(b)); return t; };
@@ -689,7 +689,7 @@ await open('Y');
   await reopenClosed();
   check(await waitFor(c, `!!(${keptRow})`),
         `a renamed tab closed and brought back by Ctrl+Shift+T keeps its name (${await ev(c, `[...document.querySelectorAll(${JSON.stringify(TODAY)})].map(r => r.querySelector('.t').textContent.trim()).join(', ')`)})`);
-  // Closed from the sidebar, too (Alec, 2026-12-03): its close was never
+  // Closed from the sidebar, too (2026-12-03): its close was never
   // recorded, CLOSE_USER_GESTURE alone. The pin's – first: back on its pin.
   await ev(c, `(${keptRow}).querySelector('.x[title="Close"]').click(), 1`);
   await waitFor(c, `!(${keptRow})`);

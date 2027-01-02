@@ -2,7 +2,7 @@
 // Watch: LOAF-317
 //
 // A Chromium WebAuthn DCHECK that Loafer re-tests on every Chromium upgrade
-// until upstream fixes it (Alec, 2026-10-19). Dev builds only: Release
+// until upstream fixes it (2026-10-19). Dev builds only: Release
 // doesn't check DCHECKs, and there the call answers false and carries on.
 //
 // The bug: a frame with an opaque origin -- a sandboxed iframe, as ad frames

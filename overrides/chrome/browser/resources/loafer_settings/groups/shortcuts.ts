@@ -3,7 +3,7 @@
 // unchanged. Click a shortcut and press the new keys; Backspace removes it,
 // Escape cancels.
 //
-// In groups (LOAF-405, Alec's pick B): a heading and a card per group, in
+// In groups (LOAF-405, the maintainer's pick B): a heading and a card per group, in
 // the order the handler lists them, with a chip per group on top that
 // jumps to it and stays lit for the group in view. Space 1 to 9 fold into
 // one row that opens in place; its summary names a key that isn't the
@@ -78,7 +78,7 @@ export function buildShortcuts(): HTMLElement {
       chip.addEventListener('click', () => {
         // The group starts where the card before it ends: that edge goes
         // just behind the chips, however many rows they wrap to, so no
-        // sliver of it shows below them (Alec, 2026-10-29). The heading's
+        // sliver of it shows below them (2026-10-29). The heading's
         // own top margin keeps it clear of the chips.
         section.style.scrollMarginTop = `${Math.ceil(chips.getBoundingClientRect().height) - 1}px`;
         section.scrollIntoView({block: 'start', behavior: motionOn() && !reducedMotion() ? 'smooth' : 'auto'});

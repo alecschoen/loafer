@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // Platforms: linux win
-// Settings > Shortcuts in groups (LOAF-405, Alec's pick B), in the Settings
-// window:
+// Settings > Shortcuts in groups (LOAF-405, the maintainer's pick B), in the
+// Settings window:
 //   - a heading and a card per group, in order: Loafer, Spaces, Tabs, Split
 //     view, Windows, The page, Your data, Tools; each command under its own;
 //     "Full page screenshot" and "Show or hide the toolbar", which have no
-//     default key, listed with "—" beside LOAF-401's two;
+//     default key, listed with "—" beside LOAF-401's two; "Reader view"
+//     with its F9 (LOAF-600);
 //   - a chip per group on top: the first lit; one pressed brings its group's
 //     heading up under the chips, which stay on screen, and lights; scrolled
 //     back to the top, the first again;
@@ -93,6 +94,7 @@ const keyOf = name => s.eval(`(() => { const r = [...document.querySelectorAll('
 for (const name of ['Full page screenshot', 'Show or hide the toolbar', 'Unload other tabs']) {
   check(await keyOf(name) === '—', `"${name}" is listed, with no key`);
 }
+check(await keyOf('Reader view') === 'F9', `an F-key shows by its name (Reader view: ${await keyOf('Reader view')})`);
 
 console.log('>> chips');
 const chips = () => s.eval(`[...document.querySelectorAll('.sc-chips .sc-chip')].map(c => ({t: c.textContent, on: c.classList.contains('on')}))`);
@@ -109,7 +111,7 @@ const geo = await s.eval(`(() => { const ch = document.querySelector('.sc-chips'
             scrolled: document.getElementById('scroll').scrollTop}; })()`);
 check(geo && geo.scrolled > 0 && Math.abs(geo.chipsTop) <= 2 && geo.head >= geo.chipsBottom && geo.head - geo.chipsBottom < 40,
       `"Your data" pressed: its heading comes up just under the chips, which stay at the top (${JSON.stringify(geo)})`);
-// Alec, 2026-10-29: a sliver of the card before it showed under the chips.
+// 2026-10-29: a sliver of the card before it showed under the chips.
 check(geo && geo.prevBottom <= geo.chipsBottom, `and nothing of the group before it shows below the chips (its card ends at ${geo?.prevBottom}, the chips at ${geo?.chipsBottom})`);
 c = await chips();
 check(c.find(x => x.t === 'Your data')?.on && c.filter(x => x.on).length === 1, 'and its chip is lit');

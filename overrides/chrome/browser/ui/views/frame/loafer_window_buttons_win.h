@@ -3,7 +3,7 @@
 // owns Chromium's own (WindowsCaptionButton needs one). Drawn as those are:
 // 46 wide, Windows' glyphs from the same painter, and hovered as Loafer's
 // main window hovers them, close included -- the glyph's colour at 10%,
-// 20% pressed, never Windows' red (Alec, 2026-12-01).
+// 20% pressed, never Windows' red (2026-12-01).
 //
 // The owner places it, gives it the glyphs' colour, and asks HitTestButtons
 // in its non-client hit test: maximise answers HTMAXBUTTON on Windows 11,
@@ -17,12 +17,15 @@
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/views/view.h"
+#include "ui/views/view_targeter_delegate.h"
 
 namespace gfx {
 class Point;
+class Rect;
 }
 
-class LoaferWindowButtons : public views::View {
+class LoaferWindowButtons : public views::View,
+                            public views::ViewTargeterDelegate {
   METADATA_HEADER(LoaferWindowButtons, views::View)
 
  public:
@@ -39,10 +42,14 @@ class LoaferWindowButtons : public views::View {
   // The glyphs' colour: the page's text colour on its space.
   void SetColor(SkColor color);
   SkColor color() const { return color_; }
-  // Maximise shows restore's glyph while maximised; restored, close's hover
-  // is clipped to the window's rounded corner, |corner_radius|.
-  void SetMaximized(bool maximized, int corner_radius);
+  // Maximise shows restore's glyph while maximised.
+  void SetMaximized(bool maximized);
   bool maximized() const { return maximized_; }
+
+  // The window's top edge over the buttons, |height| tall: it resizes unless
+  // the window is maximised. A press there is offered to the view under it
+  // before Windows gets it, so the buttons aren't there for it (LOAF-669).
+  void SetResizeEdge(int height) { resize_edge_ = height; }
 
   // What the window is at |point|, in this view's coordinates: HTMAXBUTTON
   // over maximise on Windows 11, HTCLIENT over a button, else HTNOWHERE.
@@ -53,11 +60,16 @@ class LoaferWindowButtons : public views::View {
       const views::SizeBounds& available_size) const override;
   void Layout(PassKey) override;
 
+  // views::ViewTargeterDelegate:
+  bool DoesIntersectRect(const views::View* target,
+                         const gfx::Rect& rect) const override;
+
  private:
   class Button;
 
   SkColor color_ = SK_ColorWHITE;
   bool maximized_ = false;
+  int resize_edge_ = 0;
   raw_ptr<Button> minimise_ = nullptr;
   raw_ptr<Button> maximise_ = nullptr;
   raw_ptr<Button> close_ = nullptr;

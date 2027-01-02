@@ -45,24 +45,24 @@ struct Engine;  // adblock.rs
 // failed load only slows the first page.
 inline constexpr base::TimeDelta kHoldLimit = base::Seconds(5);
 
-// On by default (Alec, 2026-10-27): one switch in Settings > Privacy.
+// On by default (2026-10-27): one switch in Settings > Privacy.
 inline constexpr char kEnabledPref[] = "loafer.adblock.enabled";
 // Per site, keyed by host: a SiteLevel, absent = kBlockBoth.
 inline constexpr char kSitesPref[] = "loafer.adblock.sites";
-// Sites' own ad boxes (LOAF-396): hidden by default (Alec, 2026-11-02, "make
+// Sites' own ad boxes (LOAF-396): hidden by default (2026-11-02, "make
 // hide the default"), or left in place; and per site, keyed by host, a bool
 // of its own (true: leave), absent = the setting's.
 inline constexpr char kLeaveOwnBoxesPref[] = "loafer.adblock.leave_own_boxes";
 inline constexpr char kSiteOwnBoxesPref[] = "loafer.adblock.site_own_boxes";
 // Opening a site that's on the lists itself warns first (LOAF-421): on by
-// default (the mockup Alec approved, 2026-11-05), only while the blocker is
-// on; and the sites opened without a warning since, keyed by host, the time
-// each was added (ms since the epoch).
+// default (the mockup the maintainer approved, 2026-11-05), only while the
+// blocker is on; and the sites opened without a warning since, keyed by host,
+// the time each was added (ms since the epoch).
 inline constexpr char kWarnTrackersPref[] = "loafer.adblock.warn_trackers";
 inline constexpr char kWarnSkipPref[] = "loafer.adblock.warn_skip";
 
 // List updates (LOAF-385), the browser's, in Local State: the mode -- 0 off,
-// 1 on request, 2 automatic (the default, Alec, 2026-10-27) -- when they were
+// 1 on request, 2 automatic (the default, 2026-10-27) -- when they were
 // last checked, and per list (adblock_lists.h's id) what its last fetch said:
 // {"fetched": ms since the epoch, "expires_hours": n}.
 inline constexpr char kUpdateModePref[] = "loafer.adblock.update_mode";

@@ -79,7 +79,19 @@
    label_->SetMultiLine(false);
    label_->SetHorizontalAlignment(gfx::ALIGN_LEFT);
    label_->SetAllowCharacterBreak(false);
-@@ -400,8 +445,9 @@
+@@ -257,6 +302,11 @@
+     action_button_->SetEnabledTextColors(ui::kColorToastButton);
+     action_button_->SetBgColorOverride(ui::kColorToastBackgroundProminent);
+     action_button_->SetStrokeColorOverride(ui::kColorToastButton);
++    if (loafer_colors_) {
++      action_button_->SetEnabledTextColors(ui::kColorButtonForeground);
++      action_button_->SetBgColorOverride(ui::kColorButtonBackground);
++      action_button_->SetStrokeColorOverride(ui::kColorButtonBorder);
++    }
+     action_button_->SetPreferredSize(gfx::Size(
+         action_button_->GetPreferredSize().width(),
+         lp->GetDistanceMetric(DISTANCE_TOAST_BUBBLE_HEIGHT_ACTION_BUTTON)));
+@@ -400,8 +450,9 @@
    bubble_frame_view->SetTransform(
        GetScaleTransformation(bubble_frame_view->bounds()));
    bubble_frame_view->layer()->SetOpacity(0);
@@ -91,7 +103,7 @@
    GetDialogClientView()->layer()->SetOpacity(0);
    views::AnimationBuilder()
        .Once()
-@@ -462,6 +508,22 @@
+@@ -462,6 +513,22 @@
  
    const gfx::Size preferred_size =
        GetWidget()->GetContentsView()->GetPreferredSize();

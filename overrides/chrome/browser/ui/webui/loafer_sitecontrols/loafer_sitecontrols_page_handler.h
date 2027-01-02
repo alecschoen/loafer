@@ -16,6 +16,7 @@
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "net/cert/x509_certificate.h"
+#include "url/gurl.h"
 
 class BrowserWindowInterface;
 class ChromePageInfoUiDelegate;
@@ -60,6 +61,7 @@ class LoaferSiteControlsPageHandler
   void SetThirdPartyCookiesAllowed(bool allowed) override;
   void SetAdblockLevel(const std::string& level) override;
   void SetLeaveOwnBoxes(bool leave) override;
+  void SetRecogniseHere(bool on) override;
   void OpenAdblockSettings() override;
   void OpenCertificate() override;
   void OpenSiteSettings() override;
@@ -86,11 +88,14 @@ class LoaferSiteControlsPageHandler
   // presenter's delegates point at it, and the cached panel would keep them
   // past it -- closing a popup whose site controls had been opened aborted
   // the Dev build (LOAF-523).
+  void PrimaryPageChanged(content::Page& page) override;
   void WebContentsDestroyed() override;
 
  private:
   // What was read for a tab, cleared: the presenter, its delegates, and
   // what they reported.
+  // Whether what the panel shows is still the tab on screen's.
+  bool IsForTabOnScreen();
   void Forget();
   content::WebContents* ActiveTab();
   // A new presenter for the active tab; it reports through the PageInfoUI
@@ -117,6 +122,8 @@ class LoaferSiteControlsPageHandler
   raw_ptr<BrowserWindowInterface> browser_;
   raw_ptr<LoaferSiteControlsUI> ui_;
 
+  // The address the panel was opened for.
+  GURL site_;
   base::WeakPtr<content::WebContents> contents_;
   std::unique_ptr<ChromePageInfoUiDelegate> ui_delegate_;
   std::unique_ptr<PageInfo> presenter_;

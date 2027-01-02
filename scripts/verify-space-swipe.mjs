@@ -3,9 +3,8 @@
 // background, or a two-finger swipe on a touchpad, moves the space with it
 // while the next or previous one slides in -- a still picture of that space,
 // its name, pins and tabs, in its own text colours, over a window shifting
-// between the two spaces' colours (Alec
-// chose the full picture, as in Arc). Past a third of the sidebar, or with a
-// flick, it switches; short of that it springs back. At the first and last
+// between the two spaces' colours (the full
+// picture, as in Arc). Past a third of the sidebar, or with a flick, it switches; short of that it springs back. At the first and last
 // space it stays. A drag that starts on a row is still the row's drag, and a
 // menu open stops it.
 //

@@ -10,15 +10,23 @@
 // of the features by Release comes first, and "And also" tags each line with
 // its version. The menu's opening ends on "Earlier Releases": one list of
 // every Release's features under its heading, a feature opening its page.
-import type {PageHandlerRemote, WhatsNewNote} from './loafer_commandbar.mojom-webui.js';
+//
+// What can be set is set here (LOAF-670): a note may name the setting it
+// brought. A new feature's page has its switch or its choices; the others'
+// are together on "Yours to choose", before "And also". The switches are
+// Settings' own, set as they are there; one this system hasn't, or an
+// administrator locked, isn't shown. Nothing has to be answered: closed, the
+// card leaves all of them as they were.
+import type {PageHandlerRemote, WhatsNewNote, WhatsNewSetting} from './loafer_commandbar.mojom-webui.js';
 import {LUCIDE} from './lucide_icons.js';
 import {SPACE_ICONS} from './space_icons.js';
 
 interface Page {
-  // An overview of the features by Release, a new feature, or the closing
-  // page with the rest.
+  // An overview of the features by Release, a new feature, the smaller
+  // changes that can be set, or the closing page with the rest.
   overview?: boolean;
   note?: WhatsNewNote;
+  choices?: WhatsNewNote[];
   rest?: WhatsNewNote[];
 }
 
@@ -43,6 +51,16 @@ let notes: WhatsNewNote[] = [];
 let all: WhatsNewNote[] = [];
 let view: View = {pages: [], at: 0};
 let stack: View[] = [];
+// The notes' settings that can be changed here, by key, as they are now, and
+// what draws the shown ones' controls again.
+let settings = new Map<string, WhatsNewSetting>();
+let drawn = new Map<string, () => void>();
+// Asked and not answered yet: Settings' page, loaded hidden, answers, which
+// takes a moment. The pages are made as if every one can be changed, so the
+// card needn't wait -- unless its first page has one: then this long, at most.
+let pending = false;
+let openings = 0;
+const SETTINGS_WAIT = 1000;
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''):
     HTMLElementTagNameMap[K] {
@@ -87,12 +105,30 @@ const releasesIn = (list: WhatsNewNote[]) => [...new Set(list.map(releaseOf))];
 const spans = () => releasesIn(notes).length > 1;
 const since = () => spans() && from ? `Since Loafer ${from}` : `What's new in Loafer ${version}`;
 
+// The smaller changes that can be set, a setting once.
+function choicesIn(list: WhatsNewNote[]): WhatsNewNote[] {
+  const seen = new Set<string>();
+  return list.filter(n => {
+    if (n.kind === 'new' || !n.setting || !(pending || settings.has(n.setting)) || seen.has(n.setting)) {
+      return false;
+    }
+    seen.add(n.setting);
+    return true;
+  });
+}
+
+const hasSetting = (page: Page) => !!page.choices || !!page.note?.setting;
+
 // The pages of this opening: the overview when the features came in more
-// than one Release, a page per feature, then the rest.
+// than one Release, a page per feature, what can be set, then the rest.
 function updatePages(): Page[] {
   const fresh = notes.filter(n => n.kind === 'new');
   const rest = notes.filter(n => n.kind !== 'new');
   const pages: Page[] = fresh.map(note => ({note}));
+  const choices = choicesIn(rest);
+  if (choices.length) {
+    pages.push({choices});
+  }
   if (rest.length || chromium || !pages.length) {
     pages.push({rest});
   }
@@ -154,9 +190,90 @@ function renderOverview(body: HTMLElement) {
   body.appendChild(list);
 }
 
+// A setting's control: a switch as the quick start's, or its choices.
+function control(setting: WhatsNewSetting): {el: HTMLElement, flip?: () => void} {
+  const set = async (value: number) => {
+    const before = setting.value;
+    setting.value = value;
+    draw();
+    const {ok, value: now} = await handler.whatsNewSet(setting.key, value);
+    setting.value = ok ? now : before;
+    draw();
+  };
+  let draw = () => {};
+  if (!setting.options.length) {
+    const sw = el('button', 'qs-switch');
+    sw.setAttribute('role', 'switch');
+    sw.setAttribute('aria-label', setting.label);
+    sw.appendChild(el('span', 'qs-knob'));
+    draw = () => {
+      sw.classList.toggle('on', setting.value === 1);
+      sw.setAttribute('aria-checked', String(setting.value === 1));
+    };
+    const flip = () => void set(setting.value === 1 ? 0 : 1);
+    sw.addEventListener('click', e => {
+      e.stopPropagation();
+      flip();
+    });
+    draw();
+    drawn.set(setting.key, draw);
+    return {el: sw, flip};
+  }
+  const box = el('div', 'qs-choices');
+  box.setAttribute('role', 'radiogroup');
+  box.setAttribute('aria-label', setting.label);
+  const buttons = setting.options.map((label, i) => {
+    const b = el('button', 'qs-choice', label);
+    b.setAttribute('role', 'radio');
+    b.addEventListener('click', () => void set(i));
+    return b;
+  });
+  box.append(...buttons);
+  draw = () => buttons.forEach((b, i) => {
+    b.classList.toggle('on', i === setting.value);
+    b.setAttribute('aria-checked', String(i === setting.value));
+  });
+  draw();
+  drawn.set(setting.key, draw);
+  return {el: box};
+}
+
+// A setting's row: its name in Settings, a line under it, its control.
+function settingRow(setting: WhatsNewSetting, line: string): HTMLElement {
+  const row = el('div', 'qs-toggle wn-setting');
+  row.dataset['setting'] = setting.key;
+  const text = el('div', 'qs-toggle-text');
+  text.appendChild(el('span', 'qs-toggle-label', setting.label));
+  if (line) {
+    text.appendChild(el('span', 'qs-toggle-note', line));
+  }
+  const {el: made, flip} = control(setting);
+  row.append(text, made);
+  if (flip) {
+    row.addEventListener('click', flip);
+  } else {
+    row.classList.add('few');
+  }
+  return row;
+}
+
+function renderChoices(body: HTMLElement, choices: WhatsNewNote[]) {
+  body.appendChild(el('div', 'wn-kicker', since()));
+  body.appendChild(el('h1', 'qs-title', 'Yours to choose'));
+  body.appendChild(el('p', 'qs-line', 'This is how they are set now. Change what you like, or leave it.'));
+  const list = el('div', 'wn-list');
+  for (const n of choices) {
+    const setting = settings.get(n.setting);
+    if (setting) {
+      list.appendChild(settingRow(setting, n.settingText));
+    }
+  }
+  body.appendChild(list);
+}
+
 function renderRest(body: HTMLElement, page: Page) {
   const release = view.release;
-  const features = view.pages.some(p => p.note);
+  const features = view.pages.some(p => p.note || p.choices);
   // Each line's version when the notes came in more than one Release.
   const tagged = !release && spans();
   body.appendChild(el('div', 'wn-kicker', release ? `Loafer ${release}` : since()));
@@ -221,8 +338,9 @@ function renderList(body: HTMLElement) {
 function render() {
   const page = view.pages[view.at]!;
   card.textContent = '';
+  drawn = new Map();
   card.dataset['whatsNew'] =
-      view.list ? 'list' : page.overview ? 'overview' : page.note ? 'feature' : 'also';
+      view.list ? 'list' : page.overview ? 'overview' : page.note ? 'feature' : page.choices ? 'choices' : 'also';
   if (page.note) {
     const hero = el('div', 'qs-pic wn-hero');
     hero.appendChild(iconSvg(page.note.icon));
@@ -237,6 +355,18 @@ function render() {
     body.appendChild(el('div', 'wn-kicker', `New in ${releaseOf(page.note)}`));
     body.appendChild(el('h1', 'qs-title', page.note.title));
     body.appendChild(el('p', 'qs-line', page.note.text));
+    const setting = settings.get(page.note.setting);
+    if (setting) {
+      body.appendChild(settingRow(setting, page.note.settingText));
+    }
+    const {button, route} = page.note;
+    if (button) {
+      const open = el('button', 'qs-btn wn-open', button);
+      open.addEventListener('click', () => handler.quickStartOpenSettings(route));
+      body.appendChild(open);
+    }
+  } else if (page.choices) {
+    renderChoices(body, page.choices);
   } else {
     renderRest(body, page);
   }
@@ -319,7 +449,9 @@ function openRelease(release: string, at: number) {
 }
 
 function finish() {
+  openings++;
   document.removeEventListener('keydown', onKey, true);
+  window.removeEventListener('focus', readSettings);
   handler.whatsNewDone();
 }
 
@@ -337,19 +469,67 @@ function onKey(e: KeyboardEvent) {
   }
 }
 
+// Asks how the notes' settings are set: as the card opens, and again when it
+// has the focus back, as one may have been changed in Settings meanwhile.
+async function readSettings() {
+  const opening = openings;
+  const keys = [...new Set([...notes, ...all].map(n => n.setting).filter(k => k))];
+  if (!keys.length) {
+    return;
+  }
+  const {settings: found} = await handler.whatsNewSettings(keys);
+  if (opening !== openings) {
+    return;  // closed, or opened again, meanwhile
+  }
+  const same = !pending && found.length === settings.size &&
+      found.every(s => settings.get(s.key)?.options.length === s.options.length);
+  if (same) {
+    // The shown controls stay, and take the values.
+    for (const s of found) {
+      settings.get(s.key)!.value = s.value;
+      drawn.get(s.key)?.();
+    }
+    return;
+  }
+  pending = false;
+  settings = new Map(found.map(s => [s.key, s]));
+  // The pages again, at the one it's on, without what can't be changed.
+  const base = stack[0] || view;
+  const on = base.pages[base.at]!;
+  const before = base.pages.length;
+  base.pages = updatePages();
+  base.at = Math.max(0, base.pages.findIndex(p => p.note === on.note && !!p.overview === !!on.overview &&
+                                                  !!p.choices === !!on.choices));
+  if (!view.list && (hasSetting(view.pages[view.at]!) || (view === base && base.pages.length !== before))) {
+    render();
+  }
+}
+
 // Shows What's new at its first page.
 export async function startWhatsNew(h: PageHandlerRemote) {
   handler = h;
   card = document.getElementById('guide')!;
   card.setAttribute('aria-label', 'What\'s new');
+  const opening = ++openings;
+  window.removeEventListener('focus', readSettings);
+  settings = new Map();
+  stack = [];
   const update = await handler.whatsNew();
   version = update.version;
   from = update.from;
   chromium = update.chromiumLine;
   notes = update.notes;
   all = update.all;
+  pending = notes.some(n => n.setting);
   view = {pages: updatePages(), at: 0};
-  stack = [];
+  const answer = readSettings();
+  if (hasSetting(view.pages[0]!)) {
+    await Promise.race([answer, new Promise(r => setTimeout(r, SETTINGS_WAIT))]);
+    if (opening !== openings) {
+      return;
+    }
+  }
+  window.addEventListener('focus', readSettings);
   document.removeEventListener('keydown', onKey, true);
   document.addEventListener('keydown', onKey, true);
   render();

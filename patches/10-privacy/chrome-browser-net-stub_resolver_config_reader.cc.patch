@@ -1,14 +1,44 @@
 --- a/chrome/browser/net/stub_resolver_config_reader.cc
 +++ b/chrome/browser/net/stub_resolver_config_reader.cc
-@@ -203,6 +203,7 @@
+@@ -25,7 +25,9 @@
+ #include "chrome/browser/net/dns_over_https_config_source.h"
+ #include "chrome/browser/net/secure_dns_config.h"
+ #include "chrome/browser/net/secure_dns_util.h"
++#include "chrome/browser/lifetime/browser_shutdown.h"
+ #include "chrome/browser/policy/chrome_browser_policy_connector.h"
++#include "chrome/browser/ui/loafer/dns/dns_retry.h"
+ #include "chrome/common/chrome_features.h"
+ #include "chrome/common/pref_names.h"
+ #include "components/prefs/pref_registry_simple.h"
+@@ -203,6 +205,16 @@
    pref_change_registrar_.Add(prefs::kAdditionalDnsQueryTypesEnabled,
                               pref_callback);
    pref_change_registrar_.Add(prefs::kHappyEyeballsV3Enabled, pref_callback);
 +  pref_change_registrar_.Add("loafer.dns.insecure_names", pref_callback);
++  // Loafer (LOAF-689): "Retry without private DNS" listed a host, or a
++  // private window took its own with it. Not as Loafer quits.
++  loafer::dns_retry::SetChangedCallback(base::BindRepeating(
++      [](const base::RepeatingClosure& send) {
++        if (!browser_shutdown::HasShutdownStarted()) {
++          send.Run();
++        }
++      },
++      pref_callback));
  
    parental_controls_delay_timer_.Start(
        FROM_HERE, kParentalControlsCheckDelay,
-@@ -230,6 +231,8 @@
+@@ -217,7 +229,9 @@
+ #endif
+ }
+ 
+-StubResolverConfigReader::~StubResolverConfigReader() = default;
++StubResolverConfigReader::~StubResolverConfigReader() {
++  loafer::dns_retry::SetChangedCallback({});  // Loafer (LOAF-689)
++}
+ 
+ // static
+ void StubResolverConfigReader::RegisterPrefs(PrefRegistrySimple* registry) {
+@@ -230,6 +244,8 @@
    registry->RegisterBooleanPref(prefs::kBuiltInDnsClientEnabled, false);
    registry->RegisterBooleanPref(prefs::kAdditionalDnsQueryTypesEnabled, true);
    registry->RegisterBooleanPref(prefs::kHappyEyeballsV3Enabled, false);
@@ -17,7 +47,7 @@
  }
  
  SecureDnsConfig StubResolverConfigReader::GetSecureDnsConfiguration(
-@@ -469,6 +472,16 @@
+@@ -469,6 +485,21 @@
          insecure_dns_mode, GetHappyEyeballsV3Enabled(), secure_dns_mode,
          doh_config, additional_dns_query_types_enabled,
          fallback_doh_nameservers);
@@ -29,6 +59,11 @@
 +      if (v.is_string()) {
 +        loafer_names.push_back(v.GetString());
 +      }
++    }
++    // And this session's "Retry without private DNS" (LOAF-9): those
++    // names alone, not all their pages ask for (LOAF-689).
++    for (std::string& name : loafer::dns_retry::Names()) {
++      loafer_names.push_back(std::move(name));
 +    }
 +    content::GetNetworkService()->LoaferSetInsecureDnsNames(loafer_names);
    }

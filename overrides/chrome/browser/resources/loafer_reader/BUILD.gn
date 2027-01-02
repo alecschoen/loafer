@@ -1,0 +1,17 @@
+# Loafer's reader view (LOAF-600): the scripts loafer::reader runs in a page
+# (chrome/browser/ui/loafer/shell/reader.cc).
+import("//tools/grit/grit_rule.gni")
+
+grit("resources") {
+  source = "loafer_reader_resources.grd"
+  inputs = [
+    "//third_party/readability/modded_src/Readability.js",
+    "offer.js",
+    "reader.js",
+  ]
+  outputs = [
+    "grit/loafer_reader_resources.h",
+    "loafer_reader_resources.pak",
+  ]
+  output_dir = "$root_gen_dir/chrome"
+}

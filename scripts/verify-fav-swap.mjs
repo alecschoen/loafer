@@ -2,7 +2,7 @@
 // Platforms: linux win
 // The favourites changing with the profile (LOAF-420). With "Each its own"
 // favourites (LOAF-380), a space switch to another profile brings that
-// profile's list; it used to swap in one frame. Alec's pick, "keep what's
+// profile's list; it used to swap in one frame. The maintainer's pick, "keep what's
 // shared": a site both lists have glides from its old place to its new one,
 // the others fade out and in. Home and Lab are on the default profile, Work
 // on its own; GitHub is in both lists, fourth in one and second in the other.

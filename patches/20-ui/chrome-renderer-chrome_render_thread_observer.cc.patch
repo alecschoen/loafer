@@ -1,0 +1,28 @@
+--- a/chrome/renderer/chrome_render_thread_observer.cc
++++ b/chrome/renderer/chrome_render_thread_observer.cc
+@@ -46,6 +46,7 @@
+ #include "net/base/net_errors.h"
+ #include "third_party/blink/public/common/associated_interfaces/associated_interface_registry.h"
+ #include "third_party/blink/public/common/features.h"
++#include "third_party/blink/public/common/loafer/picture_noise.h"
+ #include "third_party/blink/public/platform/web_string.h"
+ #include "third_party/blink/public/platform/web_url.h"
+ #include "third_party/blink/public/web/web_document.h"
+@@ -225,6 +226,17 @@
+   dynamic_params_ = std::move(params);
+ }
+ 
++// Loafer: harder to recognise (LOAF-629).
++void ChromeRenderThreadObserver::SetPictureNoise(
++    chrome::mojom::PictureNoisePtr noise) {
++  if (noise) {
++    blink::loafer::SetPictureNoise(std::move(noise->secret),
++                                   std::move(noise->sites_off));
++  } else {
++    blink::loafer::SetPictureNoise({}, {});
++  }
++}
++
+ void ChromeRenderThreadObserver::SetConfigurationOnProcessLockUpdate(
+     chrome::mojom::StaticParamsPtr params) {
+   // Ensure static renderer configuration parameters are set once.

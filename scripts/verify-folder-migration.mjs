@@ -2,8 +2,8 @@
 // Platforms: linux win
 // Folders moved from Today to the pinned area (LOAF-82). A profile saved
 // before then has folders that held tabs; on load they are dissolved, as
-// Alec chose -- no folder anywhere -- and the pins stay, in the pinned area's
-// top level, in their order.
+// the maintainer chose -- no folder anywhere -- and the pins stay, in the
+// pinned area's top level, in their order.
 //
 //   node scripts/verify-folder-migration.mjs <devtools-port>
 // Run against a profile seeded with an old-style folder (verify-sidebar.sh).

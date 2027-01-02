@@ -31,19 +31,30 @@ namespace {
 
 // A list's text as the engines get it: the update if there's one newer than
 // the shipped list and with at least half its rules (one cut short is
-// ignored), else the shipped one.
+// ignored, and so is a damaged one, LOAF-684), else the shipped one.
 std::string ListText(const ListInfo& list, Service::ListState* state) {
   std::string shipped;
   if (!ReadShipped(list.file, &shipped)) {
     LOG(WARNING) << "Loafer ad blocker: no shipped " << list.file;
+  }
+  if (!IsText(shipped)) {
+    LOG(WARNING) << "Loafer ad blocker: the shipped " << list.file
+                 << " is damaged";
+    shipped.clear();
   }
   state->id = list.id;
   state->version = ListVersion(shipped).value_or(0);
   std::string update;
   if (base::ReadFileToString(DownloadedDir().AppendASCII(list.file), &update)) {
     const uint64_t version = ListVersion(update).value_or(0);
-    if (version > state->version &&
-        RuleCount(update) * 2 >= RuleCount(shipped)) {
+    if (!IsText(update)) {
+      LOG(WARNING) << "Loafer ad blocker: the update of " << list.file
+                   << " is damaged, not used";
+    } else if (IsFromTheFuture(version)) {
+      LOG(WARNING) << "Loafer ad blocker: the update of " << list.file
+                   << " is dated in the future, not used";
+    } else if (version > state->version &&
+               RuleCount(update) * 2 >= RuleCount(shipped)) {
       state->version = version;
       state->downloaded = true;
       return update;
@@ -82,11 +93,14 @@ void AppendSelectors(const rust::Vec<rust::String>& selectors,
   }
 }
 
+// A name that isn't text is left out: no rule can name it (LOAF-684).
 rust::Vec<rust::String> ToRust(const std::vector<std::string>& in) {
   rust::Vec<rust::String> out;
   out.reserve(in.size());
   for (const std::string& s : in) {
-    out.push_back(rust::String(s));
+    if (IsText(s)) {
+      out.push_back(rust::String(s));
+    }
   }
   return out;
 }
@@ -178,6 +192,9 @@ Kind Service::Check(const GURL& url,
   }
   const std::string& spec = url.spec();
   const std::string& source_spec = source.spec();
+  if (!IsText(spec) || !IsText(source_spec) || !IsText(type)) {
+    return Kind::kNone;
+  }
   const rust::Str u(spec.data(), spec.size());
   const rust::Str s(source_spec.data(), source_spec.size());
   const rust::Str t(type.data(), type.size());
@@ -192,7 +209,7 @@ Kind Service::Check(const GURL& url,
 
 Service::PageCosmetic Service::Cosmetic(std::string_view url) const {
   PageCosmetic out;
-  if (!ready()) {
+  if (!ready() || !IsText(url)) {
     return out;
   }
   const rust::Str u(url.data(), url.size());
@@ -263,6 +280,11 @@ void Service::Load() {
         // The scriptlets and redirect resources: the shipped file only.
         std::string resources;
         ReadShipped(kResourcesFile, &resources);
+        if (!IsText(resources)) {
+          LOG(WARNING) << "Loafer ad blocker: the shipped " << kResourcesFile
+                       << " is damaged";
+          resources.clear();
+        }
         const auto str = [](const std::string& s) {
           return rust::Str(s.data(), s.size());
         };

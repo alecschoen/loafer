@@ -1,0 +1,20 @@
+--- a/content/browser/storage_partition_impl.cc
++++ b/content/browser/storage_partition_impl.cc
+@@ -109,6 +109,7 @@
+ #include "content/public/browser/content_browser_client.h"
+ #include "content/public/browser/cookie_access_details.h"
+ #include "content/public/browser/dom_storage_context.h"
++#include "content/public/browser/loafer_space_storage.h"
+ #include "content/public/browser/login_delegate.h"
+ #include "content/public/browser/network_service_instance.h"
+ #include "content/public/browser/permission_controller.h"
+@@ -1505,6 +1506,9 @@
+ 
+   platform_notification_context_ = new PlatformNotificationContextImpl(
+       path, browser_context_, service_worker_context_);
++  // Loafer (LOAF-696): ids from a space's own storage say so.
++  platform_notification_context_->notification_id_generator()
++      ->set_loafer_mark(LoaferNotificationMark(config_));
+   platform_notification_context_->Initialize();
+ 
+   devtools_background_services_context_ =

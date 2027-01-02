@@ -9,9 +9,9 @@
 +#include "chrome/browser/ui/loafer/adblock/tracker_warning.h"
 +#include "chrome/browser/ui/loafer/dns/dns_names.h"
 +#include "chrome/browser/ui/loafer/shell/blocked_pages.h"
-+#include "chrome/browser/ui/loafer/dns/dns_retry.h"
 +#include "chrome/browser/ui/loafer/shell/page_colors.h"
 +#include "chrome/browser/ui/loafer/shell/shell_prefs.h"
++#include "chrome/browser/ui/loafer/spaces/space_storage.h"
  #include "chrome/browser/content_settings/cookie_settings_factory.h"
  #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
  #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service.h"
@@ -113,7 +113,24 @@
  #if BUILDFLAG(IS_ANDROID)
    // Handler to rewrite chrome://newtab on Android.
    handler->AddHandlerPair(&chrome::android::HandleAndroidNativePageURL,
-@@ -5816,6 +5887,23 @@
+@@ -5763,6 +5834,16 @@
+                             params.url, params.transition);
+   nav_params.FillNavigateParamsFromOpenURLParams(params);
+ 
++  // Loafer (LOAF-696): in a space with the worker's own logins, or not at
++  // all.
++  if (!loafer::AimAtStorage(
++          nav_params,
++          browser_context->GetStoragePartition(site_instance)->GetConfig(),
++          params.initiator_origin ? params.initiator_origin->GetURL()
++                                  : GURL())) {
++    std::move(callback).Run(nullptr);
++    return;
++  }
+   Navigate(&nav_params);
+   std::move(callback).Run(nav_params.navigated_or_inserted_contents);
+ #endif
+@@ -5816,6 +5897,25 @@
  void ChromeContentBrowserClient::CreateThrottlesForNavigation(
      content::NavigationThrottleRegistry& registry) {
    CreateAndAddChromeThrottlesForNavigation(registry);
@@ -122,6 +139,8 @@
 +  loafer::blocked_pages::MaybeAddThrottle(registry);
 +  // Loafer (LOAF-421): a tracker's site warns before it opens.
 +  loafer::adblock::MaybeAddTrackerWarning(registry);
++  // Loafer (LOAF-681): a link from a file goes to its space's storage.
++  loafer::MaybeAddStorageThrottle(registry);
 +  // Loafer (LOAF-412): the names a tab's lookups couldn't find, for
 +  // its site controls' "Use normal DNS for it".
 +  loafer::dns_names::WatchFailures(
@@ -137,20 +156,7 @@
  }
  
  void ChromeContentBrowserClient::CreateThrottlesForCommitWithoutUrlLoader(
-@@ -6314,6 +6402,12 @@
-           wc_getter.Run()));
- #endif
- 
-+  // Loafer (LOAF-9): a host listed by "Retry without private DNS".
-+  if (auto dns_retry_throttle =
-+          loafer::dns_retry::MaybeCreateThrottle(browser_context, request.url)) {
-+    result.push_back(std::move(dns_retry_throttle));
-+  }
-+
- #if BUILDFLAG(ENABLE_REQUEST_HEADER_INTEGRITY)
-   if (request_header_integrity::RequestHeaderIntegrityURLLoaderThrottle::
-           IsFeatureEnabled()) {
-@@ -7023,6 +7117,11 @@
+@@ -7023,6 +7123,11 @@
        frame, type == URLLoaderFactoryType::kNavigation, request_initiator,
        isolation_info, factory_builder);
  
@@ -162,22 +168,7 @@
  #if BUILDFLAG(ENABLE_CAPTIVE_PORTAL_DETECTION)
    if (disable_secure_dns) {
      WebContents* web_contents = WebContents::FromRenderFrameHost(frame);
-@@ -7033,6 +7132,14 @@
-             ->is_captive_portal_window();
-   }
- #endif
-+  // Loafer (LOAF-9): a listed host's documents load their subresources
-+  // without DoH too. They come from the renderer, which can't ask per
-+  // request, so it's the whole factory.
-+  if (disable_secure_dns && type == URLLoaderFactoryType::kDocumentSubResource &&
-+      loafer::dns_retry::IsAllowed(browser_context,
-+                                   request_initiator.GetURL())) {
-+    *disable_secure_dns = true;
-+  }
- 
- #if BUILDFLAG(IS_MAC)
-   // WARNING: This factory blocks certain requests from going out via the
-@@ -9027,6 +9134,11 @@
+@@ -9027,6 +9132,11 @@
  
  bool ChromeContentBrowserClient::ShouldPreconnectNavigation(
      content::RenderFrameHost* render_frame_host) {

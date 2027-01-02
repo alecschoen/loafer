@@ -169,7 +169,7 @@ BRANDED_STRING_FILES = [
 
 
 def process_names(root, lower, app_id):
-    """The names the desktop sees (LOAF-179, Alec 2026-09-28). A Linux process
+    """The names the desktop sees (LOAF-179, 2026-09-28). A Linux process
     is named after its executable, and every helper is exec'd from the same
     file, so all ~20 processes said "chrome"; the crash handler
     "chrome_crashpad". And GetAppName() gave systemd's scope

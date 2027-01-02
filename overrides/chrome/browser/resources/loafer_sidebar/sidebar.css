@@ -25,7 +25,7 @@
   /* Where a dragged row lands (LOAF-354): the shade of the space sheet's
      scrollbar, the white laid over the space's colour that the text boxes
      are, so it is the space's own. Made from the space's colour halfway to
-     its text, it read as the text colour (Alec, 2026-10-22). */
+     its text, it read as the text colour (2026-10-22). */
   --drop-line: var(--field);
 }
 
@@ -40,7 +40,7 @@
 }
 
 /* Scrollbars fit the space (LOAF-81): a slim rounded thumb in the text boxes'
-   own field colour, so it reads as part of the same set (Alec, 2026-09-23),
+   own field colour, so it reads as part of the same set (2026-09-23),
    on no track, with no arrow buttons. Chromium's default
    was a white track and a grey thumb with arrows. The standard properties
    (scrollbar-width: thin, scrollbar-color) still drew small arrows, and
@@ -615,7 +615,7 @@ button {
   gap: 2px;
 }
 
-/* One scroller for the pins and Today (LOAF-355, Alec's pick of the
+/* One scroller for the pins and Today (LOAF-355, the maintainer's pick of the
    mockups): they scroll together under the space's head. Nothing in it
    shrinks -- rows kept squashing to half their height before anything
    scrolled, and the pins spilled out over Today and the footer -- so a full
@@ -746,7 +746,7 @@ button {
 }
 
 /* Unloaded (LOAF-233): no page running until it's opened. Only the icon
-   fades (Alec's pick E of six mockups); the title stays as it is. A pin
+   fades (the maintainer's pick E of six mockups); the title stays as it is. A pin
    fades nothing, closed or with its tab unloaded (LOAF-387). */
 .tab.unloaded:not(.pin-slot) .fi {
   opacity: .45;
@@ -942,10 +942,10 @@ button {
   display: block;
 }
 
-/* The row's sound and buttons float over the title's end (LOAF-227, Alec's
-   option B): the title has the row's whole width, and fades out beneath
-   what shows instead of keeping room for buttons that are hidden. A hidden
-   button takes no room in the cluster, so what shows sits at the right
+/* The row's sound and buttons float over the title's end (LOAF-227, the
+   maintainer's option B): the title has the row's whole width, and fades out
+   beneath what shows instead of keeping room for buttons that are hidden. A
+   hidden button takes no room in the cluster, so what shows sits at the right
    edge as before; nothing moves on hover. --fade is how much of the title's
    end is under the cluster: 24px a button or the sound cell, 2px between,
    and past the end (no fade) with nothing there. A mask, not a colour laid
@@ -1094,7 +1094,7 @@ body.private .tab.snd-on { --fade: 50px; }
   min-width: 0;
 }
 
-/* The move question (LOAF-301, Alec's M1): a short question on top, one
+/* The move question (LOAF-301, the maintainer's M1): a short question on top, one
    plain sentence, the buttons on a row of their own -- in the undo bar's
    card, where it goes. */
 .move-ask {
@@ -1249,7 +1249,7 @@ body.dragging .tab:hover {
 
 /* A split's two tabs (LOAF-113): side by side in one row, as Arc has them,
    left or top half first -- two plain rows with a little room between, no
-   card or line of their own (Alec, 2026-09-28). On screen, the split lights
+   card or line of their own (2026-09-28). On screen, the split lights
    both, each as a selected row. */
 .tab.split-pill {
   flex-direction: row;
@@ -1289,7 +1289,7 @@ body.dragging .tab:hover {
 }
 
 /* Where a dragged row lands, in Today and in the pinned area alike
-   (LOAF-354, Alec's pick of the mockups): the rows part a little and a
+   (LOAF-354, the maintainer's pick of the mockups): the rows part a little and a
    rounded line in the gap marks the place, at the row's depth. The line is
    the space sheet's scrollbar's shade, set at the top as --drop-line. */
 .tab.drop-slot,
@@ -1755,9 +1755,9 @@ body.sheet-open footer {
   gap: 6px;
 }
 
-/* The space's profile as chips (LOAF-301, Alec's E2): each with its colour
-   and initial, the space's own filled in white; "＋ New" turns into a chip
-   to type the name into. */
+/* The space's profile as chips (LOAF-301, the maintainer's E2): each with its
+   colour and initial, the space's own filled in white; "＋ New" turns into a
+   chip to type the name into. */
 .pchips {
   display: flex;
   flex-wrap: wrap;
@@ -1956,7 +1956,7 @@ body.sheet-open footer {
 }
 
 /* The icon picker: a plain grid, because a text field asking for an emoji
-   means finding the system picker first (Alec, 2026-09-22). Line icons on the
+   means finding the system picker first (2026-09-22). Line icons on the
    first tab, emoji on the second (LOAF-74). */
 .icon-picker {
   display: grid;
@@ -2216,7 +2216,7 @@ body.sheet-open footer {
                               transparent calc(100% - var(--fade)));
 }
 
-/* New subfolder and Delete float over the name's end (LOAF-501, Alec's
+/* New subfolder and Delete float over the name's end (LOAF-501, the maintainer's
    pick, as tabs' did in LOAF-227): the name has the row's whole width, and
    fades out beneath them on hover instead of keeping 68px for two buttons
    hidden at rest. */
@@ -2351,7 +2351,7 @@ body.dragging:not(.space-reorder) .pinned-list .hint {
 /* The sidebar's menus are the space's own colour (for a gradient, the colour
    the sidebar is made from), set off by the shadow and a hairline edge. They
    were the colour pushed 10% towards the text colour, which read as a darker
-   panel on a light space (Alec, 2026-09-23). */
+   panel on a light space (2026-09-23). */
 .ctx {
   position: fixed;
   z-index: 30;
@@ -2661,7 +2661,7 @@ body.dragging:not(.space-reorder) .pinned-list .hint {
 }
 
 /* A favourite dragged into another place (LOAF-357): its place an empty
-   tile in the tiles' own shade (Alec: "keep same as tiles"), it lifted as a
+   tile in the tiles' own shade ("keep same as tiles"), it lifted as a
    dragged tab is. */
 .favs .fav.held,
 .favs .fav.held:hover {
@@ -2750,7 +2750,7 @@ footer .sp.drop-after {
   display: none;
 }
 
-/* No "Pinned" heading and no empty-state prose (Alec, 2026-09-22): the space
+/* No "Pinned" heading and no empty-state prose (2026-09-22): the space
    speaks for itself, and the text was there permanently for the sake of a
    gesture that happens rarely.
 
@@ -2779,7 +2779,7 @@ body.dragging:not(.space-reorder) .pinned-list {
 
 /* Window controls. The frame draws none: these run the same browser commands
    over the sidebar's existing command channel, and sit above the nav row so
-   they are never over a web page (Alec, 2026-09-22).
+   they are never over a web page (2026-09-22).
 
    The gaps and 8px around the three are theirs too, not the bar's (LOAF-591):
    over a drag area the page gets no pointer, so crossing a gap put them out
@@ -2910,18 +2910,18 @@ body.swiping > :is(header, .favs, .undo, footer) {
   color: var(--text);
 }
 
-/* A private window (LOAF-140) is only the tabs open in it (Alec,
-   2026-09-28): its masked "Private" head, New Tab, the tabs. No favourites,
+/* A private window (LOAF-140) is only the tabs open in it
+   (2026-09-28): its masked "Private" head, New Tab, the tabs. No favourites,
    no pinned section, no divider or Clear, and no pin buttons -- the browser
    refuses pins there anyway. The black, the mask and "Private" say what it
-   is; a second mark in the top row was one too many (Alec). */
+   is; a second mark in the top row was one too many. */
 body.private .favs,
 body.private .pinned-list,
 body.private .divider,
 body.private .tab .x.pin { display: none; }
 
 /* Downloads (LOAF-83): a sheet like one more space, left of the first
-   (Alec, 2026-09-29). It lies over the favourites and the space's own area
+   (2026-09-29). It lies over the favourites and the space's own area
    -- sidebar.ts sets its top and bottom to theirs and the end of Today --
    under the top bar and footer, which stay. Sliding in or out it follows
    --swipe-x as a space does; open, what it covers is hidden but kept laid
@@ -3179,10 +3179,29 @@ body.private .dl-sheet .dl-divider {
   background: var(--pill);
 }
 
-/* The footer's button (LOAF-83): a ring round it while something
-   downloads, spinning when the size isn't known; a dot once one has
-   finished and the sheet hasn't been opened since. It only changes -- the
-   sheet doesn't open by itself (Alec). */
+/* It asks (LOAF-671): the name and where it is from have the row's width, its
+   two buttons under them. */
+.dl.ask {
+  flex-wrap: wrap;
+  row-gap: 7px;
+  padding: 8px 8px 8px 10px;
+  background: var(--hover);
+}
+
+.dl.ask .dl-acts {
+  flex: 1 0 100%;
+  gap: 6px;
+}
+
+.dl.ask .dl-ask {
+  flex: 1;
+  height: 28px;
+  color: var(--text);
+}
+
+/* The footer's button (LOAF-83): a dot once a download has finished and the
+   sheet hasn't been opened since. While one runs the card above the footer
+   says so, and nothing is shown twice (LOAF-666). */
 #downloads {
   position: relative;
 }
@@ -3190,59 +3209,6 @@ body.private .dl-sheet .dl-divider {
 #downloads.open {
   background: var(--pill);
   color: var(--text);
-}
-
-.dl-ring {
-  position: absolute;
-  inset: 0;
-  width: 30px;
-  height: 30px;
-  display: none;
-  fill: none;
-  stroke-width: 2;
-  transform: rotate(-90deg);
-  pointer-events: none;
-}
-
-.dl-ring .track {
-  stroke: var(--field);
-}
-
-.dl-ring .bar {
-  stroke: var(--text);
-  stroke-linecap: round;
-  stroke-dasharray: var(--dl-p, 0) 100;
-  transition: stroke-dasharray .25s linear;
-}
-
-#downloads.running {
-  color: var(--text);
-}
-
-#downloads.running .dl-ring {
-  display: block;
-}
-
-#downloads.running .ic {
-  width: 12px;
-  height: 12px;
-}
-
-#downloads.paused .dl-ring .bar {
-  opacity: .5;
-}
-
-#downloads.unknown .dl-ring {
-  animation: dl-spin 1s linear infinite;
-}
-
-#downloads.unknown .dl-ring .bar {
-  stroke-dasharray: 25 100;
-}
-
-@keyframes dl-spin {
-  from { transform: rotate(-90deg); }
-  to { transform: rotate(270deg); }
 }
 
 .dl-dot {
@@ -3364,6 +3330,130 @@ body.private .dl-sheet .dl-divider {
 .wn-card:hover .wn-x,
 .wn-card:focus-within .wn-x {
   opacity: 1;
+}
+
+/* What is downloading (LOAF-666). Its numbers keep their places as they
+   count, and its buttons take their room only once it is pointed at. */
+.dl-card .wn-sub {
+  font-variant-numeric: tabular-nums;
+}
+
+.dl-card-acts {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+
+.dl-card:not(.done, :hover, :focus-within) .dl-card-acts {
+  display: none;
+}
+
+.dl-card .x {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--loafer-radius-sm);
+  color: var(--text-dim);
+}
+
+.dl-card .x .ic {
+  width: 16px;
+  height: 16px;
+}
+
+.dl-card .x:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.dl-card .dl-ask {
+  height: 26px;
+  padding: 0 11px;
+  border-radius: var(--loafer-radius-sm);
+  background: var(--field);
+  font-size: var(--loafer-text-small);
+}
+
+.dl-card .dl-ask:hover {
+  background: var(--pill);
+}
+
+/* A card that asks (LOAF-671), or tells more than a line holds (LOAF-672):
+   its text wraps, its buttons under it, always there. */
+.wn-card.ask {
+  flex-wrap: wrap;
+  row-gap: 8px;
+  padding: 10px;
+  align-items: flex-start;
+}
+
+.wn-card.ask .wn-text {
+  gap: 2px;
+}
+
+.wn-card.ask .wn-title,
+.wn-card.ask .wn-sub {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.wn-card.ask .wn-sub {
+  line-height: 1.35;
+}
+
+.wn-card.ask .dl-card-acts {
+  display: flex;
+  /* Last: the update card's x stays on the first line. */
+  order: 1;
+  flex: 1 0 100%;
+  gap: 6px;
+}
+
+.wn-card.ask .dl-ask {
+  flex: 1;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: var(--loafer-radius-sm);
+  background: var(--field);
+  color: var(--text);
+  font-size: var(--loafer-text-small);
+}
+
+.wn-card.ask .dl-ask:hover {
+  background: var(--pill);
+}
+
+.up-card:not(.ask) .dl-card-acts,
+.dl-card.ask .dl-line {
+  display: none;
+}
+
+.dl-line {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: var(--dl-p, 0%);
+  height: 3px;
+  background: var(--text);
+  opacity: .75;
+  transition: width .25s linear;
+}
+
+.dl-card.paused .dl-line {
+  opacity: .35;
+}
+
+/* Its size isn't known: a piece of the line, back and forth. */
+.dl-card.unknown .dl-line {
+  width: 25%;
+  animation: dl-line 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes dl-line {
+  to {
+    left: 75%;
+  }
 }
 
 /* The time left, running down along the card's foot. */
@@ -3848,7 +3938,7 @@ footer.drop-moving :is(.sp.on, #downloads.open) {
   box-shadow: none;
 }
 
-/* Reduced, not off (Alec, LOAF-176): no movement, a short fade instead. A
+/* Reduced, not off (LOAF-176): no movement, a short fade instead. A
    press dims rather than gives; the ghost stays upright. */
 @media (prefers-reduced-motion: reduce) {
   :where(.nb, .sp, .newtab, .tab:not(.split-pill), .folder, .fav, .undo-btn, .divider .clear) {

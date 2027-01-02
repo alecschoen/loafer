@@ -24,7 +24,7 @@
 # shows. The commit and Chromium's version are in the package's description.
 # Packages before LOAF-220 carried Chromium's (154.0.8037.57-5), which pacman
 # ranks above 0.x: the first of these installs on a machine with an old one
-# as a "downgrade", once. Alec chose that over an epoch.
+# as a "downgrade", once. The maintainer chose that over an epoch.
 # Nothing is compiled: the files are the ones Chromium's own Linux installer
 # ships (chrome/installer/linux/common/installer.py), staged with reflink
 # copies, and makepkg strips and packs them. The build is portable to any

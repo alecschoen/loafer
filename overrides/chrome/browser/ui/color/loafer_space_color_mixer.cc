@@ -298,8 +298,8 @@ void AddLoaferSpaceColorMixer(ui::ColorProvider* provider,
   const auto [on, dim, line, field, pill, hover, chosen, on_chosen] =
       PaletteOf(bg, light, look, 0.62f);
   // Text in bubbles, dialogs and bars: the sidebar's, as it is (LOAF-166,
-  // Alec's choice). It used to be pushed until it read at 4.5:1 (LOAF-131),
-  // which turned white on a mid blue near-black beside a white-text
+  // the maintainer's choice). It used to be pushed until it read at 4.5:1
+  // (LOAF-131), which turned white on a mid blue near-black beside a white-text
   // sidebar; the labels' own push to 4.5:1 is off in a space-coloured
   // window too (ui/views/controls/label.cc, gen-shell.py). The cost, taken
   // knowingly: a mid-tone space's popups read like its sidebar, about 3:1.
@@ -313,7 +313,7 @@ void AddLoaferSpaceColorMixer(ui::ColorProvider* provider,
 
   // The grip in a split's gap (LOAF-175): a selected row's colour, as the
   // sidebar's resize handle is. The empty window's shade was all but
-  // invisible on a light space (Alec, 2026-09-28).
+  // invisible on a light space (2026-09-28).
   mixer[kColorSidePanelHoverResizeAreaHandle] = {pill};
 
 #if BUILDFLAG(IS_WIN)
@@ -390,6 +390,8 @@ void AddLoaferSpaceColorMixer(ui::ColorProvider* provider,
   mixer[ui::kColorButtonBackgroundTonalFocused] = {hover};
   mixer[ui::kColorButtonBackgroundTonalDisabled] = {field};
   mixer[ui::kColorButtonForegroundTonal] = {text};
+  // The x of a message at the page's bottom; ToastView has the rest.
+  mixer[ui::kColorToastForeground] = {text};
 
   // Fields in a bubble (a bookmark's name) and in the find bar.
   mixer[ui::kColorTextfieldBackground] = {field};

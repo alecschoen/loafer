@@ -11,6 +11,10 @@
 //  - A certificate warning (a local HTTPS server with a self-signed
 //    certificate): in the space's colours too, its icon shield-alert in red.
 //  - loafer://connection-help: in the space's colours.
+//  - The padlock in the sidebar's search bar (LOAF-678): shown on an https
+//    page with a good certificate; on a certificate warning, and on the page
+//    behind it once gone past, a warning sign; on an https address that
+//    can't be reached, neither.
 //  - A tab showing the error page, moved to another space through its menu
 //    in the sidebar: the page takes the new space's colours without a reload
 //    (LOAF-307); and the offline page's game sprites are recoloured, each
@@ -18,12 +22,17 @@
 //  - The offline page's game with the desktop in dark mode: Chromium's
 //    dark-mode inversion of the game's canvas is off on a tinted page, so
 //    the recoloured sprites aren't turned into their opposites.
+//  - Texts that named Chromium say Loafer, in English, Finnish and Korean,
+//    whose endings go onto the name (LOAF-695): the page on a managed
+//    browser, the one on certificates that watch the network, and the list
+//    on a page that keeps crashing.
 // And a crashed tab (loafer://crash) is screenshotted from the window dump,
 // with the knocked-out file, and on the gradient space it paints the
 // gradient: green near the top of the page, purple near the bottom. Screenshots go to <outdir> when given.
 //
 //   node scripts/verify-error-page.mjs <chrome binary> <port> [outdir]
 import {execFileSync, spawn} from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import https from 'node:https';
 import os from 'node:os';
@@ -144,6 +153,10 @@ for (const sp of SPACES) {
   check(!!r, `a certificate warning has the space's colours on it${r ? '' : ' (no loafer-space class)'}`);
   if (r) {
     check(/svg/.test(r.mask) && near(rgba(r.iconColor), hexRgb(r.warn)), `its icon is shield-alert in red (${r.mask}, ${r.iconColor}, want ${r.warn})`);
+    // Chromium's texts, saying Loafer (LOAF-668): the folded ones too.
+    const said = await c.eval(`(() => { const text = [...document.querySelectorAll('body *:not(script, style)')].filter(e => !e.closest('.hidden:not(#details)')).flatMap(e => [...e.childNodes]).filter(n => n.nodeType === 3).map(n => n.data).join(' ');
+        return {names: [...text.matchAll(/\\S+ \\S+ (Chromium|Loafer)\\b/g)].map(m => m[0]), left: [...text.matchAll(/.{0,60}(Chromium|Chrome)\\b.{0,30}/g)].map(m => m[0])}; })()`);
+    check(said && !said.left.length && said.names.length > 0, `it calls the browser Loafer (${JSON.stringify(said)})`);
     await shot('ssl-warning');
   }
   // The connection help page.
@@ -172,6 +185,59 @@ for (const sp of SPACES) {
   c.close();
   const b = cdp((await (await fetch(`http://127.0.0.1:${PORT}/json/version`)).json()).webSocketDebuggerUrl); await b.ready;
   await quitCleanly(child, log, check, sp.key, () => b.send('Browser.close'));
+  child = null;
+}
+console.log('>> the padlock');
+{
+  // good.test's certificate passes because its key is named on the command line.
+  execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2',
+    '-subj', '/CN=good.test', '-addext', 'subjectAltName=DNS:good.test', '-keyout', path.join(TMP, 'good-key.pem'), '-out', path.join(TMP, 'good-cert.pem')], {stdio: 'ignore'});
+  const goodCert = fs.readFileSync(path.join(TMP, 'good-cert.pem'));
+  const spki = crypto.createHash('sha256').update(new crypto.X509Certificate(goodCert).publicKey.export({type: 'spki', format: 'der'})).digest('base64');
+  const good = https.createServer({key: fs.readFileSync(path.join(TMP, 'good-key.pem')), cert: goodCert},
+    (req, res) => { res.writeHead(200, {'content-type': 'text/html'}); res.end('<title>good</title><p>a good certificate'); });
+  await new Promise(r => good.listen(0, '127.0.0.1', r));
+  const profile = fs.mkdtempSync(path.join(TMP, 'p-lock-'));
+  const log = path.join(TMP, 'chrome-lock.log');
+  child = spawn(BIN, [
+    '--ozone-platform=headless', '--no-sandbox', '--disable-gpu', '--test-type', '--disable-audio-output',
+    '--enable-features=LoaferShell', '--password-store=basic', '--loafer-no-animations', `--user-data-dir=${profile}`, `--remote-debugging-port=${PORT}`, '--no-first-run',
+    '--no-default-browser-check', '--window-size=1200,800', `--ignore-certificate-errors-spki-list=${spki}`,
+    '--host-resolver-rules=MAP bad.test 127.0.0.1, MAP good.test 127.0.0.1, MAP * ~NOTFOUND',
+  ], {stdio: ['ignore', fs.openSync(log, 'w'), fs.openSync(log, 'a')]});
+  await until(() => fetch(`http://127.0.0.1:${PORT}/json/version`).then(r => r.ok), 30000);
+  await sleep(1500);
+  const t = await (await fetch(`http://127.0.0.1:${PORT}/json/new?about:blank`, {method: 'PUT'})).json();
+  const c = cdp(t.webSocketDebuggerUrl); await c.ready;
+  await c.send('Page.bringToFront');
+  const sb = await until(async () => (await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json()).find(x => (x.url || '').startsWith('chrome://loafer-sidebar')));
+  const s = cdp(sb.webSocketDebuggerUrl); await s.ready;
+  const LOCK = `JSON.stringify({host: document.querySelector('#urlchip').textContent.trim(), mark: document.querySelector('#urlchip').dataset.security})`;
+  // The mark once the address beside it is `host`'s and has settled.
+  const mark = async host => {
+    await until(async () => JSON.parse(await s.eval(LOCK)).host.includes(host));
+    await sleep(700);
+    return JSON.parse(await s.eval(LOCK) ?? '{}');
+  };
+  await c.send('Page.navigate', {url: `https://good.test:${good.address().port}/`});
+  let m = await mark('good.test');
+  check(m.mark === 'secure', `a good certificate: the padlock (${JSON.stringify(m)})`);
+  await c.send('Page.navigate', {url: `https://bad.test:${TLS_PORT}/`});
+  m = await mark('bad.test');
+  check(m.mark === 'insecure', `the certificate warning: a warning sign, no padlock (${JSON.stringify(m)})`);
+  await c.eval(`document.querySelector('#details-button').click(), document.querySelector('#proceed-link').click(), 1`);
+  const past = await until(() => c.eval(`document.body.textContent.includes('past the warning')`));
+  m = await mark('bad.test');
+  check(past && m.mark === 'insecure', `gone past it: still the warning sign (${past ? 'the page is there' : 'the page never came'}, ${JSON.stringify(m)})`);
+  await c.send('Page.navigate', {url: 'https://nowhere.test/'});
+  m = await mark('nowhere.test');
+  check(m.mark === 'none', `an address that can't be reached: neither (${JSON.stringify(m)})`);
+  await c.send('Page.navigate', {url: `https://good.test:${good.address().port}/`});
+  m = await mark('good.test');
+  check(m.mark === 'secure', `back on the good one: the padlock again (${JSON.stringify(m)})`);
+  s.close(); c.close(); good.close();
+  const b = cdp((await (await fetch(`http://127.0.0.1:${PORT}/json/version`)).json()).webSocketDebuggerUrl); await b.ready;
+  await quitCleanly(child, log, check, 'the padlock', () => b.send('Browser.close'));
   child = null;
 }
 console.log('>> the colours follow the tab to another space, without a reload');
@@ -273,6 +339,68 @@ console.log('>> the colours follow the tab to another space, without a reload');
   oc.close();
   const b = cdp((await (await fetch(`http://127.0.0.1:${PORT}/json/version`)).json()).webSocketDebuggerUrl); await b.ready;
   await quitCleanly(child, log, check, 'move', () => b.send('Browser.close'));
+  child = null;
+}
+
+console.log('>> the pages say Loafer, in other languages too');
+for (const [lang, restart] of [['en-US', /^Restart Loafer$/], ['fi', /Loafer uudelleen/], ['ko', /^Loafer 다시/]]) {
+  const profile = fs.mkdtempSync(path.join(TMP, `p-${lang}-`));
+  const log = path.join(TMP, `chrome-${lang}.log`);
+  child = spawn(BIN, [
+    '--ozone-platform=headless', '--no-sandbox', '--disable-gpu', '--test-type', '--disable-audio-output',
+    '--enable-features=LoaferShell', '--password-store=basic', '--loafer-no-animations', `--user-data-dir=${profile}`, `--remote-debugging-port=${PORT}`, '--no-first-run',
+    '--no-default-browser-check', '--window-size=1200,800', '--disable-crash-reporter', `--enable-ui-devtools=${PORT + 2}`,
+    '--host-resolver-rules=MAP * ~NOTFOUND',
+  ], {stdio: ['ignore', fs.openSync(log, 'w'), fs.openSync(log, 'a')], env: {...process.env, LANGUAGE: lang.replace('-', '_')}});
+  await until(() => fetch(`http://127.0.0.1:${PORT}/json/version`).then(r => r.ok), 30000);
+  await sleep(1500);
+  const t = await (await fetch(`http://127.0.0.1:${PORT}/json/new?about:blank`, {method: 'PUT'})).json();
+  const c = cdp(t.webSocketDebuggerUrl); await c.ready;
+  for (const [host, what] of [['management', 'the page on a managed browser'], ['connection-monitoring-detected', 'the page on certificates that watch the network']]) {
+    await c.send('Page.navigate', {url: `chrome://${host}/`});
+    const text = await until(() => c.eval(`(() => {
+      if (location.host !== '${host}') return null;
+      let out = '';
+      const walk = n => { if (n.nodeType === 3) out += ' ' + n.data; else if (!/^(SCRIPT|STYLE)$/.test(n.nodeName)) { if (n.shadowRoot) walk(n.shadowRoot); n.childNodes.forEach(walk); } };
+      walk(document.body);
+      return /Chromium|Loafer/.test(out) ? out.replace(/\\s+/g, ' ') : null;
+    })()`)) || '';
+    check(/Loafer/.test(text) && !/Chromium/.test(text), `${lang}: ${what} (${(text.match(/.{0,25}(Chromium|Loafer).{0,15}/g) || ['nothing read']).join(' | ')})`);
+  }
+  // Crashed, reloaded and crashed again within ten seconds: the page then
+  // lists what to try. It is the browser's own, read from its views. The
+  // renderer's crash is in the log, so the quit isn't checked.
+  const cr = await (await fetch(`http://127.0.0.1:${PORT}/json/new?about:blank`, {method: 'PUT'})).json();
+  const k = cdp(cr.webSocketDebuggerUrl); await k.ready;
+  const ui = cdp(`ws://127.0.0.1:${PORT + 2}/0`); await ui.ready;
+  await ui.send('DOM.enable'); await ui.send('CSS.enable');
+  // Each step waits for the one before to show: a Release build's renderer
+  // takes seconds to go, and a reload sent before that is lost.
+  const texts = async () => {
+    const out = [], nodes = [];
+    const walk = (n, sad) => {
+      const a = n.attributes || [], cls = a[a.indexOf('class') + 1];
+      if (sad && cls === 'Label') nodes.push(n);
+      (n.children || []).forEach(k => walk(k, sad || cls === 'SadTabView'));
+    };
+    walk((await ui.send('DOM.getDocument', {depth: -1})).result.root, false);
+    for (const n of nodes) {
+      for (const m of (await ui.send('CSS.getMatchedStylesForNode', {nodeId: n.nodeId})).result?.matchedCSSRules || []) {
+        out.push(...m.rule.style.cssProperties.filter(p => p.name === 'Text').map(p => p.value));
+      }
+    }
+    return out;
+  };
+  k.send('Page.crash');
+  await until(async () => (await texts()).length, 20000);
+  k.send('Page.reload');
+  await until(async () => !(await texts()).length, 10000);
+  await sleep(500);
+  k.send('Page.crash');
+  const labels = await until(async () => { const out = await texts(); return out.length > 5 ? out : null; }, 20000) || [];
+  check(labels.some(l => restart.test(l)) && !labels.some(l => /Chromium/.test(l)), `${lang}: a page that keeps crashing (${JSON.stringify(labels.filter(l => /Chromium|Loafer/.test(l)))} of ${labels.length} texts)`);
+  ui.close(); k.close(); c.close(); child.kill('SIGTERM');
+  await until(() => child.exitCode !== null || child.signalCode !== null, 15000);
   child = null;
 }
 

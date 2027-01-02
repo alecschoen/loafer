@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// A tab opened behind (LOAF-376, Alec's A1 and D1): a link opened with a
+// A tab opened behind (LOAF-376, the maintainer's A1 and D1): a link opened with a
 // middle-click lands in the list unseen, so its row arrives lit in the pill's
 // shade and fades to what it is; the tab on screen and the list's scroll stay
 // as they were. A link opened in front (Ctrl+Shift+click) gets nothing. With

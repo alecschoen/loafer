@@ -117,7 +117,7 @@ function secureDnsBlock(): HTMLElement[] {
   return [heading('Secure DNS'), c, managed, ...dnsSkipsBlock(), card(proxy)];
 }
 
-// Names that skip secure DNS (LOAF-412, the mockup Alec approved,
+// Names that skip secure DNS (LOAF-412, the mockup the maintainer approved,
 // 2026-11-05): names only the local network's DNS knows, looked up there;
 // every other name stays on secure DNS. Also added from a page's site
 // controls when one couldn't be found.
@@ -271,7 +271,7 @@ function cancelledCertsBlock(): HTMLElement[] {
 }
 
 // --- ads and trackers (LOAF-381) -----------------------------------------------
-// The built-in blocker: one switch (Alec, 2026-10-27, "just one switch"). A
+// The built-in blocker: one switch (2026-10-27, "just one switch"). A
 // site's own choice -- allow its ads, or both -- is made in its site
 // controls, never here.
 function adblockBlock(): HTMLElement[] {
@@ -285,7 +285,7 @@ function adblockBlock(): HTMLElement[] {
           ...adblockListsBlock()];
 }
 
-// Warn before a tracker's site (LOAF-421, the mockup Alec approved,
+// Warn before a tracker's site (LOAF-421, the mockup the maintainer approved,
 // 2026-11-05): the tab itself going to a site on the lists asks first; a
 // page's own requests are blocked as before. On while the blocker is.
 function warnRow(): HTMLElement {
@@ -319,11 +319,11 @@ function trackerSkipsBlock(): HTMLElement[] {
   return [head, list, line];
 }
 
-// Sites' own ad boxes (LOAF-396; Alec's names and default, 2026-11-02): Hide,
-// everything the lists name, or Leave, Brave's Standard -- a site's empty or
-// first-party boxes left in place, so it's less likely to notice the
-// blocker. Other sites' ads are blocked either way. One site's own choice is
-// its site controls' "Leave this site's own ad boxes".
+// Sites' own ad boxes (LOAF-396; the maintainer's names and default,
+// 2026-11-02): Hide, everything the lists name, or Leave, Brave's Standard -- a
+// site's empty or first-party boxes left in place, so it's less likely to
+// notice the blocker. Other sites' ads are blocked either way. One site's own
+// choice is its site controls' "Leave this site's own ad boxes".
 const OWN_BOXES_SUBS = {
   hide: 'Hidden, for the cleanest pages. Ads from other sites are blocked either way.',
   leave: 'Left in place, so sites are less likely to notice the blocker. Ads from other sites are still blocked.',
@@ -348,7 +348,7 @@ function ownBoxesRow(): HTMLElement {
 }
 
 // The lists kept current between Loafer releases (LOAF-385): from
-// easylist.to only (Alec, 2026-10-27), automatic by default. The modes as
+// easylist.to only (2026-10-27), automatic by default. The modes as
 // the Web Store's are.
 function listDate(version: string): string {
   const m = version.match(/^(\d{4})(\d{2})(\d{2})/);
@@ -426,10 +426,29 @@ function adblockListsBlock(): HTMLElement[] {
   return [note('The lists change every few days. Between Loafer\'s own updates:'), c];
 }
 
-// --- Do Not Track (LOAF-269) ----------------------------------------------------
+// --- harder to recognise (LOAF-629) ---------------------------------------------
+// The mockup approved on 2026-12-30: off by default, and per site in its site
+// controls while it is on.
+function recogniseBlock(): HTMLElement[] {
+  const {row: r, toggle: t} = toggleRow(
+      {id: 'harder-to-recognise', label: 'Make Loafer harder to recognise',
+       sub: 'Sites can tell browsers apart by how they draw a picture. Loafer changes a few dots, too small to see, differently on every site. It makes following you harder, not impossible.',
+       keywords: 'fingerprint fingerprinting canvas webgl recognise recognize noise tracking anonymous privacy'},
+      on => setBool('harderToRecognise', on));
+  watchPrefs(prefs => t.set(prefs.harderToRecognise));
+  return [heading('Fingerprinting'), card(r)];
+}
+
+// --- copied links (LOAF-601), Do Not Track (LOAF-269) ----------------------------
 // enable_do_not_track: asked before it's turned on, as Chromium asks, since
 // it promises less than its name.
 function trackingBlock(): HTMLElement[] {
+  const {row: copyRow, toggle: copy} = toggleRow(
+      {id: 'copy-clean-links', label: 'Copy links without tracking',
+       sub: 'Leaves out the parts that only say where you got a link, such as utm_source and fbclid.',
+       keywords: 'copy link url address clean tracking parameters utm fbclid gclid share privacy'},
+      on => setBool('copyCleanLinks', on));
+  watchPrefs(prefs => copy.set(prefs.copyCleanLinks));
   const {row: dntRow, toggle: dnt} = toggleRow(
       {id: 'do-not-track', noBarFlip: true, label: 'Ask sites not to track you',
        sub: 'Sends a "Do Not Track" request with your browsing. Sites may ignore it.',
@@ -451,7 +470,7 @@ function trackingBlock(): HTMLElement[] {
     dnt.set(Boolean(pref.value));
     dnt.el.disabled = isLocked(pref);
   });
-  return [heading('Tracking'), card(dntRow)];
+  return [heading('Tracking'), card(copyRow, dntRow)];
 }
 
 // --- clear on quit (LOAF-69) --------------------------------------------------
@@ -468,10 +487,10 @@ interface CookieException {
   incognito: boolean;
 }
 
-// What was typed, as a pattern for the site and its subdomains:
-// "https://mail.example.com/inbox" and "example.com" alike give
-// "[*.]example.com"-style patterns; an IP address stays as it is.
-function sitePattern(typed: string): string {
+// The host in what was typed: "https://mail.example.com/inbox" gives
+// "mail.example.com". '' for what can't be a site. The browser turns it into
+// the pattern to keep, and refuses endings such as "co.uk" (LOAF-699).
+function siteHost(typed: string): string {
   const text = typed.trim();
   if (!text) {
     return '';
@@ -489,11 +508,11 @@ function sitePattern(typed: string): string {
     return host;
   }
   // A host name with a dot in it, or localhost (LOAF-271: spaces got
-  // through as %20).
-  if (!/^[a-z0-9.-]+$/i.test(host) || (!host.includes('.') && host !== 'localhost')) {
+  // through as %20), and nothing missing around a dot: ".com".
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.?$/i.test(host) || (!host.includes('.') && host !== 'localhost')) {
     return '';
   }
-  return `[*.]${host.replace(/^www\./, '')}`;
+  return host;
 }
 
 function clearOnQuitBlock(): HTMLElement[] {
@@ -516,12 +535,11 @@ function clearOnQuitBlock(): HTMLElement[] {
   input.id = 'kept-add-input';
   input.placeholder = 'example.com';
   input.setAttribute('aria-label', 'A site to keep');
-  const add = () => {
-    const pattern = sitePattern(input.value);
-    if (!pattern) {
+  const add = async () => {
+    const host = siteHost(input.value);
+    if (!host || !(await handler.keepSite(host)).ok) {
       return;
     }
-    send('setCategoryPermissionForPattern', [pattern, '', 'cookies', 'allow', false]);
     input.value = '';
   };
   input.addEventListener('keydown', e => {
@@ -606,7 +624,7 @@ function webstoreBlock(): HTMLElement[] {
   let result = '';
   const modes = radios<WebstoreMode>('webstore-mode', [
     {value: WebstoreMode.OFF, label: 'Off',
-     sub: 'Loafer doesn\'t contact Google for extensions. Installed extensions stay, but don\'t update.'},
+     sub: 'Loafer doesn\'t contact Google for extensions. The ones from the store stay, but don\'t update.'},
     {value: WebstoreMode.AUTOMATIC, label: 'Automatic updates',
      sub: 'Checks when Loafer starts and every few hours. Google sees which extensions you have and your IP address.'},
     {value: WebstoreMode.ON_REQUEST, label: 'Update when I ask',
@@ -811,7 +829,7 @@ export function buildPrivacy(): HTMLElement {
   const certificates = card(row({label: 'Certificates', sub: 'The certificates sites and your network use. In the certificate manager, in the main window.',
                                  keywords: 'certificates security https tls ssl manage', onClick: () => handler.openPage('certificates'),
                                  id: 'privacy-certificates'}));
-  page.append(data, ...adblockBlock(), ...secureDnsBlock(), ...httpsFirstBlock(), ...cancelledCertsBlock(), ...cookiesBlock(), ...trackingBlock(),
+  page.append(data, ...adblockBlock(), ...recogniseBlock(), ...secureDnsBlock(), ...httpsFirstBlock(), ...cancelledCertsBlock(), ...cookiesBlock(), ...trackingBlock(),
               ...clearOnQuitBlock(), ...webstoreBlock(), ...widevineBlock(),
               heading('Certificates'), certificates, ...securityKeysBlock());
   return page;

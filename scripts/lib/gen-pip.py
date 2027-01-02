@@ -6,7 +6,7 @@
 Chromium has it all in AutoPictureInPictureTabHelper, but only for sites
 that ask (a Media Session "enterpictureinpicture" handler, which almost
 none has), behind a permission that asks first and wants a history of
-watching on the site. Alec's decisions (2026-09-24, 2026-09-28): on by
+watching on the site. The maintainer's decisions (2026-09-24, 2026-09-28): on by
 default for any playing, audible video, on a switch of tab or space; also
 when Loafer is minimised or covered, but only if asked for; both switches
 in Settings > Appearance (gen-shell.py, the prefs in shell_prefs.cc).
@@ -16,6 +16,10 @@ in Settings > Appearance (gen-shell.py, the prefs in shell_prefs.cc).
   - content_settings_registry.cc: the permission's default Allow, so no
     prompt and no engagement history; per-site exceptions still work, in
     Chromium's Site settings.
+  - The default Allow is for a video. A site can also answer the switch with
+    a window of its own making (document picture-in-picture: any page, on
+    top of everything), and that asks first, as Chromium does by default
+    (own_window_asks, LOAF-673).
   - media_switches.cc: kAutoPictureInPictureOnWindowOccluded on, only so
     the tab helper watches the window at all; the pref decides.
   - auto_picture_in_picture_tab_helper.cc: nothing pops out for a tab on
@@ -25,7 +29,7 @@ in Settings > Appearance (gen-shell.py, the prefs in shell_prefs.cc).
     while loafer.pip_when_covered is off. Read as each moment comes, so a
     switch applies at once, open tabs included.
 
-The window itself (Alec, 2026-09-28): rounded corners, the controls bigger
+The window itself (2026-09-28): rounded corners, the controls bigger
 and on neutral dark glass (window_look), and on Wayland a resize keeps the
 video's shape (linux/gen-pip.py, patches/30-linux). Staying on top under KDE is LOAF-178.
 
@@ -48,6 +52,74 @@ def edit(path, old, new, what, count=1):
                  % (what, src.count(old), path, count))
     open(path, "w", encoding="utf-8").write(src.replace(old, new))
     print("   %s: done" % what)
+
+
+def own_window_asks(root):
+    """LOAF-673: a window a site draws itself asks before it stays."""
+    pip = root + "/chrome/browser/picture_in_picture/"
+    edit(pip + "picture_in_picture_window_manager.cc",
+         "      base::BindOnce(&PictureInPictureWindowManager::ExitPictureInPictureSoon),\n"
+         "      anchor_view, arrow);\n",
+         "      base::BindOnce(&PictureInPictureWindowManager::ExitPictureInPictureSoon),\n"
+         "      anchor_view, arrow,\n"
+         "      /*loafer_own_window=*/GetChildWebContents() != nullptr);\n",
+         "auto PiP: whose window it is")
+    params = ("                                      views::View* anchor_view,\n"
+              "                                      views::BubbleBorder::Arrow arrow);\n")
+    edit(pip + "auto_picture_in_picture_tab_helper.h", params,
+         params.replace("arrow);\n",
+                        "arrow,\n"
+                        "                                      bool loafer_own_window = false);\n"),
+         "auto PiP: the tab helper's parameter")
+    edit(pip + "auto_picture_in_picture_tab_helper.cc",
+         "    base::OnceClosure close_pip_cb,\n"
+         "    views::View* anchor_view,\n"
+         "    views::BubbleBorder::Arrow arrow) {\n",
+         "    base::OnceClosure close_pip_cb,\n"
+         "    views::View* anchor_view,\n"
+         "    views::BubbleBorder::Arrow arrow,\n"
+         "    bool loafer_own_window) {\n",
+         "auto PiP: the tab helper takes it")
+    edit(pip + "auto_picture_in_picture_tab_helper.cc",
+         "      std::move(close_pip_cb), auto_pip_trigger_reason_, GetUkmSourceId(),\n"
+         "      anchor_view, arrow);\n",
+         "      std::move(close_pip_cb), auto_pip_trigger_reason_, GetUkmSourceId(),\n"
+         "      anchor_view, arrow, loafer_own_window);\n",
+         "auto PiP: and hands it on")
+    helper = pip + "auto_pip_setting_helper."
+    edit(helper + "h",
+         "      views::View* anchor_view,\n"
+         "      views::BubbleBorder::Arrow arrow);\n",
+         "      views::View* anchor_view,\n"
+         "      views::BubbleBorder::Arrow arrow,\n"
+         "      bool loafer_own_window = false);\n",
+         "auto PiP: the question's parameter")
+    edit(helper + "cc",
+         "    views::View* anchor_view,\n"
+         "    views::BubbleBorder::Arrow arrow) {\n"
+         "  switch (GetEffectiveContentSetting()) {\n",
+         "    views::View* anchor_view,\n"
+         "    views::BubbleBorder::Arrow arrow,\n"
+         "    bool loafer_own_window) {\n"
+         "  ContentSetting setting = GetEffectiveContentSetting();\n"
+         "  // Loafer (LOAF-673): the default Allow (LOAF-116) is for a video. A\n"
+         "  // window the site draws itself can look like anything, so it asks,\n"
+         "  // unless the person has answered for this site before.\n"
+         "  if (loafer_own_window && setting == CONTENT_SETTING_ALLOW) {\n"
+         "    content_settings::SettingInfo info;\n"
+         "    settings_map_->GetContentSetting(\n"
+         "        origin_, GURL(), ContentSettingsType::AUTO_PICTURE_IN_PICTURE, &info);\n"
+         "    if (info.primary_pattern == ContentSettingsPattern::Wildcard()) {\n"
+         "      setting = auto_blocker_ &&\n"
+         "                        auto_blocker_->IsEmbargoed(\n"
+         "                            origin_,\n"
+         "                            ContentSettingsType::AUTO_PICTURE_IN_PICTURE)\n"
+         "                    ? CONTENT_SETTING_BLOCK\n"
+         "                    : CONTENT_SETTING_ASK;\n"
+         "    }\n"
+         "  }\n"
+         "  switch (setting) {\n",
+         "auto PiP: a site's own window asks")
 
 
 def main():
@@ -145,6 +217,7 @@ def main():
          "      if (!is_in_picture_in_picture_) {\n",
          "auto PiP: covered, when asked for")
 
+    own_window_asks(root)
     window_look(root)
     occlusion_where_positions_unknown(root)
 
@@ -153,7 +226,7 @@ GLASS = "kLoaferPipGlass"
 
 
 def window_look(root):
-    """The window itself (LOAF-116, Alec 2026-09-28): rounded corners at the
+    """The window itself (LOAF-116, 2026-09-28): rounded corners at the
     page's radius, and the controls on neutral dark glass -- translucent
     round pills, bigger: 40 px buttons with 24 px icons, a 56 px play/pause,
     32 px pills along the top, the site's name on one too. The previous and
@@ -278,7 +351,7 @@ def window_look(root):
          "// Loafer (LOAF-116): 320x180, to hold the bigger controls.\n"
          "constexpr gfx::Size kMinWindowSize(320, 180);\n",
          "overlay window: minimum size")
-    # No captions button (LOAF-188, Alec 2026-09-29): Live Caption runs on
+    # No captions button (LOAF-188, 2026-09-29): Live Caption runs on
     # SODA, Google's speech model, which Loafer never downloads, so the
     # button did nothing. The mute button takes its slot, the bottom row's
     # rightmost.
@@ -328,7 +401,7 @@ def window_look(root):
          "#endif\n",
          "overlay window: leaving hides the controls")
     # The controls go 1 s after the pointer's last move, not 2.5 s (LOAF-182,
-    # Alec 2026-09-29): hide_controls_timer_ restarts on every mouse event.
+    # 2026-09-29): hide_controls_timer_ restarts on every mouse event.
     edit(win,
          "      hide_controls_timer_(\n"
          "          FROM_HERE,\n"

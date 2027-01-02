@@ -1,0 +1,54 @@
+--- a/content/browser/preloading/preconnect/preconnect_manager_impl.cc
++++ b/content/browser/preloading/preconnect/preconnect_manager_impl.cc
+@@ -17,6 +17,7 @@
+ #include "content/public/browser/browser_context.h"
+ #include "content/public/browser/browser_task_traits.h"
+ #include "content/public/browser/browser_thread.h"
++#include "content/public/browser/loafer_connect_ahead.h"
+ #include "content/public/browser/preconnect_request.h"
+ #include "content/public/browser/storage_partition.h"
+ #include "content/public/common/content_features.h"
+@@ -141,6 +142,13 @@
+   if (!url.SchemeIsHTTPOrHTTPS()) {
+     return;
+   }
++  // Loafer (LOAF-694): not to a site that gets a warning first.
++  std::erase_if(requests, [this](const PreconnectRequest& request) {
++    return !MayConnectAhead(browser_context_, request.origin.GetURL());
++  });
++  if (requests.empty()) {
++    return;
++  }
+   auto [it, inserted] = preresolve_info_.try_emplace(url);
+   if (inserted) {
+     it->second = std::make_unique<PreresolveInfo>(url, requests.size());
+@@ -170,7 +178,8 @@
+   if (!delegate_ || !delegate_->IsPreconnectEnabled()) {
+     return;
+   }
+-  if (!url.SchemeIsHTTPOrHTTPS()) {
++  if (!url.SchemeIsHTTPOrHTTPS() ||
++      !MayConnectAhead(browser_context_, url)) {  // Loafer (LOAF-694)
+     return;
+   }
+   PreresolveJobId job_id = preresolve_jobs_.Add(std::make_unique<PreresolveJob>(
+@@ -196,7 +205,8 @@
+   }
+   // Push jobs in front of the queue due to higher priority.
+   for (const GURL& url : std::views::reverse(urls)) {
+-    if (!url.SchemeIsHTTPOrHTTPS()) {
++    if (!url.SchemeIsHTTPOrHTTPS() ||
++        !MayConnectAhead(browser_context_, url)) {  // Loafer (LOAF-694)
+       continue;
+     }
+     PreresolveJobId job_id =
+@@ -227,7 +237,8 @@
+   if (!delegate_ || !delegate_->IsPreconnectEnabled()) {
+     return;
+   }
+-  if (!url.SchemeIsHTTPOrHTTPS()) {
++  if (!url.SchemeIsHTTPOrHTTPS() ||
++      !MayConnectAhead(browser_context_, url)) {  // Loafer (LOAF-694)
+     return;
+   }
+ 

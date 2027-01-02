@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Platforms: win
 // A tab dragged out of the sidebar on Windows, with the real pointer
-// (Alec, 2026-12-04). Past the sidebar's edge the drag is Windows' own
+// (2026-12-04). Past the sidebar's edge the drag is Windows' own
 // (DoDragDrop, LoaferSidebarPageHandler::RunOsDrag).
 //
 // - Out and back: dragged onto the page and back onto the sidebar, then
@@ -16,6 +16,14 @@
 //   page on screen, one split row in the sidebar. A screenshot of the VM
 //   mid-drag and after each, in WIN_DRAG_SHOTS (a folder), to see the
 //   drop target.
+// - The card that follows the pointer (LOAF-683) is one solid colour, over a
+//   page and over the desktop: Windows draws a drag's own picture half
+//   see-through, fading out. Read from those screenshots. It keeps up with
+//   the pointer, and goes with the drag, also with Esc.
+// - Let go over the desktop, the tab gets a window of its own.
+//
+// WIN_DRAG_GPU=1 runs it with graphics acceleration, on Windows' own software
+// device: the way the card reaches the screen on a real computer.
 //
 //   node scripts/verify-win-tab-drag.mjs <loafer-vm stand-in> <port>
 import {spawn, execSync} from 'node:child_process';
@@ -29,7 +37,7 @@ import {screenOrigin, probe, toScreen} from './win/pointer.mjs';
 const [BIN, portArg] = process.argv.slice(2);
 if (!BIN || !portArg) { console.error('usage: see the header'); process.exit(2); }
 const PORT = +portArg, PAGE_PORT = PORT + 1, SITE = `http://127.0.0.1:${PAGE_PORT}`;
-const SHOTS = process.env.WIN_DRAG_SHOTS || '';
+let SHOTS = process.env.WIN_DRAG_SHOTS || '';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failures = 0;
 const check = (ok, what) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures++; };
@@ -40,6 +48,7 @@ async function until(fn, ms = 8000) {
 }
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'loafer-win-drag-'));
 const PROFILE = path.join(TMP, 'profile');
+SHOTS ||= path.join(TMP, 'shots');
 
 http.createServer((req, res) => {
   const name = req.url.slice(1) || 'root';
@@ -54,7 +63,8 @@ fs.writeFileSync(path.join(PROFILE, 'Default', 'Preferences'), JSON.stringify({l
 
 const LOG = path.join(TMP, 'chrome.log');
 const child = spawn(BIN, [
-  '--no-sandbox', '--disable-gpu', '--test-type',
+  '--no-sandbox', '--test-type',
+  ...(process.env.WIN_DRAG_GPU ? ['--ignore-gpu-blocklist', '--use-angle=d3d11-warp'] : ['--disable-gpu']),
   '--enable-features=LoaferShell', '--disable-features=OptimizationHints,MediaRouter',
   '--password-store=basic', '--loafer-no-animations', `--user-data-dir=${PROFILE}`, `--remote-debugging-port=${PORT}`,
   '--no-first-run', '--no-default-browser-check', '--window-size=1400,900',
@@ -83,12 +93,24 @@ const targets = async () => (await (await fetch(`http://127.0.0.1:${PORT}/json/l
 const isSidebar = t => (t.url || '').startsWith('chrome://loafer-sidebar');
 
 function shot(name) {
-  if (!SHOTS) return;
   fs.mkdirSync(SHOTS, {recursive: true});
   const f = path.join(SHOTS, name);
   try {
-    execSync(`virsh -c qemu:///system screenshot win11 ${f}.ppm >/dev/null && ffmpeg -loglevel error -y -i ${f}.ppm ${f}.png && rm ${f}.ppm`);
+    execSync(`virsh -c qemu:///system screenshot win11 ${f}.ppm >/dev/null && ffmpeg -loglevel error -y -i ${f}.ppm ${f}.png && ffmpeg -loglevel error -y -i ${f}.ppm -f rawvideo -pix_fmt rgb24 ${f}.rgb && rm ${f}.ppm`);
+    const width = +execSync(`ffprobe -v error -show_entries stream=width -of csv=p=0 ${f}.png`, {encoding: 'utf8'});
+    const rgb = fs.readFileSync(`${f}.rgb`);
+    fs.unlinkSync(`${f}.rgb`);
+    return (x, y) => [...rgb.subarray((y * width + x) * 3, (y * width + x) * 3 + 3)];
   } catch (e) { console.log(`   (no screenshot: ${String(e.message).split('\n')[0]})`); }
+  return null;
+}
+// The card at the pointer in |pixel|'s picture: the same colour between its
+// name and its buttons, and the space's blue, not what lies under it.
+function cardIs(pixel, [x, y], there, what) {
+  const at = pixel ? [50, 80, 110].map(dx => pixel(Math.round(x + dx * o.dpr), Math.round(y))) : [];
+  const near = (a, b, by) => a.every((v, i) => Math.abs(v - b[i]) <= by);
+  const card = at.length > 0 && at.every(c => near(c, [121, 161, 242], 16) && near(c, at[0], 13));
+  check(at.length > 0 && card === there, `${what} (${at.map(c => c.join(',')).join(' ')})`);
 }
 
 if (!await until(() => fetch(`http://127.0.0.1:${PORT}/json/version`).then(r => r.ok), 60000)) {
@@ -151,7 +173,8 @@ async function outAndBack(label, name, outTo) {
   const from = toScreen(o, at.x, at.y);
   await press(from);
   await moveThrough([[from[0] + 60, from[1]], outTo]);
-  shot(`${label}-out`);
+  await sleep(300);
+  cardIs(shot(`${label}-out`), outTo, true, `${label}: the card under the pointer is one solid colour`);
   await moveThrough([toScreen(o, back.x, back.y + 14)]);
   shot(`${label}-back`);
   // Held over Today: the sidebar's page has had its dragover and shows the
@@ -211,6 +234,74 @@ async function split(label, name, x) {
 
 console.log('>> 3. onto the page\'s right edge');
 await split('split-right', 'b', 1400 - 40);
+
+console.log('>> 4. the card keeps up, and Esc');
+{
+  const at = await rowOf('c');
+  const from = toScreen(o, at.x, at.y), out = toScreen(o, 700, 450);
+  await press(from);
+  await moveThrough([[from[0] + 60, from[1]], out]);
+  // Its window: the one the mouse goes through, on top, of its size.
+  const r = await probe(`Add-Type @'
+using System; using System.Collections.Generic; using System.Runtime.InteropServices;
+public static class Ghost {
+  delegate bool Each(IntPtr h, IntPtr l);
+  [StructLayout(LayoutKind.Sequential)] public struct R { public int l, t, r, b; }
+  [StructLayout(LayoutKind.Sequential)] public struct P { public int x, y; }
+  [DllImport("user32.dll")] static extern bool EnumWindows(Each e, IntPtr l);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out R r);
+  [DllImport("user32.dll")] public static extern bool GetCursorPos(out P p);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n);
+  public static IntPtr Find() {
+    IntPtr found = IntPtr.Zero;
+    EnumWindows((h, l) => {
+      var s = new System.Text.StringBuilder(64); GetClassName(h, s, 64);
+      if (IsWindowVisible(h) && (GetWindowLong(h, -20) & 0x80028) == 0x80028 && s.ToString().StartsWith("Chrome_WidgetWin")) found = h;
+      return true; }, IntPtr.Zero);
+    return found;
+  }
+  public static int[] Off(IntPtr h) { R r; P p; GetCursorPos(out p); GetWindowRect(h, out r); return new[] {p.x - r.l, p.y - r.t}; }
+}
+'@
+    $h = [Ghost]::Find(); $rest = [Ghost]::Off($h); $worst = 0; $sum = 0; $n = 0
+    for ($i = 1; $i -le 60; $i++) {
+      $x = ${out[0]} + 400 * [Math]::Sin($i / 60 * 2 * [Math]::PI)
+      [LoaferProbe]::ScreenMove([int]$x, ${out[1]}); Start-Sleep -Milliseconds 15
+      $off = [Ghost]::Off($h); $d = [Math]::Abs($off[0] - $rest[0]); $worst = [Math]::Max($worst, $d); $sum += $d; $n++ }
+    [LoaferProbe]::ScreenMove(${out[0]}, ${out[1]}); Start-Sleep -Milliseconds 200; $end = [Ghost]::Off($h)
+    Out-Json @{found = ($h -ne [IntPtr]::Zero); rest = $rest; worst = $worst; mean = [Math]::Round($sum / $n, 1); end = $end}`);
+  check(!!r?.found, 'the card has a window of its own, that the mouse goes through');
+  check(r?.found && r.mean <= 45 && Math.abs(r.end[0] - r.rest[0]) <= 2 && Math.abs(r.end[1] - r.rest[1]) <= 2,
+        `it keeps up with a pointer going 40 px a step (behind by ${r?.mean} px on average, ${r?.worst} at most), and stands right after`);
+  await probe(`[LoaferProbe]::Key(0x1B); Start-Sleep -Milliseconds 500; Out-Json @{esc = $true}`);
+  cardIs(shot('esc'), out, false, 'Esc: the card is gone');
+  await release();
+  await sleep(1500);
+  const extra = await newSidebars();
+  check(extra.length === 0 && /\bc\b/.test(await order()), `Esc: the tab stays in its window (${extra.length} new; Today: ${await order()})`);
+  for (const t of extra) sidebarIds.add(t.id);
+}
+
+console.log('>> 5. let go over the desktop');
+{
+  const at = await rowOf('a');
+  const from = toScreen(o, at.x, at.y), to = toScreen(o, 1400 + 120, 560);
+  await press(from);
+  await moveThrough([[from[0] + 60, from[1]], to]);
+  await release();
+  const extra = await until(async () => { const s = await newSidebars(); return s.length && s; }, 8000) || [];
+  check(extra.length === 1, `the tab gets a window of its own (${extra.length} new; Today: ${await order()})`);
+  await sleep(1000);
+  shot('desktop-after');
+}
+if (process.env.WIN_DRAG_GPU) {
+  const t = await (await fetch(`http://127.0.0.1:${PORT}/json/new?chrome://gpu`, {method: 'PUT'})).json();
+  const c = cdp(t.webSocketDebuggerUrl); await c.ready; await sleep(4000);
+  const all = await c.eval(`(() => { const walk = n => [n.shadowRoot, ...n.children].filter(Boolean).map(walk).join(' ') + ' ' + [...n.childNodes].filter(x => x.nodeType === 3).map(x => x.data).join(' '); return walk(document.body); })()`);
+  console.log('   ' + (all || '').replace(/\s+/g, ' ').match(/(GPU compositing|Compositing|Direct composition|GL_RENDERER)[^.]{0,90}/gi)?.slice(0, 6).join('\n   '));
+}
 
 console.log(`\n(chrome log: ${LOG})`);
 await quitCleanly(child, LOG, check, 'win tab drag', () => br.send('Browser.close'));

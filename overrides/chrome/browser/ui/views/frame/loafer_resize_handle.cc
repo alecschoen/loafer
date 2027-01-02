@@ -151,8 +151,8 @@ void LoaferResizeHandle::SetLineShown(bool shown) {
 
 SkColor LoaferResizeHandle::LineColor() const {
   // A selected row's colour, as a split's grip is (LOAF-175): the empty
-  // window's shade it had was all but invisible on a light space (Alec,
-  // 2026-09-28). The window's menu colours are the space's (Loafer's
+  // window's shade it had was all but invisible on a light space
+  // (2026-09-28). The window's menu colours are the space's (Loafer's
   // colour mixer); a window not coloured by its space gets Chromium's.
   if (const ui::ColorProvider* colors = GetColorProvider()) {
     return colors->GetColor(ui::kColorMenuItemBackgroundSelected);
@@ -164,7 +164,7 @@ void LoaferResizeHandle::OnPaint(gfx::Canvas* canvas) {
   if (!line_shown_) {
     return;
   }
-  // The split's grip (LOAF-175, Alec prefers it): a short pill in the
+  // The split's grip (LOAF-175, the maintainer's pick): a short pill in the
   // handle's middle. It was a line the height of the page's edge.
   const gfx::RectF line((width() - kLineWidth) / 2.0f,
                         (height() - kLineHeight) / 2.0f, kLineWidth,

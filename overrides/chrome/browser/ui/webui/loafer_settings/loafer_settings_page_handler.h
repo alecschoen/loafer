@@ -78,6 +78,7 @@ class LoaferSettingsPageHandler : public loafer_settings::mojom::PageHandler,
   void AddKeepLoadedSite(const std::string& rule,
                          AddKeepLoadedSiteCallback callback) override;
   void RemoveKeepLoadedSite(const std::string& rule) override;
+  void KeepSite(const std::string& host, KeepSiteCallback callback) override;
   void GetOpenSites(GetOpenSitesCallback callback) override;
   void GetExtensionNeverSites(GetExtensionNeverSitesCallback callback) override;
   void SetExtensionNeverSite(const std::string& extension_id,
@@ -89,7 +90,9 @@ class LoaferSettingsPageHandler : public loafer_settings::mojom::PageHandler,
   void ChooseImport(ChooseImportCallback callback) override;
   void UnlockImport(const std::string& password,
                     UnlockImportCallback callback) override;
-  void ApplyImport(bool replace, ApplyImportCallback callback) override;
+  void ApplyImport(bool replace,
+                   const std::vector<std::string>& privacy,
+                   ApplyImportCallback callback) override;
   void GetPendingExtensions(GetPendingExtensionsCallback callback) override;
   void InstallPendingExtension(const std::string& id) override;
   void DismissPendingExtension(const std::string& id) override;

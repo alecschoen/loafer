@@ -7,7 +7,7 @@ Chromium 154's split view draws two pages in one MultiContentsView: a card
 of the theme's colour, each page inset in it by 8 px with 6 px corners, a
 grey outline round each, and a mini toolbar on the inactive one (the site
 and a menu). In Loafer the card is the page's own place in the space-colour
-margin (gen-shell.py, 12f), so a split shows as Alec asked (2026-09-28):
+margin (gen-shell.py, 12f), so a split shows as the maintainer asked (2026-09-28):
 each page its own card, as the single page is, the margin between them.
 
   - multi_contents_view.cc: no themed background behind the halves, so the
@@ -24,11 +24,12 @@ each page its own card, as the single page is, the margin between them.
     drags, which reach the page through a drop catcher of Loafer's rather
     than the tab strip's drag controller (LOAF-112).
   - contents_container_view.cc: no padding, outline or mini toolbar on a
-    half -- nothing marks the active one (Alec, 2026-09-28).
+    half -- nothing marks the active one (2026-09-28).
   - multi_contents_resize_area.cc: the divider is the margin's width, so
     the gap between the cards is where it is grabbed.
   - chrome/browser/ui/tabs/features.cc: top/bottom splits
-    (kSplitViewHorizontal, experimental and off upstream; Alec wants them).
+    (kSplitViewHorizontal, experimental and off upstream; the maintainer wants
+    them).
 
 The layout's own insets for a split go to zero in gen-shell.py (12f'),
 beside the margin that replaces them.
@@ -130,7 +131,7 @@ def main():
          "                                kSplitViewContentInset,\n"
          "                                kSplitViewContentInset);\n",
          "multi contents view: no insets while animating")
-    # The divider dragged to the edge ends the split (LOAF-187, Alec
+    # The divider dragged to the edge ends the split (LOAF-187,
     # 2026-09-29). The sizes stop at a minimum (GetMinViewSize: 200 px or
     # 10%); held well past it, the half about to go is dimmed (its own
     # dialog scrim, already the half's corners), and let go there the split
@@ -270,7 +271,7 @@ def main():
     #     with the margin, the margin's gap to the page, the page's corners,
     #     dressed as the sidebar's own drop slot. (First the sidebar's
     #     selected-row pill: 72% white on a light space, a near-white card
-    #     on Alec's green that didn't match it.)
+    #     on a green space that didn't match it.)
     mdt = frame + "multi_contents_drop_target_view.cc"
     edit(mdt,
          '#include "chrome/app/vector_icons/vector_icons.h"\n',
@@ -397,8 +398,8 @@ def main():
          "  is_in_split_ = is_in_split;\n"
          "\n"
          "  // Loafer: a half is dressed as the single page is -- no padding,\n"
-         "  // outline or mini toolbar; nothing marks the active one (Alec,\n"
-         "  // 2026-09-28, LOAF-112).\n"
+         "  // outline or mini toolbar; nothing marks the active one\n"
+         "  // (2026-09-28, LOAF-112).\n"
          "  if (!is_in_split || loafer::shell::AlwaysCustomFrame()) {\n",
          "contents container: no split dress")
     # 2b. Docked DevTools beside the page, on the window (LOAF-292): the page
@@ -506,7 +507,7 @@ def main():
          "      kHandleOffAxisSize);\n",
          "resize area: the margin's width")
 
-    # 4. Top/bottom splits (Alec, 2026-09-28, LOAF-110): kSplitViewHorizontal
+    # 4. Top/bottom splits (2026-09-28, LOAF-110): kSplitViewHorizontal
     #    is enabled by default upstream since M155, and M159 removed the flag:
     #    horizontal splits are always on, so nothing to edit.
 

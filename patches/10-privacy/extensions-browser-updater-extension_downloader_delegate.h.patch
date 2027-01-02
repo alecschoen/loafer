@@ -1,0 +1,26 @@
+--- a/extensions/browser/updater/extension_downloader_delegate.h
++++ b/extensions/browser/updater/extension_downloader_delegate.h
+@@ -13,6 +13,7 @@
+ #include "base/time/time.h"
+ #include "extensions/browser/crx_file_info.h"
+ #include "extensions/browser/updater/extension_downloader_types.h"
++#include "extensions/browser/updater/loafer_store_marks.h"
+ #include "extensions/browser/updater/safe_manifest_parser.h"
+ #include "extensions/common/extension_id.h"
+ 
+@@ -230,6 +231,15 @@
+   virtual void OnExtensionDownloadStageChanged(const ExtensionId& id,
+                                                Stage stage);
+ 
++  // Loafer (LOAF-675): the Chrome Web Store's marks on an extension it was
++  // asked about, or that it has none; before anything is done with its update.
++  virtual void OnLoaferStoreMarks(const ExtensionId& id,
++                                  const LoaferStoreMarks& marks) {}
++
++  // Loafer (LOAF-675): whether a fetch of this priority may go to the Chrome
++  // Web Store, and so to Google.
++  virtual bool LoaferStoreAllowed(DownloadFetchPriority priority) const;
++
+   // Invoked when an update is found for an extension, but before any attempt
+   // to download it is made.
+   virtual void OnExtensionUpdateFound(const ExtensionId& id,

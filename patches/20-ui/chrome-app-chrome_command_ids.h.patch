@@ -1,6 +1,6 @@
 --- a/chrome/app/chrome_command_ids.h
 +++ b/chrome/app/chrome_command_ids.h
-@@ -59,6 +59,42 @@
+@@ -59,6 +59,44 @@
  #define IDC_EXIT                        34031
  #define IDC_MOVE_TAB_NEXT               34032
  #define IDC_MOVE_TAB_PREVIOUS           34033
@@ -40,6 +40,8 @@
 +// Loafer's own updates (LOAF-498); no default keys.
 +#define IDC_LOAFER_CHECK_FOR_UPDATES    34968
 +#define IDC_LOAFER_RESTART_TO_UPDATE    34967
++// The reader view (LOAF-600); no default key.
++#define IDC_LOAFER_READER_VIEW          34966
  #define IDC_SEARCH                      34035
  #define IDC_MINIMIZE_WINDOW             34046
  #define IDC_MAXIMIZE_WINDOW             34047

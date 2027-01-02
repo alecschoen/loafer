@@ -1013,7 +1013,7 @@ void LoaferSidebarPeek::UpdateClip() {
   // A restored window's corners are rounded (the page's radius plus the
   // margin, 23) and the card starts 12 below its top: cut straight at the
   // edge, its corners poked past the window's curve while it slid, and its
-  // shadow past the window's bottom (Alec's screenshot). So the clip's left
+  // shadow past the window's bottom. So the clip's left
   // edge stays where the curve is at the card's top and bottom -- about 3px
   // in -- and its top and bottom at the window's. Square when maximized or
   // fullscreen.

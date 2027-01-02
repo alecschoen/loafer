@@ -8,6 +8,7 @@ source ./config.sh
 export PATH="${DEPOT_TOOLS:-$HOME/depot_tools}:$PATH"
 
 DISCARD=0
+TIMES=""
 [[ "${1:-}" == "--discard" ]] && DISCARD=1
 
 [[ -d "$CHROMIUM_SRC/.git" ]] || {
@@ -29,6 +30,12 @@ if [[ -n "$(git -C "$CHROMIUM_SRC" diff HEAD --name-only --ignore-submodules=all
     exit 1
   fi
   echo ">> discarding local changes in Chromium tree"
+  # Every patched file is about to be written again. Those that come out the
+  # same get their time back at the end, or the build would recompile all
+  # that includes them (LOAF-423).
+  TIMES="$(mktemp)"
+  trap 'rm -f "$TIMES"' EXIT
+  python3 scripts/lib/keep-times.py record "$CHROMIUM_SRC" "$TIMES"
   # reset-tree.sh, not `git reset --hard`: a hard reset restores tracked files
   # but leaves behind every file a previous patch run CREATED. Those linger as
   # untracked content, later patches in the series find context that should
@@ -57,7 +64,7 @@ git -C "$CHROMIUM_SRC" fetch --depth 1 origin "+refs/tags/$CHROMIUM_VERSION:refs
 # always MODIFIED TRACKED FILES, which the guard above has already dealt with.
 # Anything DEPS still wants is restored by the gclient sync below.
 CHECKOUT_ERR="$(mktemp)"
-trap 'rm -f "$CHECKOUT_ERR"' EXIT
+trap 'rm -f "$CHECKOUT_ERR" ${TIMES:+"$TIMES"}' EXIT
 if ! git -C "$CHROMIUM_SRC" checkout "refs/tags/$CHROMIUM_VERSION" 2>"$CHECKOUT_ERR"; then
   cat "$CHECKOUT_ERR" >&2
   if ! grep -q 'untracked working tree files would be overwritten' "$CHECKOUT_ERR"; then
@@ -123,5 +130,10 @@ echo ">> running hooks (downloads clang, sysroot, node, the Windows toolchain)"
   echo "   sudo pacman -S --needed base-devel python nodejs npm gperf jdk-openjdk pkgconf" >&2
   exit 1; }
 
-./scripts/patch-apply.sh
+# With patches that no longer fit too: an upgrade fixes those and syncs again,
+# and the files the others made have to keep their time through both.
+RC=0
+./scripts/patch-apply.sh || RC=$?
+[[ -z "$TIMES" ]] || python3 scripts/lib/keep-times.py restore "$CHROMIUM_SRC" "$TIMES"
+[[ $RC -eq 0 ]] || exit "$RC"
 echo ">> sync complete."

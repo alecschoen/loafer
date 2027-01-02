@@ -8,7 +8,7 @@ foreach ($d in 'C:\lt\q', 'C:\lt\p', 'C:\lt\f', 'C:\lt\s') { New-Item $d -ItemTy
 
 # Defender scanned each of a fresh build's files as Loafer first loaded it:
 # the first launch after an install took over ten minutes, MsMpEng at 545 s
-# of CPU (2026-12-01). This VM only runs Loafer's checks (Alec's OK for
+# of CPU (2026-12-01). This VM only runs Loafer's checks (the maintainer's OK for
 # anything there), so the folder they use is left out of scanning.
 Add-MpPreference -ExclusionPath 'C:\lt'
 

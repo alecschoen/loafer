@@ -1520,7 +1520,7 @@ void SyncService::UndoSetup() {
   profile_->GetPrefs()->ClearPref(kUndoPref);
   // As it was: its spaces, favourites and settings, replacing what came.
   // What comes back reaches the other devices as this device's change.
-  ApplyProfileImport(profile_, data, /*replace=*/true,
+  ApplyProfileImport(profile_, data, {.replace = true, .own = true},
                      base::BindOnce([](const std::string&) {}));
   Notify();
 }

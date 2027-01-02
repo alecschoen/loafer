@@ -1,5 +1,7 @@
 #include "chrome/browser/ui/loafer/whats_new/whats_new.h"
 
+#include <algorithm>
+
 #include "base/command_line.h"
 #include "base/no_destructor.h"
 #include "base/strings/string_number_conversions.h"
@@ -24,50 +26,204 @@ namespace {
 // the Release chain stamps it once shipped (scripts/release-notes.py).
 // Keep exactly this shape: the scripts read it.
 constexpr Note kNotes[] = {
-    {.release = "", .kind = Kind::kBetter, .issues = "614",
+    {.release = "", .kind = Kind::kNew, .issues = "600",
+     .title = "Just the article",
+     .text = "When a page has an article, a small book shows in the search "
+             "bar. Press it, or F9, to read only the words and pictures, in "
+             "your space's colours. Under Aa you pick the size, the width, "
+             "or paper. Press the book again, or Esc, and you're back on the "
+             "page.",
+     .icon = "book-open"},
+    {.release = "", .kind = Kind::kBetter, .issues = "629",
+     .title = "Make Loafer harder to recognise",
+     .text = "Sites can tell browsers apart by how they draw a picture. "
+             "Loafer can now change a few dots in what they read back, "
+             "differently on every site and after every restart. It makes "
+             "following you harder, not impossible. If drawings or photos "
+             "look wrong on a site, turn it off there, in its site controls.",
+     .icon = "sparkles", .setting = "harder-to-recognise-row",
+     .setting_text = "Pictures look a little different to every site."},
+    {.release = "", .kind = Kind::kBetter, .issues = "669",
+     .title = "On Windows, the Settings window snaps",
+     .text = "Drag it to the side or the top of the screen and it takes half "
+             "of it, or all of it, as your other windows do.",
+     .icon = "sparkles"},
+    {.release = "", .kind = Kind::kBetter, .issues = "696",
+     .title = "Notifications in every space",
+     .text = "Sites in a space with its own profile can show notifications "
+             "now, once you allow them. Press one and the site opens with "
+             "that space's logins, whichever space you are in.",
+     .icon = "sparkles"},
+    {.release = "", .kind = Kind::kBetter, .issues = "601",
+     .title = "Links you copy without tracking",
+     .text = "Many links carry extra parts that only say where you got them, "
+             "such as utm_source and fbclid. When you copy a link, Loafer now "
+             "leaves those out and tells you so. The rest of the link stays "
+             "the same.",
+     .icon = "sparkles", .setting = "copy-clean-links-row",
+     .setting_text = "Leaves out what only says where you got a link."},
+    {.release = "", .kind = Kind::kFixed, .issues = "699",
+     .title = "Only real sites in the sites you keep",
+     .text = "The list of sites that stay logged in when Loafer quits took "
+             "endings such as co.uk, which kept every site under it. It now "
+             "takes only a site, and whatever isn't one stays in the field.",
+     .icon = "sparkles"},
+    {.release = "", .kind = Kind::kBetter, .issues = "675",
+     .title = "Extensions from other sites update",
+     .text = "An extension you got from its own site now updates from there, "
+             "whatever you chose for the Chrome Web Store. And one the store "
+             "calls malware is switched off for as long as it says so. Loafer "
+             "tells you, and Settings says why.",
+     .icon = "sparkles"},
+    {.release = "", .kind = Kind::kBetter, .issues = "676",
+     .title = "More cancelled certificates are noticed",
+     .text = "A site's certificate is signed by an authority, which has a "
+             "certificate too. Loafer now also keeps a site closed when the "
+             "authority's was cancelled, with Mozilla's list for those, on "
+             "your own computer.",
+     .icon = "sparkles"},
+    {.release = "", .kind = Kind::kBetter, .issues = "671",
+     .title = "Programs ask before you keep them",
+     .text = "When downloads are saved without asking where, a program waits "
+             "for your answer if a page started it by itself, or if you first "
+             "opened that site today. Keep it or delete it, above your spaces.",
+     .icon = "sparkles"},
+    {.release = "", .kind = Kind::kBetter, .issues = "672",
+     .title = "An old Loafer tells you",
+     .text = "Part of Loafer's protection comes in lists that stop counting "
+             "after 70 days. When yours is two months old and a newer Loafer "
+             "is out, a card above your spaces says so.",
+     .icon = "sparkles"},
+    {.release = "", .kind = Kind::kBetter, .issues = "666",
+     .title = "See how far a download is",
+     .text = "A download that takes longer than a second shows in a card "
+             "above your spaces: how much is in, and how long it still "
+             "takes. Point at it to pause or cancel. When it's done, you "
+             "can open it from there.",
+     .icon = "sparkles"},
+    {.release = "", .kind = Kind::kBetter, .issues = "648, 649",
+     .title = "Pins keep their letter",
+     .text = "In themes with letters, a pin keeps its own letter when its "
+             "tab goes to another page. Point at it for an arrow back to "
+             "the pin's page. The letter also follows the name you give a "
+             "pin.",
+     .icon = "sparkles"},
+    {.release = "", .kind = Kind::kFixed, .issues = "684",
+     .title = "The ad blocker can't close Loafer any more",
+     .text = "Damaged text in a page or in one of the ad blocker's lists "
+             "could close the whole browser. Loafer now skips it and carries "
+             "on.",
+     .icon = "sparkles"},
+    {.release = "", .kind = Kind::kFixed, .issues = "678",
+     .title = "The padlock tells the truth",
+     .text = "A page you opened after a certificate warning still showed a "
+             "padlock in the sidebar. It shows a warning sign now, as the "
+             "site controls did already.",
+     .icon = "sparkles"},
+    {.release = "", .kind = Kind::kFixed, .issues = "681",
+     .title = "A space keeps its logins to itself",
+     .text = "In a space with its own profile, a page opened from your "
+             "history or from a file, a download you retry, and a tab a page "
+             "opens after you have moved on all stay signed in as that "
+             "space. An address typed in an empty space opens there, not in "
+             "the one you emptied before it.",
+     .icon = "sparkles"},
+    {.release = "", .kind = Kind::kFixed, .issues = "679",
+     .title = "Some pages stay out of private windows",
+     .text = "Settings, extensions and a few other pages could be asked for "
+             "in a private window by their loafer:// address, and Loafer "
+             "could close. They open in a normal window now, and extensions "
+             "can't ask for them.",
+     .icon = "sparkles"},
+    {.release = "", .kind = Kind::kFixed, .issues = "673",
+     .title = "A site's own floating window asks first",
+     .text = "A playing video still pops out when you switch tabs. If a site "
+             "wants to float a window of its own making instead, it asks you "
+             "first.",
+     .icon = "sparkles"},
+    {.release = "", .kind = Kind::kFixed, .issues = "674",
+     .title = "Extensions only when you ask",
+     .text = "A page that sends an extension by itself no longer brings up "
+             "the question to add it. The file waits in your downloads, and "
+             "opening it there asks.",
+     .icon = "sparkles"},
+    {.release = "", .kind = Kind::kBetter, .issues = "685",
+     .title = "An imported file asks before it changes your privacy",
+     .text = "Another DNS server, another search engine, the ad blocker "
+             "switched off: each is named before you import, with its own "
+             "switch, off until you turn it on.",
+     .icon = "sparkles"},
+    {.release = "", .kind = Kind::kFixed, .issues = "680, 682, 686, 687, 688, 689, 692",
+     .title = "Small safety fixes",
+     .text = "Site controls close when the page goes to another site. "
+             "Pasted code stays harmless. The tracker warning also "
+             "shows on the first page you open. Retrying without "
+             "private DNS counts for that one site. And files you "
+             "import, or the ad blocker fetches, are checked more "
+             "closely.",
+     .icon = "sparkles"},
+    {.release = "", .kind = Kind::kFixed, .issues = "693, 701, 703, 704",
+     .title = "Sync: site searches and history",
+     .text = "Add, change or remove a site search and your other "
+             "devices follow right away. Ones Loafer only noticed on "
+             "sites you visited stay on this one. A page you remove "
+             "from the history stays out, and pages from your other "
+             "devices keep their titles.",
+     .icon = "sparkles"},
+    {.release = "", .kind = Kind::kFixed, .issues = "665, 667, 668, 683, 695, 705",
+     .title = "Small things that looked wrong",
+     .text = "On Windows, a split keeps its round corners, a tab you "
+             "drag out keeps its look, and only one line slides in "
+             "with the top bar. In themes with hard shadows, these stay "
+             "in the sidebar. And the last pages that said Chromium say "
+             "Loafer.",
+     .icon = "sparkles"},
+    {.release = "1.1.2", .kind = Kind::kBetter, .issues = "614",
      .title = "Sites with a cancelled certificate don't open",
      .text = "A certificate proves a website is the real one. When it was "
              "stolen, for example, it gets cancelled. Loafer now knows which "
              "were, from Mozilla's list, and looks on your own computer, so "
              "nobody hears which site you open.",
-     .icon = "sparkles"},
-    {.release = "", .kind = Kind::kFixed, .issues = "647",
+     .icon = "sparkles", .setting = "cancelled-certs-row",
+     .setting_text = "Checked on your own computer, so nobody hears which "
+                     "site you open."},
+    {.release = "1.1.2", .kind = Kind::kFixed, .issues = "647",
      .title = "The ad blocker stops frames too",
      .text = "Small pages from ad and tracking sites, built into the page "
              "you're on, could still load and see your IP address. The ad "
              "blocker now stops them as well.",
      .icon = "sparkles"},
-    {.release = "", .kind = Kind::kBetter, .issues = "639",
+    {.release = "1.1.2", .kind = Kind::kBetter, .issues = "639",
      .title = "Safer pairing between your devices",
      .text = "The six digits you compare when pairing two devices now protect "
              "you better against someone in between. Both devices need this "
              "version to pair. Devices you've paired already stay paired.",
      .icon = "sparkles"},
-    {.release = "", .kind = Kind::kBetter, .issues = "634",
+    {.release = "1.1.2", .kind = Kind::kBetter, .issues = "634",
      .title = "Widevine tells Google less",
      .text = "When Loafer looks for a new Widevine, it no longer says how much "
              "memory you have, what processor, which version of your system, "
              "your language or when it last looked. Nor does it report how a "
              "download went.",
      .icon = "sparkles"},
-    {.release = "", .kind = Kind::kBetter, .issues = "643, 644",
+    {.release = "1.1.2", .kind = Kind::kBetter, .issues = "643, 644",
      .title = "Players and the theme picker fit every theme",
      .text = "A player keeps its theme's own background when you point at it, "
              "and in Settings the ring round a theme follows the drawing's "
              "shape, for the mouse and the Tab key.",
      .icon = "sparkles"},
-    {.release = "", .kind = Kind::kFixed, .issues = "550",
+    {.release = "1.1.2", .kind = Kind::kFixed, .issues = "550",
      .title = "Links that open another app",
      .text = "On KDE, some of these links came back as a website that couldn't "
              "be reached. They now go to the app, and the empty window they "
              "opened in closes by itself.",
      .icon = "sparkles"},
-    {.release = "", .kind = Kind::kFixed, .issues = "646",
+    {.release = "1.1.2", .kind = Kind::kFixed, .issues = "646",
      .title = "A long site name shows whose site it is",
      .text = "A name too long for the search bar now loses its start instead of "
              "its end, which is the part that says whose site you're on.",
      .icon = "sparkles"},
-    {.release = "", .kind = Kind::kFixed, .issues = "572, 595, 627, 636, 645, 651",
+    {.release = "1.1.2", .kind = Kind::kFixed, .issues = "572, 595, 627, 636, 645, 651",
      .title = "Small things that looked wrong",
      .text = "Permission prompts are one colour on a space with a gradient, the "
              "chosen space's icon has its whole shadow, the offline dinosaur is "
@@ -75,21 +231,21 @@ constexpr Note kNotes[] = {
              "to continue where you left off, to be your default browser or, "
              "on Windows, to be pinned or open your PDFs.",
      .icon = "sparkles"},
-    {.release = "", .kind = Kind::kFixed, .issues = "650, 662, 663, 664",
+    {.release = "1.1.2", .kind = Kind::kFixed, .issues = "650, 662, 663, 664",
      .title = "Windows: Settings and Oxford",
      .text = "The Settings window can be made larger or smaller by its edges "
              "and corners, moves by its top while you make a theme, and scrolls "
              "its list when it's small. In Oxford the line round the page is no "
              "longer doubled at the top left.",
      .icon = "sparkles"},
-    {.release = "", .kind = Kind::kFixed, .issues = "628, 640",
+    {.release = "1.1.2", .kind = Kind::kFixed, .issues = "628, 640",
      .title = "Sync keeps your order, and finds its way back",
      .text = "Pairing two devices, or renaming a pin on one, no longer changes "
              "the order of the pins and folders on the other. And devices that "
              "sync through your server's relay find each other again when the "
              "connection drops after more than ten minutes.",
      .icon = "sparkles"},
-    {.release = "", .kind = Kind::kFixed, .issues = "630, 631, 632, 633",
+    {.release = "1.1.2", .kind = Kind::kFixed, .issues = "630, 631, 632, 633",
      .title = "Nothing to Google by itself",
      .text = "A few things still asked Google when you used them: your "
              "location, a site that turns speech into text, and filling in a "
@@ -133,7 +289,8 @@ constexpr Note kNotes[] = {
              "part, and see your sidebar change as you do. It's in Settings, "
              "under Look and feel: Make a theme. Export yours to a file to "
              "share it, or add one someone gave you.",
-     .icon = "palette"},
+     .icon = "palette", .button = "Make a theme",
+     .route = "look/make-theme"},
     {.release = "1.1.0", .kind = Kind::kNew, .issues = "585,589,594",
      .title = "Five new themes",
      .text = "Oxford has serif names and thin lines, Slipper is round and "
@@ -169,13 +326,16 @@ constexpr Note kNotes[] = {
              "and a space's profile is a small circle with its first letter "
              "in its colour. Don't want the circle? Turn it off in Settings, "
              "under Profiles.",
-     .icon = "sparkles"},
+     .icon = "sparkles", .setting = "pref-showSpaceProfile-row",
+     .setting_text = "Its first letter in its colour."},
     {.release = "1.1.0", .kind = Kind::kBetter, .issues = "597",
      .title = "Top buttons on one line",
      .text = "The menu, back and reload can sit beside the window buttons, "
              "which leaves more room for your tabs. Choose it in Settings, "
              "under Look and feel. It is the same in every space.",
-     .icon = "sparkles"},
+     .icon = "sparkles", .setting = "top-buttons-row",
+     .setting_text = "The menu, back and reload, under the window buttons or "
+                     "beside them."},
     {.release = "1.1.0", .kind = Kind::kFixed, .issues = "507",
      .title = "Window buttons on an empty page on Windows",
      .text = "With the sidebar hidden and no page open, minimise, maximise "
@@ -312,9 +472,8 @@ constexpr Note kNotes[] = {
              "of its own, with back and forward. \"Open in\" puts it in a "
              "space, the one you used last or any other from its arrow, and "
              "Ctrl+O does the same; or just close it. \"New small window\" in the command bar opens "
-             "an empty one. You can turn it off in Settings, under Look and "
-             "feel.",
-     .icon = "mail"},
+             "an empty one.",
+     .icon = "mail", .setting = "pref-linkWindow-row"},
     {.release = "0.9.0", .kind = Kind::kBetter, .issues = "503",
      .title = "A closed folder keeps its open pages",
      .text = "Closing a folder used to hide every pin in it but the page on "
@@ -1073,6 +1232,15 @@ bool g_taken = false;
 
 }  // namespace
 
+bool NamesSetting(const std::string& key) {
+  for (const Note& note : kNotes) {
+    if (*note.setting && key == note.setting) {
+      return true;
+    }
+  }
+  return false;
+}
+
 Update::Update() = default;
 Update::Update(const Update&) = default;
 Update& Update::operator=(const Update&) = default;
@@ -1135,7 +1303,7 @@ const Update& TakeUpdate(bool new_profile) {
   }
   // From before What's new kept a version (LOAF-279): this minor version's
   // notes, once -- its .0 included. "After 0.5.0" left out every note of the
-  // 0.5.0 Release, Alec's first launch of it showed no card (2026-10-16).
+  // 0.5.0 Release, the first launch of it showed no card (2026-10-16).
   const std::vector<int> now = Parse(update.version);
   std::vector<int> from = Parse(last);
   bool from_included = false;
@@ -1155,6 +1323,12 @@ const Update& TakeUpdate(bool new_profile) {
 
 bool HasUpdate() {
   return g_taken && !Taken().empty();
+}
+
+bool HasSettings() {
+  return HasUpdate() &&
+         std::ranges::any_of(Taken().notes,
+                             [](const Note& n) { return *n.setting != '\0'; });
 }
 
 Update CurrentNotes() {

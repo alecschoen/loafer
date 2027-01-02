@@ -1,0 +1,21 @@
+--- a/third_party/blink/renderer/core/loader/document_loader.cc
++++ b/third_party/blink/renderer/core/loader/document_loader.cc
+@@ -86,6 +86,7 @@
+ #include "third_party/blink/public/web/web_navigation_type.h"
+ #include "third_party/blink/renderer/bindings/core/v8/script_controller.h"
+ #include "third_party/blink/renderer/core/ad_tracker/ad_tracker.h"
++#include "third_party/blink/renderer/core/canvas_interventions/loafer_picture_noise.h"
+ #include "third_party/blink/renderer/core/css/style_engine.h"
+ #include "third_party/blink/renderer/core/dom/document.h"
+ #include "third_party/blink/renderer/core/dom/document_init.h"
+@@ -3133,7 +3134,9 @@
+       ->GetRuntimeFeatureStateOverrideContext()
+       ->ApplyOverrideValuesFromParams(modified_runtime_features_);
+ 
+-  frame_->DomWindow()->SetCanvasNoiseToken(std::nullopt);
++  // Loafer: harder to recognise (LOAF-629).
++  frame_->DomWindow()->SetCanvasNoiseToken(
++      LoaferPictureNoiseForWindow(*frame_->DomWindow()));
+ 
+   // Previous same-document navigation tasks are not relevant once a
+   // cross-document navigation has happened.

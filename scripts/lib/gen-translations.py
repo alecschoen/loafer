@@ -28,7 +28,13 @@ Only a message whose English differs by exactly that replacement is carried:
 one reworded for another reason (the privacy layer's "You and Google" ->
 "You") keeps no translation of the old wording. A translation whose text
 doesn't contain the word (a language that writes the name another way) still
-gets the new id -- better than the English -- and is counted.
+gets the new id -- better than the English -- and is counted. Many languages
+write an ending onto the name ("Chromiumin", "Chromium에서"): that is the
+name too, and keeps its ending (LOAF-695).
+
+Two messages can become the same one ("Chromium is trying to ..." and "Google
+Chrome is trying to ..."): grit stops at an id translated twice, so the first
+translation stays.
 """
 import contextlib
 import io
@@ -143,6 +149,8 @@ def main():
     base, work, src, product = args[:4]
     grds = args[4:]
     word = re.compile(r"\b" + re.escape(plain) + r"\b")
+    # In a translation: with an ending too, but not ChromiumOS or Chromebook.
+    named = re.compile(re.escape(plain) + r"(?!OS|book)")
 
     for rel in rewrites:
         n = rewrite(f"{work}/{rel}", word, product)
@@ -168,32 +176,39 @@ def main():
             grd_dir = grd.rsplit("/", 1)[0]
             xtbs = [f"{grd_dir}/{n.attrs['path']}" for n in old_res.Preorder()
                     if n.name == "file" and n.parent.name == "translations"]
-            moved = kept_name = files = 0
+            moved = kept_name = twice = files = 0
             for xtb in xtbs:
                 try:
                     text = open(f"{work}/{xtb}", encoding="utf-8").read()
                 except FileNotFoundError:
                     continue  # not a target here
 
+                there = set(re.findall(r'<translation id="(\d+)">', text))
+
                 def carry(m):
-                    nonlocal moved, kept_name
+                    nonlocal moved, kept_name, twice
                     new = rename.get(m.group(1))
                     if not new:
                         return m.group(0)
+                    if new in there:
+                        twice += 1
+                        return ""
+                    there.add(new)
                     moved += 1
-                    body, n = word.subn(product, m.group(2))
+                    body, n = named.subn(product, m.group(2))
                     if not n:
                         kept_name += 1
-                    return f'<translation id="{new}">{body}</translation>'
+                    return f'<translation id="{new}">{body}</translation>\n'
 
-                edited = re.sub(r'<translation id="(\d+)">(.*?)</translation>',
+                edited = re.sub(r'<translation id="(\d+)">(.*?)</translation>\n',
                                 carry, text, flags=re.S)
                 if edited != text:
                     open(f"{work}/{xtb}", "w", encoding="utf-8").write(edited)
                     files += 1
             print(f"   {grd}: {len(rename)} rewritten messages; {moved} "
                   f"translations carried over in {files} file(s)"
-                  + (f", {kept_name} without \"{plain}\" in them" if kept_name else ""))
+                  + (f", {kept_name} without \"{plain}\" in them" if kept_name else "")
+                  + (f", {twice} there already" if twice else ""))
             if rename and not moved:
                 sys.exit(f"error: {grd}: no translation matched a rewritten message")
     finally:

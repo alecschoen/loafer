@@ -60,7 +60,7 @@ const standIn = https.createServer({key: fs.readFileSync(key), cert: fs.readFile
   req.on('data', d => { a.bytes += d.length; });
   const say = (type, body, more = {}) => { res.writeHead(200, {'content-type': type, 'access-control-allow-origin': '*', ...more}); res.end(body); };
   if (/speech-api/.test(req.url)) return void setTimeout(() => { res.writeHead(403); res.end(); }, 4000);
-  if (host === 'lists.test') { res.writeHead(302, {location: `https://www.googleapis.com/moved${url.pathname}`}); return res.end(); }
+  if (host === '127.0.0.1') { res.writeHead(302, {location: `https://www.googleapis.com/moved${url.pathname}`}); return res.end(); }
   if (url.pathname === '/sw.js') return say('text/javascript', 'self.addEventListener("install", () => skipWaiting());');
   if (host === 'site.test') return say('text/html', url.pathname === '/form' ? FORM : '<!doctype html><link rel="icon" href="data:,"><title>site</title>');
   if (url.pathname === '/pixel.gif') return say('image/gif', PIXEL);
@@ -114,7 +114,7 @@ async function launch(name, localState, flags) {
 }
 
 // --- Kept from Google --------------------------------------------------------
-let b = await launch('used', {}, ['--loafer-adblock-lists-url=https://lists.test/', '--loafer-adblock-update-delay=1']);
+let b = await launch('used', {}, [`--loafer-adblock-lists-url=https://127.0.0.1:${SP}/`, '--loafer-adblock-update-delay=1']);
 const site = await b.open('https://site.test/', 'site');
 let from = asked.length;
 const speech = await site.ev(`new Promise(r => { const said = [], t = Date.now(), s = new webkitSpeechRecognition();
@@ -157,9 +157,9 @@ const push = await site.ev(`(async () => { try { const s = await navigator.servi
 check(push === 'AbortError' || push === 'NotAllowedError', `push messages: refused (${push})`);
 kept(from, 'push messages');
 
-const lists = await until(() => asked.some(a => a.host === 'lists.test'), 20000);
+const lists = await until(() => asked.some(a => a.host === '127.0.0.1'), 20000);
 await sleep(1500);
-check(!!lists && !asked.some(a => a.path.startsWith('/moved')), `a request of Loafer's own, sent on to Google: goes no further (${asked.filter(a => a.host === 'lists.test' || a.path.startsWith('/moved')).map(a => a.host + a.path).join(', ') || 'never asked'})`);
+check(!!lists && !asked.some(a => a.path.startsWith('/moved')), `a request of Loafer's own, sent on to Google: goes no further (${asked.filter(a => a.host === '127.0.0.1' || a.path.startsWith('/moved')).map(a => a.host + a.path).join(', ') || 'never asked'})`);
 
 from = asked.length;
 const tools = await b.open('devtools://devtools/bundled/devtools_app.html');

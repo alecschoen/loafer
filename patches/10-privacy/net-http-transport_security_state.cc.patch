@@ -1,0 +1,15 @@
+--- a/net/http/transport_security_state.cc
++++ b/net/http/transport_security_state.cc
+@@ -498,8 +498,10 @@
+ // static
+ bool TransportSecurityState::IsBuildTimely() {
+   const base::Time build_time = base::GetBuildTime();
+-  // We consider built-in information to be timely for 10 weeks.
+-  return (base::Time::Now() - build_time).InDays() < 70 /* 10 weeks */;
++  // Loafer (LOAF-672): a year, not Chromium's 10 weeks. Only the list of
++  // sites that open over https asks this, and an old one is still right
++  // about nearly all of them.
++  return (base::Time::Now() - build_time).InDays() < 365;
+ }
+ 
+ bool TransportSecurityState::GetStaticSTSState(std::string_view host,

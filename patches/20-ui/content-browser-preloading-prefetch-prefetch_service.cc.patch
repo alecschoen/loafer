@@ -1,0 +1,23 @@
+--- a/content/browser/preloading/prefetch/prefetch_service.cc
++++ b/content/browser/preloading/prefetch/prefetch_service.cc
+@@ -51,6 +51,7 @@
+ #include "content/public/browser/browser_context.h"
+ #include "content/public/browser/content_browser_client.h"
+ #include "content/public/browser/frame_tree_node_id.h"
++#include "content/public/browser/loafer_connect_ahead.h"
+ #include "content/public/browser/network_service_instance.h"
+ #include "content/public/browser/prefetch_deduplication_utils.h"
+ #include "content/public/browser/prefetch_service_delegate.h"
+@@ -894,6 +895,12 @@
+   // moving each check to a separate function, and 2) requiring that failed
+   // checks provide a PrefetchStatus related to the check.
+ 
++  // Loafer (LOAF-694): nor to a site that gets a warning first.
++  if (!MayConnectAhead(browser_context_, params.url)) {
++    return std::move(params).Finish(
++        PreloadingEligibility::kPreloadingDisabled);
++  }
++
+   // Prefetch to an URL not allowed by connection allowlist is not eligible.
+   if (!IsAllowedByConnectionAllowlist(params.request(), params.url,
+                                       params.is_redirect)) {

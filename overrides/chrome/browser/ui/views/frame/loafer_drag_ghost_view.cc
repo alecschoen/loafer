@@ -19,6 +19,16 @@
 #include "ui/views/view_class_properties.h"
 #include "ui/views/view_utils.h"
 
+#if BUILDFLAG(IS_WIN)
+#include <windows.h>
+
+#include "components/viz/common/frame_timing_details.h"
+#include "ui/compositor/compositor.h"
+#include "ui/display/screen.h"
+#include "ui/views/widget/widget.h"
+#include "ui/views/win/hwnd_util.h"
+#endif
+
 namespace {
 // The sidebar's .drag-ghost: box-shadow 0 8px 24px rgba(0, 0, 0, .45),
 // opacity .95. Lifted, the shadow deepens to 0 10px 28px at .5.
@@ -160,7 +170,8 @@ gfx::ImageSkia LoaferDragGhostView::Compose(const gfx::ImageSkia& row,
 
 void LoaferDragGhostView::SetContent(const gfx::ImageSkia& row,
                                      SkColor card,
-                                     int radius) {
+                                     int radius,
+                                     const LoaferGhostMotion* from) {
   row_ = row;
   card_ = card;
   radius_ = radius;
@@ -169,7 +180,7 @@ void LoaferDragGhostView::SetContent(const gfx::ImageSkia& row,
   if (views::View* host = parent()) {
     host->ReorderChildView(this, host->children().size());
   }
-  motion_.Start();
+  motion_.Start(from);
   SchedulePaint();
 }
 
@@ -194,6 +205,93 @@ void LoaferDragGhostView::OnPaint(gfx::Canvas* canvas) {
   }
   PaintCard(canvas, row_, card_, radius_, motion_.lift());
 }
+
+#if BUILDFLAG(IS_WIN)
+LoaferDragGhostWindow::LoaferDragGhostWindow(views::View* host,
+                                             const gfx::ImageSkia& row,
+                                             SkColor card,
+                                             int radius,
+                                             const LoaferGhostMotion& from,
+                                             const gfx::Vector2d& grab)
+    : host_(host),
+      grab_(grab),
+      size_(row.width() + 2 * LoaferDragGhostView::kShadowRoom,
+            row.height() + 2 * LoaferDragGhostView::kShadowRoom) {
+  at_ = display::Screen::Get()->GetCursorScreenPoint() - grab_ -
+        gfx::Vector2d(LoaferDragGhostView::kShadowRoom,
+                      LoaferDragGhostView::kShadowRoom);
+  widget_ = std::make_unique<views::Widget>();
+  views::Widget::InitParams params(
+      views::Widget::InitParams::CLIENT_OWNS_WIDGET,
+      views::Widget::InitParams::TYPE_DRAG);
+  params.name = "LoaferDragGhost";
+  params.opacity = views::Widget::InitParams::WindowOpacity::kTranslucent;
+  params.shadow_type = views::Widget::InitParams::ShadowType::kNone;
+  params.activatable = views::Widget::InitParams::Activatable::kNo;
+  params.accept_events = false;
+  params.z_order = ui::ZOrderLevel::kSecuritySurface;
+  params.dont_show_in_taskbar = true;
+  params.bounds = gfx::Rect(at_, size_);
+  widget_->Init(std::move(params));
+  // Click-through for other apps' windows too takes both styles; Chromium
+  // sets only WS_EX_TRANSPARENT.
+  const HWND hwnd = views::HWNDForWidget(widget_.get());
+  ::SetWindowLong(hwnd, GWL_EXSTYLE,
+                  ::GetWindowLong(hwnd, GWL_EXSTYLE) | WS_EX_LAYERED |
+                      WS_EX_TRANSPARENT);
+  auto* ghost =
+      widget_->SetContentsView(std::make_unique<views::View>())
+          ->AddChildView(std::make_unique<LoaferDragGhostView>());
+  ghost->SetContent(row, card, radius, &from);
+  ghost->Place({LoaferDragGhostView::kShadowRoom,
+                LoaferDragGhostView::kShadowRoom},
+               /*visible=*/true);
+  widget_->ShowInactive();
+  widget_->GetCompositor()->RequestSuccessfulPresentationTimeForNextFrame(
+      base::BindOnce(
+          [](base::WeakPtr<LoaferDragGhostWindow> self,
+             const viz::FrameTimingDetails&) {
+            if (self) {
+              self->Shown();
+            }
+          },
+          weak_factory_.GetWeakPtr()));
+  // Windows' drag loop tells nobody where the pointer is, away from Loafer's
+  // own windows: asked for, twice a frame.
+  timer_.Start(FROM_HERE, base::Milliseconds(8),
+               base::BindRepeating(&LoaferDragGhostWindow::Follow,
+                                   base::Unretained(this)));
+}
+
+LoaferDragGhostWindow::~LoaferDragGhostWindow() {
+  Shown();
+}
+
+void LoaferDragGhostWindow::Follow() {
+  const gfx::Point corner =
+      display::Screen::Get()->GetCursorScreenPoint() - grab_;
+  const gfx::Point at = corner - gfx::Vector2d(LoaferDragGhostView::kShadowRoom,
+                                               LoaferDragGhostView::kShadowRoom);
+  if (at == at_) {
+    return;
+  }
+  at_ = at;
+  widget_->SetBounds(gfx::Rect(at_, size_));
+  if (views::View* host = host_.view()) {
+    gfx::Point in_host = corner;
+    views::View::ConvertPointFromScreen(host, &in_host);
+    LoaferDragGhostView::For(host)->Place(in_host, /*visible=*/true);
+  }
+}
+
+// This one is on the screen, or the drag is over: the other one goes.
+void LoaferDragGhostWindow::Shown() {
+  if (views::View* host = host_.view()) {
+    LoaferDragGhostView::For(host)->Clear();
+    host_.SetView(nullptr);
+  }
+}
+#endif  // BUILDFLAG(IS_WIN)
 
 BEGIN_METADATA(LoaferDragGhostView)
 ADD_READONLY_PROPERTY_METADATA(float, Lift)

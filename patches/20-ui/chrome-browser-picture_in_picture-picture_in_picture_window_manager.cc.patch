@@ -1,0 +1,12 @@
+--- a/chrome/browser/picture_in_picture/picture_in_picture_window_manager.cc
++++ b/chrome/browser/picture_in_picture/picture_in_picture_window_manager.cc
+@@ -807,7 +807,8 @@
+   // close cb, if the pip window should be blocked.
+   auto overlay_view = auto_pip_tab_helper->CreateOverlayPermissionViewIfNeeded(
+       base::BindOnce(&PictureInPictureWindowManager::ExitPictureInPictureSoon),
+-      anchor_view, arrow);
++      anchor_view, arrow,
++      /*loafer_own_window=*/GetChildWebContents() != nullptr);
+ 
+   if (!overlay_view) {
+     // It's already allowed or blocked / embargoed.

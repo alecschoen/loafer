@@ -134,7 +134,7 @@ check(homeTabs >= 2, `new tabs appear in the active space (${homeTabs} rows)`);
   // Loafer's own (LOAF-316): the strip, zoom, the rows; no More… or Profile.
   const items = await ev(c, `[...document.querySelectorAll('.ctx .ctx-item')].map(b => b.textContent)`);
   check(JSON.stringify(items) === '["New folder","This page","Your data","Tools","Settings","Help","Quit Loafer"]', `⋯ opens the menu (${JSON.stringify(items)})`);
-  // The menu is the space's own colour, not a shade of it (Alec, 2026-09-23).
+  // The menu is the space's own colour, not a shade of it (2026-09-23).
   // Compared through a probe painted with the space's colour, so both go
   // through the same colour parsing.
   const menuBg = await ev(c, `(() => { const probe = document.createElement('div');
@@ -186,8 +186,8 @@ check(homeTabs >= 2, `new tabs appear in the active space (${homeTabs} rows)`);
   })()`);
   check(sp.title === 'New space' && sp.save === 'Create' && sp.del && sp.focused === 'sheet-name',
         `+ opens the sheet to create, name field focused (${sp.title} / ${sp.save}, focus ${sp.focused})`);
-  // Auto-archive is offered when creating too, never to start (Alec,
-  // 2026-10-15).
+  // Auto-archive is offered when creating too, never to start
+  // (2026-10-15).
   check(sp.all && sp.archive === 'never',
         `and with the All spaces auto-archive, "never" by default (${sp.all}, ${sp.archive})`);
   check(sp.spaces === initialSpaces && sp.listHidden, `no space exists yet, and the sheet takes the sidebar (${sp.spaces} spaces)`);
@@ -302,7 +302,7 @@ const folderId = await ev(c, `${Q('.pinned-list .folder:not(.editing)')}.dataset
 // --- menus stay inside the sidebar, shadow and all ----------------------------
 // The page ends at the sidebar's edges, so a menu past them was cut off (the
 // folder menu, on the left) and so was a shadow reaching past them (a hard
-// edge on the right; Alec, 2026-09-24). Open each kind of menu at every
+// edge on the right; 2026-09-24). Open each kind of menu at every
 // corner: it keeps 12px from all four edges, and its shadow fits in that.
 {
   const opens = {
@@ -812,7 +812,7 @@ const favGap = () => ev(c, `(() => { const f = document.querySelector('#favs');
       return {scroll: b.scrollWidth, client: b.clientWidth}; })()`);
   check(sideways.scroll <= sideways.client,
         `a pick at the field's right edge does not make the sheet scroll sideways (${sideways.scroll} in ${sideways.client}px)`);
-  // Every preset has a place on the field and the slider (Alec, 2026-09-23):
+  // Every preset has a place on the field and the slider (2026-09-23):
   // on the first field -- hue by lightness at one saturation -- black, the
   // greys and the navies had none, and picking one hid the dot.
   const lost = await ev(c, `(async () => {

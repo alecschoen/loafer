@@ -4,7 +4,7 @@
 ungoogled removes the services themselves; the People page still shows a
 "Google services" row (and its /googleServices subpage) whenever the
 ReplaceSyncPromosWithSignInPromos flag is on, and titles the section
-"You and Google". Alec's call (2026-09-02): remove, do not rename.
+"You and Google". The maintainer's call (2026-09-02): remove, do not rename.
 
 Web-resource edits plus one string; all deletions except the title:
 

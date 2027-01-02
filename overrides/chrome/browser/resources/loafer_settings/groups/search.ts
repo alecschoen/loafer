@@ -6,7 +6,7 @@
 //
 // Chromium keeps one list. Loafer's seeded site searches (Wikipedia, Amazon,
 // GitHub, ...) can technically be a default, so they all sat among the
-// engines to choose from (Alec, 2026-10-16: "it muddies the whole thing").
+// engines to choose from (2026-10-16: "it muddies the whole thing").
 // Here a search engine is a general web search -- one Chromium ships
 // (prepopulated), one of the common ones by its host, or whatever is the
 // default now -- and everything else is a site search.

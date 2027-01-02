@@ -18,6 +18,31 @@
 
 namespace loafer::adblock {
 
+bool MayFetchHintedFile(content::BrowserContext* context,
+                        const url::Origin& page,
+                        const GURL& url,
+                        network::mojom::RequestDestination destination) {
+  if (page.opaque()) {
+    return true;
+  }
+  const GURL source = page.GetURL();
+  const SiteLevel level =
+      LevelFor(Profile::FromBrowserContext(context)
+                   ->GetOriginalProfile()
+                   ->GetPrefs(),
+               source.host());
+  if (level == SiteLevel::kAllowBoth) {
+    return true;
+  }
+  Service& service = Service::Get();
+  if (!service.ready()) {
+    service.Prewarm();
+    return false;
+  }
+  return service.Check(url, source, URLLoaderFactory::TypeFor(destination),
+                       level) == Kind::kNone;
+}
+
 URLLoaderFactory::Held::Held() = default;
 URLLoaderFactory::Held::Held(Held&&) = default;
 URLLoaderFactory::Held& URLLoaderFactory::Held::operator=(Held&&) = default;

@@ -17,11 +17,11 @@
 #include "ui/gfx/canvas.h"
 #include "ui/gfx/geometry/rect_conversions.h"
 #include "ui/gfx/geometry/rect_f.h"
-#include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/gfx/scoped_canvas.h"
 #include "ui/strings/grit/ui_strings.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/controls/button/button.h"
+#include "ui/views/view_targeter.h"
 #include "ui/views/widget/widget.h"
 
 namespace {
@@ -153,6 +153,7 @@ LoaferWindowButtons::LoaferWindowButtons(base::RepeatingClosure minimise,
   // Over the page's web contents, see-through between the glyphs.
   SetPaintToLayer();
   layer()->SetFillsBoundsOpaquely(false);
+  SetEventTargeter(std::make_unique<views::ViewTargeter>(this));
 }
 
 LoaferWindowButtons::~LoaferWindowButtons() = default;
@@ -167,12 +168,8 @@ void LoaferWindowButtons::SetColor(SkColor color) {
   }
 }
 
-void LoaferWindowButtons::SetMaximized(bool maximized, int corner_radius) {
+void LoaferWindowButtons::SetMaximized(bool maximized) {
   maximized_ = maximized;
-  // Close's hover inside the window's rounded corner.
-  const float r = maximized ? 0.f : static_cast<float>(corner_radius);
-  layer()->SetRoundedCornerRadius(gfx::RoundedCornersF(0, r, 0, 0));
-  layer()->SetIsFastRoundedCorner(true);
   maximise_->UpdateName();
   maximise_->SchedulePaint();
 }
@@ -191,6 +188,14 @@ int LoaferWindowButtons::HitTestButtons(const gfx::Point& point) const {
     }
   }
   return HTNOWHERE;
+}
+
+bool LoaferWindowButtons::DoesIntersectRect(const views::View* target,
+                                            const gfx::Rect& rect) const {
+  if (!maximized_ && rect.CenterPoint().y() < resize_edge_) {
+    return false;
+  }
+  return views::ViewTargeterDelegate::DoesIntersectRect(target, rect);
 }
 
 gfx::Size LoaferWindowButtons::CalculatePreferredSize(

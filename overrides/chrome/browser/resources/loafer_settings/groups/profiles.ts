@@ -1,8 +1,8 @@
 // Profiles (LOAF-301): a profile keeps its own logins, cookies and site data,
-// and spaces are given one in their editor. Here, as Alec picked (V3): each
-// profile a card -- its colour, initial, name and spaces -- and the chosen
-// one's details in a panel beside them: its name, renamed as you type, its
-// colour, its spaces, Clear its data and Delete, asked about in place.
+// and spaces are given one in their editor. Here, as the maintainer picked
+// (V3): each profile a card -- its colour, initial, name and spaces -- and the
+// chosen one's details in a panel beside them: its name, renamed as you type,
+// its colour, its spaces, Clear its data and Delete, asked about in place.
 // "+ New profile" is the last card. The default, every space's to start, can
 // be renamed and recoloured but not deleted.
 // Also: whether moving a playing tab to another profile asks first; and
@@ -31,7 +31,7 @@ function favouritesCount(n: number): string {
   return `${n} ${n === 1 ? 'favourite' : 'favourites'}`;
 }
 
-// Turning separate favourites on asks first (Alec's mockup, 2026-10-30):
+// Turning separate favourites on asks first (the maintainer's mockup, 2026-10-30):
 // each profile starts with a copy of today's list, picked to start, or
 // empty. Resolves the pick, or null for Cancel, Esc or a click outside.
 function askSeparateFavourites(defaultName: string): Promise<'copy'|'empty'|null> {
@@ -181,7 +181,7 @@ export function buildProfiles(): HTMLElement {
       name.id = 'profile-new-name';
       name.placeholder = 'Name it, like Work';
       name.setAttribute('aria-label', 'New profile name');
-      // Its colour picked as it's named (Alec, 2026-10-27): the next one
+      // Its colour picked as it's named (2026-10-27): the next one
       // along to start, as the browser would give it.
       const others = profiles.filter(x => x.id !== 0).length;
       const next = COLORS[others % COLORS.length]!;

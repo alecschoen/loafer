@@ -188,7 +188,7 @@ def main():
                        "wayland drag: unknown formats"))
 
     # 30. The browser window lifted as the Settings window is (LOAF-205,
-    #     Alec 2026-09-30: "the same thing around the window frame"). While
+    #     2026-09-30: "the same thing around the window frame"). While
     #     it floats, Chromium's client-side frame draws a Material shadow --
     #     big and diffuse when active, next to nothing when not. Loafer's is
     #     the Settings window's (LOAF-204): 0 10px 26px at .30 and 0 2px 6px

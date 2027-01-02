@@ -1,0 +1,23 @@
+--- a/chrome/browser/renderer_context_menu/link_to_text_menu_observer.cc
++++ b/chrome/browser/renderer_context_menu/link_to_text_menu_observer.cc
+@@ -19,6 +19,7 @@
+ #include "chrome/browser/enterprise/data_protection/data_protection_clipboard_utils.h"
+ #include "chrome/browser/feature_engagement/tracker_factory.h"
+ #include "chrome/browser/profiles/profile.h"
++#include "chrome/browser/ui/loafer/shell/copy_link.h"
+ #include "chrome/browser/ui/toasts/api/toast_id.h"
+ #include "chrome/browser/ui/toasts/toast_controller.h"
+ #include "chrome/browser/ui/toasts/toast_features.h"
+@@ -445,7 +446,11 @@
+   auto* rfh = content::RenderFrameHost::FromID(render_frame_host_id_);
+   CHECK(rfh);
+ 
+-  enterprise_data_protection::CopyTextToClipboard(rfh, base::UTF8ToUTF16(text));
++  // Loafer (LOAF-601): without what only tracks where it came from.
++  const loafer::shell::LinkToCopy link =
++      loafer::shell::GetLinkToCopy(rfh->GetBrowserContext(), GURL(text));
++  enterprise_data_protection::CopyTextToClipboard(
++      rfh, base::UTF8ToUTF16(link.cleaned ? link.url.spec() : text));
+ }
+ 
+ std::u16string LinkToTextMenuObserver::GetCopyLinkToTextLabel() const {

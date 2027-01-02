@@ -13,7 +13,7 @@ the space's, as SpacesService sets it. So with the redesign on, a page is a
 white page tinted with its space: a green space's history has green tabs and
 selection on a pale green page.
 
-That palette tints a white page; Alec chose the page in the space's own
+That palette tints a white page; the maintainer chose the page in the space's own
 colours instead (LOAF-247's 3b), as Loafer's Settings window is drawn. So
 colors.css is made from loafer::shell::PageColorProvider() (page_colors.cc,
 overrides/): the window's key marked as a page's, whose provider carries
@@ -198,9 +198,9 @@ def main():
          "theme_source.cc: the fallback palette")
 
     client = root + "/chrome/browser/chrome_content_browser_client.cc"
-    edit(client, '#include "chrome/browser/ui/loafer/dns/dns_retry.h"\n',
-         '#include "chrome/browser/ui/loafer/dns/dns_retry.h"\n'
-         '#include "chrome/browser/ui/loafer/shell/page_colors.h"\n',
+    edit(client, '#include "chrome/browser/ui/loafer/shell/shell_prefs.h"\n',
+         '#include "chrome/browser/ui/loafer/shell/page_colors.h"\n'
+         '#include "chrome/browser/ui/loafer/shell/shell_prefs.h"\n',
          "chrome_content_browser_client.cc: include")
     # M157 nested the colour mode's choice in an else, with forced colours
     # after it: the end of that block.

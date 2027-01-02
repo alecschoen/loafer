@@ -72,6 +72,7 @@ const abRow = $<HTMLButtonElement>('#ab-row');
 const abBox = $('#ab-box');
 const abListHead = $<HTMLButtonElement>('#ab-list-head');
 const abLeave = $('#ab-leave');
+const abRecognise = $('#ab-recognise');
 const abList = $('#ab-list');
 
 setIcon($('#cookie-icon'), 'cookie');
@@ -253,6 +254,14 @@ function renderAdblock(a: Adblock|null|undefined) {
   // LOAF-396: only while the site's ads are blocked is anything hidden.
   abLeave.hidden = a.level !== 'block_both';
   abLeave.setAttribute('aria-checked', String(a.leaveOwnBoxes));
+  // LOAF-629. With the blocker off its box stays shut, so the switch goes
+  // under the row.
+  abRecognise.hidden = !a.recogniseEnabled;
+  abRecognise.setAttribute('aria-checked', String(a.recogniseHere));
+  const before = a.enabled ? abLeave : abRow;
+  if (before.nextElementSibling !== abRecognise) {
+    before.after(abRecognise);
+  }
   abListHead.hidden = a.hosts.length === 0;
   abListHead.setAttribute('aria-expanded', String(abListOpen));
   abList.hidden = !abListOpen || a.hosts.length === 0;
@@ -301,6 +310,12 @@ for (const b of $('#ab-seg').querySelectorAll<HTMLButtonElement>('button')) {
 abLeave.addEventListener('click', () => {
   if (info?.adblock) {
     handler.setLeaveOwnBoxes(!info.adblock.leaveOwnBoxes);
+  }
+});
+
+abRecognise.addEventListener('click', () => {
+  if (info?.adblock) {
+    handler.setRecogniseHere(!info.adblock.recogniseHere);
   }
 });
 

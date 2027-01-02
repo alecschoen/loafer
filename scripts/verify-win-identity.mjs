@@ -7,7 +7,8 @@
 // - the window's AppUserModelID is Loafer's, shoes.alec.Loafer (the
 //   taskbar groups and pins by it);
 // - with no --user-data-dir, the profile is %LOCALAPPDATA%\Loafer\User Data,
-//   and nothing appears under %LOCALAPPDATA%\Chromium.
+//   and nothing appears under %LOCALAPPDATA%\Chromium; that one can't be
+//   debugged (LOAF-697; Linux: verify-debug-port.mjs).
 // Windows' side read by PowerShell in loafer-test's session, through the
 // agent (scripts/win/probe.ps1).
 //
@@ -47,7 +48,7 @@ async function probe(body, what) {
 let child = null, exited = false;
 process.on('exit', () => { if (child && !exited) child.kill('SIGTERM'); });
 process.on('SIGTERM', () => process.exit(1));
-async function launch(profileArgs, logName) {
+async function launch(profileArgs, logName, {debugged = true} = {}) {
   const log = path.join(TMP, logName);
   exited = false;
   child = spawn(BIN, [
@@ -56,6 +57,8 @@ async function launch(profileArgs, logName) {
     '--no-first-run', '--no-default-browser-check', '--window-size=1100,760',
   ], {stdio: ['ignore', fs.openSync(log, 'w'), fs.openSync(log, 'a')]});
   child.on('exit', () => { exited = true; });
+  // Closed by its window: there is no DevTools to ask.
+  if (!debugged) return {log, quit: tag => quitCleanly(child, log, check, tag, () => probe(CLOSE, 'close'))};
   const up = await until(() => fetch(`http://127.0.0.1:${PORT}/json/version`).then(r => r.ok), 120000, 500);
   check(!!up, 'the browser came up in the VM');
   if (!up) process.exit(1);
@@ -80,6 +83,9 @@ Out-Json @{
   chromiumData = Test-Path (Join-Path $env:LOCALAPPDATA 'Chromium')
   window = [LoaferProbe]::Info()
 }`;
+const CLOSE = `
+$p = Get-Process -Name loafer | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+Out-Json @{closed = [bool]($p -and $p.CloseMainWindow())}`;
 const CLEAN = `
 Remove-Item -Recurse -Force -ErrorAction SilentlyContinue 'HKCU:\\Software\\Chromium', 'HKCU:\\Software\\Loafer',
   (Join-Path $env:LOCALAPPDATA 'Loafer\\User Data'), (Join-Path $env:LOCALAPPDATA 'Chromium')
@@ -113,14 +119,15 @@ await b.quit('identity-profile');
 
 // ================================================================================
 console.log('>> a launch on the default profile');
-b = await launch([], 'chrome-default.log');
-await sleep(3000);
-st = await until(() => probe(STATE, 'state').then(j => j?.window?.found ? j : null), 20000, 1000);
+b = await launch([], 'chrome-default.log', {debugged: false});
+st = await until(() => probe(STATE, 'state').then(j => j?.window?.found && j.loaferData ? j : null), 120000, 1000);
 console.log(`   (${JSON.stringify(st)})`);
 if (st) {
   check(st.loaferData, 'the profile is %LOCALAPPDATA%\\Loafer\\User Data\\Default');
   check(!st.chromiumData, 'nothing under %LOCALAPPDATA%\\Chromium');
   check(/^shoes\.alec\.Loafer/.test(st.window.aumid || ''), `the window's AppUserModelID on the default profile (${st.window.aumid})`);
+  const port = await fetch(`http://127.0.0.1:${PORT}/json/version`).then(r => r.ok, () => false);
+  check(!port, `it can't be debugged (the port is ${port ? 'open' : 'closed'})`);
 } else check(false, 'its state read in the session');
 await b.quit('identity-default');
 await probe(CLEAN, 'clean after');

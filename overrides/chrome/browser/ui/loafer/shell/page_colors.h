@@ -51,7 +51,7 @@ std::string PageFallbackCss(const ui::ColorProvider& page,
 
 // On a gradient space, the page paints the window's two colours, 7% darker
 // as a tab's page is, at the window's 165 degrees, instead of one colour --
-// the gradient's midpoint, a grey neither end has (LOAF-262, Alec's 2A).
+// the gradient's midpoint, a grey neither end has (LOAF-262, the maintainer's 2A).
 // Rewrites |css|, colors.css as theme_source made it: every colour that is
 // the page's own shade becomes transparent, the page's fields, pills, hovers
 // and lines see-through overlays as Loafer's Settings window draws them, so

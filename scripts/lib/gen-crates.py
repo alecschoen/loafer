@@ -12,7 +12,7 @@ Chromium's crates:
     `Send`, built on a worker and handed to the UI thread (adblock_service.cc).
   third_party/rust/chromium_crates_io/gnrt_config.toml
     - regex: Chromium keeps it to tests ('test'); adblock-rust needs it in
-      the browser (Alec, 2026-10-27: "allow regex");
+      the browser (2026-10-27: "allow regex");
     - aho-corasick: unsafe allowed, regex's fast literal search as adblock
       builds it;
     - thiserror: per version. adblock needs v1, whose build script writes no

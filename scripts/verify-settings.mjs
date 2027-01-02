@@ -279,7 +279,7 @@ console.log('>> 4. no "Advanced settings"; loafer://settings opens this window (
         'no "Advanced settings" button');
   // By its address, in a tab of its own: the window comes forward on that
   // place, and the tab opened for it goes -- Chromium's page never shows
-  // (Alec's decision 6, done once everything had moved).
+  // (the maintainer's decision 6, done once everything had moved).
   const t = await (await fetch(`http://127.0.0.1:${PORT}/json/new?chrome://settings/downloads`, {method: 'PUT'})).json();
   const on = await until(() => s.eval(`!!document.querySelector('.group-page[data-group="downloads"]:not([hidden])')`));
   check(!!on, 'loafer://settings/downloads by its address opens the window on Downloads');

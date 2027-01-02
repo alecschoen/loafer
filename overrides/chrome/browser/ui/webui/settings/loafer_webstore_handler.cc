@@ -3,15 +3,18 @@
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "chrome/browser/extensions/extension_management.h"
 #include "chrome/browser/extensions/updater/extension_updater.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/web_ui.h"
+#include "extensions/browser/extension_prefs.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/loafer_webstore_mode.h"
 #include "extensions/browser/updater/extension_downloader_types.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/manifest.h"
+#include "url/gurl.h"
 
 namespace settings {
 
@@ -22,6 +25,10 @@ namespace webstore = extensions::loafer_webstore;
 // A check that cannot connect retries with backoff for a long while; the page
 // says so well before that.
 constexpr base::TimeDelta kCheckTimeout = base::Seconds(30);
+
+double ToPageTime(base::Time time) {
+  return time.is_null() ? 0.0 : time.InMillisecondsFSinceUnixEpochIgnoringNull();
+}
 
 }  // namespace
 
@@ -55,6 +62,9 @@ void LoaferWebstoreHandler::OnJavascriptAllowed() {
   registrar_.Add(webstore::kLastCheckPref,
                  base::BindRepeating(&LoaferWebstoreHandler::OnPrefChanged,
                                      base::Unretained(this)));
+  registrar_.Add(webstore::kLastElsewhereCheckPref,
+                 base::BindRepeating(&LoaferWebstoreHandler::OnPrefChanged,
+                                     base::Unretained(this)));
 }
 
 void LoaferWebstoreHandler::OnJavascriptDisallowed() {
@@ -65,25 +75,68 @@ void LoaferWebstoreHandler::OnJavascriptDisallowed() {
   weak_factory_.InvalidateWeakPtrs();
 }
 
-base::DictValue LoaferWebstoreHandler::BuildState() {
+LoaferWebstoreHandler::Counts LoaferWebstoreHandler::Count() const {
   // What an update check covers: extensions installed from somewhere that
   // updates them (the store, or an update URL) -- not unpacked ones.
-  int updatable = 0;
+  Counts counts;
+  auto* management =
+      extensions::ExtensionManagementFactory::GetForBrowserContext(profile_);
   for (const auto& extension : extensions::ExtensionRegistry::Get(profile_)
                                    ->GenerateInstalledExtensionsSet()) {
     if (extensions::Manifest::IsAutoUpdateableLocation(
             extension->location()) &&
         !extension->is_theme() && !extension->is_hosted_app()) {
-      ++updatable;
+      const GURL update_url = management->GetEffectiveUpdateURL(*extension);
+      if (webstore::IsFromStore(update_url)) {
+        ++counts.store;
+        counts.came_from_store += update_url.is_empty() ? 0 : 1;
+      } else if (webstore::UpdatesFromElsewhere(update_url)) {
+        ++counts.elsewhere;
+        counts.elsewhere_ids.Append(extension->id());
+      } else {
+        ++counts.insecure;
+      }
     }
   }
-  const base::Time last = webstore::GetLastCheck(profile_);
+  return counts;
+}
+
+bool LoaferWebstoreHandler::StoreAnswers() const {
+  const Counts counts = Count();
+  return counts.elsewhere == 0 ||
+         (counts.store > 0 &&
+          webstore::GetMode(profile_) != webstore::Mode::kOff);
+}
+
+base::DictValue LoaferWebstoreHandler::BuildState() {
+  Counts counts = Count();
+  base::DictValue marks;
+  const auto* prefs = extensions::ExtensionPrefs::Get(profile_);
+  for (const auto& extension : extensions::ExtensionRegistry::Get(profile_)
+                                   ->GenerateInstalledExtensionsSet()) {
+    const extensions::LoaferStoreMarks mark =
+        webstore::GetMarks(prefs, extension->id());
+    if (mark.any()) {
+      marks.Set(extension->id(), mark.malware            ? "malware"
+                                 : mark.policy_violation ? "policy"
+                                                         : "unwanted");
+    }
+  }
   base::DictValue state;
   state.Set("mode", static_cast<int>(webstore::GetMode(profile_)));
   state.Set("lastCheck",
-            last.is_null() ? 0.0 : last.InMillisecondsFSinceUnixEpochIgnoringNull());
+            ToPageTime(webstore::GetLastCheck(
+                profile_, counts.store > 0 || counts.elsewhere == 0)));
   state.Set("checking", !check_callback_id_.empty());
-  state.Set("updatable", updatable);
+  state.Set("updatable", counts.store + counts.elsewhere + counts.insecure);
+  state.Set("storeCount", counts.store);
+  state.Set("cameFromStoreCount", counts.came_from_store);
+  state.Set("elsewhereCount", counts.elsewhere);
+  state.Set("elsewhere", std::move(counts.elsewhere_ids));
+  state.Set("insecureCount", counts.insecure);
+  state.Set("lastElsewhereCheck",
+            ToPageTime(webstore::GetLastCheck(profile_, /*store=*/false)));
+  state.Set("marks", std::move(marks));
   return state;
 }
 
@@ -112,11 +165,14 @@ void LoaferWebstoreHandler::HandleSetMode(const base::ListValue& args) {
 void LoaferWebstoreHandler::HandleCheck(const base::ListValue& args) {
   AllowJavascript();
   const base::Value& callback_id = args[0];
-  if (webstore::GetMode(profile_) == webstore::Mode::kOff) {
+  // With the store off, those from elsewhere are still checked.
+  const Counts counts = Count();
+  if (webstore::GetMode(profile_) == webstore::Mode::kOff &&
+      counts.elsewhere == 0) {
     ResolveJavascriptCallback(callback_id, base::Value("off"));
     return;
   }
-  if (BuildState().FindInt("updatable").value_or(0) == 0) {
+  if (counts.store + counts.elsewhere == 0) {
     ResolveJavascriptCallback(callback_id, base::Value("nothing"));
     return;
   }
@@ -132,7 +188,8 @@ void LoaferWebstoreHandler::HandleCheck(const base::ListValue& args) {
   }
   check_callback_id_ = callback_id.GetString();
   ++check_number_;
-  check_started_last_ = webstore::GetLastCheck(profile_);
+  check_store_ = StoreAnswers();
+  check_started_last_ = webstore::GetLastCheck(profile_, check_store_);
   check_timeout_.Start(FROM_HERE, kCheckTimeout,
                        base::BindOnce(&LoaferWebstoreHandler::FinishCheck,
                                       weak_factory_.GetWeakPtr(),
@@ -155,7 +212,8 @@ void LoaferWebstoreHandler::FinishCheck(int number) {
   if (check_callback_id_.empty() || number != check_number_) {
     return;
   }
-  const bool reached = webstore::GetLastCheck(profile_) > check_started_last_;
+  const bool reached =
+      webstore::GetLastCheck(profile_, check_store_) > check_started_last_;
   const std::string callback_id = std::move(check_callback_id_);
   check_callback_id_.clear();
   check_timeout_.Stop();
@@ -166,7 +224,7 @@ void LoaferWebstoreHandler::FinishCheck(int number) {
 
 void LoaferWebstoreHandler::OnPrefChanged() {
   if (!check_callback_id_.empty() &&
-      webstore::GetLastCheck(profile_) > check_started_last_) {
+      webstore::GetLastCheck(profile_, check_store_) > check_started_last_) {
     FinishCheck(check_number_);  // Fires the new state itself.
     return;
   }

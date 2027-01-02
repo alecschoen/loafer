@@ -1,0 +1,12 @@
+--- a/chrome/browser/download/BUILD.gn
++++ b/chrome/browser/download/BUILD.gn
+@@ -391,6 +391,9 @@
+       "//components/safe_browsing/content/browser/download:download_stats",
+       "//components/safe_browsing/content/common/file_type_policies",
+     ]
++  } else if (!is_android) {
++    # Loafer (LOAF-671)
++    deps += [ "//components/safe_browsing/content/common/file_type_policies" ]
+   }
+ 
+   if (enable_offline_pages) {

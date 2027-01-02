@@ -28,7 +28,8 @@ void MaybeAddFrameThrottle(content::NavigationThrottleRegistry& registry);
 // From ShouldPreconnectNavigation: with Settings' "Preload pages" on,
 // Chromium connects to an address before the throttles are asked, which
 // would show a listed site the user's address all the same. Not for a frame,
-// then, on a page the blocker works on; the tab's own stays Chromium's.
+// then, on a page the blocker works on; the tab's own is the warning's
+// (MayReachAhead, tracker_warning.h).
 bool MayPreconnect(content::RenderFrameHost* frame);
 
 }  // namespace loafer::adblock

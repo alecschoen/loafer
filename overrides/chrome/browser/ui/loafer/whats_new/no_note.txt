@@ -81,3 +81,15 @@ LOAF-638 developer-only: pictures in the architecture, themes and design guides;
 LOAF-505 developer-only: Enter straight after typing works, and a check says so; the browser is unchanged.
 LOAF-615 developer-only: a check that web pages are really locked in by the system; the browser is unchanged.
 LOAF-617 developer-only: a check with hostile web pages against Loafer's own controls; the browser is unchanged.
+LOAF-423 developer-only: fetching Chromium again no longer rebuilds files that stayed the same; the browser is unchanged.
+LOAF-616 developer-only: the security testing itself; what it fixed has notes of its own.
+LOAF-691 nothing to see: a site search whose keyword nobody can type no longer comes in from a file or another device.
+LOAF-694 nothing to see: a site that gets the tracker warning isn't connected to ahead of it.
+LOAF-698 developer-only: the switches that point a check at its own server take only this computer's addresses.
+LOAF-702 nothing to see: a file a site names ahead of its page is up to the ad blocker, as the page's own files are.
+LOAF-690 nothing to see: a limit on the file a network sets the proxy with, and Windows always encrypts the key of saved passwords.
+LOAF-641 developer-only: the sync protocol's page brought up to the code, and the relay server's own tests.
+LOAF-642 developer-only: the code's comments say "the maintainer", and the export refuses a bare name.
+LOAF-670 nothing to see beside it: the switches in What's new are on a page of their own there.
+LOAF-697 for developers: --remote-debugging-port and --remote-debugging-pipe need --user-data-dir with another folder, as in Chrome.
+LOAF-710 developer-only: another machine can run a Release's checks while it builds.

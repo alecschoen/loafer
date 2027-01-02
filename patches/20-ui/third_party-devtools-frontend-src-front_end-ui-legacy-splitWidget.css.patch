@@ -34,7 +34,7 @@
 +}
 +
 +/* Loafer (LOAF-292): the gap between two cards is the handle that resizes
-+   them, all of it (Alec, 2026-10-17: only its bottom line could be dragged).
++   them, all of it (2026-10-17: only its bottom line could be dragged).
 +   SplitWidget centres its 6 px handle on the sidebar's edge, which the gap's
 +   margin sits above; here the handle is the gap, its edge on the sidebar's.
 +   Hovered or held, a pill in the middle, as split view's grip. */
@@ -81,7 +81,7 @@
 +
 +  /* And the window's margin between the page and DevTools, which is DevTools'
 +     own (the page's card gives it up, contents_container_view.cc): the same
-+     handle and pill, the margin's width (Alec, 2026-10-18). */
++     handle and pill, the margin's width (2026-10-18). */
 +  :host(.loafer-root-split) .shadow-split-widget > .shadow-split-widget-resizer {
 +    display: flex;
 +    align-items: center;

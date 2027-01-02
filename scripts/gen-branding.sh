@@ -39,6 +39,8 @@ CODE_FILES=(
   chrome/browser/ui/bookmarks/bookmark_utils.cc
   chrome/browser/autocomplete/BUILD.gn
   chrome/browser/profiles/profile_io_data.cc
+  chrome/browser/ui/incognito_allowed_url.cc
+  chrome/browser/extensions/extension_tab_util.cc
   chrome/browser/ui/webui/chrome_urls/chrome_urls_handler.cc
   components/webui/chrome_urls/resources/app.html.ts
   components/webui/chrome_urls/resources/app.ts

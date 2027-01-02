@@ -95,7 +95,7 @@ BrowserWindowInterface* CreateLinkWindow(Profile* profile,
   }
   BrowserWindowCreateParams params(BrowserWindowInterface::TYPE_POPUP,
                                    *profile, /*from_user_gesture=*/true);
-  // Not saved, so not brought back (Alec, 2026-12-03); and its tab doesn't
+  // Not saved, so not brought back (2026-12-03); and its tab doesn't
   // keep the window's last session from being restored.
   params.omit_from_session_restore = true;
   params.initial_bounds = InitialBounds();

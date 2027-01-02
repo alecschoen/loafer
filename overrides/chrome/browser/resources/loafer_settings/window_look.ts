@@ -175,7 +175,7 @@ export function editWindowLook(start: WindowLook): Promise<WindowLook|null> {
     bar.append(cancel, save);
 
     // The hint lives in the preview, whose height is fixed: shown or not, it
-    // moves nothing in the popup (Alec, 2026-10-16: a row of its own made
+    // moves nothing in the popup (2026-10-16: a row of its own made
     // the popup jump as it came and went).
     preview.append(hint);
     box.append(el('h3', 'dialog-title', 'Colour of a new window'), preview,

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Docked DevTools in Loafer's look (LOAF-292, Alec's pick B4d).
+// Docked DevTools in Loafer's look (LOAF-292, the maintainer's pick B4d).
 //
 // DevTools takes Chrome's colours from devtools://theme/colors.css ("Match
 // Chrome color theme", on by default), but on Chrome's default theme it kept
@@ -164,9 +164,9 @@ async function rootHandle(c, dump, color, dark) {
 }
 
 // The main panels' tabs are one chip naming the open panel, first in the bar
-// as in Alec's mockup (CardsChip); pressed, it lists them all in a menu of
-// its own in the space's colours -- each with its icon, the open one a pill,
-// no check marks -- and a pick there opens that panel.
+// as in the maintainer's mockup (CardsChip); pressed, it lists them all in a
+// menu of its own in the space's colours -- each with its icon, the open one a
+// pill, no check marks -- and a pick there opens that panel.
 const panelsJs = `(() => { const host = [...document.querySelectorAll('[data-devtools-glass-pane]')]
     .find(e => e.shadowRoot?.querySelector('.loafer-panels'));
   const m = host?.shadowRoot.querySelector('.loafer-panels'); if (!m) return null; const r = m.getBoundingClientRect();
@@ -191,7 +191,7 @@ async function chip(c, dump, color) {
   check(first !== null && k && first > k.x + k.w, `the chip comes first in the bar, the inspect button after it (chip at ${Math.round(k?.x)}, button at ${Math.round(first)})`);
   // The error and issue counters are pills; the button inside each clear --
   // it inherited the pill's translucent colour and painted a square of it
-  // inside the pill (Alec, 2026-10-18).
+  // inside the pill (2026-10-18).
   const counters = await c.eval(`(() => { const sr = document.querySelector('.main-tabbed-pane').shadowRoot;
     const inner = host => { const r = host.shadowRoot; const b = r?.querySelector('.icon-button') ||
         r?.querySelector('icon-button')?.shadowRoot?.querySelector('.icon-button'); return b ? getComputedStyle(b).backgroundColor : null; };

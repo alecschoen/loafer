@@ -55,6 +55,9 @@ export const LUCIDE: Readonly<Record<string, LucideShape[]>> = {
   "info": [["circle",{"cx": "12","cy": "12","r": "10"}],["path",{"d": "M12 16v-4"}],["path",{"d": "M12 8h.01"}]],
   "log-out": [["path",{"d": "m16 17 5-5-5-5"}],["path",{"d": "M21 12H9"}],["path",{"d": "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"}]],
   "circle-arrow-up": [["circle",{"cx": "12","cy": "12","r": "10"}],["path",{"d": "m16 12-4-4-4 4"}],["path",{"d": "M12 16V8"}]],
+  "undo-2": [["path",{"d": "M9 14 4 9l5-5"}],["path",{"d": "M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"}]],
+  "check": [["path",{"d": "M20 6 9 17l-5-5"}]],
+  "book-open": [["path",{"d": "M12 5v16"}],["path",{"d": "M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z"}]],
 };
 
 const SVG_NS = 'http://www.w3.org/2000/svg';

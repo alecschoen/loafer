@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 // The downloads sheet (LOAF-83): a sheet like one more space, left of the
-// first, in the colours of the space it came from (Alec, 2026-09-29).
+// first, in the colours of the space it came from (2026-09-29).
 //
-// A download starting only changes the footer's button: a ring filling with
-// the progress, spinning when the size isn't known, dimmed when paused -- the
-// sheet doesn't open by itself. A dot once one has finished, until the sheet
-// is opened. The sheet opens from the button, from any space, and by swiping
+// A download starting doesn't open the sheet. One that takes over a second
+// shows a card above the footer (LOAF-666): its name, how much of it and how
+// long still, a line filling along its foot, back and forth when the size
+// isn't known; pointed at, pause and cancel; several share it; done, Open for
+// a few seconds; gone while the sheet is open. The button gets a dot once one
+// has finished, until the sheet is opened. The sheet opens from the button, from any space, and by swiping
 // past the first space, pointer or touchpad, and shuts by swiping back, its
 // › button or Escape, or when another space comes on screen. Over the space's
 // own area, under the top bar and footer; while it's open its button is the
@@ -73,6 +75,10 @@ http.createServer((req, res) => {
     res.writeHead(200, {'content-type': 'application/octet-stream', 'content-length': 4 * MB,
                         'content-disposition': `attachment; filename="${name.replace(/\?.*/, '')}.bin"`});
     slowly(res, 4 * MB, 64 * 1024, 100);
+  } else if (name.startsWith('brief')) {
+    res.writeHead(200, {'content-type': 'application/octet-stream', 'content-length': MB,
+                        'content-disposition': 'attachment; filename="brief.bin"'});
+    slowly(res, MB, 32 * 1024, 80);
   } else if (name.startsWith('nosize')) {
     res.writeHead(200, {'content-type': 'application/octet-stream',
                         'content-disposition': 'attachment; filename="nosize.bin"'});
@@ -81,7 +87,7 @@ http.createServer((req, res) => {
     res.writeHead(200, {'content-type': 'text/plain', 'content-disposition': 'attachment; filename="small.txt"'});
     res.end('small\n');
   } else {
-    const links = ['slow', 'small', 'nosize', 'slow2', 'small2'].map(n =>
+    const links = ['slow', 'small', 'nosize', 'slow2', 'small2', 'brief'].map(n =>
         `<a id=${n} href="/${n}" style="display:block;font-size:30px;padding:10px">${n}</a>`).join('');
     res.writeHead(200, {'content-type': 'text/html'});
     res.end(`<!doctype html><title>files</title>${links}`);
@@ -159,11 +165,29 @@ await up();
 
 // --- helpers ------------------------------------------------------------------
 const button = () => sb.eval(`(() => { const b = document.querySelector('#downloads');
-    return {running: b.classList.contains('running'), paused: b.classList.contains('paused'),
-            unknown: b.classList.contains('unknown'), unseen: b.classList.contains('unseen'),
-            open: b.classList.contains('open'), p: parseFloat(b.style.getPropertyValue('--dl-p') || '0'),
-            ring: getComputedStyle(b.querySelector('.dl-ring')).display !== 'none',
+    return {running: b.classList.contains('running'), unseen: b.classList.contains('unseen'),
+            open: b.classList.contains('open'),
             dot: getComputedStyle(b.querySelector('.dl-dot')).display !== 'none', title: b.title}; })()`);
+// The card above the footer: its words, its line's length in percent, and
+// the buttons it shows now.
+const card = () => sb.eval(`(() => { const c = document.querySelector('#dl-card'), r = c.getBoundingClientRect();
+    return {shown: !c.hidden && r.height > 0, title: c.querySelector('.wn-title').textContent, sub: c.querySelector('.wn-sub').textContent,
+            p: parseFloat(c.style.getPropertyValue('--dl-p') || '0'), line: Math.round(c.querySelector('.dl-line').getBoundingClientRect().width * 100 / (r.width || 1)),
+            unknown: c.classList.contains('unknown'), paused: c.classList.contains('paused'), done: c.classList.contains('done'),
+            above: r.bottom <= document.querySelector('footer').getBoundingClientRect().top, inside: r.left >= 0 && r.right <= innerWidth,
+            x: Math.round(r.left + 60), y: Math.round(r.top + r.height / 2),
+            acts: [...c.querySelectorAll('.dl-card-acts button')].filter(b => b.getClientRects().length).map(b => b.title || b.textContent)}; })()`);
+const cardAct = title => sb.eval(`(() => { const b = [...document.querySelectorAll('#dl-card .dl-card-acts button')].find(b => (b.title || b.textContent) === ${JSON.stringify(title)});
+    b?.click(); return !!b; })()`);
+const point = (x, y) => sb.send('Input.dispatchMouseEvent', {type: 'mouseMoved', x, y});
+async function picture(name) {
+  if (!process.env.DL_SHOTS) return;
+  // The sidebar's page is see-through: on its space's colour.
+  await sb.eval(`document.documentElement.style.background = '#5b8def', 1`);
+  const r = await sb.send('Page.captureScreenshot', {format: 'png'});
+  await sb.eval(`document.documentElement.style.background = '', 1`);
+  if (r?.result?.data) fs.writeFileSync(path.join(process.env.DL_SHOTS, `${name}.png`), Buffer.from(r.result.data, 'base64'));
+}
 const sheet = () => sb.eval(`(() => { const s = document.querySelector('#dl-sheet');
     const r = s.getBoundingClientRect();
     return {shown: !s.hidden, open: document.body.classList.contains('dl-open'),
@@ -257,7 +281,7 @@ async function download(id) {
 console.log('>> 1. the sheet, empty');
 {
   const b = await button();
-  check(!b.running && !b.ring && !b.dot && !b.open, `the button: no ring, no dot (${JSON.stringify(b)})`);
+  check(!b.running && !b.dot && !b.open && !(await card()).shown, `the button: no dot; no card (${JSON.stringify(b)})`);
   const before = await sb.eval(`getComputedStyle(document.body).color`);
   const geo = await sb.eval(`(() => ({head: Math.round(document.querySelector('#space-head').getBoundingClientRect().top - 6),
       today: Math.round(document.querySelector('body > .lists > .today-list').getBoundingClientRect().bottom)}))()`);
@@ -290,34 +314,53 @@ console.log('>> 1. the sheet, empty');
         `and the space's icon is lit again (${JSON.stringify(back)})`);
 }
 
-console.log('>> 2. a download starts: only the button changes');
+console.log('>> 2. a download starts: the card above the footer');
 {
   await download('slow');
-  const b = await until(async () => { const b = await button(); return b.running && b.p > 0 && b; });
-  check(!!b && b.ring && !b.unknown, `a ring on the button, filling (${JSON.stringify(b)})`);
+  const b = await until(async () => { const b = await button(); return b.running && b; });
+  const early = await card();
+  check(!!b && !early.shown, `not in its first second (${JSON.stringify(early)})`);
+  const c = await until(async () => { const c = await card(); return c.shown && /left$/.test(c.sub) && c; });
+  check(c?.title === 'slow.bin' && /^[\d.]+( KB)? of 4\.0 MB · \d+ s left$/.test(c.sub), `then it is there: "${c?.title}", "${c?.sub}"`);
+  check(c?.above && c.inside && !c.acts.length && !c.unknown, `above the footer, no buttons until it's pointed at (${JSON.stringify(c)})`);
   check(!(await sheet()).shown, 'the sheet stays shut');
-  const later = await until(async () => { const n = await button(); return n.p > (b?.p || 0) + 5 && n; });
-  check(!!later, `the ring fills as it goes (${b?.p} -> ${later?.p})`);
-  check(/Downloading slow\.bin: \d+%/.test(later?.title || ''), `its tooltip: "${later?.title}"`);
+  const later = await until(async () => { const n = await card(); return n.p > (c?.p || 0) + 5 && n.line > (c?.line || 0) && n; });
+  check(!!later, `its line fills as it goes (${c?.p} -> ${later?.p}, drawn ${c?.line} -> ${later?.line} %)`);
+  check(/Downloading slow\.bin: \d+%/.test((await button()).title), `the button's tooltip: "${(await button()).title}"`);
+  await point(c.x, c.y);
+  const over = await until(async () => { const n = await card(); return n.acts.length && n; });
+  check(JSON.stringify(over?.acts) === '["Pause","Cancel"]', `pointed at: ${over?.acts}`);
+  await picture('card-pointed');
+  check(await cardAct('Pause'), 'Pause, there');
+  const p = await until(async () => { const n = await card(); return n.paused && n; });
+  check(/^Paused · [\d.]+( KB)? of 4\.0 MB$/.test(p?.sub || '') && p.acts[0] === 'Resume', `paused: "${p?.sub}", ${p?.acts}`);
   const b1 = await bubbles();
   check(Array.isArray(b1) && b1.length === 0, `no download bubble as it starts (${JSON.stringify(b1)})`);
+  await point(5, 5);
+  await picture('card-paused');
+  check(await cardAct('Resume'), 'Resume, there');
+  await until(async () => !(await card()).paused);
 }
 
 console.log('>> 3. the list: its day, progress, pause and resume');
 {
-  await toggle();
+  // A click on the card opens the sheet, and the card is gone while it's open.
+  await sb.eval(`document.querySelector('#dl-card').click(), 1`);
+  await settled();
+  await sleep(200);
+  check((await sheet()).open && !(await card()).shown, 'a click on the card opens the sheet, and the card goes');
   const r = await until(() => row('slow.bin'));
   const s = await sheet();
   check(!!r && s.heads[0] === 'Today' && r.bar && / of 4\.0 MB/.test(r.status),
         `slow.bin under Today, with its bar: "${r?.status}" (${s.heads})`);
   check(await rowAct('slow.bin', 'Pause'), 'Pause');
   const p = await until(async () => { const r = await row('slow.bin'); return /^Paused/.test(r?.status) && r; });
-  check(!!p && (await button()).paused, `paused: "${p?.status}", the ring dimmed`);
+  check(!!p, `paused: "${p?.status}"`);
   check(await rowAct('slow.bin', 'Resume'), 'Resume');
   const done = await until(async () => { const r = await row('slow.bin'); return /^4\.0 MB · 127\.0\.0\.1$/.test(r?.status) && r; }, 20000);
   check(!!done && !done.bar, `finished: "${done?.status}", no bar`);
   const b = await button();
-  check(!b.running && !b.ring && !b.dot, `the ring gone; no dot, the sheet was open (${JSON.stringify(b)})`);
+  check(!b.running && !b.dot && !(await card()).shown, `no dot and no card, the sheet was open (${JSON.stringify(b)})`);
   const size = fs.existsSync(path.join(DL, 'slow.bin')) ? fs.statSync(path.join(DL, 'slow.bin')).size : -1;
   check(size === 4 * MB, `the file is in the download folder, whole (${size} bytes)`);
   check(JSON.stringify(done?.acts) === '["Show in folder","Remove from the list"]', `its buttons: ${done?.acts}`);
@@ -329,7 +372,8 @@ console.log('>> 4. done while the sheet is shut: the dot');
   await download('small');
   const b = await until(async () => { const b = await button(); return b.unseen && b; });
   check(!!b && b.dot && !(await sheet()).shown, `a dot on the button, the sheet shut (${JSON.stringify(b)})`);
-  await sleep(800);
+  await sleep(1300);
+  check(!(await card()).shown, 'one over at once never shows the card');
   const b2 = await bubbles();
   check(Array.isArray(b2) && b2.length === 0, `no download bubble when it finishes either (${JSON.stringify(b2)})`);
   await toggle();
@@ -339,12 +383,45 @@ console.log('>> 4. done while the sheet is shut: the dot');
   check(!(await button()).dot, 'opening the sheet takes the dot away');
 }
 
-console.log('>> 5. no size: spinning; cancel, retry, remove');
+console.log('>> 4b. done while the card is there');
+{
+  await toggle();
+  await download('brief');
+  const c = await until(async () => { const c = await card(); return c.shown && c.done && c; }, 12000);
+  const at = Date.now();
+  check(c?.title === 'brief.bin' && c.sub === 'Downloaded' && c.line === 0 && JSON.stringify(c.acts) === '["Open"]',
+        `"${c?.title}", "${c?.sub}", no line, and ${c?.acts} without pointing at it`);
+  check((await button()).dot, 'the button has its dot');
+  await picture('card-done');
+  await sleep(3000);
+  check((await card()).shown, 'still there after three seconds');
+  const gone = await until(async () => !(await card()).shown, 6000);
+  check(!!gone, `and gone by itself after ${((Date.now() - at) / 1000).toFixed(1)} s`);
+  // Two at once share the card; one cancelled leaves the other on it.
+  await download('slow2');
+  await download('nosize');
+  const two = await until(async () => { const c = await card(); return c.shown && c.title === '2 downloads' && c; });
+  check(!!two && two.unknown && /^[\d.]+ [KM]?B$/.test(two.sub) && !two.acts.length, `two at once: "${two?.title}", "${two?.sub}"`);
+  await picture('card-two');
+  await toggle();
+  check(await rowAct('nosize.bin', 'Cancel'), 'one cancelled in the sheet');
+  await toggle();
+  const left = await until(async () => { const c = await card(); return c.shown && c.title === 'slow2.bin' && c; });
+  check(!!left && !left.unknown, `the other is on the card alone: "${left?.sub}"`);
+  check(await cardAct('Cancel'), 'cancelled on the card');
+  check(!!await until(async () => !(await card()).shown, 1500), 'which goes at once');
+  // Off the list, so what follows finds it as it was.
+  await toggle();
+  for (const name of ['slow2.bin', 'nosize.bin', 'brief.bin']) await rowAct(name, 'Remove from the list');
+  await until(async () => (await sheet()).rows.length === 2);
+}
+
+console.log('>> 5. no size: a line back and forth; cancel, retry, remove');
 {
   await toggle();
   await download('nosize');
-  const b = await until(async () => { const b = await button(); return b.running && b.unknown && b; });
-  check(!!b, `the ring spins when the size isn't known (${JSON.stringify(b)})`);
+  const b = await until(async () => { const c = await card(); return c.shown && c.unknown && /B$/.test(c.sub) && c; });
+  check(b?.title === 'nosize.bin' && b.line === 25 && !/ of |left/.test(b.sub), `a piece of the line when the size isn't known, and only what is in: "${b?.sub}" (${JSON.stringify(b)})`);
   await toggle();
   check(await rowAct('nosize.bin', 'Cancel'), 'Cancel');
   const c = await until(async () => { const r = await row('nosize.bin'); return /^Cancelled/.test(r?.status) && r; });
@@ -437,7 +514,7 @@ console.log('>> 6. swiping to it, and back');
   const h = await sheet();
   check(!h.open && !h.shown && !h.listsHidden, 'another space on screen shuts it');
   // Its own space's icon, the space it came from: back to it, as the sheet's
-  // back button does (Alec, 2026-10-20) -- switching to the space on screen
+  // back button does (2026-10-20) -- switching to the space on screen
   // used to change nothing, and the sheet stayed.
   await toggle();
   check((await sheet()).open, 'opened again over Home');
@@ -532,8 +609,13 @@ await quitCleanly(child, LOG, check, 'downloads (first run)', () => br.send('Bro
   const s = await until(async () => { const s = await sheet(); return s.rows.length >= 2 && s; }, 10000);
   check(!!s, `the list is back after a restart (${s ? s.rows.map(r => r.name) : ''})`);
   if (edited && s) {
-    // In the browser's own way of writing a date.
-    const when = await sb.eval(`new Date(Date.now() - 3 * 86400 * 1000).toLocaleDateString(undefined, {weekday: 'long', day: 'numeric', month: 'long'})`);
+    // In the browser's own way of writing a date, with the year when it isn't
+    // this one: in the first days of January, three days back is last year.
+    const when = await sb.eval(`(() => {
+      const now = new Date(), then = new Date(now.getTime() - 3 * 86400 * 1000);
+      return then.toLocaleDateString(undefined, {weekday: 'long', day: 'numeric', month: 'long',
+          ...(then.getFullYear() !== now.getFullYear() ? {year: 'numeric'} : {})});
+    })()`);
     check(s.heads[0] === 'Today' && s.heads[1] === when && s.rows.at(-1)?.name === 'slow2.bin',
           `three days back, under its own date: ${JSON.stringify(s.heads)} (want Today, ${when})`);
   }

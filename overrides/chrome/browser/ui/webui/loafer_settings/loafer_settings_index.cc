@@ -119,6 +119,19 @@ void LoaferSettingsIndex::Flip(const std::string& key, FlipCallback callback) {
       key, std::move(answer)));
 }
 
+void LoaferSettingsIndex::Set(const std::string& key,
+                              int32_t value,
+                              SetCallback callback) {
+  auto answer = mojo::WrapCallbackWithDefaultInvokeIfNotRun(
+      std::move(callback), false, 0);
+  WithPage(base::BindOnce(
+      [](const std::string& key, int32_t value, SetCallback answer,
+         loafer_settings::mojom::Page* page) {
+        page->SetRow(key, value, std::move(answer));
+      },
+      key, value, std::move(answer)));
+}
+
 void LoaferSettingsIndex::WithPage(
     base::OnceCallback<void(loafer_settings::mojom::Page*)> then) {
   Touch();

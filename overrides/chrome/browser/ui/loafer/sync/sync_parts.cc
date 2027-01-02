@@ -1,8 +1,11 @@
 #include "chrome/browser/ui/loafer/sync/sync_parts.h"
 
 #include <algorithm>
+#include <map>
 #include <set>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include "base/hash/hash.h"
 #include "base/no_destructor.h"
@@ -21,10 +24,14 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
 #include "chrome/browser/ui/loafer/adblock/adblock_service.h"
 #include "chrome/browser/ui/loafer/adblock/adblock_updater.h"
+#include "chrome/browser/ui/loafer/data/kept_sites.h"
 #include "chrome/browser/ui/loafer/data/loafer_profile_transfer.h"
 #include "chrome/browser/ui/loafer/loafer_version.h"
+#include "chrome/browser/ui/loafer/search/site_searches.h"
+#include "chrome/browser/ui/loafer/shell/copy_link.h"
 #include "chrome/browser/ui/loafer/shell/own_themes.h"
 #include "chrome/browser/ui/loafer/shell/placeholder_tab.h"
+#include "chrome/browser/ui/loafer/shell/recognise.h"
 #include "chrome/browser/ui/loafer/shell/shell_prefs.h"
 #include "chrome/browser/ui/loafer/spaces/space_tab_data.h"
 #include "chrome/browser/ui/loafer/spaces/spaces_service.h"
@@ -47,7 +54,6 @@
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_data.h"
 #include "components/search_engines/template_url_service.h"
-#include "components/search_engines/template_url_starter_pack_data.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/web_contents.h"
@@ -63,7 +69,10 @@ namespace {
 
 // When each synced setting last changed here, and its value's hash then.
 constexpr char kSettingsPref[] = "loafer.sync.settings";
-// When each of your own search engines arrived here, and those removed.
+// Your own search engines, by keyword: {"a": when it arrived here, "t": when
+// its name or address last changed on any device, 0 as it came with Loafer,
+// "h": what they were then}; before LOAF-701 only the first, as a number. And
+// those removed.
 constexpr char kEnginesPref[] = "loafer.sync.engines";
 constexpr char kEngineTombsPref[] = "loafer.sync.engine_tombs";
 // When each block arrived here, and the blocks removed here, with when.
@@ -73,8 +82,13 @@ constexpr char kSiteTombsPref[] = "loafer.sync.site_tombs";
 // too: {pattern: device}; and those turned down, so they're offered once.
 constexpr char kKeptSuggestedPref[] = "loafer.sync.kept_suggested";
 constexpr char kKeptDismissedPref[] = "loafer.sync.kept_dismissed";
-// History deleted here: [{"u": url} | {"b", "e"} | {"all": true}, "t"].
+// History deleted here: [{"u": url} | {"v": url, "f", "g"} | {"b", "e"} |
+// {"all": true}, "t"]; "v" is one page's visits from "f" to "g", with others
+// left. An older Loafer passes over "v" (LOAF-703).
 constexpr char kHistoryTombsPref[] = "loafer.sync.history_tombs";
+// The same, taken over from the other devices: a third one may still send
+// what they removed. Never sent on: each device tells its own.
+constexpr char kHistoryTakenPref[] = "loafer.sync.history_taken";
 // The extensions a peer has suggested, by id: offered once.
 constexpr char kExtensionsSeenPref[] = "loafer.sync.extensions_seen";
 
@@ -273,6 +287,7 @@ const Setting kSettings[] = {
     PROFILE_BOOL("show_space_profile", kShowProfilePref, nullptr),
     // What protects: only ever towards the stronger.
     PROFILE_BOOL("do_not_track", kDoNotTrackPref, TrueStrong),
+    PROFILE_BOOL("copy_clean_links", shell::kCopyCleanLinksPref, TrueStrong),
     {"https", false, kHttpsOnlyPref, kHttpsBalancedPref, HttpsStrength,
      [](Profile* p) {
        base::DictValue d;
@@ -294,6 +309,7 @@ const Setting kSettings[] = {
     PROFILE_BOOL("adblock_enabled", adblock::kEnabledPref, TrueStrong),
     PROFILE_BOOL("adblock_leave_own_boxes", adblock::kLeaveOwnBoxesPref,
                  FalseStrong),
+    PROFILE_BOOL("harder_to_recognise", recognise::kEnabledPref, TrueStrong),
     PROFILE_BOOL("suggest", kSuggestPref, FalseStrong),
     {"cookie_controls_mode", false, kCookieControlsModePref, nullptr,
      CookieStrength,
@@ -404,9 +420,11 @@ std::string LabelOf(std::string_view name) {
       {"ask_before_moving_live", "Ask before moving a playing tab"},
       {"show_space_profile", "The profile beside a space's name"},
       {"do_not_track", "Ask sites not to track you"},
+      {"copy_clean_links", "Copy links without tracking"},
       {"https", "Secure connections"},
       {"adblock_enabled", "Ad and tracker blocker"},
       {"adblock_leave_own_boxes", "Sites' own ad boxes"},
+      {"harder_to_recognise", "Harder to recognise"},
       {"suggest", "Search suggestions"},
       {"cookie_controls_mode", "Third-party cookies"},
       {"doh", "Secure DNS"},
@@ -485,11 +503,84 @@ std::string Describe(Profile* profile,
   return "changed";
 }
 
-bool IsCustomEngine(const TemplateURL* url) {
-  return url->type() == TemplateURL::NORMAL && url->prepopulate_id() == 0 &&
-         url->starter_pack_id() ==
-             template_url_starter_pack_data::StarterPackId::kNone &&
-         !url->CreatedByPolicy();
+// What a change of a search engine is told by: all of it but the keyword.
+std::string ContentOf(const TemplateURLData& data) {
+  return base::JoinString({base::UTF16ToUTF8(data.short_name()), data.url(),
+                           data.suggestions_url},
+                          "\x1f");
+}
+
+base::DictValue EngineEntry(double a, double t, const TemplateURLData& data) {
+  return base::DictValue().Set("a", a).Set("t", t).Set(
+      "h", Hash(base::Value(ContentOf(data))));
+}
+
+// When the engine |keyword| last changed; 0 while that isn't known.
+double EngineChanged(const base::DictValue& ledger, const std::string& keyword) {
+  const base::DictValue* entry = ledger.FindDict(keyword);
+  return entry ? entry->FindDouble("t").value_or(0) : 0;
+}
+
+// The later of that and when it arrived: only a removal after it counts.
+double EngineSince(const base::DictValue& ledger, const std::string& keyword) {
+  const base::DictValue* entry = ledger.FindDict(keyword);
+  return entry ? std::max(entry->FindDouble("a").value_or(0),
+                          entry->FindDouble("t").value_or(0))
+               : ledger.FindDouble(keyword).value_or(0);
+}
+
+// The profile's own engines by keyword, the one in use where two share one.
+std::map<std::string, const TemplateURL*> CustomEngines(
+    TemplateURLService* service) {
+  std::map<std::string, const TemplateURL*> out;
+  for (const TemplateURL* url : service->GetTemplateURLs()) {
+    if (IsCustomEngine(url)) {
+      const TemplateURL*& best = out[base::UTF16ToUTF8(url->keyword())];
+      if (!best || url->IsBetterThanConflictingEngine(best)) {
+        best = url;
+      }
+    }
+  }
+  return out;
+}
+
+// A peer's engine, new here or changed: nothing if it can't be used.
+std::optional<TemplateURLData> ReadEngine(const base::Value& value) {
+  const base::DictValue* e = value.GetIfDict();
+  const std::string* name = e ? e->FindString("name") : nullptr;
+  const std::string* keyword = e ? e->FindString("keyword") : nullptr;
+  const std::string* url = e ? e->FindString("url") : nullptr;
+  if (!name || !keyword || !url || !IsUsableKeyword(*keyword) ||
+      url->empty() || keyword->size() > 200 || url->size() > 4096) {
+    return std::nullopt;
+  }
+  TemplateURLData data;
+  data.SetShortName(base::UTF8ToUTF16(*name));
+  data.SetKeyword(base::UTF8ToUTF16(*keyword));
+  data.SetURL(*url);
+  if (const std::string* suggest = e->FindString("suggest")) {
+    data.suggestions_url = *suggest;
+  }
+  data.safe_for_autoreplace = false;
+  data.is_active = TemplateURLData::ActiveStatus::kTrue;
+  return data;
+}
+
+// What another device gets of the engines the person has (SettingsPart::
+// Build), one line each; none while they aren't loaded.
+std::optional<std::set<std::string>> EnginesSent(TemplateURLService* service) {
+  if (!service->loaded()) {
+    return std::nullopt;
+  }
+  std::set<std::string> out;
+  for (const TemplateURL* url : service->GetTemplateURLs()) {
+    if (IsChosenEngine(*service, url)) {
+      out.insert(base::JoinString({base::UTF16ToUTF8(url->keyword()),
+                                   ContentOf(url->data())},
+                                  "\x1f"));
+    }
+  }
+  return out;
 }
 
 }  // namespace
@@ -516,6 +607,8 @@ void SettingsPart::Start() {
   // known by the first exchange.
   if (TemplateURLService* search =
           TemplateURLServiceFactory::GetForProfile(profile_)) {
+    engines_seen_ = EnginesSent(search);
+    engines_observation_.Observe(search);
     search->Load();
   }
   Refresh();
@@ -543,6 +636,32 @@ void SettingsPart::Stop() {
   local_.RemoveAll();
   profile_prefs_.RemoveAll();
   own_themes_ = {};
+  engines_observation_.Reset();
+  engines_seen_.reset();
+}
+
+void SettingsPart::OnTemplateURLServiceChanged() {
+  if (applying_) {
+    return;  // Apply() looks again as it ends
+  }
+  std::optional<std::set<std::string>> now =
+      EnginesSent(engines_observation_.GetSource());
+  if (now == engines_seen_) {
+    return;
+  }
+  const bool loading = !engines_seen_;
+  engines_seen_ = std::move(now);
+  if (loading) {
+    return;
+  }
+  RefreshEngines();  // when it was, also with no device connected
+  if (on_change_) {
+    on_change_.Run();
+  }
+}
+
+void SettingsPart::OnTemplateURLServiceShuttingDown() {
+  engines_observation_.Reset();
 }
 
 void SettingsPart::OnPrefChanged() {
@@ -585,30 +704,58 @@ void SettingsPart::RefreshEngines() {
   if (!service || !service->loaded()) {
     return;
   }
-  std::set<std::string> now;
-  for (const TemplateURL* url : service->GetTemplateURLs()) {
-    if (IsCustomEngine(url)) {
-      now.insert(base::UTF16ToUTF8(url->keyword()));
-    }
-  }
+  const std::map<std::string, const TemplateURL*> engines =
+      CustomEngines(service);
   ScopedDictPrefUpdate ledger(profile_->GetPrefs(), kEnginesPref);
   ScopedDictPrefUpdate tombs(profile_->GetPrefs(), kEngineTombsPref);
-  const double t = Now();
-  for (const std::string& k : now) {
-    if (!ledger->Find(k)) {
-      ledger->Set(k, t);
-      tombs->Remove(k);
+  const bool first_look = ledger->empty() && tombs->empty();
+  const double now = Now();
+  for (const auto& [k, url] : engines) {
+    // One picked up stays out of it. One sent before -- by an older Loafer, or
+    // while it was the default -- keeps what is noted of it.
+    if (!IsChosenEngine(*service, url)) {
+      continue;
     }
+    const base::Value* noted = ledger->Find(k);
+    const base::DictValue* entry = noted ? noted->GetIfDict() : nullptr;
+    double a = now, t = now;
+    if (entry) {
+      const std::string* h = entry->FindString("h");
+      if (h && *h == Hash(base::Value(ContentOf(url->data())))) {
+        tombs->Remove(k);
+        continue;
+      }
+      a = entry->FindDouble("a").value_or(0);
+      // Later than the change it is made over, though that came from a device
+      // whose clock is ahead.
+      t = std::max(now, EngineChanged(*ledger, k) + 1);
+    } else {
+      if (noted) {
+        a = noted->GetIfDouble().value_or(0);
+      }
+      if (noted || first_look) {
+        // Changed before anyone looked: when, Chromium knows.
+        t = std::clamp(url->last_modified().InMillisecondsFSinceUnixEpoch(),
+                       1.0, now);
+      }
+      // As it came with Loafer, it's no change: a new device's don't undo
+      // those made on another.
+      if (IsReadyMadeEngine(url->data()) && !tombs->Find(k)) {
+        t = 0;
+      }
+    }
+    ledger->Set(k, EngineEntry(a, t, url->data()));
+    tombs->Remove(k);
   }
   std::vector<std::string> gone;
   for (const auto [k, v] : *ledger) {
-    if (!now.contains(k)) {
+    if (!engines.contains(k)) {
       gone.push_back(k);
     }
   }
   for (const std::string& k : gone) {
+    tombs->Set(k, std::max(now, EngineSince(*ledger, k) + 1));
     ledger->Remove(k);
-    tombs->Set(k, t);
   }
 }
 
@@ -630,21 +777,21 @@ base::DictValue SettingsPart::Build() {
     items.Set(s.name, std::move(item));
   }
   base::ListValue engines;
-  const base::DictValue& arrived = prefs->GetDict(kEnginesPref);
+  const base::DictValue& noted = prefs->GetDict(kEnginesPref);
   if (TemplateURLService* service =
           TemplateURLServiceFactory::GetForProfile(profile_);
       service && service->loaded()) {
-    for (const TemplateURL* url : service->GetTemplateURLs()) {
-      if (!IsCustomEngine(url)) {
+    for (const auto& [keyword, url] : CustomEngines(service)) {
+      if (!IsChosenEngine(*service, url)) {
         continue;
       }
-      const std::string keyword = base::UTF16ToUTF8(url->keyword());
       base::DictValue engine;
       engine.Set("name", url->short_name());
       engine.Set("keyword", keyword);
       engine.Set("url", url->url());
       engine.Set("suggest", url->suggestions_url());
-      engine.Set("a", arrived.FindDouble(keyword).value_or(0));
+      engine.Set("a", EngineSince(noted, keyword));
+      engine.Set("t", EngineChanged(noted, keyword));
       engines.Append(std::move(engine));
     }
   }
@@ -670,63 +817,107 @@ int SettingsPart::Apply(const base::DictValue& state,
   TemplateURLService* service = TemplateURLServiceFactory::GetForProfile(profile_);
   if (service && service->loaded()) {
     std::set<std::string> theirs;
-    const base::DictValue& arrived = prefs->GetDict(kEnginesPref);
+    ScopedDictPrefUpdate ledger(prefs, kEnginesPref);
     const base::DictValue& my_tombs = prefs->GetDict(kEngineTombsPref);
     static const base::NoDestructor<base::ListValue> kNone;
     const base::ListValue* list = state.FindList("engines");
     for (const base::Value& value : list ? *list : *kNone) {
-      const base::DictValue* e = value.GetIfDict();
-      const std::string* name = e ? e->FindString("name") : nullptr;
-      const std::string* keyword = e ? e->FindString("keyword") : nullptr;
-      const std::string* url = e ? e->FindString("url") : nullptr;
-      if (!name || !keyword || !url || keyword->empty() || url->empty() ||
-          keyword->size() > 200 || url->size() > 4096) {
+      const std::optional<TemplateURLData> data = ReadEngine(value);
+      if (!data) {
         continue;
       }
-      theirs.insert(*keyword);
-      // Removed here after it was added there: this device's choice.
-      if (!adopt && my_tombs.FindDouble(*keyword).value_or(0) >
-                        e->FindDouble("a").value_or(0)) {
+      const base::DictValue& e = value.GetDict();
+      const std::string keyword = base::UTF16ToUTF8(data->keyword());
+      theirs.insert(keyword);
+      // Removed here after it was added or changed there: this device's choice.
+      if (!adopt && my_tombs.FindDouble(keyword).value_or(0) >
+                        e.FindDouble("a").value_or(0)) {
         continue;
       }
-      if (service->GetTemplateURLForKeyword(base::UTF8ToUTF16(*keyword))) {
-        continue;
+      // When it last changed there. An older Loafer doesn't say: it only adds
+      // what is missing, and never changes one that is here.
+      const std::optional<double> changed_there = e.FindDouble("t");
+      double arrived = e.FindDouble("a").value_or(Now());
+      TemplateURL* here = service->GetTemplateURLForKeyword(data->keyword());
+      if (here) {
+        if (!IsCustomEngine(here)) {
+          continue;  // built in, or a policy's or an extension's
+        }
+        const std::string ours = ContentOf(here->data());
+        const std::string offered = ContentOf(*data);
+        // One not noted was only picked up here: theirs, chosen there, wins,
+        // and works by its keyword from now on.
+        const bool noted = ledger->contains(keyword);
+        if (offered == ours && (noted || !changed_there)) {
+          continue;
+        }
+        if (!adopt && !changed_there) {
+          continue;
+        }
+        if (!adopt && noted) {
+          // The newest change wins; of two at the same moment the same one on
+          // both devices. Two as they came with Loafer stay.
+          const double changed_here = EngineChanged(*ledger, keyword);
+          if (*changed_there < changed_here ||
+              (*changed_there == changed_here &&
+               (changed_here == 0 || offered < ours))) {
+            continue;
+          }
+        }
+        if (const base::DictValue* entry = ledger->FindDict(keyword)) {
+          arrived = entry->FindDouble("a").value_or(0);
+        }
+        const bool off =
+            here->is_active() == TemplateURLData::ActiveStatus::kFalse;
+        service->ResetTemplateURL(here, data->short_name(), data->keyword(),
+                                  data->url(), data->suggestions_url);
+        if (off) {
+          service->SetIsActiveTemplateURL(here, false);
+        }
+        changes_.push_back("~Site search " + keyword);
+      } else {
+        here = service->Add(std::make_unique<TemplateURL>(*data));
+        if (!here) {
+          continue;
+        }
+        changes_.push_back("+Site search " + keyword);
       }
-      TemplateURLData data;
-      data.SetShortName(base::UTF8ToUTF16(*name));
-      data.SetKeyword(base::UTF8ToUTF16(*keyword));
-      data.SetURL(*url);
-      if (const std::string* suggest = e->FindString("suggest")) {
-        data.suggestions_url = *suggest;
-      }
-      data.safe_for_autoreplace = false;
-      data.is_active = TemplateURLData::ActiveStatus::kTrue;
-      if (service->Add(std::make_unique<TemplateURL>(data))) {
-        changes_.push_back("+Site search " + *keyword);
-        ++changed;
-      }
+      ++changed;
+      // Noted with their times, so it isn't this device's own change. Adopted,
+      // it counts as changed now, as the settings below do.
+      ledger->Set(keyword, adopt ? EngineEntry(Now(), Now(), here->data())
+                                 : EngineEntry(arrived,
+                                               changed_there.value_or(0),
+                                               here->data()));
     }
-    // Removals: one removed there after it arrived here goes here too; or,
-    // adopting, every one of this device's the other doesn't have.
+    // Removals: one removed there after it arrived or changed here goes here
+    // too; or, adopting, every one of this device's the other doesn't have.
+    // Not one that was only picked up here.
     const base::DictValue* their_tombs = state.FindDict("engine_tombs");
-    std::vector<TemplateURL*> remove;
-    for (TemplateURL* url : service->GetTemplateURLs()) {
-      if (!IsCustomEngine(url) || url == service->GetDefaultSearchProvider()) {
+    std::vector<const TemplateURL*> remove;
+    std::map<std::string, double> removed;
+    for (const TemplateURL* url : service->GetTemplateURLs()) {
+      const std::string keyword = base::UTF16ToUTF8(url->keyword());
+      if (!IsCustomEngine(url) || url == service->GetDefaultSearchProvider() ||
+          theirs.contains(keyword) || !ledger->contains(keyword)) {
         continue;
       }
-      const std::string keyword = base::UTF16ToUTF8(url->keyword());
-      const double removed =
+      const double when =
           their_tombs ? their_tombs->FindDouble(keyword).value_or(0) : 0;
-      if ((adopt && !theirs.contains(keyword)) ||
-          (removed > arrived.FindDouble(keyword).value_or(0) &&
-           !theirs.contains(keyword))) {
+      if (adopt || when > EngineSince(*ledger, keyword)) {
         remove.push_back(url);
+        removed[keyword] = adopt ? Now() : when;
       }
     }
-    for (TemplateURL* url : remove) {
+    for (const TemplateURL* url : remove) {
       changes_.push_back("-Site search " + base::UTF16ToUTF8(url->keyword()));
       service->Remove(url);
       ++changed;
+    }
+    ScopedDictPrefUpdate tombs(prefs, kEngineTombsPref);
+    for (const auto& [keyword, when] : removed) {
+      ledger->Remove(keyword);
+      tombs->Set(keyword, when);
     }
   }
   // Before the theme for everywhere, which can be one of them. An older Loafer
@@ -780,6 +971,9 @@ int SettingsPart::Apply(const base::DictValue& state,
   }
   applying_ = false;
   RefreshEngines();
+  if (engines_observation_.IsObserving()) {
+    engines_seen_ = EnginesSent(engines_observation_.GetSource());
+  }
   return changed;
 }
 
@@ -818,7 +1012,7 @@ std::vector<SettingChange> SettingsPart::Diff(const base::DictValue& state,
     for (const base::Value& value : list ? *list : *kNone) {
       const std::string* keyword =
           value.is_dict() ? value.GetDict().FindString("keyword") : nullptr;
-      if (keyword &&
+      if (keyword && IsUsableKeyword(*keyword) &&
           !service->GetTemplateURLForKeyword(base::UTF8ToUTF16(*keyword))) {
         added.push_back(*keyword);
       }
@@ -1000,6 +1194,12 @@ int SitesPart::Apply(const base::ListValue& blocks) {
          s == ContentSettingsPattern::Wildcard())) {
       continue;
     }
+    // A second site, for a permission that has none: storing it would end the
+    // browser, again after each start (LOAF-692).
+    if (s != ContentSettingsPattern::Wildcard() &&
+        !website->SupportsSecondaryPattern()) {
+      continue;
+    }
     map->SetContentSettingCustomScope(p, s, website->type(),
                                       CONTENT_SETTING_BLOCK);
     ++changed;
@@ -1059,7 +1259,7 @@ int SuggestKept(Profile* profile,
     }
     const ContentSettingsPattern p = ContentSettingsPattern::FromString(v.GetString());
     const std::string key = p.ToString();
-    if (!p.IsValid() || p == ContentSettingsPattern::Wildcard() ||
+    if (!p.IsValid() || IsForEverySite(p) ||
         here.contains(key) || dismissed.contains(key) || suggested->Find(key)) {
       continue;
     }
@@ -1109,12 +1309,80 @@ void AnswerKept(Profile* profile, const std::string& pattern, bool keep) {
 
 // --- HistoryPart ----------------------------------------------------------------------------
 
+namespace {
+
+// The oldest go first, past the cap or half a year.
+void TrimTombs(base::ListValue& tombs) {
+  const double old = (base::Time::Now() - kTombLife).InMillisecondsFSinceUnixEpoch();
+  tombs.EraseIf([old](const base::Value& v) {
+    return !v.is_dict() || v.GetDict().FindDouble("t").value_or(0) < old;
+  });
+  if (tombs.size() > kMaxHistoryTombs) {
+    tombs.erase(tombs.begin(),
+                tombs.begin() + (tombs.size() - kMaxHistoryTombs));
+  }
+}
+
+// What was removed from the history, here or on another device: a page that
+// comes in with a last visit from before its removal stays out (LOAF-703).
+// The sender hadn't heard of the removal yet.
+class Removals {
+ public:
+  void Add(const base::ListValue& tombs) {
+    for (const base::Value& v : tombs) {
+      const base::DictValue* d = v.GetIfDict();
+      const double t = d ? d->FindDouble("t").value_or(0) : 0;
+      if (t <= 0) {
+        continue;
+      }
+      if (d->FindBool("all").value_or(false)) {
+        all_ = std::max(all_, t);
+      } else if (const std::string* u = d->FindString("u")) {
+        double& at = pages_[*u];
+        at = std::max(at, t);
+      } else if (const std::string* one = d->FindString("v")) {
+        page_ranges_[*one].emplace_back(d->FindDouble("f").value_or(0),
+                                        std::min(d->FindDouble("g").value_or(t), t));
+      } else if (std::optional<double> b = d->FindDouble("b")) {
+        ranges_.emplace_back(*b, std::min(d->FindDouble("e").value_or(t), t));
+      }
+    }
+  }
+
+  bool Covers(const std::string& url, double when) const {
+    if (when <= all_ || Within(ranges_, when)) {
+      return true;
+    }
+    if (auto it = pages_.find(url); it != pages_.end() && when <= it->second) {
+      return true;
+    }
+    auto it = page_ranges_.find(url);
+    return it != page_ranges_.end() && Within(it->second, when);
+  }
+
+ private:
+  using Ranges = std::vector<std::pair<double, double>>;
+  static bool Within(const Ranges& ranges, double when) {
+    return std::ranges::any_of(ranges, [when](const auto& r) {
+      return when >= r.first && when <= r.second;
+    });
+  }
+
+  double all_ = 0;
+  Ranges ranges_;
+  std::map<std::string, double> pages_;
+  std::map<std::string, Ranges> page_ranges_;
+};
+
+}  // namespace
+
 HistoryPart::HistoryPart(Profile* profile) : profile_(profile) {}
 HistoryPart::~HistoryPart() = default;
 
 // static
 void HistoryPart::RegisterProfilePrefs(PrefRegistrySimple* registry) {
   registry->RegisterListPref(kHistoryTombsPref);
+  registry->RegisterListPref(kHistoryTakenPref);
 }
 
 history::HistoryService* HistoryPart::service() const {
@@ -1169,6 +1437,7 @@ void HistoryPart::OnHistoryDeletions(history::HistoryService* service,
     d.Set("t", t);
     tombs->Append(std::move(d));
   } else {
+    std::set<GURL> gone;
     for (const history::URLRow& row : info.deleted_rows()) {
       if (!row.url().SchemeIsHTTPOrHTTPS()) {
         continue;
@@ -1177,16 +1446,28 @@ void HistoryPart::OnHistoryDeletions(history::HistoryService* service,
       d.Set("u", row.url().spec());
       d.Set("t", t);
       tombs->Append(std::move(d));
+      gone.insert(row.url());
+    }
+    // One day's visits, as the History page removes them, of a page with
+    // others left: not among the deleted rows.
+    if (info.time_range().IsValid() && info.restrict_urls()) {
+      const base::Time end = info.time_range().end();
+      for (const GURL& url : *info.restrict_urls()) {
+        if (!url.SchemeIsHTTPOrHTTPS() || gone.contains(url)) {
+          continue;
+        }
+        base::DictValue d;
+        d.Set("v", url.spec());
+        d.Set("f", info.time_range().begin().InMillisecondsFSinceUnixEpoch());
+        d.Set("g", end.is_null()
+                       ? t
+                       : std::min(t, end.InMillisecondsFSinceUnixEpoch()));
+        d.Set("t", t);
+        tombs->Append(std::move(d));
+      }
     }
   }
-  // The oldest go first, past the cap or half a year.
-  const double old = (base::Time::Now() - kTombLife).InMillisecondsFSinceUnixEpoch();
-  tombs->EraseIf([old](const base::Value& v) {
-    return !v.is_dict() || v.GetDict().FindDouble("t").value_or(0) < old;
-  });
-  while (tombs->size() > kMaxHistoryTombs) {
-    tombs->erase(tombs->begin());
-  }
+  TrimTombs(tombs.Get());
 }
 
 void HistoryPart::Build(double since,
@@ -1242,7 +1523,8 @@ void HistoryPart::Apply(const base::DictValue& state) {
   }
   // Deletions first: what was deleted there goes here, as far as it was
   // visited before the deletion.
-  if (const base::ListValue* deleted = state.FindList("deleted")) {
+  if (const base::ListValue* deleted = state.FindList("deleted");
+      deleted && !deleted->empty()) {
     // Each deletion's notification comes back from the history thread
     // before its reply: let it pass unrecorded.
     auto expire = [&](std::set<GURL> urls, base::Time begin, base::Time end) {
@@ -1259,11 +1541,25 @@ void HistoryPart::Apply(const base::DictValue& state) {
               weak_factory_.GetWeakPtr()),
           &tracker_);
     };
+    // Kept, each once: the same ones come again for a while.
+    ScopedListPrefUpdate taken(profile_->GetPrefs(), kHistoryTakenPref);
+    std::set<std::string> known;
+    auto key = [](const base::DictValue& d) {
+      return base::WriteJson(d).value_or(std::string());
+    };
+    for (const base::Value& v : *taken) {
+      if (v.is_dict()) {
+        known.insert(key(v.GetDict()));
+      }
+    }
     for (const base::Value& v : *deleted) {
       const base::DictValue* d = v.GetIfDict();
       const double t = d ? d->FindDouble("t").value_or(0) : 0;
       if (!d || t <= 0 || t > Now() + 60000) {
         continue;
+      }
+      if (known.insert(key(*d)).second) {
+        taken->Append(d->Clone());
       }
       const base::Time when = base::Time::FromMillisecondsSinceUnixEpoch(t);
       if (d->FindBool("all").value_or(false)) {
@@ -1273,6 +1569,14 @@ void HistoryPart::Apply(const base::DictValue& state) {
         if (url.is_valid() && url.SchemeIsHTTPOrHTTPS()) {
           expire({url}, base::Time(), when);
         }
+      } else if (const std::string* one = d->FindString("v")) {
+        const GURL url(*one);
+        const double f = d->FindDouble("f").value_or(0);
+        const double g = std::min(d->FindDouble("g").value_or(t), t);
+        if (url.is_valid() && url.SchemeIsHTTPOrHTTPS() && f > 0 && g >= f) {
+          expire({url}, base::Time::FromMillisecondsSinceUnixEpoch(f),
+                 base::Time::FromMillisecondsSinceUnixEpoch(g));
+        }
       } else if (std::optional<double> b = d->FindDouble("b")) {
         const double e = d->FindDouble("e").value_or(t);
         if (*b > 0 && e >= *b) {
@@ -1281,6 +1585,7 @@ void HistoryPart::Apply(const base::DictValue& state) {
         }
       }
     }
+    TrimTombs(taken.Get());
   }
   const base::ListValue* pages = state.FindList("pages");
   if (!pages || pages->empty()) {
@@ -1310,9 +1615,16 @@ void HistoryPart::ApplyPages(base::ListValue pages, history::QueryResults here) 
     return;
   }
   std::map<std::string, double> last;
+  std::set<std::string> untitled;
   for (const history::URLResult& r : here) {
     last[r.url().spec()] = r.visit_time().InMillisecondsFSinceUnixEpoch();
+    if (r.title().empty()) {
+      untitled.insert(r.url().spec());
+    }
   }
+  Removals removed;
+  removed.Add(profile_->GetPrefs()->GetList(kHistoryTombsPref));
+  removed.Add(profile_->GetPrefs()->GetList(kHistoryTakenPref));
   const double now = Now();
   size_t added = 0;
   for (const base::Value& v : pages) {
@@ -1325,12 +1637,25 @@ void HistoryPart::ApplyPages(base::ListValue pages, history::QueryResults here) 
       continue;
     }
     auto it = last.find(url.spec());
-    if (it != last.end() && it->second + 1000 >= when) {
+    const bool known = it != last.end() && it->second + 1000 >= when;
+    // One sent before its title was known gets it now (LOAF-704); a title
+    // that is here stays.
+    if (known && !untitled.contains(url.spec())) {
       continue;
     }
-    s->AddPage(url, base::Time::FromMillisecondsSinceUnixEpoch(when),
-               history::SOURCE_SYNCED);
-    if (const std::string* title = p->FindString("title"); title && !title->empty()) {
+    if (removed.Covers(url.spec(), when)) {
+      continue;
+    }
+    const std::string* title = p->FindString("title");
+    const bool titled = title && !title->empty();
+    if (known && !titled) {
+      continue;
+    }
+    if (!known) {
+      s->AddPage(url, base::Time::FromMillisecondsSinceUnixEpoch(when),
+                 history::SOURCE_SYNCED);
+    }
+    if (titled) {
       s->SetPageTitle(url, base::UTF8ToUTF16(title->substr(0, 1024)));
     }
     ++added;
@@ -1570,7 +1895,7 @@ bool MirrorPart::Apply(const base::DictValue& theirs, const std::string& device)
       const std::string* u = t ? t->FindString("u") : nullptr;
       const std::string* sp = t ? t->FindString("s") : nullptr;
       if (!u || !sp || sp->empty() || sp->size() > 100 || id.size() > 2200 ||
-          !GURL(*u).SchemeIsHTTPOrHTTPS() ||
+          !GURL(*u).is_valid() || !GURL(*u).SchemeIsHTTPOrHTTPS() ||
           id != base::ToLowerASCII(*sp) + kSep + GURL(*u).spec()) {
         continue;
       }

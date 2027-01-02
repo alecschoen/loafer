@@ -1,0 +1,48 @@
+--- a/chrome/browser/file_system_access/chrome_file_system_access_permission_context.cc
++++ b/chrome/browser/file_system_access/chrome_file_system_access_permission_context.cc
+@@ -118,6 +118,9 @@
+ #if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+ #include "chrome/browser/enterprise/connectors/analysis/content_analysis_delegate.h"
+ #include "chrome/browser/safe_browsing/download_protection/download_protection_util.h"
++#endif
++
++#if BUILDFLAG(SAFE_BROWSING_AVAILABLE) || !BUILDFLAG(IS_ANDROID)
+ #include "chrome/browser/ui/file_system_access/file_system_access_dangerous_file_dialog.h"
+ #include "components/safe_browsing/content/common/file_type_policies/file_type_policies.h"
+ #endif
+@@ -239,7 +242,7 @@
+       origin, handle_type, access_trigger, std::move(callback), web_contents);
+ }
+ 
+-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
++#if BUILDFLAG(SAFE_BROWSING_AVAILABLE) || !BUILDFLAG(IS_ANDROID)
+ void ShowFileSystemAccessDangerousFileDialogOnUIThread(
+     content::GlobalRenderFrameHostId frame_id,
+     const url::Origin& origin,
+@@ -1190,7 +1193,7 @@
+                                    : kPermissionReadableKey;
+ }
+ 
+-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
++#if BUILDFLAG(SAFE_BROWSING_AVAILABLE) || !BUILDFLAG(IS_ANDROID)
+ safe_browsing::DownloadFileType::DangerLevel GetFileTypeDangerLevel(
+     const base::FilePath& path) {
+   // Passing an empty source URL and null prefs ensures the result reflects
+@@ -2634,7 +2637,7 @@
+ 
+ bool ChromeFileSystemAccessPermissionContext::IsFileTypeDangerous(
+     const base::FilePath& path) {
+-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
++#if BUILDFLAG(SAFE_BROWSING_AVAILABLE) || !BUILDFLAG(IS_ANDROID)
+   return GetFileTypeDangerLevel(path) ==
+          safe_browsing::DownloadFileType::DANGEROUS;
+ #else
+@@ -2967,7 +2970,7 @@
+     return;
+   }
+ 
+-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
++#if BUILDFLAG(SAFE_BROWSING_AVAILABLE) || !BUILDFLAG(IS_ANDROID)
+   // If attempting to save a file with a dangerous extension, prompt the user
+   // to make them confirm they actually want to save the file.
+   if (handle_type == HandleType::kFile &&

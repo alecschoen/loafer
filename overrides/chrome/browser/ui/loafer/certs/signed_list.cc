@@ -7,6 +7,7 @@
 #include <string_view>
 #include <utility>
 
+#include "base/base64.h"
 #include "base/base64url.h"
 #include "base/containers/span.h"
 #include "base/json/json_reader.h"
@@ -29,7 +30,7 @@ namespace loafer::certs {
 
 namespace {
 
-// Whom Mozilla's signature for this list is from. Its root also signs
+// Whom Mozilla's signature for these lists is from. Its root also signs
 // Firefox's add-ons, so the name is asked too.
 constexpr char kSigner[] = "onecrl.content-signature.mozilla.org";
 constexpr char kLabel[] = "Content-Signature:";
@@ -255,12 +256,16 @@ bool ReadFiles(const base::ListValue& records,
   return true;
 }
 
-}  // namespace
+// What a signature was found right for.
+struct Signed {
+  int64_t timestamp = 0;
+  base::ListValue records;
+};
 
-std::optional<SignedList> ReadSignedList(const std::string& json,
-                                         const std::string& root_sha256,
-                                         std::optional<base::Time> now,
-                                         std::string* error) {
+std::optional<Signed> ReadSigned(const std::string& json,
+                                 const std::string& root_sha256,
+                                 std::optional<base::Time> now,
+                                 std::string* error) {
   std::optional<base::DictValue> bundle =
       base::JSONReader::ReadDict(json, base::JSON_PARSE_RFC);
   base::DictValue* changeset = bundle ? bundle->FindDict("changeset") : nullptr;
@@ -288,8 +293,8 @@ std::optional<SignedList> ReadSignedList(const std::string& json,
       return std::nullopt;
     }
   }
-  SignedList list;
-  list.timestamp = static_cast<int64_t>(timestamp);
+  Signed out;
+  out.timestamp = static_cast<int64_t>(timestamp);
   std::string text(kLabel);
   text.push_back('\0');
   text.append("{\"data\":[");
@@ -303,7 +308,7 @@ std::optional<SignedList> ReadSignedList(const std::string& json,
       return std::nullopt;
     }
   }
-  text.append("],\"last_modified\":\"" + base::NumberToString(list.timestamp) +
+  text.append("],\"last_modified\":\"" + base::NumberToString(out.timestamp) +
               "\"}");
   std::array<uint8_t, crypto::hash::kSha384Size> digest;
   crypto::hash::Hasher hasher(crypto::hash::kSha384);
@@ -311,7 +316,7 @@ std::optional<SignedList> ReadSignedList(const std::string& json,
   hasher.Finish(digest);
 
   const base::Time listed =
-      base::Time::FromMillisecondsSinceUnixEpoch(list.timestamp);
+      base::Time::FromMillisecondsSinceUnixEpoch(out.timestamp);
   bool right = false;
   for (size_t i = 0; i < signatures->size() && i < chains->size() && !right;
        ++i) {
@@ -327,10 +332,71 @@ std::optional<SignedList> ReadSignedList(const std::string& json,
     *error = "not signed by Mozilla";
     return std::nullopt;
   }
-  if (!ReadFiles(*changes, &list.files, error)) {
+  out.records = std::move(*changes);
+  return out;
+}
+
+// A record's `name` and `what`, decoded, into `entries`. False if it has them
+// but they can't be.
+bool ReadEntry(const base::DictValue& record,
+               std::string_view name,
+               std::string_view what,
+               std::vector<crlite::OneCrl::Entry>* entries) {
+  const std::string* name64 = record.FindString(name);
+  const std::string* what64 = record.FindString(what);
+  if (!name64 || !what64 || name64->empty() || what64->empty()) {
+    return true;
+  }
+  crlite::OneCrl::Entry entry;
+  if (!base::Base64Decode(*name64, &entry.first) ||
+      !base::Base64Decode(*what64, &entry.second)) {
+    return false;
+  }
+  entries->push_back(std::move(entry));
+  return true;
+}
+
+}  // namespace
+
+std::optional<SignedList> ReadSignedList(const std::string& json,
+                                         const std::string& root_sha256,
+                                         std::optional<base::Time> now,
+                                         std::string* error) {
+  const std::optional<Signed> read = ReadSigned(json, root_sha256, now, error);
+  SignedList list;
+  if (!read || !ReadFiles(read->records, &list.files, error)) {
     return std::nullopt;
   }
+  list.timestamp = read->timestamp;
   return list;
+}
+
+std::optional<SignedOneCrl> ReadSignedOneCrl(const std::string& json,
+                                             const std::string& root_sha256,
+                                             std::optional<base::Time> now,
+                                             std::string* error) {
+  const std::optional<Signed> read = ReadSigned(json, root_sha256, now, error);
+  if (!read) {
+    return std::nullopt;
+  }
+  // As in Firefox, "enabled" isn't asked: most records say false, from when it
+  // meant something else, and Firefox refuses those all the same. Nor does a
+  // record of another kind, which Firefox passes over, spoil the rest.
+  std::vector<crlite::OneCrl::Entry> serials, keys;
+  for (const base::Value& record : read->records) {
+    if (!ReadEntry(record.GetDict(), "issuerName", "serialNumber", &serials) ||
+        !ReadEntry(record.GetDict(), "subject", "pubKeyHash", &keys)) {
+      *error = "a record that can't be decoded";
+      return std::nullopt;
+    }
+  }
+  if (serials.empty() && keys.empty()) {
+    *error = "there are no records";
+    return std::nullopt;
+  }
+  return SignedOneCrl{read->timestamp,
+                      base::MakeRefCounted<crlite::OneCrl>(std::move(serials),
+                                                           std::move(keys))};
 }
 
 }  // namespace loafer::certs

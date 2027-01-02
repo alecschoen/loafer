@@ -15,10 +15,10 @@
    transform: rotate(270deg);
  }
 +
-+/* Loafer (LOAF-295, Alec's D1): device mode docked in Loafer's window. Its
-+   toolbar and the size presets one card, the presets chips rather than a
-+   ruler of bars; the emulated screen a card with a shadow on the window, its
-+   resize handles split view's pill, shown on hover. The window's margin on
++/* Loafer (LOAF-295, the maintainer's D1): device mode docked in Loafer's
++   window. Its toolbar and the size presets one card, the presets chips rather
++   than a ruler of bars; the emulated screen a card with a shadow on the window,
++   its resize handles split view's pill, shown on hover. The window's margin on
 +   DevTools' side kept free (--loafer-dt-page-inset, AdvancedApp.ts). Inert
 +   unless Loafer sets its variables. */
 +@container style(--loafer-dt-chip: 1) {

@@ -11,6 +11,7 @@
 #   [LoaferProbe]::Click(x, y, 'left'|'right')   a real click there
 #   [LoaferProbe]::MenuShown()        a menu window (#32768) is on screen
 #   [LoaferProbe]::Key(vk)            a real key press
+#   [LoaferProbe]::Columns(xs, y, h)  the screen's colours down each x, one picture
 #   [LoaferProbe]::OnTop(x, y)        Loafer's window is what's under it
 #   [LoaferProbe]::ScreenMove(x, y), ::Button($down), ::Drag(@(x0,y0,x1,y1,...), steps, ms)
 #                                     the same in screen pixels, across windows
@@ -169,6 +170,40 @@ public static class LoaferProbe {
       o[i] = c == 0xFFFFFFFF ? null : String.Format("#{0:x2}{1:x2}{2:x2}", c & 0xFF, (c >> 8) & 0xFF, (c >> 16) & 0xFF);
     }
     ReleaseDC(IntPtr.Zero, dc);
+    return o;
+  }
+
+  // Columns of the screen in one picture, so all of a moment: from y down h,
+  // in DIPs of the window's client area, at each x (LOAF-667).
+  [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr dc);
+  [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleBitmap(IntPtr dc, int w, int h);
+  [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr dc, IntPtr o);
+  [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr o);
+  [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr dc);
+  [DllImport("gdi32.dll")] static extern bool BitBlt(IntPtr to, int x, int y, int w, int h, IntPtr from, int sx, int sy, uint op);
+  public static string[] Columns(double[] xs, double y, int h) {
+    var w = Window();
+    if (w == IntPtr.Zero) return null;
+    var screen = GetDC(IntPtr.Zero);
+    var dc = CreateCompatibleDC(screen);
+    double lo = double.MaxValue, hi = double.MinValue;
+    foreach (var x in xs) { lo = Math.Min(lo, x); hi = Math.Max(hi, x); }
+    POINT a = Screen(w, lo, y), b = Screen(w, hi + 1, y + h);
+    var bitmap = CreateCompatibleBitmap(screen, b.X - a.X, b.Y - a.Y);
+    var was = SelectObject(dc, bitmap);
+    BitBlt(dc, 0, 0, b.X - a.X, b.Y - a.Y, screen, a.X, a.Y, 0x00CC0020);
+    var o = new string[xs.Length];
+    for (int i = 0; i < xs.Length; i++) {
+      var s = new StringBuilder();
+      for (int k = 0; k < h; k++) {
+        var p = Screen(w, xs[i], y + k);
+        uint c = GetPixel(dc, p.X - a.X, p.Y - a.Y);
+        s.AppendFormat("{0:x2}{1:x2}{2:x2} ", c & 0xFF, (c >> 8) & 0xFF, (c >> 16) & 0xFF);
+      }
+      o[i] = s.ToString().Trim();
+    }
+    SelectObject(dc, was); DeleteObject(bitmap); DeleteDC(dc);
+    ReleaseDC(IntPtr.Zero, screen);
     return o;
   }
 

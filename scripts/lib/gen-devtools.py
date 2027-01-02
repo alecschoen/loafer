@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Docked DevTools in Loafer's look (LOAF-292, Alec's pick B4d).
+"""Docked DevTools in Loafer's look (LOAF-292, the maintainer's pick B4d).
 
   gen-devtools.py <chromium work tree>
 
@@ -223,7 +223,7 @@ def main():
            "}\n"
            + r"""
 /* Loafer (LOAF-292): the gap between two cards is the handle that resizes
-   them, all of it (Alec, 2026-10-17: only its bottom line could be dragged).
+   them, all of it (2026-10-17: only its bottom line could be dragged).
    SplitWidget centres its 6 px handle on the sidebar's edge, which the gap's
    margin sits above; here the handle is the gap, its edge on the sidebar's.
    Hovered or held, a pill in the middle, as split view's grip. */
@@ -270,7 +270,7 @@ def main():
 
   /* And the window's margin between the page and DevTools, which is DevTools'
      own (the page's card gives it up, contents_container_view.cc): the same
-     handle and pill, the margin's width (Alec, 2026-10-18). */
+     handle and pill, the margin's width (2026-10-18). */
   :host(.loafer-root-split) .shadow-split-widget > .shadow-split-widget-resizer {
     display: flex;
     align-items: center;
@@ -336,10 +336,10 @@ def main():
          "        dockSide === UI.DockController.DockState.RIGHT || dockSide === UI.DockController.DockState.LEFT);\n",
          "AdvancedApp.ts: the margin's side, for device mode")
     append(fe + "panels/emulation/deviceModeView.css", r"""
-/* Loafer (LOAF-295, Alec's D1): device mode docked in Loafer's window. Its
-   toolbar and the size presets one card, the presets chips rather than a
-   ruler of bars; the emulated screen a card with a shadow on the window, its
-   resize handles split view's pill, shown on hover. The window's margin on
+/* Loafer (LOAF-295, the maintainer's D1): device mode docked in Loafer's
+   window. Its toolbar and the size presets one card, the presets chips rather
+   than a ruler of bars; the emulated screen a card with a shadow on the window,
+   its resize handles split view's pill, shown on hover. The window's margin on
    DevTools' side kept free (--loafer-dt-page-inset, AdvancedApp.ts). Inert
    unless Loafer sets its variables. */
 @container style(--loafer-dt-chip: 1) {
@@ -495,9 +495,9 @@ def main():
          "devtools_window.cc: colours again on docking")
 
     # 4. The bar on the window, its tabs one chip -- CardsChip, the mockup
-    #    Alec picked: the chip first, then the inspect and device buttons, the
-    #    counters pills; pressed, the panels in a menu of the space's colours,
-    #    each with its icon, the open one a pill.
+    #    the maintainer picked: the chip first, then the inspect and device
+    #    buttons, the counters pills; pressed, the panels in a menu of the
+    #    space's colours, each with its icon, the open one a pill.
     append(fe + "ui/legacy/tabbedPane.css", r"""
 /* Loafer (LOAF-292): docked in Loafer's window, the main panels' bar on
    the window, and their tabs one chip naming the open panel; pressed, it
@@ -602,8 +602,8 @@ def main():
          "  }\n",
          "statusBar.css: on the window, gone while empty")
     # The counters' own buttons inherit their background, the pill's: drawn
-    # again inside it, a second square of the translucent white (Alec,
-    # 2026-10-18).
+    # again inside it, a second square of the translucent white
+    # (2026-10-18).
     append(fe + "ui/components/icon_button/iconButton.css", r"""
 /* Loafer (LOAF-292): docked in Loafer's window the counter is a pill
    (tabbedPane.css); its button inside it clear, or the pill's translucent
@@ -695,7 +695,7 @@ export class TabbedPane extends """.replace("@@LOAFER_ICONS@@", panel_icons_ts()
    * Loafer (LOAF-292): docked in Loafer's window, the main panels' tabs are
    * one chip naming the open panel (tabbedPane.css); pressed, it lists them
    * all, in a menu of the window's colours. Its own, not a context menu: a
-   * native one has no icons, and Alec's mockup has them, the open panel a
+   * native one has no icons, and the maintainer's mockup has them, the open panel a
    * pill rather than a check mark.
    */
   loaferChip(): boolean {

@@ -1,0 +1,25 @@
+--- a/chrome/browser/notifications/non_persistent_notification_handler.cc
++++ b/chrome/browser/notifications/non_persistent_notification_handler.cc
+@@ -27,6 +27,7 @@
+ #if !BUILDFLAG(IS_ANDROID)
+ #include "chrome/browser/notifications/platform_notification_service_factory.h"
+ #include "chrome/browser/notifications/platform_notification_service_impl.h"
++#include "chrome/browser/ui/loafer/spaces/space_storage.h"
+ #include "chrome/browser/ui/navigator/browser_navigator.h"
+ #include "chrome/browser/ui/navigator/browser_navigator_params.h"
+ #include "ui/base/page_transition_types.h"
+@@ -119,7 +120,13 @@
+ 
+     params.disposition = ui::mojom::WindowOpenDisposition::kNewForegroundTab;
+     params.window_action = NavigateParams::WindowAction::kShowWindow;
+-    Navigate(&params);
++    // Loafer (LOAF-696): in a space with the page's own logins, or not at
++    // all.
++    if (loafer::AimAtStorage(
++            params, loafer::StorageOfNotification(profile, notification_id),
++            origin)) {
++      Navigate(&params);
++    }
+ 
+     // Close the |notification_id| as the user has explicitly acknowledged it.
+     // Close it asynchronously to prevent use-after-free errors, since the

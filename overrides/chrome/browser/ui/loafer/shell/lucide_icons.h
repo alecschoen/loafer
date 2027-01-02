@@ -49,6 +49,19 @@ inline constexpr const char* kChevronDown[] = {
     "m6 9 6 6 6-6",
 };
 
+// triangle-alert
+inline constexpr const char* kTriangleAlert[] = {
+    "m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3",
+    "M12 9v4",
+    "M12 17h.01",
+};
+
+// x
+inline constexpr const char* kX[] = {
+    "M18 6 6 18",
+    "m6 6 12 12",
+};
+
 }  // namespace loafer::lucide
 
 #endif  // CHROME_BROWSER_UI_LOAFER_SHELL_LUCIDE_ICONS_H_

@@ -62,6 +62,10 @@ struct Adblock {
   // Whether it leaves its own ad boxes (LOAF-396): its own choice, or else
   // Settings'.
   bool leave_own_boxes;
+  // Harder to recognise (LOAF-629): Settings' switch, and whether it is on
+  // for this site.
+  bool recognise_enabled;
+  bool recognise_here;
   // Requests blocked on the page on screen, by list, and by host, most
   // first.
   int32 ads;
@@ -129,6 +133,8 @@ interface PageHandler {
   // "Leave this site's own ad boxes" (LOAF-396). Settings' own value keeps
   // nothing for the site. "Reload to apply" shows.
   SetLeaveOwnBoxes(bool leave);
+  // "Harder to recognise here" (LOAF-629). "Reload to apply" shows.
+  SetRecogniseHere(bool on);
   // Privacy in the Settings window, where the blocker's switch is. The
   // panel closes.
   OpenAdblockSettings();

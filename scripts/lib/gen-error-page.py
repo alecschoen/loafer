@@ -19,7 +19,7 @@ loafer-space. Here, the stylesheets use them:
     colour, the others soft. Without the class, nothing changes.
   - neterror.css: the error page's own links, secondary buttons, notes and
     the frame-sized error box.
-  - The icons, in Lucide's line (Alec's picks, 2026-10-18), drawn as CSS
+  - The icons, in Lucide's line (the maintainer's picks, 2026-10-18), drawn as CSS
     masks in the page's dim text colour -- red for the warnings that are
     dangerous -- whatever the space, light or dark: "can't be reached" a
     file with a frown, an administrator's block Lucide info, certificate

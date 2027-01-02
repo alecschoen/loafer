@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Copies Mozilla's list of cancelled certificates, unchanged, to where
-Loafer fetches it, after checking it.
+"""Copies Mozilla's lists of cancelled certificates, unchanged, to where
+Loafer fetches them, after checking them.
 
   update.py --reader <program> --github <owner/repository>
   update.py --reader <program> --folder <folder>      a folder in its place
@@ -11,9 +11,15 @@ What is published, all in one release ("list"):
   list.json            {"changeset": Mozilla's signed index as served,
                         "chains": [the certificates of each signature]}
   <sha256>.filter      the files the index names, byte for byte
+  onecrl.json          Mozilla's other list, OneCRL, in the shape of list.json:
+                       its records are the list, there are no files
+
+The first, CRLite, is of websites' certificates; OneCRL is a small one, nearly
+all of authorities in between, by which websites' certificates are signed.
 
 A new list is published only when all of this holds; otherwise the one that
-is there stays, and the program ends with exit code 1, which GitHub mails:
+is there stays, and the program ends with exit code 1, which GitHub mails. One
+list never waits for the other:
 
   - the index is signed by Mozilla, under the root pinned here and by the
     signer for this list, and is newer than the one published;
@@ -22,11 +28,19 @@ is there stays, and the program ends with exit code 1, which GitHub mails:
   - at least one site known to have a cancelled certificate is found
     cancelled, and not one of the well-known sites is.
 
+For OneCRL: the same signature, every record of a kind known here, and no
+certificate the well-known sites send on it. It is published again, unchanged,
+when Mozilla's signer has a new certificate: Loafer takes no list whose signer's
+has expired, some 80 days after it was made, and the list may stay the same for
+longer.
+
 The files go up before the index that names them, and those of the index
 before stay, for a Loafer in the middle of fetching it.
 
 --watch reads the published list from outside and checks the same, and that
-it is no older than two days. Exit code 1 with what is wrong, one line each; 2
+the first is no older than two days; OneCRL changes only every month or two, so
+its age says nothing. One not published yet is no problem, one that was there
+before (--work remembers) is. Exit code 1 with what is wrong, one line each; 2
 when something couldn't be reached, which may be this computer's connection.
 
 Python's standard library, openssl, and gh for --github; nothing else.
@@ -34,6 +48,7 @@ Python's standard library, openssl, and gh for --github; nothing else.
 import argparse
 import base64
 import concurrent.futures
+import functools
 import hashlib
 import json
 import pathlib
@@ -47,9 +62,11 @@ import urllib.request
 
 INDEX = ("https://firefox.settings.services.mozilla.com/v1/buckets/security-state/"
          "collections/cert-revocations/changeset?_expected=0")
+ONECRL_INDEX = INDEX.replace("cert-revocations", "onecrl")
 FILES = "https://firefox-settings-attachments.cdn.mozilla.net/"
 ROOT = "c8a80e9afaef4e219b6fb5d7a71d0f101223bac5001ac28f9b0d43dc59a106db"
-SIGNER = "onecrl.content-signature.mozilla.org"
+SIGNER = "onecrl.content-signature.mozilla.org"  # Of both lists.
+ONECRL = "onecrl.json"
 STALE_HOURS = 48
 
 # Kept online by their makers with a cancelled certificate, to test with. One
@@ -78,6 +95,10 @@ class Unreachable(Wrong):
     """The same, but it may be the connection here."""
 
 
+class Missing(Wrong):
+    """There is nothing at that address."""
+
+
 def get(url, tries=3):
     for attempt in range(tries):
         try:
@@ -85,7 +106,9 @@ def get(url, tries=3):
             with urllib.request.urlopen(request, timeout=60) as answer:
                 return answer.read()
         except urllib.error.HTTPError as e:
-            if e.code == 404 or attempt == tries - 1:
+            if e.code == 404:
+                raise Missing(f"{url}: {e}") from e
+            if attempt == tries - 1:
                 raise Wrong(f"{url}: {e}") from e
         except OSError as e:
             if attempt == tries - 1:
@@ -142,6 +165,12 @@ def signature_problem(changeset, entry, chain, root):
     return None
 
 
+def fetch_index(url):
+    changeset = json.loads(get(url))
+    return {"changeset": changeset,
+            "chains": [get(s["x5u"]).decode() for s in changeset["metadata"]["signatures"]]}
+
+
 def check_signature(index, root):
     changeset = index["changeset"]
     problems = []
@@ -189,14 +218,17 @@ def children(data):
     return out
 
 
+def fields(cert):
+    """A certificate's own: serial, algorithm, issuer, dates, subject, key, ..."""
+    parts = children(children(der(cert)[1])[0][1])
+    return parts[1:] if parts[0][0] == 0xa0 else parts
+
+
 SCT_LIST = bytes.fromhex("2b06010401d679020402")
 
 
 def question(leaf, issuer):
     """The line the reader takes for `leaf`, issued by `issuer` (both DER)."""
-    def fields(cert):
-        parts = children(children(der(cert)[1])[0][1])
-        return parts[1:] if parts[0][0] == 0xa0 else parts
     ours = fields(leaf)
     words = [hashlib.sha256(fields(issuer)[5][2]).hexdigest(), ours[0][1].hex()]
     for tag, content, _ in ours:
@@ -215,16 +247,25 @@ def question(leaf, issuer):
     return " ".join(words)
 
 
-def ask_site(host):
-    """The question for a site's certificate, or None if it can't be had."""
+@functools.cache
+def site_chain(host):
+    """The certificates a site sends (DER), its own first; none if it can't be had."""
     try:
         shown = subprocess.run(
             ["openssl", "s_client", "-connect", host + ":443", "-servername", host, "-showcerts"],
             input=b"", capture_output=True, timeout=20, check=False).stdout.decode("latin-1")
-        certs = [base64.b64decode(c) for c in re.findall(
+        return [base64.b64decode(c) for c in re.findall(
             r"-----BEGIN CERTIFICATE-----(.+?)-----END CERTIFICATE-----", shown, re.S)]
+    except (subprocess.TimeoutExpired, ValueError):
+        return []
+
+
+def ask_site(host):
+    """The question for a site's certificate, or None if it can't be had."""
+    try:
+        certs = site_chain(host)
         return question(certs[0], certs[1])
-    except (subprocess.TimeoutExpired, IndexError, ValueError):
+    except (IndexError, ValueError):
         return None
 
 
@@ -247,6 +288,47 @@ def check_list(reader, paths):
         raise Unreachable("too few of the well-known sites could be reached to tell")
     if not any(said.get(h) == "cancelled" for h in CANCELLED):
         raise Wrong("not one site known to be cancelled is found cancelled")
+
+
+# --- OneCRL ---------------------------------------------------------------------
+
+def onecrl_records(index):
+    """What it names: {(issuer, serial number)} and {(subject, SHA-256 of the key)}."""
+    serials, keys = set(), set()
+    for record in index["changeset"]["changes"]:
+        # As in Firefox, "enabled" isn't asked: most records say false, from
+        # when it meant something else, and Firefox refuses those all the same.
+        if record.get("issuerName") and record.get("serialNumber"):
+            name, what, into = record["issuerName"], record["serialNumber"], serials
+        elif record.get("subject") and record.get("pubKeyHash"):
+            name, what, into = record["subject"], record["pubKeyHash"], keys
+        else:
+            raise Wrong("a record of an unknown kind, has the format changed? " + record["id"])
+        name, what = base64.b64decode(name, validate=True), base64.b64decode(what, validate=True)
+        if name[:1] != b"\x30" or der(name)[2] != len(name) or (into is keys and len(what) != 32):
+            raise Wrong("a record that can't be read: " + record["id"])
+        into.add((name, what))
+    if not serials:
+        raise Wrong("there are no records")
+    return serials, keys
+
+
+def check_onecrl(index):
+    """Its records can be read, and the well-known sites aren't on it."""
+    serials, keys = onecrl_records(index)
+
+    def listed(cert):
+        ours = fields(cert)
+        return ((ours[2][2], ours[0][1]) in serials
+                or (ours[4][2], hashlib.sha256(ours[5][2]).digest()) in keys)
+    with concurrent.futures.ThreadPoolExecutor(16) as pool:
+        chains = {h: c for h, c in zip(WELL_KNOWN, pool.map(site_chain, WELL_KNOWN)) if c}
+    wrong = [h for h, chain in chains.items() if any(map(listed, chain))]
+    if wrong:
+        raise Wrong("well-known sites would be blocked: " + ", ".join(wrong))
+    if len(chains) < len(WELL_KNOWN) // 2:
+        raise Unreachable("too few of the well-known sites could be reached to tell")
+    return len(serials) + len(keys)
 
 
 # --- Where it is published ------------------------------------------------------
@@ -278,8 +360,8 @@ class GitHub:
         self.repository = repository
         if run("gh", "release", "view", self.TAG, "-R", repository).returncode:
             self.gh("release", "create", self.TAG, "-R", repository, "--title", "The list",
-                    "--notes", "Mozilla's list of cancelled certificates, as Loafer fetches it. "
-                    "Its files are replaced here about twice a day.")
+                    "--notes", "Mozilla's lists of cancelled certificates, as Loafer fetches them. "
+                    "The files are replaced here about twice a day.")
 
     def gh(self, *command):
         result = run("gh", *command)
@@ -322,9 +404,8 @@ def fetch_files(files, into, address):
 
 
 def publish(store, reader, work, index_url, files_url, root):
-    changeset = json.loads(get(index_url))
-    index = {"changeset": changeset,
-             "chains": [get(s["x5u"]).decode() for s in changeset["metadata"]["signatures"]]}
+    index = fetch_index(index_url)
+    changeset = index["changeset"]
     check_signature(index, root)
     files = files_of(index)
 
@@ -346,13 +427,33 @@ def publish(store, reader, work, index_url, files_url, root):
     path = work / "list.json"
     path.write_text(json.dumps(index))
     store.write([path])
-    wanted = {"list.json"} | {f"{h}.filter" for h in files}
+    wanted = {"list.json", ONECRL} | {f"{h}.filter" for h in files}
     if before:
         wanted |= {f"{h}.filter" for h in files_of(before)}
     for name in sorted(there - wanted):
         store.delete(name)
     size = sum(s for s, _ in files.values())
     print(f"Published: {len(files)} files, {size / 1e6:.1f} MB, {len(new)} of them new.")
+    return True
+
+
+def publish_onecrl(store, work, index_url, root):
+    index = fetch_index(index_url)
+    check_signature(index, root)
+    kept = store.read(ONECRL)
+    if kept:
+        before = json.loads(kept)
+        new, old = index["changeset"]["timestamp"], before["changeset"]["timestamp"]
+        if new < old:
+            raise Wrong("Mozilla's list is older than the one published")
+        if new == old and index["chains"] == before["chains"]:
+            print("OneCRL: the published list is the newest.")
+            return False
+    count = check_onecrl(index)
+    path = work / ONECRL
+    path.write_text(json.dumps(index))
+    store.write([path])
+    print(f"OneCRL: published, {count} certificates.")
     return True
 
 
@@ -381,6 +482,33 @@ def watch(address, reader, work, root):
     print(f"All right: {len(files)} files, the newest {hours:.0f} hours old.")
 
 
+def watch_onecrl(address, work, root):
+    seen = work / ONECRL
+    try:
+        published = get(address.rstrip("/") + "/" + ONECRL)
+    except Missing:
+        if seen.exists():
+            raise
+        print("OneCRL: not published yet.")
+        return
+    index = json.loads(published)
+    check_signature(index, root)
+    count = check_onecrl(index)
+    seen.write_bytes(published)
+    print(f"OneCRL: all right, {count} certificates.")
+
+
+def problem_of(do, *args):
+    """What went wrong with one list, so that the other still gets its turn."""
+    try:
+        do(*args)
+    except Wrong as e:
+        return e
+    except (AttributeError, IndexError, KeyError, TypeError, ValueError) as e:
+        return Wrong(f"the index isn't as expected ({e!r})")
+    return None
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--reader", required=True)
@@ -391,22 +519,29 @@ def main():
     parser.add_argument("--work", help="a folder to keep downloads in between runs")
     # For trying it out with an index and files of one's own.
     parser.add_argument("--index-url", default=INDEX)
+    parser.add_argument("--onecrl-url", default=ONECRL_INDEX)
     parser.add_argument("--files-url", default=FILES)
     parser.add_argument("--root", default=ROOT)
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         work = pathlib.Path(args.work or tmp)
         work.mkdir(parents=True, exist_ok=True)
-        try:
-            if args.watch:
-                watch(args.watch, args.reader, work, args.root)
-            else:
+        if args.watch:
+            first = problem_of(watch, args.watch, args.reader, work, args.root)
+            second = problem_of(watch_onecrl, args.watch, work, args.root)
+        else:
+            try:
                 store = GitHub(args.github) if args.github else Folder(args.folder)
-                publish(store, args.reader, work, args.index_url, args.files_url, args.root)
-        except (Wrong, KeyError, TypeError, ValueError) as e:
-            what = str(e) if isinstance(e, Wrong) else f"the index isn't as expected ({e!r})"
-            print("Not all right: " + what, file=sys.stderr)
-            sys.exit(2 if isinstance(e, Unreachable) else 1)
+            except Wrong as e:
+                sys.exit(f"Not all right: {e}")
+            first = problem_of(publish, store, args.reader, work, args.index_url, args.files_url, args.root)
+            second = problem_of(publish_onecrl, store, work, args.onecrl_url, args.root)
+    problems = [(e, name) for e, name in ((first, ""), (second, "OneCRL: ")) if e]
+    if problems:
+        # What is wrong before what couldn't be reached.
+        problems.sort(key=lambda p: isinstance(p[0], Unreachable))
+        print("Not all right: " + "\n".join(f"{name}{e}" for e, name in problems), file=sys.stderr)
+        sys.exit(2 if isinstance(problems[0][0], Unreachable) else 1)
 
 
 if __name__ == "__main__":

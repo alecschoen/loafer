@@ -1,8 +1,10 @@
 #include "chrome/browser/ui/loafer/search/site_searches.h"
 
+#include <algorithm>
 #include <memory>
 #include <string>
 
+#include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
 #include "chrome/browser/profiles/profile.h"
@@ -12,6 +14,7 @@
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_data.h"
 #include "components/search_engines/template_url_service.h"
+#include "components/search_engines/template_url_starter_pack_data.h"
 #include "url/gurl.h"
 
 namespace loafer {
@@ -114,6 +117,34 @@ void ReseedSiteSearches(Profile* profile) {
   }
   profile->GetPrefs()->ClearPref(kSeededPref);
   SeedSiteSearches(profile);
+}
+
+bool IsUsableKeyword(std::string_view keyword) {
+  std::u16string typed;
+  // As TemplateURLData::SetKeyword() does.
+  base::RemoveChars(base::UTF8ToUTF16(keyword), base::kWhitespaceUTF16, &typed);
+  return !typed.empty() && std::ranges::none_of(typed, [](char16_t c) {
+    return c < 0x20 || (c >= 0x7f && c < 0xa0);
+  });
+}
+
+bool IsCustomEngine(const TemplateURL* url) {
+  return url->type() == TemplateURL::NORMAL && url->prepopulate_id() == 0 &&
+         url->starter_pack_id() ==
+             template_url_starter_pack_data::StarterPackId::kNone &&
+         !url->CreatedByPolicy();
+}
+
+bool IsChosenEngine(const TemplateURLService& service, const TemplateURL* url) {
+  return IsCustomEngine(url) && (!url->safe_for_autoreplace() ||
+                                 url == service.GetDefaultSearchProvider());
+}
+
+bool IsReadyMadeEngine(const TemplateURLData& data) {
+  return std::ranges::any_of(kSites, [&data](const Site& site) {
+    return data.keyword() == site.keyword && data.short_name() == site.name &&
+           data.url() == site.url && data.suggestions_url.empty();
+  });
 }
 
 }  // namespace loafer

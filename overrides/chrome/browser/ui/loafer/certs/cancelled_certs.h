@@ -9,14 +9,21 @@
 // twice a day, and of the files that are new since: no cookies, nothing about
 // the user or the sites they visit.
 //
+// Mozilla's other list, OneCRL (LOAF-676), of cancelled authorities in between,
+// comes from the same place, in one file, at the same looks. It changes every
+// month or two. It goes its own way beside the first: neither waits for the
+// other, and what Settings says is about the first. One that isn't there or is
+// refused leaves the one in use, until the next look.
+//
 // What comes back replaces the list only when all of it holds: the index
 // signed by Mozilla (signed_list.h) and no older than the one in use, every
 // file the size and SHA-256 the index says, and every one of them read by
 // Mozilla's own reader. Otherwise the last good list stays, and without one
 // sites open as they would without the check; it is tried again an hour later.
 //
-// Tests: --loafer-certs-url=<base> asks <base>list.json and
-// <base><sha256>.filter instead of GitHub; only with it, --loafer-certs-root=
+// Tests: --loafer-certs-url=<base> asks <base>list.json, <base>onecrl.json and
+// <base><sha256>.filter instead of GitHub, on this computer only (stand_in.h);
+// only with one it takes, --loafer-certs-root=
 // <sha256> names another root than Mozilla's. --loafer-certs-update-delay=
 // <seconds> shortens the first look. A launch with --test-type looks only
 // with the first: the suite's browsers never reach GitHub.
@@ -77,6 +84,15 @@ class CancelledCerts {
 
  private:
   friend class base::NoDestructor<CancelledCerts>;
+  // OneCRL read, or why not. Neither: there is none, or none newer.
+  struct LoadedOneCrl {
+    LoadedOneCrl();
+    LoadedOneCrl(LoadedOneCrl&&);
+    LoadedOneCrl& operator=(LoadedOneCrl&&);
+    ~LoadedOneCrl();
+    std::optional<SignedOneCrl> list;
+    std::string error;
+  };
   // A list read from the disk, or why not.
   struct Loaded {
     Loaded();
@@ -86,6 +102,7 @@ class CancelledCerts {
     std::optional<SignedList> index;
     scoped_refptr<crlite::List> list;
     std::string error;
+    LoadedOneCrl one_crl;  // Only what was kept.
   };
 
   CancelledCerts();
@@ -98,6 +115,11 @@ class CancelledCerts {
   static std::vector<ListFile> Missing(const base::FilePath& dir,
                                        std::vector<ListFile> files);
   static bool KeepFile(const base::FilePath& dir, const ListFile& file);
+  // Null, without an error, for the one in use, of `in_use`.
+  static LoadedOneCrl InstallOneCrl(const base::FilePath& dir,
+                                    const std::string& json,
+                                    const std::string& root,
+                                    int64_t in_use);
 
   void OnSwitched();
   void TurnOn();
@@ -118,6 +140,10 @@ class CancelledCerts {
   void Done(const std::string& error);
   void Use(scoped_refptr<crlite::List> list);
 
+  void LookForOneCrl();
+  void OnOneCrl(std::optional<std::string> body);
+  void OnOneCrlRead(LoadedOneCrl loaded);
+
   base::FilePath dir_;
   // Every read, write and deletion of the kept list, one after another.
   scoped_refptr<base::SequencedTaskRunner> files_;
@@ -136,6 +162,10 @@ class CancelledCerts {
   std::string json_;
   std::optional<SignedList> coming_;
   std::vector<ListFile> missing_;
+
+  // OneCRL: the look under way, and the time of the one in use, 0 for none.
+  std::unique_ptr<network::SimpleURLLoader> one_crl_loader_;
+  int64_t one_crl_time_ = 0;
 
   base::RepeatingClosureList changed_;
   // Dropped when the switch goes off, so nothing under way comes back.

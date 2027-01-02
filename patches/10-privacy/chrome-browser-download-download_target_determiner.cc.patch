@@ -1,0 +1,43 @@
+--- a/chrome/browser/download/download_target_determiner.cc
++++ b/chrome/browser/download/download_target_determiner.cc
+@@ -87,9 +87,12 @@
+ #include "components/safe_browsing/android/safe_browsing_api_handler_bridge.h"
+ #endif
+ 
++#if BUILDFLAG(SAFE_BROWSING_AVAILABLE) || !BUILDFLAG(IS_ANDROID)
++#include "components/safe_browsing/content/common/file_type_policies/file_type_policies.h"
++#endif
++
+ #if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+ #include "components/safe_browsing/content/browser/download/download_stats.h"
+-#include "components/safe_browsing/content/common/file_type_policies/file_type_policies.h"
+ #include "components/safe_browsing/core/common/features.h"
+ #include "components/safe_browsing/core/common/safe_browsing_prefs.h"
+ #endif
+@@ -1360,11 +1363,24 @@
+     return DownloadFileType::NOT_DANGEROUS;
+   }
+ 
+-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
++#if !BUILDFLAG(SAFE_BROWSING_AVAILABLE) && BUILDFLAG(ENABLE_EXTENSIONS_CORE)
++  // Loafer (LOAF-671): an extension is asked about before it is installed
++  // (LOAF-93), whichever way its file came. Not twice, nor when it's only
++  // kept as a file (ungoogled's extension-mime-request-handling flag).
++  if (extensions::util::IsExtensionDownload(*download_) ||
++      GetFileDisplayName().MatchesExtension(
++          extensions::kExtensionFileExtension)) {
++    return DownloadFileType::NOT_DANGEROUS;
++  }
++#endif
++
++#if BUILDFLAG(SAFE_BROWSING_AVAILABLE) || !BUILDFLAG(IS_ANDROID)
++  // Loafer (LOAF-671): the types that can harm a computer ask, without the
++  // rest of Safe Browsing, whose settings aren't there to be read.
+   base::FilePath file_display_name = GetFileDisplayName();
+   DownloadFileType::DangerLevel danger_level =
+       safe_browsing::FileTypePolicies::GetInstance()->GetFileDangerLevel(
+-          file_display_name, download_->GetURL(), GetProfile()->GetPrefs());
++          file_display_name, download_->GetURL(), /*prefs=*/nullptr);
+   policy::DownloadRestriction download_restriction =
+       static_cast<policy::DownloadRestriction>(
+           GetProfile()->GetPrefs()->GetInteger(

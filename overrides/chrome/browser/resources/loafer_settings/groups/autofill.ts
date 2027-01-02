@@ -3,7 +3,7 @@
 // through chrome.autofillPrivate, as Chromium's autofill page reaches them;
 // whether it saves and fills them at all; and the way to the passwords,
 // Chromium's Password Manager, which stays a page of its own. Its own group
-// (Alec, 2026-10-16), with the payment methods (LOAF-286, payments.ts).
+// (2026-10-16), with the payment methods (LOAF-286, payments.ts).
 import {handler} from '../browser_proxy.js';
 import {button, card, confirmDialog, el, heading, iconButton, note, row, toggleRow} from '../rows.js';
 import {isLocked, setPref, watchPref} from '../settings_prefs.js';

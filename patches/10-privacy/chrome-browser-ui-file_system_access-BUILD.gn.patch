@@ -1,0 +1,22 @@
+--- a/chrome/browser/ui/file_system_access/BUILD.gn
++++ b/chrome/browser/ui/file_system_access/BUILD.gn
+@@ -14,7 +14,8 @@
+     "file_system_access_ui_helpers.h",
+   ]
+ 
+-  if (safe_browsing_mode != 0) {
++  # Loafer (LOAF-671): the table of file types, on desktop too.
++  if (safe_browsing_mode != 0 || !is_android) {
+     sources += [ "file_system_access_dangerous_file_dialog.h" ]
+   }
+ 
+@@ -44,7 +45,8 @@
+     deps += [ "//ui/views" ]
+   }
+ 
+-  if (safe_browsing_mode != 0) {
++  # Loafer (LOAF-671): the table of file types, on desktop too.
++  if (safe_browsing_mode != 0 || !is_android) {
+     sources += [ "file_system_access_dangerous_file_dialog.cc" ]
+     deps += [ "//components/safe_browsing/content/common/file_type_policies" ]
+   }

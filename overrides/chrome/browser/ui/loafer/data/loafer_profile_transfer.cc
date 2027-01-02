@@ -26,9 +26,13 @@
 #include "chrome/browser/ui/color/loafer_themes.h"
 #include "chrome/browser/ui/loafer/adblock/adblock_service.h"
 #include "chrome/browser/ui/loafer/adblock/adblock_updater.h"
+#include "chrome/browser/ui/loafer/data/import_privacy.h"
+#include "chrome/browser/ui/loafer/search/site_searches.h"
 #include "chrome/browser/ui/loafer/extensions/extension_access_prompt.h"
 #include "chrome/browser/ui/loafer/loafer_version.h"
+#include "chrome/browser/ui/loafer/shell/copy_link.h"
 #include "chrome/browser/ui/loafer/shell/own_themes.h"
+#include "chrome/browser/ui/loafer/shell/recognise.h"
 #include "chrome/browser/ui/loafer/shell/shell_prefs.h"
 #include "chrome/browser/ui/loafer/spaces/spaces_service.h"
 #include "chrome/browser/ui/loafer/spaces/spaces_service_factory.h"
@@ -50,7 +54,6 @@
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_data.h"
 #include "components/search_engines/template_url_service.h"
-#include "components/search_engines/template_url_starter_pack_data.h"
 #include "crypto/aead.h"
 #include "crypto/random.h"
 #include "extensions/browser/extension_registry.h"
@@ -134,6 +137,7 @@ base::DictValue CollectSettings(Profile* profile) {
         prefs->GetBoolean(shell::kMiddleClickAutoscrollPref));
   p.Set("pip_on_tab_switch", prefs->GetBoolean(shell::kPipOnTabSwitchPref));
   p.Set("pip_when_covered", prefs->GetBoolean(shell::kPipWhenCoveredPref));
+  p.Set("copy_clean_links", prefs->GetBoolean(shell::kCopyCleanLinksPref));
   // The ad and tracker blocker (LOAF-381): its switch, and the sites whose
   // ads, or ads and trackers, are allowed.
   p.Set("adblock_enabled", prefs->GetBoolean(adblock::kEnabledPref));
@@ -143,6 +147,10 @@ base::DictValue CollectSettings(Profile* profile) {
         prefs->GetBoolean(adblock::kLeaveOwnBoxesPref));
   p.Set("adblock_site_own_boxes",
         prefs->GetDict(adblock::kSiteOwnBoxesPref).Clone());
+  // Harder to recognise, and the sites it is off for (LOAF-629).
+  p.Set("harder_to_recognise", prefs->GetBoolean(recognise::kEnabledPref));
+  p.Set("harder_to_recognise_sites_off",
+        prefs->GetDict(recognise::kSitesOffPref).Clone());
   if (SpacesService* spaces = SpacesServiceFactory::GetForProfile(profile)) {
     p.Set("archive_hours", spaces->archive_hours());
   }
@@ -171,13 +179,6 @@ base::ListValue CollectThemes() {
   return themes;
 }
 
-bool IsCustomEngine(const TemplateURL* url) {
-  return url->type() == TemplateURL::NORMAL && url->prepopulate_id() == 0 &&
-         url->starter_pack_id() ==
-             template_url_starter_pack_data::StarterPackId::kNone &&
-         !url->CreatedByPolicy();
-}
-
 base::DictValue CollectSearch(Profile* profile) {
   base::DictValue search;
   TemplateURLService* service =
@@ -187,7 +188,7 @@ base::DictValue CollectSearch(Profile* profile) {
   }
   base::ListValue engines;
   for (const TemplateURL* url : service->GetTemplateURLs()) {
-    if (!IsCustomEngine(url)) {
+    if (!IsChosenEngine(*service, url)) {
       continue;
     }
     base::DictValue engine;
@@ -293,9 +294,17 @@ bool ReadHeader(const base::DictValue& header,
       !nonce64) {
     return false;
   }
+  // As a number first: a huge or negative one has no uint64_t.
+  if (!(*nd >= (1 << 14) && *nd <= (1 << 22)) || *ri < 1 || *ri > 32 ||
+      *pi < 1 || *pi > 16) {
+    return false;
+  }
   const uint64_t nv = static_cast<uint64_t>(*nd);
-  if (nv < (uint64_t{1} << 14) || nv > (uint64_t{1} << 22) || (nv & (nv - 1)) ||
-      *ri < 1 || *ri > 32 || *pi < 1 || *pi > 16) {
+  // All three together ask for no more than Loafer's own files do, 1 GB of
+  // memory once over (LOAF-688): each at its own limit, they asked for 16 GB.
+  if ((nv & (nv - 1)) || nv * static_cast<uint64_t>(*ri) *
+                                 static_cast<uint64_t>(*pi) >
+                             kScryptN * kScryptR * kScryptP) {
     return false;
   }
   std::optional<std::vector<uint8_t>> s = base::Base64Decode(*salt64);
@@ -642,6 +651,20 @@ void ApplySettings(Profile* profile,
     if (std::optional<bool> v = p->FindBool("pip_when_covered")) {
       prefs->SetBoolean(shell::kPipWhenCoveredPref, *v);
     }
+    if (std::optional<bool> v = p->FindBool("copy_clean_links")) {
+      prefs->SetBoolean(shell::kCopyCleanLinksPref, *v);
+    }
+    if (std::optional<bool> v = p->FindBool("harder_to_recognise")) {
+      prefs->SetBoolean(recognise::kEnabledPref, *v);
+    }
+    if (const base::DictValue* v =
+            p->FindDict("harder_to_recognise_sites_off")) {
+      for (const auto [site, off] : *v) {
+        if (off.is_bool() && off.GetBool()) {
+          recognise::SetSiteOff(prefs, site, true);
+        }
+      }
+    }
     if (std::optional<bool> v = p->FindBool("adblock_enabled")) {
       prefs->SetBoolean(adblock::kEnabledPref, *v);
     }
@@ -774,6 +797,12 @@ void ApplySites(Profile* profile,
     const ContentSettingsPattern p = ContentSettingsPattern::FromString(*primary);
     const ContentSettingsPattern s = ContentSettingsPattern::FromString(*secondary);
     if (!p.IsValid() || !s.IsValid()) {
+      continue;
+    }
+    // A second site, for a permission that has none: storing it would end the
+    // browser (LOAF-692).
+    if (s != ContentSettingsPattern::Wildcard() &&
+        !website->SupportsSecondaryPattern()) {
       continue;
     }
     map->SetContentSettingCustomScope(p, s, website->type(),
@@ -1185,9 +1214,15 @@ ProfileSummary SummarizeProfileExport(const base::DictValue& data) {
 
 void ApplyProfileImport(Profile* profile,
                         const base::DictValue& data,
-                        bool replace,
+                        ImportChoices choices,
                         base::OnceCallback<void(const std::string&)> done) {
-  (new ImportRun(profile, data.Clone(), replace, std::move(done)))->Start();
+  base::DictValue wanted = data.Clone();
+  if (!choices.own) {
+    RefuseUnsafe(wanted);
+    KeepOwnPrivacy(profile, choices.privacy, choices.replace, wanted);
+  }
+  (new ImportRun(profile, std::move(wanted), choices.replace, std::move(done)))
+      ->Start();
 }
 
 }  // namespace loafer

@@ -17,7 +17,7 @@
      {ui::VKEY_D, ui::EF_SHIFT_DOWN | ui::EF_PLATFORM_ACCELERATOR,
       IDC_BOOKMARK_ALL_TABS},
      {ui::VKEY_W, ui::EF_PLATFORM_ACCELERATOR, IDC_CLOSE_TAB},
-@@ -65,14 +66,80 @@
+@@ -65,14 +66,83 @@
      {ui::VKEY_G, ui::EF_PLATFORM_ACCELERATOR, IDC_FIND_NEXT},
      {ui::VKEY_G, ui::EF_SHIFT_DOWN | ui::EF_PLATFORM_ACCELERATOR,
       IDC_FIND_PREVIOUS},
@@ -27,7 +27,7 @@
 +    {ui::VKEY_L, ui::EF_PLATFORM_ACCELERATOR, IDC_LOAFER_COMMAND_BAR},
 +    // Loafer: Chromium's toolbar stays hidden -- the sidebar and the
 +    // command bar do its work -- so it has no key of its own (LOAF-191,
-+    // Alec 2026-09-29; it was Alt+T). Its command can still be given
++    // 2026-09-29; it was Alt+T). Its command can still be given
 +    // one in Settings > Shortcuts.
      {ui::VKEY_T, ui::EF_PLATFORM_ACCELERATOR, IDC_NEW_TAB},
      {ui::VKEY_O, ui::EF_PLATFORM_ACCELERATOR, IDC_OPEN_FILE},
@@ -36,7 +36,7 @@
      {ui::VKEY_R, ui::EF_SHIFT_DOWN | ui::EF_PLATFORM_ACCELERATOR,
       IDC_RELOAD_BYPASSING_CACHE},
 -    {ui::VKEY_S, ui::EF_PLATFORM_ACCELERATOR, IDC_SAVE_PAGE},
-+    // Loafer's defaults are Arc for Windows' keys (LOAF-186, Alec
++    // Loafer's defaults are Arc for Windows' keys (LOAF-186,
 +    // 2026-09-29): Ctrl+S shows and hides the sidebar; Save Page stays on
 +    // Ctrl+Alt+S, where it went when Ctrl+S cycled spaces (2026-09-02).
 +    // Every one is rebindable (Settings > Shortcuts).
@@ -87,6 +87,9 @@
 +    // has no default key. Ctrl+Shift+S was free.
 +    {ui::VKEY_S, ui::EF_SHIFT_DOWN | ui::EF_CONTROL_DOWN,
 +     IDC_LOAFER_SCREENSHOT},
++    // The reader view and back (LOAF-600), Edge's key for its own; F9
++    // was free. A page that uses F9 itself keeps it.
++    {ui::VKEY_F9, ui::EF_NONE, IDC_LOAFER_READER_VIEW},
 +    // An empty small window (LOAF-504). Ctrl+Alt+N is ChromeOS's
 +    // alone upstream; on Windows Ctrl+Alt is AltGr and Alt+Shift+N
 +    // split view, so Alt+Shift+L there.
@@ -100,7 +103,7 @@
      {ui::VKEY_9, ui::EF_PLATFORM_ACCELERATOR, IDC_SELECT_LAST_TAB},
      {ui::VKEY_NUMPAD9, ui::EF_PLATFORM_ACCELERATOR, IDC_SELECT_LAST_TAB},
      // Control modifier is rarely used on Mac, so we allow it only in several
-@@ -158,8 +225,17 @@
+@@ -158,8 +228,17 @@
      {ui::VKEY_I, ui::EF_SHIFT_DOWN | ui::EF_CONTROL_DOWN, IDC_DEV_TOOLS},
      {ui::VKEY_J, ui::EF_SHIFT_DOWN | ui::EF_CONTROL_DOWN,
       IDC_DEV_TOOLS_CONSOLE},
@@ -119,7 +122,7 @@
      {ui::VKEY_U, ui::EF_CONTROL_DOWN, IDC_VIEW_SOURCE},
  #endif  // !BUILDFLAG(IS_MAC)
  };
-@@ -253,7 +329,8 @@
+@@ -253,7 +332,8 @@
  };
  #endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
  
@@ -129,7 +132,7 @@
  constexpr AcceleratorMapping kAltTabSelectAcceleratorMap[] = {
      {ui::VKEY_1, ui::EF_ALT_DOWN, IDC_SELECT_TAB_0},
      {ui::VKEY_NUMPAD1, ui::EF_ALT_DOWN, IDC_SELECT_TAB_0},
-@@ -317,7 +394,7 @@
+@@ -317,7 +397,7 @@
      {ui::VKEY_P, ui::EF_SHIFT_DOWN | ui::EF_ALT_DOWN, IDC_CREATE_NEW_TAB_GROUP},
      {ui::VKEY_X, ui::EF_SHIFT_DOWN | ui::EF_ALT_DOWN, IDC_FOCUS_NEXT_TAB_GROUP},
      {ui::VKEY_Z, ui::EF_SHIFT_DOWN | ui::EF_ALT_DOWN, IDC_FOCUS_PREV_TAB_GROUP},
@@ -138,7 +141,7 @@
  };
  #endif  // !BUILDFLAG(IS_MAC) && !BUILDFLAG(IS_CHROMEOS) &&
          // !BUILDFLAG(IS_ANDROID)
-@@ -365,7 +442,7 @@
+@@ -365,7 +445,7 @@
  
  }  // namespace
  
@@ -147,7 +150,7 @@
    std::vector<AcceleratorMapping>* accelerators = GetAcceleratorsPointer();
  
    if (accelerators->empty()) {
-@@ -390,7 +467,7 @@
+@@ -390,7 +470,7 @@
  #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
          kLinuxAndWinAcceleratorMap,
  #endif
@@ -156,7 +159,7 @@
          kAltTabSelectAcceleratorMap,
  #endif
  #if BUILDFLAG(IS_LINUX)
-@@ -412,6 +489,13 @@
+@@ -412,6 +492,13 @@
  #if DCHECK_IS_ON() && BUILDFLAG(IS_WIN)
      constexpr int kCtrlAlt = ui::EF_CONTROL_DOWN | ui::EF_ALT_DOWN;
      for (auto& mapping : *accelerators) {
@@ -170,7 +173,7 @@
        DCHECK((mapping.modifiers & kCtrlAlt) != kCtrlAlt)
            << "Accelerators with Ctrl+Alt are reserved by Windows.";
      }
-@@ -433,6 +517,16 @@
+@@ -433,6 +520,16 @@
    return *accelerators;
  }
  

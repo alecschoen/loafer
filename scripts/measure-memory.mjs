@@ -31,9 +31,9 @@
 // Two numbers per process (LOAF-230): PSS, and "own" -- Pss_Anon +
 // Pss_Shmem + SwapPss, the memory that is the process's alone. PSS splits
 // the binary's shared code across every process mapping it, so it reads
-// tens of MB lower while another browser runs from the same binary (Alec's
-// own Loafer, from out/Release): own doesn't move with that, and is what
-// --compare goes by when both runs have it.
+// tens of MB lower while another browser runs from the same binary (the
+// maintainer's own Loafer, from out/Release): own doesn't move with that, and
+// is what --compare goes by when both runs have it.
 import {spawn} from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';

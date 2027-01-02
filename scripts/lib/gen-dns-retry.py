@@ -21,9 +21,10 @@ join the ui target in gen-shell.py) and reloads. This wires it:
   - NetErrorHelperCore::GetUpdatedError: a secure-DNS failure keeps its own
     page. The DNS probe's result would replace it with a "dnsprobe" error
     that no longer knows secure DNS gave it, taking the button away.
-  - chrome_content_browser_client.cc: a listed host's page loads carry
-    disable_secure_dns (a throttle, as the captive-portal window's do), and
-    so does the factory its documents load their subresources with.
+How a listed host skips secure DNS isn't here: its name goes to the network
+service with the ones listed in Settings, gen-dns-exceptions.py (LOAF-689).
+Until then its page loads carried disable_secure_dns, and so did everything
+its documents loaded, other sites' names included.
 
 Every edit is anchored on the post-ungoogled text; a missing anchor is an
 error, not a silent skip.
@@ -251,47 +252,6 @@ def main():
          '\n'
          'NetErrorTabHelper::NetErrorTabHelper(tabs::TabInterface& tab,\n',
          "net_error_tab_helper.cc: the retry")
-
-    # 4. A listed host's requests, without DoH.
-    ccbc = root + "/chrome/browser/chrome_content_browser_client.cc"
-    edit(ccbc, '#include "chrome/browser/ui/loafer/shell/shell_prefs.h"\n',
-         '#include "chrome/browser/ui/loafer/dns/dns_retry.h"\n'
-         '#include "chrome/browser/ui/loafer/shell/shell_prefs.h"\n',
-         "chrome_content_browser_client.cc: include")
-    edit(ccbc, '#if BUILDFLAG(ENABLE_CAPTIVE_PORTAL_DETECTION)\n'
-               '  result.push_back(\n'
-               '      std::make_unique<captive_portal::CaptivePortalURLLoaderThrottle>(\n'
-               '          wc_getter.Run()));\n'
-               '#endif\n',
-         '#if BUILDFLAG(ENABLE_CAPTIVE_PORTAL_DETECTION)\n'
-         '  result.push_back(\n'
-         '      std::make_unique<captive_portal::CaptivePortalURLLoaderThrottle>(\n'
-         '          wc_getter.Run()));\n'
-         '#endif\n'
-         '\n'
-         '  // Loafer (LOAF-9): a host listed by "Retry without private DNS".\n'
-         '  if (auto dns_retry_throttle =\n'
-         '          loafer::dns_retry::MaybeCreateThrottle(browser_context, request.url)) {\n'
-         '    result.push_back(std::move(dns_retry_throttle));\n'
-         '  }\n',
-         "chrome_content_browser_client.cc: the throttle")
-    edit(ccbc, '        captive_portal::CaptivePortalTabHelper::FromWebContents(web_contents)\n'
-               '            ->is_captive_portal_window();\n'
-               '  }\n'
-               '#endif\n',
-         '        captive_portal::CaptivePortalTabHelper::FromWebContents(web_contents)\n'
-         '            ->is_captive_portal_window();\n'
-         '  }\n'
-         '#endif\n'
-         '  // Loafer (LOAF-9): a listed host\'s documents load their subresources\n'
-         '  // without DoH too. They come from the renderer, which can\'t ask per\n'
-         '  // request, so it\'s the whole factory.\n'
-         '  if (disable_secure_dns && type == URLLoaderFactoryType::kDocumentSubResource &&\n'
-         '      loafer::dns_retry::IsAllowed(browser_context,\n'
-         '                                   request_initiator.GetURL())) {\n'
-         '    *disable_secure_dns = true;\n'
-         '  }\n',
-         "chrome_content_browser_client.cc: the subresources' factory")
 
 
 if __name__ == "__main__":

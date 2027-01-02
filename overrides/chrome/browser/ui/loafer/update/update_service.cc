@@ -24,13 +24,16 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/lifetime/application_lifetime.h"
 #include "chrome/browser/ui/loafer/loafer_version.h"
+#include "chrome/browser/ui/loafer/stand_in.h"
 #include "chrome/common/chrome_paths.h"
+#include "components/certificate_transparency/ct_known_logs.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/common/content_switches.h"
 #include "crypto/hash.h"
 #include "net/base/load_flags.h"
 #include "net/http/http_response_headers.h"
+#include "net/http/transport_security_state.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
@@ -53,6 +56,7 @@ namespace {
 constexpr char kUrlSwitch[] = "loafer-update-url";
 constexpr char kKeySwitch[] = "loafer-update-key";
 constexpr char kDelaySwitch[] = "loafer-update-delay";
+constexpr char kListsAgeSwitch[] = "loafer-update-lists-age";
 #if !BUILDFLAG(IS_WIN)
 constexpr char kMarkerSwitch[] = "loafer-update-marker";
 #endif
@@ -82,6 +86,12 @@ constexpr size_t kMaxManifestBytes = 64 * 1024;
 constexpr int64_t kMaxInstallerBytes = int64_t{1024} * 1024 * 1024;
 
 constexpr base::TimeDelta kEvery = base::Hours(12);
+
+// How long Chromium goes by the certificate logs' list and the keys' after
+// they were made (chrome_ct_policy_enforcer.cc, key_pinning_state_chrome.cc),
+// and from when an older Loafer says so.
+constexpr base::TimeDelta kListsLast = base::Days(70);
+constexpr base::TimeDelta kListsOld = base::Days(60);
 
 #if BUILDFLAG(IS_WIN)
 constexpr char kPlatform[] = "win-x64";
@@ -123,15 +133,14 @@ const base::CommandLine& Cmd() {
   return *base::CommandLine::ForCurrentProcess();
 }
 
+// A check's own server, in use.
+bool HasStandIn() {
+  return !StandInAddress(kUrlSwitch).empty();
+}
+
 std::string Base() {
-  if (Cmd().HasSwitch(kUrlSwitch)) {
-    std::string base = Cmd().GetSwitchValueASCII(kUrlSwitch);
-    if (!base.ends_with('/')) {
-      base += '/';
-    }
-    return base;
-  }
-  return kReleasesUrl;
+  const std::string stand_in = StandInAddress(kUrlSwitch);
+  return stand_in.empty() ? kReleasesUrl : stand_in;
 }
 
 bool VerifyWith(const std::string& key_b64,
@@ -155,7 +164,7 @@ bool VerifyWith(const std::string& key_b64,
 bool Verify(const std::string& sig_b64, const std::string& body) {
   // A check's own key only with a check's own server: a key on the command
   // line never makes GitHub's files pass.
-  if (Cmd().HasSwitch(kUrlSwitch) && Cmd().HasSwitch(kKeySwitch)) {
+  if (HasStandIn() && Cmd().HasSwitch(kKeySwitch)) {
     return VerifyWith(Cmd().GetSwitchValueASCII(kKeySwitch), sig_b64, body);
   }
   for (const char* key : kPublicKeys) {
@@ -170,6 +179,17 @@ base::FilePath DownloadDir() {
   base::FilePath dir;
   base::PathService::Get(chrome::DIR_USER_DATA, &dir);
   return dir.AppendASCII("Loafer Update");
+}
+
+// When the older of the two lists was made.
+base::Time ListsMade() {
+  int days = 0;
+  if (HasStandIn() && Cmd().HasSwitch(kListsAgeSwitch) &&
+      base::StringToInt(Cmd().GetSwitchValueASCII(kListsAgeSwitch), &days)) {
+    return base::Time::Now() - base::Days(days);
+  }
+  return std::min(certificate_transparency::GetLogListTimestamp(),
+                  net::TransportSecurityState::GetBuiltInPinsListTimestamp());
 }
 
 // On a worker: the file's size and SHA-256 against the signed manifest's.
@@ -258,8 +278,7 @@ bool UpdateService::Available() const {
 #if BUILDFLAG(IS_WIN)
   return true;
 #else
-  return tells_ ||
-         (Cmd().HasSwitch(kUrlSwitch) && !Cmd().HasSwitch(kMarkerSwitch));
+  return tells_ || (HasStandIn() && !Cmd().HasSwitch(kMarkerSwitch));
 #endif
 }
 
@@ -279,10 +298,9 @@ void UpdateService::Start() {
   StartKnown(false);
 #else
   // A check's own file only with a check's own server.
-  const base::FilePath marker = Cmd().HasSwitch(kUrlSwitch)
-                                    ? Cmd().GetSwitchValuePath(kMarkerSwitch)
-                                    : base::FilePath();
-  if (Cmd().HasSwitch(kUrlSwitch) && marker.empty()) {
+  const base::FilePath marker =
+      HasStandIn() ? Cmd().GetSwitchValuePath(kMarkerSwitch) : base::FilePath();
+  if (HasStandIn() && marker.empty()) {
     StartKnown(false);
     return;
   }
@@ -326,7 +344,7 @@ void UpdateService::StartKnown(bool marked) {
 #endif
   // The suite's browsers never reach GitHub: only a check that points them
   // at its own server.
-  if (Cmd().HasSwitch(switches::kTestType) && !Cmd().HasSwitch(kUrlSwitch)) {
+  if (Cmd().HasSwitch(switches::kTestType) && !HasStandIn()) {
     return;
   }
   // A few minutes after launch, spread a little so many Loafers started at
@@ -345,6 +363,10 @@ void UpdateService::OnTimer() {
     every_.Start(FROM_HERE, kEvery + base::Minutes(base::RandIntInclusive(-60, 60)),
                  base::BindRepeating(&UpdateService::OnTimer,
                                      base::Unretained(this)));
+  }
+  if (card_shown()) {
+    // Its words change as the lists get old, in a run of many days.
+    changed_.Notify();
   }
   if (mode() != kAutomatic || state_ == State::kReady) {
     return;
@@ -406,7 +428,21 @@ bool UpdateService::card_shown() const {
   }
   PrefService* local = LocalState();
   return !version_.empty() && local &&
-         local->GetString(kPutAwayPref) != version_;
+         (local->GetString(kPutAwayPref) != version_ ||
+          !OldListsEnd().is_null());
+}
+
+base::Time UpdateService::OldListsEnd() const {
+  if (version_.empty() || (!tells_ && state_ != State::kReady)) {
+    return base::Time();
+  }
+  const base::Time made = ListsMade();
+  return base::Time::Now() - made >= kListsOld ? made + kListsLast
+                                               : base::Time();
+}
+
+int UpdateService::ListsAgeInMonths() const {
+  return (base::Time::Now() - ListsMade()).InDays() / 30;
 }
 
 void UpdateService::DismissCard() {
@@ -458,7 +494,8 @@ void UpdateService::Fetch(
             const network::mojom::URLResponseHead* head =
                 self->loader_ ? self->loader_->ResponseInfo() : nullptr;
             if (!head || !head->headers ||
-                head->headers->response_code() != 200) {
+                head->headers->response_code() != 200 ||
+                !MayUseAnswer(kUrlSwitch, self->loader_.get())) {
               body.reset();
             }
             std::move(done).Run(std::move(body));
@@ -594,7 +631,8 @@ void UpdateService::OnDownloaded(base::FilePath path) {
   const network::mojom::URLResponseHead* head =
       loader_ ? loader_->ResponseInfo() : nullptr;
   if (path.empty() || !head || !head->headers ||
-      head->headers->response_code() != 200) {
+      head->headers->response_code() != 200 ||
+      !MayUseAnswer(kUrlSwitch, loader_.get())) {
     base::ThreadPool::PostTask(
         FROM_HERE, {base::MayBlock(), base::TaskPriority::BEST_EFFORT},
         base::BindOnce(&DeleteDir));

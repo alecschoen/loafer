@@ -15,6 +15,7 @@
 #include "services/network/public/mojom/fetch_api.mojom-shared.h"
 #include "url/gurl.h"
 #include "url/origin.h"
+#include "url/url_constants.h"
 
 namespace network {
 
@@ -62,6 +63,7 @@ constexpr net::internal::StringLiteralToHash kAllowed[] = {
     "cws_fetch_item_snippet",
     "extension_crx_fetcher",
     "extension_manifest_fetcher",
+    "loafer_extension_elsewhere_store_on",
     "update_client",
     "webstore_install_helper",
     "webstore_installer",
@@ -104,6 +106,14 @@ constexpr net::internal::StringLiteralToHash kAllowed[] = {
     "webauthn_rp_id_check",
     "websocket_stream",
     "worker_script_load",
+};
+
+// Updates of extensions that aren't from the store (LOAF-675): only over
+// https. The first one is not on the list above: with the store off, an
+// extension's own site can't send its update check on to Google either.
+constexpr net::internal::StringLiteralToHash kHttpsOnly[] = {
+    "loafer_extension_elsewhere",
+    "loafer_extension_elsewhere_store_on",
 };
 
 bool IsAllowed(int32_t annotation_hash) {
@@ -153,6 +163,12 @@ bool LoaferBlocksGoogleRequest(const ResourceRequest& request,
                                const GURL& url,
                                bool from_browser,
                                int32_t annotation_hash) {
+  if (from_browser && !url.SchemeIs(url::kHttpsScheme) &&
+      std::ranges::any_of(kHttpsOnly, [&](const auto& kind) {
+        return kind.hash_value == annotation_hash;
+      })) {
+    return true;
+  }
   if (!url.has_host() || !LoaferIsGoogleHost(url.host())) {
     return false;
   }

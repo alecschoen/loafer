@@ -19,7 +19,7 @@
   --warn: #ffd8a8;
   --side-w: 230px;
   /* The see-through room round the card for its shadow (LOAF-204), as the
-     window says (LoaferSettingsWindow::kShadow); 0 maximised. The shadow
+     window says (LoaferSettingsWindow::ShadowMargin); 0 maximised. The shadow
      below stays inside it: 10px down + 26px blur. */
   --shadow-room: 36px;
 }
@@ -109,8 +109,11 @@ html.maximized .win {
   border-radius: 0;
 }
 
-/* Maximised, or where windows can't be see-through: no room, no shadow. */
+/* Maximised, on Windows, which draws the corners and the shadow itself
+   (LOAF-669), or where windows can't be see-through: the whole window, with
+   no room and no shadow. */
 html.flat .win {
+  border-radius: 0;
   box-shadow: none;
 }
 
@@ -746,6 +749,19 @@ body.searching .group-page::before {
   margin: 0 4px;
 }
 
+/* A row's own line that warns, its triangle in the same colour (LOAF-675). */
+.warn-line,
+.warn-line .ic {
+  color: var(--warn);
+}
+
+.warn-line .ic {
+  width: 15px;
+  height: 15px;
+  vertical-align: -2px;
+  margin-right: 6px;
+}
+
 /* The row the command bar's @settings sent the window to (LOAF-315): ringed
    in the text colour, pulsing twice, until the next click. */
 .row.found {
@@ -866,7 +882,7 @@ body.searching .group-page::before {
   font-weight: 600;
 }
 
-/* The chosen option is bold; no tick beside it (Alec, LOAF-293). */
+/* The chosen option is bold; no tick beside it (LOAF-293). */
 .select option::checkmark {
   display: none;
 }
@@ -1517,7 +1533,7 @@ body.searching .group-page::before {
   }
 }
 
-/* Profiles (LOAF-301, Alec's V3): each profile a card, the chosen one's
+/* Profiles (LOAF-301, the maintainer's V3): each profile a card, the chosen one's
    details in a panel beside them. */
 .profile-layout {
   display: grid;
@@ -1709,8 +1725,8 @@ body.searching .group-page::before {
   color: var(--text);
 }
 
-/* Shortcuts in groups (LOAF-405, Alec's pick B). The chips jump to a group
-   and stay on top while the page scrolls, over the window's own paint: on
+/* Shortcuts in groups (LOAF-405, the maintainer's pick B). The chips jump to a
+   group and stay on top while the page scrolls, over the window's own paint: on
    a gradient space --window is the gradient, so it's laid over the
    window's box, as .win lays it, wherever the chips are. They stick at
    the scrolling page's top edge, above its padding, so no row shows over

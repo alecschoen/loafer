@@ -149,7 +149,7 @@ const activeTitle = sb => sb.eval(`document.querySelector('.today-list .tab.acti
   check(!s.stop, `switched to the loaded tab: ↻ (${JSON.stringify(s)})`);
   // Back on the one still loading, the × it shows isn't checked: under the
   // full suite's load it came late now and then, and failed Releases over a
-  // moment's wrong icon (Alec, 2026-10-28: not worth stopping a version for).
+  // moment's wrong icon (2026-10-28: not worth stopping a version for).
   await rowClick(b.sb, 'three');
   await until(async () => (await b.button()).stop, 3000);
   held.get('three')?.();

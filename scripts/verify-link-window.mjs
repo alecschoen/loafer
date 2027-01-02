@@ -482,6 +482,9 @@ console.log('>> 7. "New small window"');
   if (bar) {
     await bar.ready;
     check(!!await until(() => bar.eval(`document.visibilityState === 'visible'`)), 'with the command bar open over it');
+    // Settled first: on a Dev build its opening goes on after it shows, and
+    // clears the field.
+    await sleep(800);
     await bar.eval(`(() => { const i = document.getElementById('input'); i.value = '${SITE}/typed';
         i.dispatchEvent(new Event('input', {bubbles: true})); return 1; })()`);
     // Enter in the same instant (LOAF-505).

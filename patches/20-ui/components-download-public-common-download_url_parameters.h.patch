@@ -1,0 +1,25 @@
+--- a/components/download/public/common/download_url_parameters.h
++++ b/components/download/public/common/download_url_parameters.h
+@@ -295,6 +295,14 @@
+     isolation_info_ = isolation_info;
+   }
+ 
++  // Loafer (LOAF-681): another download's embedder data, for its storage.
++  void set_loafer_embedder_download_data(const std::string& data) {
++    loafer_embedder_download_data_ = data;
++  }
++  const std::string& loafer_embedder_download_data() const {
++    return loafer_embedder_download_data_;
++  }
++
+   void set_has_user_gesture(bool has_user_gesture) {
+     has_user_gesture_ = has_user_gesture;
+   }
+@@ -449,6 +457,7 @@
+   bool require_safety_checks_;
+   std::optional<net::IsolationInfo> isolation_info_;
+   bool has_user_gesture_;
++  std::string loafer_embedder_download_data_;
+   bool update_first_party_url_on_redirect_;
+   std::optional<network::PermissionsPolicy> permissions_policy_;
+   bool skip_service_worker_interception_;

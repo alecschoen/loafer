@@ -53,6 +53,16 @@ else
 fi
 ./scripts/vendor-ungoogled-win.sh
 
+# The certificate log list and the key pins (LOAF-672): the newest again, as the
+# copies here may be older than the new version's own. Not to be had, its own.
+echo ">> the newest certificate log list and key pins"
+./scripts/refresh-lists.sh || {
+  echo "   not taken; using the new version's own"
+  rm -f overrides/components/certificate_transparency/data/log_list.json \
+        overrides/net/http/transport_security_state_static.pins \
+        overrides/net/http/transport_security_state_static_pins.json
+}
+
 echo ">> re-syncing (patch failures below are the upgrade cost)"
 ./scripts/sync.sh --discard || {
   echo

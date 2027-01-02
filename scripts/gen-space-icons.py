@@ -50,7 +50,7 @@ UI_ICONS = ['folder', 'folder-open', 'venetian-mask']
 # Each WebUI page's own icons (LOAF-294): Lucide's, never drawn by hand
 # (CONTRIBUTING.md, "Icons are Lucide's, first"). Written as lucide_icons.ts
 # in the page's resources; the page names them, and fills
-# <svg data-lucide="name"> in its HTML with fillLucide(). Alec's picks of
+# <svg data-lucide="name"> in its HTML with fillLucide(). The maintainer's picks of
 # 2026-10-18.
 PAGE_ICONS = {
     'loafer_sidebar': [
@@ -60,13 +60,18 @@ PAGE_ICONS = {
         'picture-in-picture-2', 'skip-back', 'pause', 'play', 'skip-forward',
         'minus', 'pin', 'lock', 'triangle-alert', 'sliders-horizontal',
         'rotate-ccw', 'folder', 'file', 'volume-2', 'volume-x',
-        # The ⋯ menu's (LOAF-316), from the playground Alec picked C in.
+        # The ⋯ menu's (LOAF-316), from the playground the maintainer picked C in.
         'app-window', 'venetian-mask', 'printer', 'zoom-in', 'maximize',
         'folder-plus', 'file-down', 'link', 'database', 'history',
         'bookmark', 'key-round', 'trash-2', 'wrench', 'activity', 'code',
         'settings', 'info', 'log-out',
-        # "Update ready" (LOAF-498, the mockup Alec picked).
+        # "Update ready" (LOAF-498, the mockup the maintainer picked).
         'circle-arrow-up',
+        # Back to a pin's page, in a theme with letters (LOAF-648), and a
+        # finished download on its card (LOAF-666): the maintainer's picks.
+        'undo-2', 'check',
+        # The reader view (LOAF-600), the maintainer's pick.
+        'book-open',
     ],
     'loafer_settings': [
         'palette', 'search', 'shield', 'gauge', 'arrow-down-to-line', 'keyboard',
@@ -95,14 +100,16 @@ PAGE_ICONS = {
         'puzzle', 'database', 'info',
         # Its "Picture in picture" command (LOAF-390), as the toggle's icon.
         'picture-in-picture-2',
-        # "Screenshot" and "Full page screenshot" (LOAF-395, Alec's pick).
+        # "Screenshot" and "Full page screenshot" (LOAF-395, the maintainer's pick).
         'scan', 'scan-text',
+        # "Reader view" (LOAF-600), the search bar's.
+        'book-open',
         # "New small window" (LOAF-504), a link window's own.
         'app-window',
         # "Check for updates" and "Restart to update" (LOAF-498), the
         # sidebar card's.
         'circle-arrow-up',
-        # "Report a problem" (LOAF-518, Alec's pick).
+        # "Report a problem" (LOAF-518, the maintainer's pick).
         'message-square-warning',
         # The quick start's "Moving in" (LOAF-527): the default browser's
         # row, done, passwords, and the file card.
@@ -117,7 +124,7 @@ PAGE_ICONS = {
 }
 
 # DevTools' panel menu, docked in a Loafer window (LOAF-292): a panel's id to
-# its icon, Alec's picks of 2026-10-18; '' for any panel not named here.
+# its icon, the maintainer's picks of 2026-10-18; '' for any panel not named here.
 # gen-devtools.py builds them into DevTools' TabbedPane.ts.
 DEVTOOLS_ICONS = {
     'elements': 'code', 'console': 'terminal', 'sources': 'file-code',
@@ -130,11 +137,17 @@ DEVTOOLS_ICONS = {
 # Loafer's element in the page): each as SVG path strings, every shape turned
 # into a path -- what SkParsePath and an SVG <path>'s d both read.
 NATIVE_ICONS = ['picture-in-picture', 'picture-in-picture-2',
-                # The tracker warning page's (LOAF-421, the mockup Alec approved).
+                # The tracker warning page's (LOAF-421, the mockup the
+                # maintainer approved).
                 'shield-alert',
                 # A link window's bar (LOAF-504, mockup A): back, forward, and
                 # the "Open in <space>" chip's arrow -- the sidebar's own.
-                'arrow-left', 'arrow-right', 'chevron-down']
+                'arrow-left', 'arrow-right', 'chevron-down',
+                # The message that an extension was switched off (LOAF-675),
+                # as its row in Settings.
+                'triangle-alert',
+                # The reader view's way back (LOAF-600), as Settings' own x.
+                'x']
 # The drawing attributes Lucide puts on <svg> (stroke, 24px box) are the same
 # for every icon and live in sidebar.css; only the shapes are kept.
 SHAPES = {'path', 'circle', 'line', 'rect', 'polyline', 'polygon', 'ellipse'}

@@ -62,7 +62,9 @@ layer_target() {
   for f in "$@"; do
     LAYER_FILES+=("$f"); LAYER_DIRS+=("$dir")
     mkdir -p "$BASE/$(dirname "$f")"
-    _layer_show_head "$f" > "$BASE/$f"
+    # One an earlier layer's patch makes isn't in HEAD: that patch makes it here
+    # too, below, and without one the copy to WORK stops with an error.
+    _layer_show_head "$f" > "$BASE/$f" 2>/dev/null || rm -f "$BASE/$f"
     # Remember the previously generated patch (for the tree guard). It stays
     # where it is until layer_save replaces or removes it: deleted here, a run
     # that stopped on an error before saving took the patches with it -- 21 of

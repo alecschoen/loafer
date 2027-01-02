@@ -41,6 +41,8 @@
 #include "chrome/browser/ui/loafer/adblock/adblock_updater.h"
 #include "chrome/browser/ui/loafer/adblock/tracker_warning.h"
 #include "chrome/browser/ui/loafer/dns/dns_names.h"
+#include "chrome/browser/ui/loafer/data/import_privacy.h"
+#include "chrome/browser/ui/loafer/data/kept_sites.h"
 #include "chrome/browser/ui/loafer/data/loafer_profile_transfer.h"
 #include "chrome/browser/ui/select_file_policy/chrome_select_file_policy.h"
 #include "chrome/common/chrome_paths.h"
@@ -48,6 +50,7 @@
 #include "ui/shell_dialogs/selected_file_info.h"
 #include "chrome/browser/ui/loafer/extensions/extension_access_prompt.h"
 #include "chrome/browser/ui/loafer/report/report_problem.h"
+#include "chrome/browser/ui/loafer/shell/copy_link.h"
 #include "chrome/browser/ui/loafer/shell/own_themes.h"
 #include "chrome/browser/ui/loafer/shell/shell_prefs.h"
 #include "chrome/browser/browser_process.h"
@@ -58,6 +61,7 @@
 #include "chrome/browser/profile_resetter/brandcoded_default_settings.h"
 #include "chrome/browser/profile_resetter/profile_resetter.h"
 #include "chrome/browser/ui/loafer/search/site_searches.h"
+#include "chrome/browser/ui/loafer/shell/recognise.h"
 #include "chrome/browser/ui/loafer/shortcuts/shortcuts.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/browser/ui/loafer/spaces/spaces_service_factory.h"
@@ -192,13 +196,14 @@ LoaferSettingsPageHandler::LoaferSettingsPageHandler(
   for (const char* name :
        {loafer::shell::kMiddleClickAutoscrollPref,
         loafer::shell::kPipOnTabSwitchPref, loafer::shell::kPipWhenCoveredPref,
+        loafer::shell::kCopyCleanLinksPref,
         kArchiveHoursPref, kWindowLookPref,
         loafer::SpacesService::kSpaceUnloadMinutesPref,
         loafer::SpacesService::kLoadTabsWhenOpenedPref,
         loafer::SpacesService::kAskBeforeMovingLivePref,
         loafer::SpacesService::kShowProfilePref,
         prefs::kBrowserColorScheme, loafer::adblock::kEnabledPref,
-        loafer::adblock::kLeaveOwnBoxesPref,
+        loafer::adblock::kLeaveOwnBoxesPref, loafer::recognise::kEnabledPref,
         loafer::adblock::kWarnTrackersPref, loafer::adblock::kWarnSkipPref}) {
     profile_prefs_.Add(name, push);
   }
@@ -394,7 +399,9 @@ loafer_settings::mojom::LoaferPrefsPtr LoaferSettingsPageHandler::ReadPrefs() {
       prefs->GetBoolean(loafer::shell::kMiddleClickAutoscrollPref);
   p->pip_on_tab_switch = prefs->GetBoolean(loafer::shell::kPipOnTabSwitchPref);
   p->pip_when_covered = prefs->GetBoolean(loafer::shell::kPipWhenCoveredPref);
+  p->copy_clean_links = prefs->GetBoolean(loafer::shell::kCopyCleanLinksPref);
   p->adblock_enabled = prefs->GetBoolean(loafer::adblock::kEnabledPref);
+  p->harder_to_recognise = prefs->GetBoolean(loafer::recognise::kEnabledPref);
   p->adblock_leave_own_boxes =
       prefs->GetBoolean(loafer::adblock::kLeaveOwnBoxesPref);
   p->adblock_warn_trackers =
@@ -480,6 +487,8 @@ void LoaferSettingsPageHandler::SetLoaferBool(const std::string& name,
     prefs->SetBoolean(loafer::shell::kPipOnTabSwitchPref, value);
   } else if (name == "pip_when_covered") {
     prefs->SetBoolean(loafer::shell::kPipWhenCoveredPref, value);
+  } else if (name == "copy_clean_links") {
+    prefs->SetBoolean(loafer::shell::kCopyCleanLinksPref, value);
   } else if (name == "load_tabs_when_opened") {
     prefs->SetBoolean(loafer::SpacesService::kLoadTabsWhenOpenedPref, value);
   } else if (name == "ask_before_moving_live") {
@@ -490,6 +499,8 @@ void LoaferSettingsPageHandler::SetLoaferBool(const std::string& name,
     prefs->SetBoolean(loafer::adblock::kEnabledPref, value);
   } else if (name == "adblock_leave_own_boxes") {
     prefs->SetBoolean(loafer::adblock::kLeaveOwnBoxesPref, value);
+  } else if (name == "harder_to_recognise") {
+    prefs->SetBoolean(loafer::recognise::kEnabledPref, value);
   } else if (name == "adblock_warn_trackers") {
     prefs->SetBoolean(loafer::adblock::kWarnTrackersPref, value);
   }
@@ -1040,6 +1051,7 @@ void LoaferSettingsPageHandler::DecodeImport(
             }
             if (decoded.result == loafer::DecodeResult::kOk) {
               self->import_data_ = std::move(decoded.data);
+              loafer::RefuseUnsafe(self->import_data_);
               self->import_ready_ = true;
               self->import_bytes_.clear();
             } else if (decoded.result != loafer::DecodeResult::kNeedsPassword &&
@@ -1070,12 +1082,22 @@ loafer_settings::mojom::ImportPreviewPtr LoaferSettingsPageHandler::Preview(
     preview->settings = s.settings;
     preview->made_by = s.made_by;
     preview->created = s.created;
+    for (loafer::PrivacyChange& change : loafer::PrivacyChangesIn(
+             Profile::FromBrowserContext(contents_->GetBrowserContext()),
+             import_data_)) {
+      preview->privacy.push_back(
+          loafer_settings::mojom::ImportPrivacyChange::New(
+              std::move(change.id), std::move(change.label),
+              std::move(change.sub)));
+    }
   }
   return preview;
 }
 
-void LoaferSettingsPageHandler::ApplyImport(bool replace,
-                                            ApplyImportCallback callback) {
+void LoaferSettingsPageHandler::ApplyImport(
+    bool replace,
+    const std::vector<std::string>& privacy,
+    ApplyImportCallback callback) {
   if (!import_ready_) {
     std::move(callback).Run("Nothing to import: choose a file first.");
     return;
@@ -1083,7 +1105,10 @@ void LoaferSettingsPageHandler::ApplyImport(bool replace,
   import_ready_ = false;
   loafer::ApplyProfileImport(
       Profile::FromBrowserContext(contents_->GetBrowserContext()),
-      import_data_, replace, std::move(callback));
+      import_data_,
+      {.replace = replace,
+       .privacy = std::set<std::string>(privacy.begin(), privacy.end())},
+      std::move(callback));
   import_data_ = base::DictValue();
 }
 
@@ -1203,6 +1228,7 @@ constexpr const char* kResetPrefs[] = {
     "loafer.middle_click_autoscroll",
     "loafer.pip_on_tab_switch",
     "loafer.pip_when_covered",
+    "loafer.copy_clean_links",
     "loafer.spaces_archive_hours",
     // The ad and tracker blocker (LOAF-381): on again, and no site allowed.
     "loafer.adblock.enabled",
@@ -1390,6 +1416,12 @@ void LoaferSettingsPageHandler::AddKeepLoadedSite(
 void LoaferSettingsPageHandler::RemoveKeepLoadedSite(const std::string& rule) {
   loafer::SpacesService::RemoveKeptLoaded(
       Profile::FromBrowserContext(contents_->GetBrowserContext()), rule);
+}
+
+void LoaferSettingsPageHandler::KeepSite(const std::string& host,
+                                         KeepSiteCallback callback) {
+  std::move(callback).Run(loafer::KeepSite(
+      Profile::FromBrowserContext(contents_->GetBrowserContext()), host));
 }
 
 void LoaferSettingsPageHandler::GetOpenSites(GetOpenSitesCallback callback) {

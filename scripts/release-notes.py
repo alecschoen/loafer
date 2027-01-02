@@ -28,7 +28,7 @@ of it is told:
       stamped with a release it isn't in. Edits whats_new.cc; doesn't commit.
   release-notes.py drafted
       What the working copy adds to the last commit's notes and no_note.txt,
-      in full, for Alec's question: "New: <title> -- <text>", "No note:
+      in full, for the Release's question: "New: <title> -- <text>", "No note:
       LOAF-<n> ...".
   release-notes.py summary [<version>]
       The notes of <version> (default: the unreleased ones), plain text, one
@@ -64,7 +64,9 @@ LAUNCHER = os.path.expanduser("~/.local/bin/loafer")
 STR = r'"((?:[^"\\]|\\.)*)"'
 NOTE = re.compile(
     r'\{\.release = ' + STR + r', \.kind = Kind::k(\w+), \.issues = ' + STR + r',\s*'
-    r'\.title = ' + STR + r',\s*\.text = ((?:' + STR + r'\s*)+),\s*\.icon = ' + STR + r'\}')
+    r'\.title = ' + STR + r',\s*\.text = ((?:' + STR + r'\s*)+),\s*\.icon = ' + STR +
+    # What can be set, or a button to it (LOAF-670).
+    r'(?:,\s*\.(?:setting|setting_text|button|route) = (?:' + STR + r'\s*)+)*\}')
 ISSUE = re.compile(r'\bLOAF-(\d+)\b')
 # The Release chain's own commits (lib-release.sh): bookkeeping, not changes.
 CHAIN = re.compile(r"^(What's new: (the notes Release \S+ shipped|notes drafted for the Release)|Loafer \d+\.\d+\.\d+)$")

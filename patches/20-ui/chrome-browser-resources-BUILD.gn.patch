@@ -1,11 +1,12 @@
 --- a/chrome/browser/resources/BUILD.gn
 +++ b/chrome/browser/resources/BUILD.gn
-@@ -435,6 +435,12 @@
+@@ -435,6 +435,13 @@
      "family_link_user_internals:resources",
      "location_internals:resources",
      "media:resources",
 +    "loafer_commandbar:resources",
 +    "loafer_history:resources",
++    "loafer_reader:resources",
 +    "loafer_settings:resources",
 +    "loafer_sidebar:resources",
 +    "loafer_sitecontrols:resources",
@@ -13,12 +14,13 @@
      "net_internals:resources",
      "omnibox_internals:resources",
      "predictors:resources",
-@@ -524,6 +530,12 @@
+@@ -524,6 +531,13 @@
      "$root_gen_dir/chrome/family_link_user_internals_resources.pak",
      "$root_gen_dir/chrome/location_internals_resources.pak",
      "$root_gen_dir/chrome/media_resources.pak",
 +    "$root_gen_dir/chrome/loafer_commandbar_resources.pak",
 +    "$root_gen_dir/chrome/loafer_history_resources.pak",
++    "$root_gen_dir/chrome/loafer_reader_resources.pak",
 +    "$root_gen_dir/chrome/loafer_settings_resources.pak",
 +    "$root_gen_dir/chrome/loafer_sidebar_resources.pak",
 +    "$root_gen_dir/chrome/loafer_sitecontrols_resources.pak",

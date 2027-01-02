@@ -55,6 +55,8 @@ NOT_BUILT=(
   ':(exclude)scripts/gen-ubo-scriptlets.mjs' ':(exclude)scripts/gen-ubo-resources.py'
   # The update manifest's signing (LOAF-498): the release's, not the browser's.
   ':(exclude)scripts/sign-update.mjs'
+  # Fetches the newest lists into overrides/, which count (LOAF-672).
+  ':(exclude)scripts/refresh-lists.sh' ':(exclude)scripts/lib/check-lists.py'
   ':(exclude)scripts/chain/' ':(exclude)scripts/publish/' ':(exclude)scripts/win/' ':(exclude)scripts/version.sh' ':(exclude)scripts/release-notes.py'
   ':(exclude)overrides/chrome/browser/ui/loafer/whats_new/no_note.txt'
   ':(exclude)scripts/package-arch.sh' ':(exclude)scripts/install-desktop.sh'

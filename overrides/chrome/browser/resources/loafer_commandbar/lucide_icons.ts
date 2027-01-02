@@ -23,6 +23,7 @@ export const LUCIDE: Readonly<Record<string, LucideShape[]>> = {
   "picture-in-picture-2": [["path",{"d": "M21 9V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10c0 1.1.9 2 2 2h4"}],["rect",{"width": "10","height": "7","x": "12","y": "13","rx": "2"}]],
   "scan": [["path",{"d": "M3 7V5a2 2 0 0 1 2-2h2"}],["path",{"d": "M17 3h2a2 2 0 0 1 2 2v2"}],["path",{"d": "M21 17v2a2 2 0 0 1-2 2h-2"}],["path",{"d": "M7 21H5a2 2 0 0 1-2-2v-2"}]],
   "scan-text": [["path",{"d": "M3 7V5a2 2 0 0 1 2-2h2"}],["path",{"d": "M17 3h2a2 2 0 0 1 2 2v2"}],["path",{"d": "M21 17v2a2 2 0 0 1-2 2h-2"}],["path",{"d": "M7 21H5a2 2 0 0 1-2-2v-2"}],["path",{"d": "M7 8h8"}],["path",{"d": "M7 12h10"}],["path",{"d": "M7 16h6"}]],
+  "book-open": [["path",{"d": "M12 5v16"}],["path",{"d": "M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z"}]],
   "app-window": [["rect",{"x": "2","y": "4","width": "20","height": "16","rx": "2"}],["path",{"d": "M10 4v4"}],["path",{"d": "M2 8h20"}],["path",{"d": "M6 4v4"}]],
   "circle-arrow-up": [["circle",{"cx": "12","cy": "12","r": "10"}],["path",{"d": "m16 12-4-4-4 4"}],["path",{"d": "M12 16V8"}]],
   "message-square-warning": [["path",{"d": "M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"}],["path",{"d": "M12 15h.01"}],["path",{"d": "M12 7v4"}]],

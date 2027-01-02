@@ -41,6 +41,10 @@ config.sh edit. The sites it is applied at:
       the loafer://chrome-urls page lists every page under the product scheme
       (the C++ side brands the list after sorting; the page's two literals
       follow). The TS edits ride the .grd cascade, so they ship in a batch.
+  chrome/browser/ui/incognito_allowed_url.cc,
+  chrome/browser/extensions/extension_tab_util.cc
+      which internal pages a private window or an extension may open, asked
+      about their chrome:// name (LOAF-679).
   components/url_formatter/BUILD.gn, chrome/browser/autocomplete/BUILD.gn
       the header joins the url_formatter target; autocomplete gains the dep.
 
@@ -100,6 +104,22 @@ inline GURL BrandInternalUrl(const GURL& url) {{
   }}
   GURL::Replacements replacements;
   replacements.SetSchemeStr(kProductInternalScheme);
+  return url.ReplaceComponents(replacements);
+}}
+
+// The way back, for a check made before the navigation's own rewrite
+// (HandleProductSchemeRewrite, gen-scheme.py, which does the same):
+// {scheme}://x -> chrome://x. A check that knows only chrome:// let the same
+// page through under its other name (LOAF-679).
+inline GURL InternalUrlFromBranded(const GURL& url) {{
+  if (!url.SchemeIs(kProductInternalScheme)) {{
+    return url;
+  }}
+  GURL::Replacements replacements;
+  replacements.SetSchemeStr(kChromeInternalScheme);
+  if (url.host() == "history") {{
+    replacements.SetHostStr("loafer-history");
+  }}
   return url.ReplaceComponents(replacements);
 }}
 
@@ -316,6 +336,40 @@ def chrome_urls_page(root, scheme):
     return r
 
 
+def checks_before_rewrite(root):
+    """LOAF-679: who may open an internal page is asked about its chrome://
+    name, before the navigation rewrites it."""
+    priv = root + "/chrome/browser/ui/incognito_allowed_url.cc"
+    r = edit(priv,
+             '#include "components/signin/public/base/signin_metrics.h"\n',
+             '#include "components/signin/public/base/signin_metrics.h"\n' + INCLUDE,
+             "incognito_allowed_url.cc include")
+    old = ("bool IsURLAllowedInIncognito(const GURL& url) {\n"
+           "  if (url.scheme() == content::kViewSourceScheme) {\n")
+    new = ("bool IsURLAllowedInIncognito(const GURL& url) {\n"
+           "  if (url.SchemeIs(url_formatter::kProductInternalScheme)) {\n"
+           "    return IsURLAllowedInIncognito(\n"
+           "        url_formatter::InternalUrlFromBranded(url));\n"
+           "  }\n"
+           "  if (url.scheme() == content::kViewSourceScheme) {\n")
+    r += "\n   " + edit(priv, old, new, "incognito_allowed_url.cc product scheme")
+    ext = root + "/chrome/browser/extensions/extension_tab_util.cc"
+    r += "\n   " + edit(ext,
+                        '#include "components/url_formatter/url_fixer.h"\n',
+                        INCLUDE + '#include "components/url_formatter/url_fixer.h"\n',
+                        "extension_tab_util.cc include")
+    r += "\n   " + edit(ext,
+                        "  url = url_formatter::FixupURL(url.spec());\n"
+                        "\n"
+                        "  // Reject invalid URLs.\n",
+                        "  url = url_formatter::InternalUrlFromBranded(\n"
+                        "      url_formatter::FixupURL(url.spec()));\n"
+                        "\n"
+                        "  // Reject invalid URLs.\n",
+                        "extension_tab_util.cc product scheme")
+    return r
+
+
 def main():
     if len(sys.argv) != 4:
         sys.exit("usage: gen-internal-urls.py <chromium_src_root> <overrides_root> <scheme>")
@@ -327,6 +381,7 @@ def main():
     print("   " + copy_text(root + "/components/omnibox/browser/omnibox_text_util.cc"))
     print("   " + history(root + "/chrome/browser/history/history_utils.cc"))
     print("   " + bookmarks(root + "/chrome/browser/ui/bookmarks/bookmark_utils.cc"))
+    print("   " + checks_before_rewrite(root))
     print("   " + builtins(
         root + "/chrome/browser/autocomplete/chrome_autocomplete_provider_client.cc"))
     print("   " + handled_protocol(root + "/chrome/browser/profiles/profile_io_data.cc"))

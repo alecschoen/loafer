@@ -5,7 +5,7 @@
 // In F11, where there is no margin, just inside the page's top edge.
 //
 // It no longer follows the load's progress: growing in steps with it read as
-// jerky (Alec, 2026-10-16), and a smooth pop and a steady loop say "loading"
+// jerky (2026-10-16), and a smooth pop and a steady loop say "loading"
 // as well.
 //
 // A native view on BrowserView beside the page's card, placing itself from
@@ -46,7 +46,7 @@ class LoaferLoadingLine : public views::View,
   METADATA_HEADER(LoaferLoadingLine, views::View)
 
  public:
-  // The line's thickness, a share of the top margin's (Alec, 2026-10-16:
+  // The line's thickness, a share of the top margin's (2026-10-16:
   // proportionate to it, 80% to start, then 60%, then 40%), never thinner than
   // kMinHeight; in F11, over the page, kFullscreenHeight.
   static constexpr float kMarginShare = 0.4f;

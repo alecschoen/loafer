@@ -32,8 +32,28 @@ class LoaferWebstoreHandler : public SettingsPageUIHandler {
   void OnJavascriptDisallowed() override;
 
  private:
-  // {mode, lastCheck (ms since the epoch, 0 for never), checking,
-  //  updatable (installed extensions that can update)}
+  // How many installed extensions update, and where (LOAF-675).
+  struct Counts {
+    // From the store, or asked for there because they name no update address.
+    int store = 0;
+    // Of those, the ones that do name the store.
+    int came_from_store = 0;
+    // From elsewhere: checked at their own site, whatever the store's mode is.
+    int elsewhere = 0;
+    base::ListValue elsewhere_ids;
+    // From elsewhere too, but never checked: their address isn't https.
+    int insecure = 0;
+  };
+  Counts Count() const;
+  // Whether a check started now is over once the store has answered, or, when
+  // it only covers extensions from elsewhere, one of their sites.
+  bool StoreAnswers() const;
+  // {mode, lastCheck (ms since the epoch, 0 for never; the store's as long as
+  //  something is from there), checking, updatable (installed extensions that
+  //  can update), storeCount, cameFromStoreCount, elsewhereCount, insecureCount,
+  //  elsewhere (the ids elsewhereCount counts), lastElsewhereCheck, marks ({extension id: "malware", "policy" or
+  //  "unwanted"}, what the store says is wrong with it; only "malware" is
+  //  switched off for it)}
   base::DictValue BuildState();
   // "getLoaferWebstoreState": [callback_id]
   void HandleGetState(const base::ListValue& args);
@@ -52,6 +72,8 @@ class LoaferWebstoreHandler : public SettingsPageUIHandler {
   PrefChangeRegistrar registrar_;
   std::string check_callback_id_;
   int check_number_ = 0;
+  // What the running check waits for, and when that last answered before it.
+  bool check_store_ = true;
   base::Time check_started_last_;
   base::OneShotTimer check_timeout_;
   base::WeakPtrFactory<LoaferWebstoreHandler> weak_factory_{this};

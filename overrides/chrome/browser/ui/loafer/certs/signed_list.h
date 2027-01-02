@@ -1,6 +1,8 @@
 // Mozilla's signed index of its list of cancelled certificates (LOAF-614):
-// which files make up the list, each with its size and SHA-256. Mozilla signs
-// it; whoever passes it on, GitHub or anyone, can't change a letter of it.
+// which files make up the list, each with its size and SHA-256. And its other
+// list, OneCRL (LOAF-676), which is its index: the records are the list.
+// Mozilla signs both; whoever passes them on, GitHub or anyone, can't change a
+// letter of them.
 
 #ifndef CHROME_BROWSER_UI_LOAFER_CERTS_SIGNED_LIST_H_
 #define CHROME_BROWSER_UI_LOAFER_CERTS_SIGNED_LIST_H_
@@ -11,7 +13,9 @@
 #include <string>
 #include <vector>
 
+#include "base/memory/scoped_refptr.h"
 #include "base/time/time.h"
+#include "net/cert/loafer_crlite.h"
 
 namespace loafer::certs {
 
@@ -29,6 +33,11 @@ struct SignedList {
   std::vector<ListFile> files;
 };
 
+struct SignedOneCrl {
+  int64_t timestamp = 0;
+  scoped_refptr<const crlite::OneCrl> list;
+};
+
 // Reads `json`, {"changeset": <Mozilla's, as served>, "chains": [<PEM>, ...]},
 // one chain for each of the changeset's signatures in their order. Null, with
 // what was wrong in `error`, unless one of the signatures is right: by
@@ -39,6 +48,12 @@ std::optional<SignedList> ReadSignedList(const std::string& json,
                                          const std::string& root_sha256,
                                          std::optional<base::Time> now,
                                          std::string* error);
+
+// The same for OneCRL, which has the same signer.
+std::optional<SignedOneCrl> ReadSignedOneCrl(const std::string& json,
+                                             const std::string& root_sha256,
+                                             std::optional<base::Time> now,
+                                             std::string* error);
 
 }  // namespace loafer::certs
 

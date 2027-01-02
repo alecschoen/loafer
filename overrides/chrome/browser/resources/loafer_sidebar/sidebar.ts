@@ -3,7 +3,7 @@
 // folders, favourites, downloads, what is playing -- and this draws it and
 // sends back what the person does (loafer_sidebar_page_handler.cc). Rows are
 // kept and updated in place, not drawn anew (LOAF-37).
-import {DownloadAction, DownloadState, FooterCommand, PageCallbackRouter, PageHandlerFactory, PageHandlerRemote, UnloadScope} from './loafer_sidebar.mojom-webui.js';
+import {Connection, DownloadAction, DownloadState, FooterCommand, PageCallbackRouter, PageHandlerFactory, PageHandlerRemote, UnloadScope} from './loafer_sidebar.mojom-webui.js';
 import type {Download, Favorite, Folder, MediaPlayer, PatternBlend, Pin, PinnedExtension, Space, SpaceProfile, Tab} from './loafer_sidebar.mojom-webui.js';
 import {getFaviconForPageURL} from '//resources/js/icon.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
@@ -149,7 +149,7 @@ let favorites: Favorite[] = [];
 // its space id; the sidebar renders the active space's tabs only.
 let spaces: Space[] = [];
 // Profiles spaces can be given (LOAF-301): the default first, id 0, its
-// name and colour Alec's to change too.
+// name and colour the maintainer's to change too.
 let spaceProfiles: SpaceProfile[] = [];
 const profileName = (id: number) => spaceProfiles.find(p => p.id === id)?.name || 'Default';
 // Settings > Profiles: a space's name with its profile beside it.
@@ -286,7 +286,7 @@ let pendingTabs: Tab[]|null = null;  // renders queued while a drag is live
 // picture is taken, the browser's ghost over the window (LOAF-122) and the
 // desktop drag's picture take over, lifted the same way (LoaferGhostMotion,
 // LOAF-351). A tilt by sideways speed went in with the lift and came out
-// again: "a bit tacky" (Alec, 2026-10-20).
+// again: "a bit tacky" (2026-10-20).
 function liftGhost(ghost: HTMLElement) {
   if (animates() && !reducedMotion()) {
     motion(ghost, [{scale: '1'}, {scale: '1.04'}], MOTION_FAST, {fill: 'forwards'});
@@ -927,7 +927,7 @@ let htmlDragOn = false;
 
 // That drag is over without a drop here: its slot and marks go, and a
 // switch it made is undone. After a switch mid-drag the drop, or the leave,
-// didn't always come (Alec, 2026-09-25: a link let go on a space's icon left
+// didn't always come (2026-09-25: a link let go on a space's icon left
 // its slot until the next switch); every sign that it's over ends it.
 function endHtmlDrag() {
   if (!htmlDragOn) {
@@ -1032,7 +1032,7 @@ document.addEventListener('drop', e => {
 // During the hold the space it goes to peeks in from its side; after it,
 // the switch slides as a swipe does (LOAF-72): the space's picture comes the
 // rest of the way in, and then it is the space on screen. Held on, it goes
-// on to the next after another hold. (Alec, 2026-09-25: a glow with an
+// on to the next after another hold. (2026-09-25: a glow with an
 // arrow was tried, and a countdown bar before it; and holds of 350ms, 700
 // for each further switch, before 600 for every one.)
 // ---------------------------------------------------------------------------
@@ -1285,7 +1285,7 @@ function onPointerMove(e: PointerEvent) {
   // window (LOAF-125, 126).
   // Past the sidebar's edge the drag goes to the desktop's: it knows which
   // window is on top, so a window lying over this one can take the tab --
-  // this one can't tell it's there, and kept it (Alec's test).
+  // this one can't tell it's there, and kept it (seen in a test).
   if (!d.out && offSidebar(e.clientX, e.clientY)) {
     d.out = 'asked';
     handler.startTabDrag(d.tab.id, Math.round(d.grabX), Math.round(d.grabY))
@@ -1471,7 +1471,7 @@ function makeTabRow(st: TabRowState): HTMLElement {
     if (e.button !== 0 || (e.target as HTMLElement).closest('.x, .closed-note')) {
       return;
     }
-    // Half of a split: the pill moves, the split whole (Alec, 2026-09-28,
+    // Half of a split: the pill moves, the split whole (2026-09-28,
     // LOAF-113). In the pinned area the pin carries it; its tab stays put.
     const pill = row.parentElement?.classList.contains('split-pill') ?
         row.parentElement : null;
@@ -1555,7 +1555,7 @@ function makeTabRow(st: TabRowState): HTMLElement {
 function updateTabRow(row: HTMLElement, st: TabRowState) {
   const {tab} = st;
   row.classList.toggle('active', tab.active);
-  // In another window (LOAF-129): drawn as any other row (Alec, 2026-09-25);
+  // In another window (LOAF-129): drawn as any other row (2026-09-25);
   // a click brings it here.
   row.classList.toggle('elsewhere', tab.elsewhere);
   row.dataset['index'] = String(st.index);
@@ -1579,7 +1579,7 @@ function updateTabRow(row: HTMLElement, st: TabRowState) {
   updateSound(row, tab);
 }
 
-// A tab's sound (LOAF-212, Alec's pick C1 of six mockups): the media
+// A tab's sound (LOAF-212, the maintainer's pick C1 of six mockups): the media
 // player's bars while it plays; on the row's hover, the speaker, which mutes
 // and unmutes it as the tab strip's does; the slashed speaker for as long as
 // it is muted, playing or not. |tabOf| reads the row's state object, which
@@ -1676,7 +1676,7 @@ function tabRow(tab: Tab, index: number, depth = 0): HTMLElement {
 }
 
 // ---------------------------------------------------------------------------
-// A split's two tabs as one pill (LOAF-113, Alec 2026-09-28): the two rows,
+// A split's two tabs as one pill (LOAF-113, 2026-09-28): the two rows,
 // one above the other in the split's order -- left or top first -- inside a
 // card of their own. Each row is still its tab's own (LOAF-37): its click,
 // its ✕, its menu -- with the split's items first -- and its rename. The pill
@@ -2331,7 +2331,8 @@ document.addEventListener('keydown', e => {
 // (LOAF-76) it is Zen's plain "Search…", after the bar's search icon.
 const URL_HINT = 'Search…';
 // The mark at the start of the search bar: a padlock on a secure page, a
-// warning on one that is not, the search glass otherwise (LOAF-13).
+// warning on one that is not, the search glass otherwise (LOAF-13) -- an
+// error page's too, as nothing came over any connection.
 function setSecurity(security: 'none'|'secure'|'insecure'|'internal') {
   if (urlChip.dataset['security'] === security) {
     return;
@@ -2349,14 +2350,18 @@ function showUrlHint() {
   setSecurity('none');
 }
 
-function updateUrlChip(url: string) {
+function updateUrlChip(url: string, connection: Connection) {
   urlChip.classList.remove('empty');
   let host = url;
   // A padlock for a secure page and a warning for one that is not, drawn as
   // line icons, as the site-controls mockup has them (LOAF-13); an internal
   // page keeps the search glass and its mark.
   let lock = '';
-  let security: 'secure'|'insecure'|'internal' = 'secure';
+  // Whether an https page is secure is Chromium's to say (LOAF-678): one
+  // with a wrong certificate, gone past, has an https address too.
+  let security: 'none'|'secure'|'insecure'|'internal' =
+      connection === Connection.kSecure ? 'secure' :
+      connection === Connection.kNotSecure ? 'insecure' : 'none';
   // A site's name too long for the bar loses its start (LOAF-646). Nothing
   // else does: about:blank#... can end in any name a page likes.
   let site = false;
@@ -2423,7 +2428,7 @@ interface Draft {
 let draft: Draft|null = null;
 
 // A space icon is picked, not typed: asking for an emoji in a text field means
-// hunting for the system picker first (Alec, 2026-09-22).
+// hunting for the system picker first (2026-09-22).
 const EMOJI = [
   '🏠', '💼', '🎓', '🛠️', '🎨', '🎮', '📚', '🎵',
   '🎬', '✈️', '🛒', '💰', '⚽', '🍳', '🌱', '🔬',
@@ -2499,7 +2504,7 @@ function settledText(color: string, text: string, color2: string): string {
   return darkText(color, text, color2) ? 'dark' : 'light';
 }
 
-// The chosen colour IS the panel (Alec, 2026-09-22): the surfaces above it are
+// The chosen colour IS the panel (2026-09-22): the surfaces above it are
 // the same colour pushed towards the contrast end, so a bright space stays
 // bright instead of turning into another shade of navy.
 // |text| is the space's sidebar text (LOAF-73): "light" or "dark" forces it,
@@ -2608,7 +2613,7 @@ function restoreAccent() {
 // colour has a place: greys and navies low on the field, black and white at
 // the slider's ends. The first field was hue by lightness at one fixed
 // saturation, so black, the greys and the navies among the presets had no
-// place on it, and picking one hid the dot (Alec, 2026-09-23). The field is
+// place on it, and picking one hid the dot (2026-09-23). The field is
 // drawn at middle lightness, from the same function a pick uses.
 function fieldColor(fx: number, fy: number): string {
   return hslToHex(fx * 360, 1 - fy, 0.5);
@@ -3053,7 +3058,7 @@ function openSheet(mode: 'new'|'edit') {
   // for all spaces belong to the main window's. Its look becomes the next
   // breakout windows'; the note says so.
   sheetDelete.hidden = mode === 'new' || windowSpace;
-  // Creating a space too (Alec, 2026-10-15): it's where a new space's tabs
+  // Creating a space too (2026-10-15): it's where a new space's tabs
   // will be archived, or not.
   sheetAll.hidden = windowSpace;
   sheetWindowNote.hidden = mode === 'new' || !windowSpace;
@@ -3096,9 +3101,9 @@ function closeSheet(restore = true) {
 }
 
 // ---------------------------------------------------------------------------
-// The space's profile (LOAF-301), in its editor, as chips (Alec's E2): the
-// default and each profile, its colour and initial; "＋ New" turns into a
-// chip to type the name into, and Enter makes it and picks it. Renaming,
+// The space's profile (LOAF-301), in its editor, as chips (the maintainer's
+// E2): the default and each profile, its colour and initial; "＋ New" turns into
+// a chip to type the name into, and Enter makes it and picks it. Renaming,
 // colours and deleting are in Settings > Profiles, linked under them. Giving
 // a space with tabs open another profile asks whether they reopen now or as
 // each is next shown; nothing is forced, and nothing is saved until Save.
@@ -3370,7 +3375,7 @@ sheetDelete.addEventListener('click', () => {
 // ---------------------------------------------------------------------------
 // onDragOut, when given, fires instead of onDrop if the item is released
 // outside its own list -- dragging a pin off the pinned section is how you
-// unpin it, which otherwise needed the right-click menu (Alec, 2026-09-22).
+// unpin it, which otherwise needed the right-click menu (2026-09-22).
 // |live|: the item moves among the others as it is dragged, where it will
 // land, and they make room (LOAF-144, the space icons); Esc puts it back.
 // Otherwise a line marks the place.
@@ -3386,7 +3391,7 @@ function makeReorderable(item: HTMLElement, selector: string, horizontal: boolea
     let active = false;
     let outside = false;
     // The same ghost a tab drag gets: without it, dragging a pin moved
-    // nothing on screen and the gesture felt dead (Alec, 2026-09-22).
+    // nothing on screen and the gesture felt dead (2026-09-22).
     let ghost: HTMLElement|null = null;
     const siblings = () => Array.from(parent.querySelectorAll<HTMLElement>(selector));
     const from = siblings().indexOf(item);
@@ -3537,7 +3542,7 @@ interface PinRowState {
 // folder, out of one (LOAF-82). A folder takes everything in it along: those
 // rows are dimmed with it and are no target, so it cannot go into itself.
 // Dragged clear of the area, a pin is unpinned, its tab left open in Today
-// (Alec, 2026-09-22); a folder goes nowhere -- a drag never deletes one.
+// (2026-09-22); a folder goes nowhere -- a drag never deletes one.
 // Rows stay where they are until the drop; the target is marked, as for a
 // tab dragged in from Today.
 interface TreeDrag {
@@ -3836,7 +3841,11 @@ function makePinRow(st: PinRowState): HTMLElement {
   home.className = 'fi home';
   const box = document.createElement('span');
   box.className = 'ib';
-  box.append(fav, home);
+  // Where a theme has letters, both are the pin's letter: the way back, then,
+  // is an arrow (LOAF-648).
+  const arrow = lucideIcon('undo-2');
+  arrow.classList.add('ox');
+  box.append(fav, home, arrow);
   box.addEventListener('pointermove', e => setCtrlHeld(e.ctrlKey));
   box.addEventListener('click', e => {
     if (suppressClick || !pinWandered(st)) {
@@ -3863,7 +3872,7 @@ function makePinRow(st: PinRowState): HTMLElement {
   keep.className = 'keep';
   keep.textContent = 'Keep this page in a new tab';
   back.append(go, keep);
-  // Zen/Arc (Alec, 2026-09-23): one button slot. While the pin's tab is open
+  // Zen/Arc (2026-09-23): one button slot. While the pin's tab is open
   // it is a line, which closes the tab and keeps the pin, so the next click
   // opens the pinned page fresh -- that is the reset. Once closed it is a
   // cross, which removes the pin. (Unpinning an open pin: right-click, or
@@ -3936,7 +3945,7 @@ function makePinRow(st: PinRowState): HTMLElement {
     }
     items.push({label: 'Edit URL…', fn: () => editPinUrl(row, st)});
     items.push({label: 'Add to favorites', fn: () => handler.addFavorite(pin.url, pin.title)});
-    // A folder right below this pin, at its level (Alec, 2026-09-24): with
+    // A folder right below this pin, at its level (2026-09-24): with
     // pins filling the pinned area, there was nothing else to right-click.
     items.push({label: 'New folder', fn: () => startFolderCreate(s, pin.folderId, row, st.depth, pin.position + 1)});
     items.push({label: 'Unpin', cls: 'ctx-danger', fn: () => unpin(s, index)});
@@ -3995,9 +4004,13 @@ function updatePinRow(row: HTMLElement, st: PinRowState) {
   // loaded, the pin's own icon was the globe until then.
   setFavicon(box.firstElementChild as HTMLElement, wandered ? live!.url : pin.url,
              wandered ? (live!.title || label) : label, live?.faviconKey);
-  const home = box.lastElementChild as HTMLElement;
+  const home = box.children[1] as HTMLElement;
   setFavicon(home, pin.url, label, wandered ? '' : live?.faviconKey);
   home.classList.add('home');
+  // Its letter is the pin's, wherever its tab is (LOAF-648): of the name it
+  // was given, if it has one (LOAF-649).
+  const letter = firstLetter(pin.name || label);
+  (box.firstElementChild as HTMLElement).dataset['letter'] = home.dataset['letter'] = letter;
   setText(row.querySelector<HTMLElement>('.t')!,
           pin.name || (live ? (live.title || label) : label));
   row.querySelector<HTMLElement>('.x.unload')!.hidden = !live;
@@ -4219,7 +4232,7 @@ function makeFolderRow(st: FolderRowState): HTMLElement {
   x.className = 'x del';
   x.title = 'Delete folder';
   x.appendChild(icon('x'));
-  // Deleting a folder deletes its pins too (Alec, 2026-09-24), so a folder
+  // Deleting a folder deletes its pins too (2026-09-24), so a folder
   // with anything in it asks for a second click, as the space sheet's Delete
   // does. An empty one goes at once.
   let disarm = 0;
@@ -4422,7 +4435,7 @@ callbackRouter.onMoveAsks.addListener((tabId: number, spaceId: number, wholeSpli
     return;
   }
   hideUndo();
-  // Alec's M1: the question, then one plain sentence.
+  // The maintainer's M1: the question, then one plain sentence.
   setFavicon(moveAskIcon, tab.url, tab.title);
   moveAsk.querySelector('.ma-q')!.textContent = `Move it to ${space.name}?`;
   const title = document.createElement('b');
@@ -4524,7 +4537,7 @@ function openPinsWithin(s: Space, folderId: number,
 
 // The rows of folder |parent|'s contents, and of theirs, in display order. A
 // closed folder hides its closed pins and keeps its open ones showing, one
-// level in, subfolders' too (Alec, 2026-12-03, LOAF-503, as Zen does): what
+// level in, subfolders' too (2026-12-03, LOAF-503, as Zen does): what
 // is still open never disappears from the sidebar. Before, only the pin on
 // screen stayed (2026-09-24, as Arc).
 function pinnedRows(s: Space, parent: number, depth: number,
@@ -4616,7 +4629,7 @@ function newFolder() {
 }
 
 // A right-click on empty space anywhere above the divider makes a folder, at
-// the end of the pinned area (Alec, 2026-09-24): once pins fill the pinned
+// the end of the pinned area (2026-09-24): once pins fill the pinned
 // area there is no empty space in it, so it cannot be the only place. What
 // has a menu or a job of its own keeps it -- rows, favorites, buttons, the
 // search bar, fields -- and so does the space sheet. (The top bar is the
@@ -4638,7 +4651,7 @@ document.addEventListener('contextmenu', e => {
 // ---------------------------------------------------------------------------
 // Favorites (phase F): the global grid at the top. Click opens/adopts,
 // right-click removes. A tab or pin is added from its own right-click menu
-// (Add to favorites); dropping a tab on the row did it too, until Alec
+// (Add to favorites); dropping a tab on the row did it too, until the maintainer
 // preferred the menu alone (LOAF-85).
 // ---------------------------------------------------------------------------
 // The favourites (LOAF-357): at most two rows, each filling the sidebar's
@@ -4646,7 +4659,8 @@ document.addEventListener('contextmenu', e => {
 // shorter than the bottom (4 is 2 + 2, 5 is 3 + 2 ... 8 is 4 + 4). More than
 // eight: seven, and a "+N" tile that opens the rest in a card drawn as the
 // sidebar's menus are. Before, every favourite showed, four to a row, and
-// fourteen took four rows from the list below (Alec's picks of the mockups).
+// fourteen took four rows from the list below (the maintainer's picks of the
+// mockups).
 const FAVS_SHOWN = 8;
 function favRowCounts(n: number): number[] {
   // None: no row at all, so #favs is :empty and takes no room (LOAF-399).
@@ -4793,7 +4807,7 @@ function favPress(tile: HTMLElement, index: number, e: PointerEvent) {
     // The tile under the pointer, by where the tiles are laid out -- not by
     // where they're drawn: one making room glides from its old place, under
     // the pointer still, and taken for the place pointed at it was swapped
-    // straight back, over and over, ten times a second (Alec, 2026-10-27).
+    // straight back, over and over, ten times a second (2026-10-27).
     const favs = favsEl.getBoundingClientRect();
     const over = [...favsEl.querySelectorAll<HTMLElement>('.fav[data-index]')].find(t => {
       const x = favs.left + t.offsetLeft, y = favs.top + t.offsetTop;
@@ -4863,7 +4877,7 @@ function favPress(tile: HTMLElement, index: number, e: PointerEvent) {
 const ARCHIVE_CHOICES: Array<[number, string]> = [
   [0, 'never'], [6, '6 hours'], [12, '12 hours'], [24, 'a day'], [72, '3 days'],
 ];
-// Never by default (Alec, 2026-10-15): tabs stay until they're cleared.
+// Never by default (2026-10-15): tabs stay until they're cleared.
 let archiveHours = 0;
 
 function showArchiveHours(hours: number) {
@@ -5215,7 +5229,7 @@ function render(tabs: Tab[]) {
       }
     }
     // A pin's tab in a split: the pill stands in the pin's place, the other
-    // half in it rather than in Today (Alec, 2026-09-28).
+    // half in it rather than in Today (2026-09-28).
     const pinOfTab = new Map<number, number>();
     s.pins.forEach((pin, index) => {
       const live = liveOf(pin);
@@ -5248,7 +5262,7 @@ function render(tabs: Tab[]) {
   let activeListed = false;
   tabs.forEach((tab, i) => {
     if (tab.active) {
-      updateUrlChip(tab.url);  // the chip follows the real active tab
+      updateUrlChip(tab.url, tab.connection);  // the chip follows the real active tab
       activeListed = true;
     }
     if (!activeSpaceId || tab.spaceId === activeSpaceId) {
@@ -5379,7 +5393,7 @@ function renderSpaces() {
       }
       // The space the downloads sheet came from: back to it, as the sheet's
       // own back button does -- switching to the space on screen changes
-      // nothing, so the sheet would stay (Alec, 2026-10-20).
+      // nothing, so the sheet would stay (2026-10-20).
       if (dlOpen && s.id === activeSpaceId) {
         toggleDownloads();
         return;
@@ -5418,10 +5432,10 @@ function renderSpaces() {
 // the sidebar's colours merge into the new space's, as a swipe blends them,
 // while the window around the page -- under the see-through sidebar too --
 // cross-fades over the same 200 ms on the same curve (LOAF-341), so the whole
-// window changes as one. Alec's pick: a circle spreading from the icon, over
-// the sidebar alone and then over the whole window, was too busy and flashed.
-// A swipe and a drag's hop keep their own blend (LOAF-72, LOAF-139). Under
-// reduced motion the blend is 120 ms; under --loafer-no-animations, none.
+// window changes as one. The maintainer's pick: a circle spreading from the
+// icon, over the sidebar alone and then over the whole window, was too busy and
+// flashed. A swipe and a drag's hop keep their own blend (LOAF-72, LOAF-139).
+// Under reduced motion the blend is 120 ms; under --loafer-no-animations, none.
 // ---------------------------------------------------------------------------
 type Colours = [string, string, string];  // setAccent's: colour, text, second colour
 interface Spread {
@@ -5520,9 +5534,9 @@ function endSpread(restore = true) {
 }
 
 // ---------------------------------------------------------------------------
-// The footer's highlight (LOAF-336, Alec's "little drop that moves over"):
-// the lit pill -- the space on screen, or Downloads while its sheet is open
-// (LOAF-311) -- flows to the new button when that changes, stretching
+// The footer's highlight (LOAF-336, the maintainer's "little drop that moves
+// over"): the lit pill -- the space on screen, or Downloads while its sheet is
+// open (LOAF-311) -- flows to the new button when that changes, stretching
 // towards it, a little thinner, then pulling in behind. At rest the pill is
 // the button's own; the drop is one element behind the buttons that carries
 // it only while it moves, their own pills hidden meanwhile. It lies behind
@@ -5557,9 +5571,9 @@ function footLitButton(key: string): HTMLElement|null {
       key ? spacesBar.querySelector<HTMLElement>(`.sp[data-space="${key.slice(6)}"]`) : null;
 }
 
-// The row follows the lit space (LOAF-576, Alec's pick B): with more spaces
-// than fit, it scrolls so the lit icon is in the middle, as far as the row's
-// ends allow -- on a click, a key, a swipe, a space added or a wider or
+// The row follows the lit space (LOAF-576, the maintainer's pick B): with more
+// spaces than fit, it scrolls so the lit icon is in the middle, as far as the
+// row's ends allow -- on a click, a key, a swipe, a space added or a wider or
 // narrower sidebar. It scrolled for nothing before, so from the fifth space
 // on at 240 px the lit icon was cut off beside the +, or out of view. The
 // scroll is set at once and the icons glide there from where they were (a
@@ -5668,7 +5682,7 @@ function moveFootLit() {
   });
 }
 
-// During a swipe the drop moves with it (LOAF-350; Alec's pick of the
+// During a swipe the drop moves with it (LOAF-350; the maintainer's pick of the
 // mockups, "leans, then pours over"): up to the third where the swipe would
 // switch, its front edge leans towards the next button -- 45 % of the way by
 // then, a little thinner -- while its back stays; past the third it pours
@@ -5942,6 +5956,17 @@ siteControlsButton.addEventListener('click', () => {
   handler.toggleSiteControls(Math.round(r.left), Math.round(r.top),
                              Math.round(r.width), Math.round(r.height), currentLook());
 });
+// The reader view's book (LOAF-600), beside it: there while the page on screen
+// has an article, lit while it is being read.
+const readerButton = document.querySelector<HTMLButtonElement>('#reader')!;
+readerButton.addEventListener('click', () => handler.toggleReader());
+callbackRouter.onReader.addListener((offered: boolean, shown: boolean, key: string) => {
+  readerButton.hidden = !offered && !shown;
+  readerButton.classList.toggle('on', shown);
+  readerButton.setAttribute('aria-pressed', String(shown));
+  readerButton.setAttribute('aria-label', 'Reader view');
+  readerButton.title = (shown ? 'Back to the page' : 'Reader view') + (key ? ` (${key})` : '');
+});
 // ---------------------------------------------------------------------------
 // Pinned extensions on the search bar (LOAF-87): up to three, then a "+N"
 // chip whose menu lists the rest. A click runs one, its popup below the
@@ -6088,6 +6113,8 @@ function peekHold(): boolean {
       document.body.classList.contains('dragging') ||
       document.body.classList.contains('sheet-open') ||
       document.body.classList.contains('dl-open') ||
+      // A download asks, until it's answered (LOAF-671).
+      dlAsking() ||
       (!!active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA'));
 }
 
@@ -6142,6 +6169,7 @@ callbackRouter.onPeek.addListener((peeking: boolean, flush: boolean, parked: boo
   }
   root.classList.toggle('peek-flush', flush);
   root.style.setProperty('--peek-bg', peeking ? peekBackground() : '');
+  dlAskSince = performance.now();  // under the pointer only now
   if (!peeking) {
     // Slid away: the pointer isn't here any more, whatever the last
     // mouseleave said.
@@ -6183,10 +6211,10 @@ callbackRouter.onFavoritesChanged.addListener((list: Favorite[]) => {
   swapFavorites(list);
 });
 
-// Another profile's favourites coming in on a space switch (LOAF-420, Alec's
-// pick of six mockups: "keep what's shared"): a site both lists have glides
-// from its old place to its new one; the rest fade, the old out quickly, the
-// new in a beat later. Reduced motion keeps only the fades.
+// Another profile's favourites coming in on a space switch (LOAF-420, the
+// maintainer's pick of six mockups: "keep what's shared"): a site both lists
+// have glides from its old place to its new one; the rest fade, the old out
+// quickly, the new in a beat later. Reduced motion keeps only the fades.
 let favSwap = 0;
 function swapFavorites(list: Favorite[]) {
   const n = ++favSwap;
@@ -6285,13 +6313,13 @@ callbackRouter.onSpacesChanged.addListener((list: Space[], active: number, hours
 });
 
 // ---------------------------------------------------------------------------
-// A tab opened behind (LOAF-376, Alec's A1): a link opened with a middle- or
-// Ctrl+click lands in the list without being shown, so its row arrives lit in
-// the pill's shade and fades to what it is over a moment. Nothing moves, so
-// reduced motion keeps the same fade; under --loafer-no-animations there is
-// none. Parked, the fade waits (html.parked) and plays at the next peek. The
-// browser tells of the tab right after the list with it in; a row a drag
-// holds back is lit when it arrives.
+// A tab opened behind (LOAF-376, the maintainer's A1): a link opened with a
+// middle- or Ctrl+click lands in the list without being shown, so its row
+// arrives lit in the pill's shade and fades to what it is over a moment.
+// Nothing moves, so reduced motion keeps the same fade; under
+// --loafer-no-animations there is none. Parked, the fade waits (html.parked)
+// and plays at the next peek. The browser tells of the tab right after the list
+// with it in; a row a drag holds back is lit when it arrives.
 // ---------------------------------------------------------------------------
 const BEHIND_MS = 1800;
 const behindPending = new Map<number, number>();  // tab id -> when told
@@ -6737,7 +6765,7 @@ function settleSwipe(to: number, done: () => void) {
   const start = s.dx, t0 = performance.now();
   // Reduce motion (LOAF-328): no slide. There at once, the space's area --
   // or the Downloads sheet -- fading in over the reduced time, as the rest
-  // of the reduced motion is a short fade (Alec, 2026-10-22).
+  // of the reduced motion is a short fade (2026-10-22).
   if (reducedMotion() && motionOn()) {
     s.dx = to;
     placeSwipe(to);
@@ -7126,12 +7154,13 @@ document.addEventListener('wheel', e => {
 }, {passive: false});
 
 // ---------------------------------------------------------------------------
-// Downloads (LOAF-83): a sheet like one more space, left of the first (Alec,
-// 2026-09-29) -- swiped to past the first space, or opened from the footer's
+// Downloads (LOAF-83): a sheet like one more space, left of the first
+// (2026-09-29) -- swiped to past the first space, or opened from the footer's
 // button from any space, which slides it in the same way. In the colours of
 // the space it came from. Every download is listed, newest first, under its
-// day. A download starting only changes the button: a ring round it while
-// it runs, a dot once it's done, until the sheet is opened.
+// day. A download starting doesn't open it: a card above the footer says how
+// far it is (LOAF-666), and the button has a dot once it's done, until the
+// sheet is opened.
 // ---------------------------------------------------------------------------
 const dlSheet = document.querySelector<HTMLElement>('#dl-sheet')!;
 const dlList = document.querySelector<HTMLElement>('#dl-list')!;
@@ -7182,30 +7211,253 @@ callbackRouter.onDownloadsChanged.addListener((changed: Download[], removed: num
   renderDownloads();
 });
 
-// The ring: what the running downloads have of their size between them,
-// dimmed when all are paused, spinning when one's size isn't known.
-function updateDownloadsButton() {
-  const live = downloads.filter(running);
+// What the running downloads have of their size between them.
+function dlProgress(live: Download[]) {
   const going = live.filter(d => d.state === DownloadState.kInProgress);
   let received = 0, total = 0;
   for (const d of live) {
-    if (d.total > 0) {
-      received += d.received;
-      total += d.total;
-    }
+    received += d.received;
+    total += Math.max(0, d.total);
   }
-  const pct = total > 0 ? Math.min(100, 100 * received / total) : 0;
-  const unknown = going.some(d => d.total < 0);
+  const unknown = live.some(d => d.total <= 0);
+  return {
+    received, total, unknown,
+    paused: live.length > 0 && going.length === 0,
+    pct: unknown || total <= 0 ? 0 : Math.min(100, 100 * received / total),
+    // The last to finish, -1 while one of them can't say.
+    left: going.some(d => d.timeLeft < 0) ? -1 : Math.max(-1, ...going.map(d => d.timeLeft)),
+  };
+}
+
+function updateDownloadsButton() {
+  const live = downloads.filter(running);
+  const {unknown, pct} = dlProgress(live);
   dlButton.classList.toggle('running', live.length > 0);
-  dlButton.classList.toggle('paused', live.length > 0 && going.length === 0);
-  dlButton.classList.toggle('unknown', unknown);
   dlButton.classList.toggle('unseen', dlUnseen.size > 0);
   dlButton.classList.toggle('open', dlOpen);
-  dlButton.style.setProperty('--dl-p', pct.toFixed(1));
   const what = live.length === 1 ? live[0]!.name : `${live.length} files`;
   dlButton.title = !live.length ? 'Downloads' :
       unknown ? `Downloading ${what}` : `Downloading ${what}: ${Math.floor(pct)}%`;
+  updateDownloadCard();
 }
+
+// The card above the footer (LOAF-666, the mockup of 2026-12-28): what is
+// downloading, how much of it and how long still, a line filling along its
+// foot; several share it. One over within a second never shows it. What was on
+// it says for a few seconds how it ended. Not while the sheet is open, which
+// lists it all.
+const DL_CARD_AFTER = 1000;
+const DL_CARD_STAYS = 6000;
+const dlCard = document.querySelector<HTMLElement>('#dl-card')!;
+// The downloads it is about: running for long enough, or just over.
+let dlCarded = new Set<number>();
+let dlCardTimer = 0;   // until the next one has run for long enough
+let dlCardEnd = 0;     // until what is over goes
+let dlCardKey = '';    // its icon and buttons, as drawn
+let dlAskSince = 0;    // since when what it asks has been on screen
+// A page can start a download just as one clicks, or bring the hidden sidebar
+// out under the pointer: a press this soon after it came isn't an answer.
+const DL_ASK_SETTLES = 700;
+
+// Those waiting for Keep or Delete (LOAF-671).
+function dlAsks(): Download[] {
+  return downloads.filter(d => d.state === DownloadState.kDangerous);
+}
+
+// The card is asking now.
+function dlAsking(): boolean {
+  return !dlCard.hidden && dlCard.classList.contains('ask');
+}
+
+// A long name keeps its end, which says what kind of file it is.
+function shortName(name: string): string {
+  const chars = [...name];
+  return chars.length > 44 ? `${chars.slice(0, 22).join('')}…${chars.slice(-20).join('')}` : name;
+}
+
+// A program asks before it is kept (LOAF-671, the mockup of 2026-12-29): on
+// the same card, until it's answered. Several share it and are looked at in
+// the sheet.
+function showDownloadAsk(asks: Download[]) {
+  clearTimeout(dlCardEnd);
+  dlCardEnd = 0;
+  const one = asks.length === 1 ? asks[0]! : null;
+  const programs = asks.every(d => d.program);
+  const sites = [...new Set(asks.map(d => d.site))];
+  let title: string, sub: string;
+  if (one) {
+    title = `Keep ${shortName(one.name)}?`;
+    const what = dlStatus(one);
+    sub = one.insecure ? `${what}. Someone could have changed it on the way.` :
+        one.site ? `${what}. Only keep it if you trust that site.` :
+                   `${what}. Only keep it if you trust the page.`;
+  } else {
+    title = `Keep ${asks.length} ${programs ? 'programs' : 'files'}?`;
+    sub = sites.length === 1 && sites[0] ?
+        `${asks.length === 2 ? 'Both' : 'All'} from ${sites[0]}. Look at them first.` :
+        'Look at them first.';
+  }
+  setText(dlCard.querySelector<HTMLElement>('.wn-title')!, title);
+  setText(dlCard.querySelector<HTMLElement>('.wn-sub')!, sub);
+  dlCard.title = one ? one.name : '';
+  dlCard.setAttribute('aria-label', `${title} ${sub}`);
+  dlCard.classList.remove('done', 'paused', 'unknown');
+  const key = `ask:${asks.map(d => d.id).join()}`;
+  if (key === dlCardKey) {
+    return;
+  }
+  dlCardKey = key;
+  dlAskSince = performance.now();
+  dlCard.querySelector('.wn-ic')!.replaceChildren(lucideIcon('triangle-alert'));
+  const settled = (fn: () => void) => () => {
+    if (performance.now() - dlAskSince >= DL_ASK_SETTLES) {
+      fn();
+    }
+  };
+  dlCard.querySelector('.dl-card-acts')!.replaceChildren(...(one ? [
+    dlAsk('Keep', settled(() => {
+            // On the card a little longer, to be opened from there.
+            dlCarded.add(one.id);
+            dlRun(one.id, DownloadAction.kKeep);
+          })),
+    dlAsk('Delete', settled(() => dlRun(one.id, DownloadAction.kRemove))),
+  ] : [dlAsk('Show them', () => toggleDownloads())]));
+  dlCard.classList.add('ask');
+  dlCard.hidden = false;
+  dlCard.classList.remove('pl-enter');
+  void dlCard.offsetWidth;
+  dlCard.classList.add('pl-enter');
+  // With the sidebar hidden, out it comes.
+  reportPeekState();
+  handler.peekOut();
+}
+
+function hideDownloadCard() {
+  clearTimeout(dlCardEnd);
+  dlCardEnd = 0;
+  dlCarded.clear();
+  dlCardKey = '';
+  dlCard.hidden = true;
+  dlCard.classList.remove('ask');
+  reportPeekState();
+}
+
+// Over: a few seconds more, or for as long as the pointer is on it.
+function endDownloadCard() {
+  clearTimeout(dlCardEnd);
+  dlCardEnd = setTimeout(() => {
+    if (dlCard.matches(':hover')) {
+      endDownloadCard();
+    } else {
+      hideDownloadCard();
+    }
+  }, DL_CARD_STAYS);
+}
+
+// "42 of 66 MB", the unit once where both have the same.
+function fmtOf(received: number, total: number): string {
+  const [n, unit] = fmtBytes(received).split(' '), all = fmtBytes(total);
+  return `${all.endsWith(` ${unit}`) ? n : `${n} ${unit}`} of ${all}`;
+}
+
+function updateDownloadCard() {
+  clearTimeout(dlCardTimer);
+  if (dlOpen) {
+    hideDownloadCard();
+    return;
+  }
+  const asks = dlAsks();
+  if (asks.length) {
+    showDownloadAsk(asks);
+    return;
+  }
+  if (dlCard.classList.contains('ask')) {
+    // Answered: what follows draws it anew, and the sidebar may go again.
+    dlCard.classList.remove('ask');
+    reportPeekState();
+  }
+  const now = Date.now();
+  const live = downloads.filter(running);
+  const ready = live.filter(d => dlCarded.has(d.id) || now - d.startTime >= DL_CARD_AFTER);
+  if (ready.length < live.length) {
+    const next = Math.min(...live.filter(d => !ready.includes(d))
+                              .map(d => DL_CARD_AFTER - (now - d.startTime)));
+    dlCardTimer = setTimeout(updateDownloadCard, Math.min(DL_CARD_AFTER, Math.max(50, next)));
+  }
+  let shown = ready;
+  if (ready.length) {
+    clearTimeout(dlCardEnd);
+    dlCardEnd = 0;
+    dlCarded = new Set(ready.map(d => d.id));
+  } else {
+    // Cancelled or taken off the list, it has nothing left to say.
+    shown = downloads.filter(d => dlCarded.has(d.id) && d.state !== DownloadState.kCancelled);
+    if (!shown.length) {
+      hideDownloadCard();
+      return;
+    }
+    if (!dlCardEnd) {
+      endDownloadCard();
+    }
+  }
+  const one = shown.length === 1 ? shown[0]! : null;
+  const over = !ready.length;
+  const done = over && shown.every(d => d.state === DownloadState.kComplete);
+  const {received, total, unknown, paused, pct, left} = dlProgress(shown);
+  const title = one ? one.name : `${shown.length} downloads`;
+  let sub: string;
+  if (done) {
+    sub = 'Downloaded';
+  } else if (over) {
+    sub = one ? dlStatus(one) : 'Not all of them finished';
+  } else if (!paused && !received) {
+    sub = 'Starting…';
+  } else {
+    const size = unknown ? fmtBytes(received) : fmtOf(received, total);
+    sub = paused ? `Paused · ${size}` : !unknown && left >= 0 ? `${size} · ${fmtLeft(left)} left` : size;
+  }
+  setText(dlCard.querySelector<HTMLElement>('.wn-title')!, title);
+  setText(dlCard.querySelector<HTMLElement>('.wn-sub')!, sub);
+  dlCard.title = one ? one.name : '';
+  dlCard.setAttribute('aria-label', `${title}. ${sub}`);
+  dlCard.classList.toggle('done', done);
+  dlCard.classList.toggle('paused', !over && paused);
+  dlCard.classList.toggle('unknown', !over && !paused && unknown);
+  dlCard.style.setProperty('--dl-p', over ? '0%' : `${pct.toFixed(1)}%`);
+  // The buttons change with the state only, so a hovered one stays put.
+  const key = `${one?.id ?? ''}:${over}:${done}:${paused}`;
+  if (key !== dlCardKey) {
+    dlCardKey = key;
+    dlCard.querySelector('.wn-ic')!.replaceChildren(
+        lucideIcon(done ? 'check' : over ? 'triangle-alert' : 'arrow-down-to-line'));
+    const acts: HTMLElement[] = !one ? [] : !over ? dlActions(one) :
+        done ? [dlAsk('Open', () => {
+                 dlRun(one.id, DownloadAction.kOpen);
+                 dlUnseen.delete(one.id);
+                 hideDownloadCard();
+                 updateDownloadsButton();
+               })] : [];
+    dlCard.querySelector('.dl-card-acts')!.replaceChildren(...acts);
+  }
+  if (dlCard.hidden) {
+    dlCard.hidden = false;
+    dlCard.classList.remove('pl-enter');
+    void dlCard.offsetWidth;
+    dlCard.classList.add('pl-enter');
+  }
+}
+
+dlCard.addEventListener('click', e => {
+  if (!swipeClickGuard && !(e.target as Element).closest('button')) {
+    toggleDownloads();
+  }
+});
+dlCard.addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && !(e.target as Element).closest('button')) {
+    e.preventDefault();
+    toggleDownloads();
+  }
+});
 
 function fmtBytes(n: number): string {
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
@@ -7284,8 +7536,11 @@ function dlStatus(d: Download): string {
       return ['Cancelled', from].filter(Boolean).join(' · ');
     case DownloadState.kInterrupted:
       return d.failure || 'Failed';
-    case DownloadState.kDangerous:
-      return 'This file could harm your computer';
+    case DownloadState.kDangerous: {
+      const what = d.program ? 'A program' : 'A file';
+      return [d.site ? `${what} from ${d.site}` : `${what} this page made`,
+              d.insecure ? 'sent without encryption' : ''].filter(Boolean).join(', ');
+    }
   }
 }
 
@@ -7339,7 +7594,7 @@ function dlActions(d: Download): HTMLElement[] {
               remove()];
     case DownloadState.kDangerous:
       return [dlAsk('Keep', () => dlRun(id, DownloadAction.kKeep)),
-              dlAsk('Discard', () => dlRun(id, DownloadAction.kRemove))];
+              dlAsk('Delete', () => dlRun(id, DownloadAction.kRemove))];
     default:
       return [remove()];
   }
@@ -7363,7 +7618,7 @@ function dlMenu(d: Download): MenuItem[] {
     items.push({label: 'Retry', fn: () => dlRun(id, DownloadAction.kRetry)});
   }
   if (!running(d)) {
-    items.push({label: d.state === DownloadState.kDangerous ? 'Discard' : 'Remove from the list',
+    items.push({label: d.state === DownloadState.kDangerous ? 'Delete' : 'Remove from the list',
                 fn: () => dlRun(id, DownloadAction.kRemove)});
   }
   return items;
@@ -7430,7 +7685,17 @@ function makeDownloadRow(id: number): HTMLElement {
 
 function updateDownloadRow(row: HTMLElement, d: Download) {
   const img = row.querySelector<HTMLImageElement>('.fi img')!;
-  if (row.dataset['path'] !== d.path) {
+  const asks = d.state === DownloadState.kDangerous;
+  if (asks !== row.classList.contains('ask')) {
+    row.classList.toggle('ask', asks);
+    row.dataset['path'] = '';
+  }
+  if (asks) {
+    img.hidden = true;
+    if (!row.querySelector('.fi svg')) {
+      row.querySelector('.fi')!.append(lucideIcon('triangle-alert'));
+    }
+  } else if (row.dataset['path'] !== d.path) {
     row.dataset['path'] = d.path;
     img.hidden = false;
     row.querySelector('.fi svg')?.remove();
@@ -7501,8 +7766,8 @@ function renderDownloads() {
   }
 }
 
-// Over the favourites and the space's own area, to the end of Today (Alec,
-// 2026-10-17: the favourites have no place above it).
+// Over the favourites and the space's own area, to the end of Today
+// (2026-10-17: the favourites have no place above it).
 function placeDownloadsSheet() {
   const favs = favsEl.getBoundingClientRect();
   dlSheet.style.top = `${favs.height > 0 ? favs.top : spaceHead.getBoundingClientRect().top - 6}px`;
@@ -7591,7 +7856,7 @@ function closeDownloadsNow() {
 
 dlBack.addEventListener('click', () => toggleDownloads());
 // Ctrl+J and the menu's Downloads: the sheet instead of Chromium's page,
-// which is left reachable by its address only (Alec, 2026-09-29).
+// which is left reachable by its address only (2026-09-29).
 callbackRouter.toggleDownloads.addListener(() => toggleDownloads());
 
 // The quick start's ring (LOAF-181): an outline around the part of the
@@ -7606,8 +7871,8 @@ const quickStartRing = document.createElement('div');
 quickStartRing.className = 'qs-ring';
 quickStartRing.hidden = true;
 document.body.appendChild(quickStartRing);
-// The player's step shows a sample strip while nothing plays (Alec,
-// 2026-10-15), so there's something to see where the player will be; any
+// The player's step shows a sample strip while nothing plays
+// (2026-10-15), so there's something to see where the player will be; any
 // other step takes it away. It does nothing when clicked.
 let quickStartDemo: HTMLElement|null = null;
 function showQuickStartDemo(on: boolean) {
@@ -7909,6 +8174,10 @@ callbackRouter.showWhatsNew.addListener((title: string, sub: string, seconds: nu
   clearTimeout(wnTimer);
   wnTimer = setTimeout(hideWhatsNew, seconds * 1000);
 });
+// What its pages need from Settings starts loading (LOAF-670).
+for (const near of ['pointerenter', 'focusin']) {
+  wnCard.addEventListener(near, () => handler.prepareWhatsNew());
+}
 wnCard.addEventListener('click', e => {
   if ((e.target as Element).closest('.wn-x')) {
     hideWhatsNew();
@@ -7927,9 +8196,28 @@ wnCard.addEventListener('keydown', e => {
 // A click restarts into it, windows and tabs kept. |out| (Linux's package,
 // LOAF-602): a newer version to fetch, the click opening its page on GitHub.
 const upCard = document.querySelector<HTMLElement>('#up-card')!;
-callbackRouter.onUpdateReady.addListener((shown: boolean, version: string, out: boolean) => {
-  const title = out ? `Loafer ${version} is out` : 'Update ready';
-  const sub = out ? 'Get it from GitHub' : `Restart for Loafer ${version}`;
+// |oldMonths|: this Loafer is so old that part of what it protects with stops
+// at |ends| (LOAF-672): the card says that instead, with a button.
+callbackRouter.onUpdateReady.addListener((shown: boolean, version: string, out: boolean, oldMonths: number, ends: number) => {
+  let title = out ? `Loafer ${version} is out` : 'Update ready';
+  let sub = out ? 'Get it from GitHub' : `Restart for Loafer ${version}`;
+  if (oldMonths > 0) {
+    const day = new Date(ends).toLocaleDateString('en-GB', {
+      day: 'numeric', month: 'long',
+      ...(Date.now() - ends > 180 * 86_400_000 ? {year: 'numeric'} : {}),
+    });
+    title = `Loafer is ${oldMonths} months old`;
+    sub = ends > Date.now() ? `Part of its protection stops on ${day}. Update to keep it.` :
+                              `Part of its protection stopped on ${day}. Update to get it back.`;
+  }
+  if (upCard.classList.contains('ask') !== oldMonths > 0) {
+    upCard.classList.toggle('ask', oldMonths > 0);
+    // A press on it is one on the card.
+    const go = document.createElement('button');
+    go.className = 'dl-ask';
+    go.textContent = 'Update';
+    upCard.querySelector('.dl-card-acts')!.replaceChildren(...(oldMonths > 0 ? [go] : []));
+  }
   upCard.querySelector('.wn-title')!.textContent = title;
   upCard.querySelector('.wn-sub')!.textContent = sub;
   upCard.setAttribute('aria-label', `${title}. ${sub}`);
@@ -7950,7 +8238,7 @@ upCard.addEventListener('click', e => {
   handler.restartToUpdate();
 });
 upCard.addEventListener('keydown', e => {
-  if ((e.key === 'Enter' || e.key === ' ') && !(e.target as Element).closest('.wn-x')) {
+  if ((e.key === 'Enter' || e.key === ' ') && !(e.target as Element).closest('button')) {
     e.preventDefault();
     handler.restartToUpdate();
   }

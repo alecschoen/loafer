@@ -23,6 +23,14 @@
 // on "Earlier Releases", every Release's features, Back keeping the list's
 // place. A profile two Releases back gets just those two.
 //
+// What can be set (LOAF-670): every setting a note names is one Settings has,
+// and shows as it is set there. The smaller changes' are on "Yours to
+// choose", before "And also"; a new feature's switch is on its own page, and
+// "Make a theme" opens the theme maker. A switch or a choice changed here is
+// changed in Settings, one changed in Settings shows here once the card has
+// the focus again, a locked one isn't offered, and a card walked through and
+// closed changes nothing.
+//
 //   node scripts/verify-whats-new.mjs <chrome binary> <port>
 import {spawn, execFileSync} from 'node:child_process';
 import fs from 'node:fs';
@@ -168,19 +176,23 @@ function cmpV(a, b) {
   return 0;
 }
 const NOTES = [...fs.readFileSync(new URL('../overrides/chrome/browser/ui/loafer/whats_new/whats_new.cc', import.meta.url), 'utf8')
-    .matchAll(/\{\.release = "([^"]*)", \.kind = Kind::k(\w+)/g)]
-    .map(m => ({release: m[1] || version, kind: m[2].toLowerCase()}))
+    .matchAll(/\{\.release = "([^"]*)", \.kind = Kind::k(\w+)(.*?)\},\n/gs)]
+    .map(m => ({release: m[1] || version, kind: m[2].toLowerCase(),
+                title: m[3].match(/\.title = "((?:[^"\\]|\\.)*)"/)[1].replace(/\\"/g, '"'),
+                setting: m[3].match(/\.setting = "([^"]*)"/)?.[1] || '',
+                button: m[3].match(/\.button = "([^"]*)"/)?.[1] || ''}))
     .filter(n => cmpV(n.release, version) <= 0);
 const uniq = a => [...new Set(a)];
 // The update's pages from |seed|: the overview when its features came in
-// more than one Release, a page per feature, then the rest.
+// more than one Release, a page per feature, what can be set, then the rest.
 function expected(seed, inclusive = false) {
   const notes = NOTES.filter(n => (inclusive ? cmpV(n.release, seed) >= 0 : cmpV(n.release, seed) > 0));
   const fresh = notes.filter(n => n.kind === 'new');
   const rest = notes.length - fresh.length;
   const overview = uniq(fresh.map(n => n.release)).length > 1;
-  return {notes, fresh, rest, overview, spans: uniq(notes.map(n => n.release)).length > 1,
-          releases: uniq(notes.map(n => n.release)), pages: fresh.length + 1 + (overview ? 1 : 0)};
+  const choices = uniq(notes.filter(n => n.kind !== 'new' && n.setting).map(n => n.setting));
+  return {notes, fresh, rest, overview, choices, spans: uniq(notes.map(n => n.release)).length > 1,
+          releases: uniq(notes.map(n => n.release)), pages: fresh.length + 1 + (overview ? 1 : 0) + (choices.length ? 1 : 0)};
 }
 const ALL_RELEASES = uniq(NOTES.map(n => n.release));
 console.log(`  (version ${version}; ${NOTES.length} notes in ${ALL_RELEASES.length} Releases)`);
@@ -311,7 +323,7 @@ check(ls.toast?.non_milestone_update_toast_version === SEEDED,
 
 console.log('>> 1b. a profile from before What\'s new, no version recorded: the card');
 {
-  // Alec's own profile on 0.5.0's first launch: spaces, no whats_new in
+  // A real profile on 0.5.0's first launch: spaces, no whats_new in
   // Local State. This minor version's notes, its .0 included -- "after
   // 0.5.0" showed nothing (2026-10-16).
   const v = parseV(version);
@@ -329,7 +341,7 @@ console.log('>> 1b. a profile from before What\'s new, no version recorded: the 
   // their overview), then "And also"; one with only Better and Fixed notes
   // -- 1.0.0, a MAJOR whose one note is Better -- is a single "What's new"
   // page listing them.
-  const first = !bp ? '' : eb.overview ? 'overview' : eb.fresh.length ? 'feature' : 'also';
+  const first = !bp ? '' : eb.overview ? 'overview' : eb.fresh.length ? 'feature' : eb.choices.length ? 'choices' : 'also';
   check(!!bp && bp.kind === first && bp.dots === eb.pages && bp.dots < e1.pages &&
         (first !== 'feature' || bp.kicker === `New in ${eb.fresh[0].release}`) &&
         (first !== 'also' || (bp.title === "What's new" && bp.items > 0 && bp.next === 'Got it')),
@@ -370,6 +382,104 @@ console.log('>> 1c. one Release skipped: the update from two Releases back');
     await quit('skip');
     check(readLocalState(skip).loafer?.whats_new?.from === seed, `Local State keeps where it came from (${readLocalState(skip).loafer?.whats_new?.from})`);
   }
+}
+
+console.log('>> 1d. what can be set, set here');
+{
+  // One left out of Settings, or renamed, would only go missing here.
+  const named = uniq(NOTES.map(n => n.setting).filter(s => s));
+  const es = expected('0.8.66');
+  // Off already: shown as it is, not as it starts.
+  const set = profile('set', SPACES, {...OLD, loafer: {shell: {link_window: false}, whats_new: {version: '0.8.66', chromium: SEEDED}}});
+  const ssb = await launch(set, 'set', ['--loafer-whats-new', '--loafer-whats-new-seconds=60']);
+  await until(async () => (await card(ssb)).shown);
+  // Not pointed at first, as a key opens it: Settings' page isn't there yet.
+  await ssb.eval(`document.querySelector('#wn-card').click(), 1`);
+  const c = await popup();
+  const first = await until(async () => { const v = await page(c); return v.guide && v.title ? v : null; });
+  await sleep(1500);
+  check(first?.dots === es.pages && (await page(c)).dots === es.pages, `opened, it has all its pages at once (${first?.dots} of ${es.pages})`);
+  const goTo = title => c.eval(`(() => { const n = document.querySelectorAll('#guide .qs-step').length;
+      for (let i = 0; i < n; i++) {
+        document.querySelectorAll('#guide .qs-step')[i].click();
+        if (document.querySelector('#guide .qs-title').textContent === ${JSON.stringify(title)}) return i;
+      } return -1; })()`);
+  const rows = () => c.eval(`[...document.querySelectorAll('#guide .wn-setting')].map(r => {
+      const sw = r.querySelector('.qs-switch');
+      return {key: r.dataset.setting, label: r.querySelector('.qs-toggle-label').textContent,
+              line: r.querySelector('.qs-toggle-note')?.textContent || '',
+              value: sw ? sw.getAttribute('aria-checked') : r.querySelector('.qs-choice.on')?.textContent}; })`);
+  const row = async key => (await rows()).find(r => r.key === key);
+  const at = await goTo('Yours to choose');
+  let shown = await rows();
+  check(at === es.pages - 2 && JSON.stringify(shown.map(r => r.key)) === JSON.stringify(es.choices) && shown.every(r => r.label && r.line),
+        `"Yours to choose", right before "And also", has every smaller change's setting (${shown.map(r => r.label).join(' | ')})`);
+  check(shown.find(r => r.key === 'cancelled-certs-row')?.value === 'true' &&
+        shown.find(r => r.key === 'top-buttons-row')?.value === 'Two lines',
+        `each as it is set (${JSON.stringify(shown.map(r => r.value))})`);
+  const found = new Map(shown.map(r => [r.key, r]));
+  for (const n of es.fresh.filter(n => n.setting)) {
+    await goTo(n.title);
+    for (const r of await rows()) found.set(r.key, r);
+  }
+  check(named.every(k => found.has(k)), `every setting a note names is in Settings (${named.join(', ')})`);
+  check(found.get('pref-linkWindow-row')?.value === 'false', `a new feature's page has its switch, off when it was off (${JSON.stringify(found.get('pref-linkWindow-row'))})`);
+  // Walked through and closed: nothing of it changed.
+  await goTo(es.fresh[0].title);
+  await walk(c);
+  await click(c, '#wn-close');
+  await sleep(400);
+  await menuWhatsNew(ssb);
+  await until(async () => (await page(c)).on === 0);
+  await goTo('Yours to choose');
+  check(JSON.stringify(await rows()) === JSON.stringify(shown), 'walked through and closed, all of them are as they were');
+
+  // Changed here, changed in Settings.
+  await click(c, '.wn-setting[data-setting="cancelled-certs-row"] .qs-switch');
+  check(!!await until(async () => (await row('cancelled-certs-row')).value === 'false'), 'its switch goes off');
+  await click(c, '.wn-setting[data-setting="top-buttons-row"] .qs-choice', 1);
+  check(!!await until(async () => (await row('top-buttons-row')).value === 'One line'), 'and "One line" is taken');
+  const win = await openSettingsWindow(PORT, {group: 'privacy'});
+  const inSettings = expression => until(() => win.eval(expression));
+  check(!!await inSettings(`document.querySelector('#cancelled-certs')?.getAttribute('aria-checked') === 'false'`), 'Settings has the switch off');
+  // And back, in Settings: the card takes it when it has the focus again.
+  await win.eval(`document.querySelector('#cancelled-certs').click(), 1`);
+  await win.eval(`[...document.querySelectorAll('.group')].find(g => g.dataset.group === 'look').click(), 1`);
+  check(!!await inSettings(`document.querySelector('#top-buttons .on')?.textContent === 'One line'`), 'and one line');
+  await sleep(300);
+  await c.eval(`window.dispatchEvent(new Event('focus')), 1`);
+  check(!!await until(async () => (await row('cancelled-certs-row')).value === 'true'), 'one changed in Settings shows on the card');
+  await closeSettingsWindow(win);
+
+  // Locked, as Settings draws an administrator's choice (that it does is
+  // verify-managed-settings.mjs's): nothing to choose, so not on the card.
+  const hidden = (await targets()).find(t => (t.url || '').startsWith('chrome://loafer-settings') && t.url.endsWith('?index'));
+  const hc = hidden && cdp(hidden.webSocketDebuggerUrl);
+  await hc?.ready;
+  const drawn = await hc?.eval(`(() => {
+      const sw = document.querySelector('#cancelled-certs'), card = document.querySelector('#top-buttons-row')?.closest('.card');
+      if (!sw || !card) return false;
+      sw.disabled = true; card.classList.add('locked'); return true; })()`);
+  await c.eval(`window.dispatchEvent(new Event('focus')), 1`);
+  const left = await until(async () => { const r = await rows(); return r.length < es.choices.length ? r : null; });
+  check(drawn === true && !!left?.length && !left.some(r => ['cancelled-certs-row', 'top-buttons-row'].includes(r.key)),
+        `a locked one isn't offered (left: ${JSON.stringify(left?.map(r => r.label))})`);
+  hc?.close();
+
+  // "Make a theme": the theme maker, open.
+  const maker = es.fresh.find(n => n.button);
+  await goTo(maker.title);
+  check(await click(c, '.wn-open') && await c.eval(`document.querySelector('#guide .wn-open').textContent`) === maker.button,
+        `"${maker.title}" has the button "${maker.button}"`);
+  const st = await until(async () => (await targets()).find(t => (t.url || '').startsWith('chrome://loafer-settings') && !t.url.includes('index')));
+  const sc = st && cdp(st.webSocketDebuggerUrl);
+  await sc?.ready;
+  check(!!sc && !!await until(() => sc.eval(`!!document.querySelector('#theme-creator')`)), 'which opens the theme maker');
+  sc?.close();
+  c.close();
+  await quit('set');
+  const kept = readLocalState(set).loafer?.shell || {};
+  check(kept.top_one_line === true && kept.link_window === false, `kept after closing Loafer (${JSON.stringify({top_one_line: kept.top_one_line, link_window: kept.link_window})})`);
 }
 
 console.log('>> 2. the next start: no card');

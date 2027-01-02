@@ -1,14 +1,38 @@
 --- a/chrome/browser/renderer_context_menu/render_view_context_menu.cc
 +++ b/chrome/browser/renderer_context_menu/render_view_context_menu.cc
-@@ -122,6 +122,7 @@
+@@ -122,6 +122,8 @@
  #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
  #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
  #include "chrome/browser/ui/chrome_pages.h"
++#include "chrome/browser/ui/loafer/shell/copy_link.h"
 +#include "chrome/browser/ui/views/frame/loafer_settings_window.h"
  #include "chrome/browser/ui/exclusive_access/exclusive_access_manager.h"
  #include "chrome/browser/ui/exclusive_access/keyboard_lock_controller.h"
  #include "chrome/browser/ui/lens/lens_overlay_entry_point_controller.h"
-@@ -5913,6 +5914,11 @@
+@@ -1279,14 +1281,20 @@
+       ui::ClipboardBuffer::kCopyPaste,
+       CreateDataEndpoint(/*notify_if_restricted=*/true));
+   scw.SetDataSourceURL(main_frame_url_, current_url_);
+-  scw.WriteText(FormatURLForClipboard(url));
++  // Loafer (LOAF-601): a link without what only tracks it.
++  const loafer::shell::LinkToCopy link =
++      id == IDC_CONTENT_CONTEXT_COPYLINKLOCATION
++          ? loafer::shell::GetLinkToCopy(browser_context_, url)
++          : loafer::shell::LinkToCopy{url};
++  scw.WriteText(FormatURLForClipboard(link.url));
+ 
+ #if !BUILDFLAG(IS_ANDROID)
+   if (id == IDC_CONTENT_CONTEXT_COPYLINKLOCATION &&
+       toast_features::IsEnabled(toast_features::kLinkCopiedToast)) {
+     auto* const toast_controller = GetToastController();
+     if (toast_controller) {
+-      toast_controller->MaybeShowToast(ToastParams(ToastId::kLinkCopied));
++      toast_controller->MaybeShowToast(
++          loafer::shell::LinkCopiedToast(link.cleaned));
+     }
+   }
+ #endif
+@@ -5913,6 +5921,11 @@
  #else
    ui::mojom::WindowOpenDisposition disposition = ui::DispositionFromEventFlags(
        event_flags, ui::mojom::WindowOpenDisposition::kNewForegroundTab);
@@ -20,7 +44,7 @@
    GURL url = chrome::GetSettingsUrl(chrome::kLanguageOptionsSubPage);
    OpenURL(url, GURL(), {}, disposition, ui::PAGE_TRANSITION_LINK);
  #endif
-@@ -5923,6 +5929,11 @@
+@@ -5923,6 +5936,11 @@
        UserMetricsAction("RegisterProtocolHandler.ContextMenu_Settings"));
    ui::mojom::WindowOpenDisposition disposition = ui::DispositionFromEventFlags(
        event_flags, ui::mojom::WindowOpenDisposition::kNewForegroundTab);

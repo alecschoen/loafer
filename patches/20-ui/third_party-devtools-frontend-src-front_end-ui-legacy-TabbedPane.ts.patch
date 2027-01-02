@@ -124,7 +124,7 @@
 +   * Loafer (LOAF-292): docked in Loafer's window, the main panels' tabs are
 +   * one chip naming the open panel (tabbedPane.css); pressed, it lists them
 +   * all, in a menu of the window's colours. Its own, not a context menu: a
-+   * native one has no icons, and Alec's mockup has them, the open panel a
++   * native one has no icons, and the maintainer's mockup has them, the open panel a
 +   * pill rather than a check mark.
 +   */
 +  loaferChip(): boolean {

@@ -18,9 +18,12 @@
 #include "chrome/browser/ui/loafer/data/loafer_profile_transfer.h"
 #include "chrome/browser/ui/loafer/extensions/extension_access_prompt.h"
 #include "chrome/browser/ui/loafer/search/site_searches.h"
+#include "chrome/browser/ui/loafer/shell/copy_link.h"
 #include "chrome/browser/ui/loafer/shell/own_themes.h"
 #include "chrome/browser/ui/loafer/whats_new/whats_new.h"
 #include "chrome/browser/ui/loafer/certs/cancelled_certs.h"
+#include "chrome/browser/ui/loafer/shell/reader.h"
+#include "chrome/browser/ui/loafer/shell/recognise.h"
 #include "chrome/browser/ui/loafer/update/update_service.h"
 #include "chrome/browser/ui/loafer/widevine/widevine_prompt.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
@@ -85,6 +88,8 @@ void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
   // Loafer's own updates (LOAF-498): their mode, last check, and an update
   // waiting for a restart.
   loafer::update::UpdateService::RegisterLocalStatePrefs(registry);
+  // The reader view's "Aa" (LOAF-600).
+  loafer::reader::RegisterLocalStatePrefs(registry);
   // Cancelled certificates (LOAF-614): the switch, and the kept list's times.
   loafer::certs::CancelledCerts::RegisterLocalStatePrefs(registry);
 }
@@ -105,6 +110,8 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   // Picture-in-picture (LOAF-116): on a switch, yes; when covered, asked for.
   registry->RegisterBooleanPref(kPipOnTabSwitchPref, true);
   registry->RegisterBooleanPref(kPipWhenCoveredPref, false);
+  // Copied links without tracking (LOAF-601).
+  RegisterCopyLinkPrefs(registry);
   registry->RegisterIntegerPref(kQuickStartStatePref,
                                 static_cast<int>(QuickStartState::kUnknown));
   registry->RegisterListPref(kMovedDownloadsPref);
@@ -116,6 +123,8 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   loafer::RegisterProfileTransferPrefs(registry);
   // The ad and tracker blocker: its switch and the sites' choices (LOAF-381).
   loafer::adblock::RegisterProfilePrefs(registry);
+  // Harder to recognise (LOAF-629).
+  loafer::recognise::RegisterProfilePrefs(registry);
 }
 
 namespace {
@@ -342,7 +351,7 @@ float EmptyPageLighten() {
 // still has a toolbar) then clamped the sidebar from 240px to 126.
 bool HideFrameCaptionButtons() {
 #if BUILDFLAG(IS_WIN)
-  // Windows' own buttons, in a strip above the page (LOAF-471, Alec's
+  // Windows' own buttons, in a strip above the page (LOAF-471, the maintainer's
   // option B): Snap Layouts lives on the maximise button.
   return false;
 #else
@@ -369,7 +378,7 @@ int CaptionStripHeight() {
 int CaptionStripExtra() {
 #if BUILDFLAG(IS_WIN)
   // The page's top right at the strip's bottom, with no margin between them
-  // whatever the margin is (Alec, 2026-12-01: the margin on top of the strip
+  // whatever the margin is (2026-12-01: the margin on top of the strip
   // made the bar too thick). The card keeps its rounded corners.
   return std::max(0, CaptionStripHeight() - ContentTopMargin());
 #else

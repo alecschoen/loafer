@@ -43,11 +43,11 @@ SkAlpha LoaferSpaceMark(bool dark_text, const loafer::ThemeLook* look);
 // The look a marked key carries, or null.
 const loafer::ThemeLook* LoaferThemeLookOf(const ui::ColorProviderKey& key);
 
-// How much lighter than the space the empty window's page is: Alec chose 25%
-// (2026-09-23), a clearly lighter card inside the frame, still recognisably
-// the space. #232E3E -> #5A626F, #2FDA85 -> #63E3A4. Here, as the colour
-// target can't reach chrome/browser/ui; loafer::shell::EmptyPageLighten()
-// returns it.
+// How much lighter than the space the empty window's page is: the maintainer
+// chose 25% (2026-09-23), a clearly lighter card inside the frame, still
+// recognisably the space. #232E3E -> #5A626F, #2FDA85 -> #63E3A4. Here, as the
+// colour target can't reach chrome/browser/ui;
+// loafer::shell::EmptyPageLighten() returns it.
 inline constexpr float kLoaferEmptyPageLighten = 0.25f;
 
 // The colours a Chromium WebUI page in a space-coloured window is drawn in --

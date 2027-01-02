@@ -85,6 +85,19 @@ mojom::DownloadState StateOf(download::DownloadItem* item,
   return mojom::DownloadState::kCancelled;
 }
 
+// The site a download that asks is from (LOAF-671): where the file came from,
+// or for one a page made itself (blob:, data:), the page.
+std::string SiteOf(download::DownloadItem* item) {
+  if (item->GetURL().SchemeIsHTTPOrHTTPS()) {
+    return item->GetURL().GetHost();
+  }
+  if (item->GetRequestInitiator() && !item->GetRequestInitiator()->opaque()) {
+    return item->GetRequestInitiator()->host();
+  }
+  return item->GetTabUrl().SchemeIsHTTPOrHTTPS() ? item->GetTabUrl().GetHost()
+                                                 : std::string();
+}
+
 }  // namespace
 
 LoaferDownloadsBridge::LoaferDownloadsBridge(Profile* profile,
@@ -128,6 +141,11 @@ mojom::DownloadPtr LoaferDownloadsBridge::ToMojo(
   }
   d->resumable = item->CanResume();
   d->start_time = item->GetStartTime().InMillisecondsFSinceUnixEpoch();
+  if (d->state == mojom::DownloadState::kDangerous) {
+    d->program = item->IsDangerous();
+    d->insecure = item->IsInsecure();
+    d->site = SiteOf(item);
+  }
   return d;
 }
 
@@ -405,10 +423,12 @@ void LoaferDownloadsBridge::Run(uint32_t id, mojom::DownloadAction action) {
       item->Remove();
       break;
     case mojom::DownloadAction::kKeep:
+      // One answer for both reasons to ask.
+      if (item->IsInsecure()) {
+        item->ValidateInsecureDownload();
+      }
       if (item->IsDangerous()) {
         item->ValidateDangerousDownload();
-      } else if (item->IsInsecure()) {
-        item->ValidateInsecureDownload();
       }
       break;
     case mojom::DownloadAction::kRetry: {
@@ -441,6 +461,11 @@ void LoaferDownloadsBridge::Run(uint32_t id, mojom::DownloadAction action) {
       params->set_content_initiated(true);
       params->set_initiator(item->GetRequestInitiator());
       params->set_download_source(download::DownloadSource::RETRY);
+      // In the storage it was first asked for in, its space's, not the
+      // sidebar's (LOAF-681): signed in as there, or not at all.
+      params->set_loafer_embedder_download_data(
+          item->GetSerializedEmbedderDownloadData());
+      params->set_has_user_gesture(true);
       manager->DownloadUrl(std::move(params));
       break;
     }

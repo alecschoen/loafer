@@ -30,6 +30,8 @@ struct LoaferPrefs {
   bool middle_click_autoscroll;
   bool pip_on_tab_switch;
   bool pip_when_covered;
+  // Copied links leave out what only tracks them (LOAF-601): Privacy's.
+  bool copy_clean_links;
   int32 archive_hours;
   // Memory (LOAF-233): a space's tabs unloaded after this many minutes no
   // window has shown it (0 = never), and after a restart, tabs loading only
@@ -66,6 +68,8 @@ struct LoaferPrefs {
   // Sites' own ad boxes left in place (LOAF-396): Privacy's Hide / Leave,
   // Hide (false) the default.
   bool adblock_leave_own_boxes;
+  // Pictures a page reads back are changed a little, by site (LOAF-629).
+  bool harder_to_recognise;
   // Opening a tracker's site warns first (LOAF-421), and the sites opened
   // without a warning since, newest first.
   bool adblock_warn_trackers;
@@ -112,6 +116,14 @@ struct SpaceProfile {
   int32 favorites;
 };
 
+// Something an import would loosen (LOAF-685): a switch of its own, off at
+// first. |id| goes back with ApplyImport when it's wanted.
+struct ImportPrivacyChange {
+  string id;
+  string label;
+  string sub;
+};
+
 // A profile export about to be imported (LOAF-157): what's in it.
 struct ImportPreview {
   // "ok"; "needs_password" (a locked file, UnlockImport next);
@@ -133,6 +145,7 @@ struct ImportPreview {
   // The Loafer version that made it, and when (JavaScript time).
   string made_by;
   double created;
+  array<ImportPrivacyChange> privacy;
 };
 
 // An extension of an imported profile, to install from the Web Store.
@@ -164,6 +177,10 @@ struct SettingRow {
   // A toggle the bar may flip in place: not one that asks first or needs a
   // relaunch, nor one an administrator locked.
   bool flip;
+  // A few choices side by side that may be changed in place, by the same
+  // rule, and which one is chosen (-1 for none): What's new's (LOAF-670).
+  array<string> options;
+  int32 option = -1;
 };
 
 // The blocker's list updates (LOAF-385), for Settings > Privacy.
@@ -379,6 +396,9 @@ interface PageHandler {
   // nothing added when it isn't a valid site or URL pattern.
   AddKeepLoadedSite(string rule) => (bool ok);
   RemoveKeepLoadedSite(string rule);
+  // A site to keep when Loafer clears cookies as it quits (LOAF-699), by its
+  // host; |ok| false and nothing kept for what isn't one (".com", "co.uk").
+  KeepSite(string host) => (bool ok);
   // The sites of the tabs open now, as suggestions: hosts, sorted, once each.
   GetOpenSites() => (array<string> sites);
   // The sites an extension was told "Never on this site" on (LOAF-94):
@@ -389,12 +409,13 @@ interface PageHandler {
   // Your data (LOAF-157). Export: a save dialog, then the file, locked with
   // |password| unless it's empty (history needs one); |status| "saved",
   // "cancelled", or "error". Import: an open dialog and the file read, then
-  // a password if it's locked, then applied -- merged, or |replace|d.
+  // a password if it's locked, then applied -- merged, or |replace|d --
+  // with the changes to privacy in |privacy| and no others.
   ExportProfile(bool include_history, string password)
       => (string status, string path);
   ChooseImport() => (ImportPreview preview);
   UnlockImport(string password) => (ImportPreview preview);
-  ApplyImport(bool replace) => (string message);
+  ApplyImport(bool replace, array<string> privacy) => (string message);
   // An import's Web Store extensions not installed here.
   GetPendingExtensions() => (array<PendingExtension> extensions);
   // Its Web Store page, in the main window; or off the list.
@@ -494,4 +515,8 @@ interface Page {
   // ...and a toggle flipped, as a click on it would: |ok| false for a row
   // that isn't one the bar may flip.
   FlipRow(string key) => (bool ok, bool on);
+  // ...and a toggle (1 on, 0 off) or a few choices side by side (which one)
+  // set, for What's new (LOAF-670): |value| what it is now, |ok| false for a
+  // row that can't be.
+  SetRow(string key, int32 value) => (bool ok, int32 value);
 };

@@ -12,6 +12,8 @@
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
 #include "base/scoped_observation.h"
+#include "build/build_config.h"
+#include "chrome/browser/ui/loafer/shell/reader.h"
 #include "chrome/browser/ui/loafer/spaces/spaces_service.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
 #include "chrome/browser/ui/webui/loafer_sidebar/loafer_sidebar.mojom.h"
@@ -30,6 +32,9 @@ class View;
 class Widget;
 }
 class BrowserWindowInterface;
+#if BUILDFLAG(IS_WIN)
+class LoaferDragGhostWindow;
+#endif
 class LoaferDownloadsBridge;
 class LoaferMediaBridge;
 class LoaferExtensionsBridge;
@@ -199,6 +204,7 @@ class LoaferSidebarPageHandler : public loafer_sidebar::mojom::PageHandler,
   void SetArchiveHours(int32_t hours) override;
   void RunCommand(loafer_sidebar::mojom::FooterCommand command) override;
   void OpenWhatsNew(bool update) override;
+  void PrepareWhatsNew() override;
   void RestartToUpdate() override;
   void DismissUpdate() override;
   void GetRevokedPermissionSites(GetRevokedPermissionSitesCallback callback) override;
@@ -235,6 +241,7 @@ class LoaferSidebarPageHandler : public loafer_sidebar::mojom::PageHandler,
   // The quick start's ring (LOAF-181), from the browser.
   void Highlight(const std::string& part);
   void ClearSpaceTabs(int32_t space_id) override;
+  void ToggleReader() override;
   void ToggleSiteControls(
       int32_t x,
       int32_t y,
@@ -254,6 +261,7 @@ class LoaferSidebarPageHandler : public loafer_sidebar::mojom::PageHandler,
   void ManageExtension(const std::string& id) override;
   void OpenExtensionOptions(const std::string& id) override;
   void SetPeekState(bool pointer_inside, bool hold) override;
+  void PeekOut() override;
 
   // TabStripModelObserver:
   void OnTabStripModelChanged(
@@ -290,6 +298,8 @@ class LoaferSidebarPageHandler : public loafer_sidebar::mojom::PageHandler,
   void PushSpaces();
   // The search bar's pinned extensions (LOAF-87).
   void PushPinnedExtensions();
+  // Its book, for the tab on screen (LOAF-600); only when it changes.
+  void PushReader();
   void PushFavorites();
   // The profile whose favourites this window shows: its space's (LOAF-380).
   int32_t FavoritesProfile();
@@ -368,6 +378,10 @@ class LoaferSidebarPageHandler : public loafer_sidebar::mojom::PageHandler,
   // the ghost over the window (LOAF-351).
   class OsDragGhost;
   std::unique_ptr<OsDragGhost> os_drag_ghost_;
+#if BUILDFLAG(IS_WIN)
+  // On Windows, in place of a picture: the card in its own window (LOAF-683).
+  std::unique_ptr<LoaferDragGhostWindow> drag_window_;
+#endif
   // Watches the sidebar page's wheel events for fingers coming down on the
   // touchpad again, which ends the lock after a swipe (LOAF-500).
   class SwipeFingers;
@@ -377,12 +391,15 @@ class LoaferSidebarPageHandler : public loafer_sidebar::mojom::PageHandler,
   mojo::Remote<loafer_sidebar::mojom::Page> page_;
   // The person's own themes, for the page (LOAF-592).
   base::CallbackListSubscription own_themes_;
+  // The reader view's state in any tab (LOAF-600), and the last one sent.
+  base::CallbackListSubscription reader_changed_;
+  std::optional<loafer::reader::State> reader_;
   raw_ptr<BrowserWindowInterface> browser_;
   // A private window's sidebar (LOAF-140): every call that would save --
   // pins, folders, favourites, the spaces, their settings -- is refused
   // here, whatever the page sends. Its tabs live and die with the window.
   const bool private_;
-  // A private window's bar has opened by itself, once (Alec, 2026-10-15).
+  // A private window's bar has opened by itself, once (2026-10-15).
   bool opened_private_bar_ = false;
   // This sidebar's own page, whose position places the site-controls panel.
   raw_ptr<content::WebContents> sidebar_contents_;
@@ -414,6 +431,10 @@ class LoaferSidebarPageHandler : public loafer_sidebar::mojom::PageHandler,
   PrefChangeRegistrar unloading_local_prefs_;
   // Settings' interface font, Local State (LOAF-326).
   PrefChangeRegistrar ui_font_prefs_;
+  // Tells of the page on screen's connection changing after it came, which
+  // the tab strip doesn't (LOAF-678).
+  class ConnectionWatcher;
+  std::unique_ptr<ConnectionWatcher> connection_watcher_;
   // A push of the tabs is already posted (OnListedTabsChanged).
   bool push_tabs_pending_ = false;
   // The favourites list last pushed, by SpacesService::FavoritesKey().

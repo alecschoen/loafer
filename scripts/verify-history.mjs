@@ -290,7 +290,7 @@ console.log('>> 3. Escape, the footer, the sidebar hidden');
   check(!f.sheet && !f.clock && JSON.stringify(f.buttons) === '["downloads","newspace"]',
         `no history sheet or clock in the sidebar; the footer is Downloads, the spaces, + (${JSON.stringify(f.buttons)})`);
   check(Math.abs(f.left - f.right) <= 1, `the spaces centred between them (${f.left} px left, ${f.right} px right)`);
-  // The downloads sheet lies over the favourites too (Alec, 2026-10-17;
+  // The downloads sheet lies over the favourites too (2026-10-17;
   // checked here, where the profile has one).
   await key(page, 'j', 'KeyJ', 74, 2);
   await until(() => sb.eval(`document.body.classList.contains('dl-open') && !document.body.classList.contains('swiping')`), 3000);
@@ -350,7 +350,7 @@ console.log('>> 5. the page, by day');
 if (hp) {
   const a = await until(async () => { const s = await hpState(); return s.ready && s.rows.length && s; });
   check(!!a && a.accent.toLowerCase() === '#5b8def', `in the space's colours (${a?.accent})`);
-  // A web page's icon alone, no letter over it (Alec, 2026-10-17: the
+  // A web page's icon alone, no letter over it (2026-10-17: the
   // letter tile showed through every icon).
   const tiles = await hp.eval(`[...document.querySelectorAll('.row .fi, .site .fi')].map(f => ({text: f.textContent,
       icon: f.classList.contains('has-icon'), bg: f.style.backgroundColor}))`);

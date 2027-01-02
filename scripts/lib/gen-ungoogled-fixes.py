@@ -24,6 +24,12 @@ ungoogled has made itself shows up and can be dropped.
   in Android's block). chrome_download_manager_delegate.cc: the prefs
   header Android's code needs, and download obfuscation only where Safe
   Browsing exists.
+- pac_file_fetcher_impl.cc (LOAF-690): ungoogled takes the limit off the file
+  that tells a browser which proxy to use, so a network could send one that
+  fills the memory. Back, at 16 MB: Chromium's 1 MB is why ungoogled took it
+  off, as lists of blocked sites come as such files.
+- Windows (LOAF-690): no --disable-encryption, and no flag for it. It keeps
+  the key of saved passwords and cookies as plain text.
 """
 import sys
 
@@ -68,6 +74,45 @@ def main():
          "#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || \\\n"
          "    (BUILDFLAG(IS_ANDROID) && BUILDFLAG(SAFE_BROWSING_AVAILABLE))\n",
          "chrome_download_manager_delegate.cc: obfuscation needs Safe Browsing (LMOB-2)")
+
+    # LOAF-690.
+    pac = sys.argv[1] + "/net/proxy_resolution/pac_file_fetcher_impl.cc"
+    edit(pac,
+         "const int kDefaultMaxResponseBytes = 1048576;  // 1 megabyte\n",
+         "// Loafer (LOAF-690): Chromium has 1 megabyte.\n"
+         "const int kDefaultMaxResponseBytes = 16 * 1048576;\n",
+         "pac_file_fetcher_impl.cc: 16 MB")
+    edit(pac,
+         "    return false;\n  }\n\n\n  bytes_read_so_far_.append(",
+         "    return false;\n  }\n\n"
+         "  // Loafer (LOAF-690): the limit ungoogled takes out.\n"
+         "  if (num_bytes + bytes_read_so_far_.size() >\n"
+         "      static_cast<size_t>(max_response_bytes_)) {\n"
+         "    result_code_ = ERR_FILE_TOO_BIG;\n"
+         "    request->Cancel();\n"
+         "    return false;\n  }\n\n"
+         "  bytes_read_so_far_.append(",
+         "pac_file_fetcher_impl.cc: the limit back")
+    flags = sys.argv[1] + "/chrome/browser/ungoogled_platform_flag_entries.h"
+    src = open(flags, encoding="utf-8").read()
+    start, end = src.find('    {"disable-encryption",\n'), src.find('    {"disable-machine-id",\n')
+    if not 0 < start < end:
+        sys.exit("error: the disable-encryption flag's anchor not found in " + flags)
+    open(flags, "w", encoding="utf-8").write(src[:start] + src[end:])
+    print("   ungoogled_platform_flag_entries.h: no disable-encryption: done")
+    asks = '  if (base::CommandLine::ForCurrentProcess()->HasSwitch("disable-encryption")) {\n'
+    crypt = sys.argv[1] + "/components/os_crypt/async/browser/"
+    edit(crypt + "os_crypt_win.cc",
+         asks + "    *ciphertext = plaintext;\n    return true;\n  }\n  \n", "",
+         "os_crypt_win.cc: always encrypts")
+    edit(crypt + "os_crypt_win.cc",
+         asks + "    *plaintext = ciphertext;\n    return true;\n  }\n\n", "",
+         "os_crypt_win.cc: always decrypts")
+    edit(crypt + "dpapi_key_provider.cc",
+         asks + "    return std::vector<uint8_t>(ciphertext.begin(), ciphertext.end());\n  }\n", "",
+         "dpapi_key_provider.cc: always decrypts")
+    for name in ("os_crypt_win.cc", "dpapi_key_provider.cc"):
+        edit(crypt + name, '#include "base/command_line.h"\n', "", name + ": its include")
 
 
 if __name__ == "__main__":

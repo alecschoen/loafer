@@ -50,8 +50,8 @@ class LoaferSidebarPeek : public gfx::AnimationDelegate,
                           public views::ViewObserver,
                           public TabStripModelObserver {
  public:
-  // The timings (Alec to tune by feel).
-  // In a window, none: the hot zone shows it at once (LOAF-404, Alec: "the
+  // The timings, tuned by feel.
+  // In a window, none: the hot zone shows it at once (LOAF-404, "the
   // delay just makes it difficult and annoying"; Zen has none either).
   // In F11 a delay: the pointer passing the screen's edge while watching
   // something shouldn't bring it out (LOAF-98).
@@ -264,7 +264,7 @@ class LoaferSidebarPeek : public gfx::AnimationDelegate,
   // Hover as the pointer really is, not as exits said (LOAF-422). On
   // Wayland a window's exit is lost when something moves under a still
   // pointer: the card sliding in under it at the screen's edge was entered
-  // and never left, on Alec's two screens. Out of the window, nothing in it
+  // and never left, on a desk with two screens. Out of the window, nothing in it
   // is hovered; on each real move, only what lies under the pointer is.
   void PointerLeftWindow();
   void NoteRealMove(aura::Window* target);

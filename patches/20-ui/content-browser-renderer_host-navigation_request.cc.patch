@@ -1,0 +1,21 @@
+--- a/content/browser/renderer_host/navigation_request.cc
++++ b/content/browser/renderer_host/navigation_request.cc
+@@ -136,6 +136,7 @@
+ #include "content/public/browser/direct_sockets_delegate.h"
+ #include "content/public/browser/global_request_id.h"
+ #include "content/public/browser/isolated_context_util.h"
++#include "content/public/browser/loafer_connect_ahead.h"
+ #include "content/public/browser/navigation_controller.h"
+ #include "content/public/browser/navigation_ui_data.h"
+ #include "content/public/browser/network_service_instance.h"
+@@ -2252,6 +2253,10 @@
+   if (NeedsUrlLoader() && common_params_->url.SchemeIsHTTPOrHTTPS()) {
+     if (GetContentClient()->browser()->ShouldPreconnectNavigation(
+             frame_tree_node_->current_frame_host()) &&
++        // Loafer (LOAF-694): not to a site that gets a warning first.
++        (!IsInOutermostMainFrame() ||
++         MayConnectAhead(controller->GetBrowserContext(),
++                         common_params_->url)) &&
+         IsAllowedByConnectionAllowlist(/*is_redirect=*/false,
+                                        /*should_report=*/false)) {
+       auto* storage_partition =

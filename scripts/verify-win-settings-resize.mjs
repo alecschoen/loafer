@@ -1,18 +1,23 @@
 #!/usr/bin/env node
 // Platforms: win
 // The Settings window's edges and corners, pulled with the real pointer on
-// Windows (LOAF-662). It is a see-through window, for its own shadow and round
-// corners, and Windows resizes none of those: Loafer does it itself. At 100 %
-// and 150 %:
+// Windows (LOAF-662), and the window dragged to the screen's sides, where
+// Windows snaps it (LOAF-669): its border is Windows' own. At 100 % and 150 %:
 //
 //   - each of the four edges and four corners goes with the pointer, while it
 //     is pulled and once it is let go, and the sides not held stay where they
-//     are, to the pixel; from just outside the card too;
+//     are, to the pixel; from just outside the page too, at the sides and the
+//     bottom, where Windows' see-through border is;
 //   - let go, the window no longer follows the pointer;
 //   - pulled past its smallest size it stops there (640 x 420), and the side
 //     across doesn't move;
 //   - the same corner in the theme maker, which is this window;
-//   - maximised, its edges do nothing; restored, they do again.
+//   - its maximise button fills the screen and puts it back, and the edge over
+//     the buttons, the top right corner with it, still pulls;
+//   - maximised, its edges do nothing; restored, they do again;
+//   - dragged by its top to the left or the right side it takes that half of
+//     the screen, to the top all of it, and dragged off again it has its size
+//     back.
 //
 //   node scripts/verify-win-settings-resize.mjs <scripts/win/loafer-vm.mjs> <port>
 //
@@ -30,7 +35,7 @@ const [BIN, portArg] = process.argv.slice(2);
 if (!BIN || !portArg) { console.error('usage: see the header'); process.exit(2); }
 const PORT = +portArg, base = `http://127.0.0.1:${PORT}`;
 const PROBE = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'win/probe.ps1'), 'utf8');
-const SHADOW = 36, MIN = [640, 420];  // loafer_settings_window: kShadow, kMinimumSize
+const MIN = [640, 420];  // loafer_settings_window: kMinimumSize
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failures = 0;
 const check = (ok, what) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures++; };
@@ -70,7 +75,27 @@ public static class LoaferSizer {
   [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
   static IntPtr W() { return FindWindow(null, "Loafer settings"); }
   static void To(int x, int y) { SetCursorPos(x, y); mouse_event(1, 0, 0, 0, IntPtr.Zero); }
+  [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h, out R r);
+  [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h, ref P p);
+  [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint a, uint b, out R r, uint f);
+  [StructLayout(LayoutKind.Sequential)] public struct P { public int X, Y; }
   public static bool Zoomed() { return IsZoomed(W()); }
+  // Windows' border round the page: left, top, right, bottom.
+  public static int[] Border() {
+    R w, c; P p = new P(); GetWindowRect(W(), out w); GetClientRect(W(), out c); ClientToScreen(W(), ref p);
+    return new[] { p.X - w.L, p.Y - w.T, w.Rt - p.X - c.Rt, w.B - p.Y - c.B };
+  }
+  // The screen without the taskbar.
+  public static int[] Work() { R r; SystemParametersInfo(0x30, 0, out r, 0); return new[] { r.L, r.T, r.Rt, r.B }; }
+  // Dragged from x,y to X,Y and let go there; its rectangle once it has settled.
+  public static int[] Drag(int x, int y, int X, int Y) {
+    To(x, y); Thread.Sleep(120);
+    mouse_event(2, 0, 0, 0, IntPtr.Zero); Thread.Sleep(120);
+    for (int s = 1; s <= 20; s++) { To(x + (X - x) * s / 20, y + (Y - y) * s / 20); Thread.Sleep(20); }
+    Thread.Sleep(500);
+    mouse_event(4, 0, 0, 0, IntPtr.Zero); Thread.Sleep(1500);
+    return Rect();
+  }
   public static int[] Rect() { R r; GetWindowRect(W(), out r); return new[] { r.L, r.T, r.Rt, r.B }; }
   public static void Place(int x, int y, int w, int h) { SetWindowPos(W(), IntPtr.Zero, x, y, w, h, 0x14); Thread.Sleep(500); }
   // Pressed at x,y and pulled by dx,dy: before, halfway, at the end, and
@@ -105,10 +130,11 @@ const near = (a, b, by) => Math.abs(a - b) <= by;
 // Which sides each place holds: left, top, right, bottom.
 const PLACES = {left: [1, 0, 0, 0], top: [0, 1, 0, 0], right: [0, 0, 1, 0], bottom: [0, 0, 0, 1],
                 'top left': [1, 1, 0, 0], 'top right': [0, 1, 1, 0], 'bottom left': [1, 0, 0, 1], 'bottom right': [0, 0, 1, 1]};
-// A pull's point: the card's side less |inside|, its middle where no side is held.
+// A pull's point: the page's side less |inside|, its middle where no side is held.
+let border = [0, 0, 0, 0];
 function grip(r, sides, scale, inside) {
-  const m = SHADOW * scale, i = inside * scale;
-  const [l, t, rt, b] = [r[0] + m, r[1] + m, r[2] - m, r[3] - m];
+  const i = inside * scale;
+  const [l, t, rt, b] = [r[0] + border[0], r[1] + border[1], r[2] - border[2], r[3] - border[3]];
   return [Math.round(sides[0] ? l + i : sides[2] ? rt - i - 1 : (l + rt) / 2),
           Math.round(sides[1] ? t + i : sides[3] ? b - i - 1 : (t + b) / 2)];
 }
@@ -134,30 +160,37 @@ for (const scale of [1, 1.5]) {
   const s = await openSettingsWindow(PORT, {group: 'look'});
   await sleep(1200);
 
-  // A size with room to pull every way, the card 700 x 470.
-  const W = Math.round((700 + 2 * SHADOW) * scale), H = Math.round((470 + 2 * SHADOW) * scale);
-  const start = await probe(`$c = [LoaferProbe]::Client(); [LoaferSizer]::Place(60, 20, ${W}, ${H}); Out-Json @{r = [LoaferSizer]::Rect(); screen = @($c[4], $c[5])}`, 'place');
+  // A size with room to pull every way, the page 700 x 470: not up to the
+  // screen's top, where Windows makes the window as tall as the screen.
+  const W = Math.round(700 * scale), H = Math.round(470 * scale);
+  const start = await probe(`$c = [LoaferProbe]::Client(); $b = [LoaferSizer]::Border(); [LoaferSizer]::Place(60, 90, ${W} + $b[0] + $b[2], ${H} + $b[1] + $b[3]); Out-Json @{r = [LoaferSizer]::Rect(); b = [LoaferSizer]::Border(); work = [LoaferSizer]::Work(); screen = @($c[4], $c[5])}`, 'place');
   if (!start?.r) { check(false, 'the Settings window found on the screen'); process.exit(1); }
-  console.log(`   (screen ${start.screen}, window ${start.r})`);
+  console.log(`   (screen ${start.screen}, window ${start.r}, border ${start.b})`);
   const R0 = start.r;
+  border = start.b;
+  check(border[1] === 0 && [0, 2, 3].every(i => border[i] >= 4), `Windows' border is round the page, but for its top (${border})`);
 
   // Out by 24, each from inside the card's edge; put back before the next.
   const N = Math.round(24 * scale), names = Object.keys(PLACES);
   const place = `[LoaferSizer]::Place(${R0[0]}, ${R0[1]}, ${R0[2] - R0[0]}, ${R0[3] - R0[1]})`;
   const pull = (sides, dx, dy, inside, from = R0) => `[LoaferSizer]::Pull(${[...grip(from, sides, scale, inside), dx, dy].join(', ')})`;
+  const OUTSIDE = ['left', 'right', 'bottom', 'bottom right'];
   const outward = s => [(s[2] - s[0]) * N, (s[3] - s[1]) * N];
   const all = await probe(`$o = @{}; ${names.map(n => `${place}; $o['${n}'] = ${pull(PLACES[n], ...outward(PLACES[n]), 2)}`).join('; ')}; ` +
-      `${place}; $o['outside'] = ${pull(PLACES['bottom right'], N, N, -3)}; Out-Json $o`, 'pulls');
+      `${OUTSIDE.map(n => `${place}; $o['outside ${n}'] = ${pull(PLACES[n], ...outward(PLACES[n]), -3)}`).join('; ')}; Out-Json $o`, 'pulls');
   for (const n of names) {
     const sides = PLACES[n], [dx, dy] = outward(sides), g = all?.[n] || [];
     const want = pulled(R0, sides, dx, dy), half = pulled(R0, sides, dx / 2, dy / 2);
     check(sideOk(g[1], half, sides) && sideOk(g[2], want, sides), `the ${n}, pulled ${N} px out, goes with the pointer (halfway ${g[1]}, then ${g[2]}; from ${g[0]})`);
     check(!!g[2] && `${g[3]}` === `${g[2]}`, `and stays there once let go (${g[3]})`);
   }
-  check(sideOk(all?.outside?.[2], pulled(R0, [0, 0, 1, 1], N, N), [0, 0, 1, 1]), `taken hold of just outside the card, the same (${all?.outside?.[2]})`);
+  for (const n of OUTSIDE) {
+    const got = all?.[`outside ${n}`]?.[2];
+    check(sideOk(got, pulled(R0, PLACES[n], ...outward(PLACES[n])), PLACES[n]), `the ${n}, taken hold of just outside the page, the same (${got})`);
+  }
 
   // Past the smallest size, from two corners.
-  const min = MIN.map(v => Math.round((v + 2 * SHADOW) * scale)), far = Math.round(300 * scale);
+  const min = MIN.map((v, i) => Math.round(v * scale) + border[i] + border[i + 2]), far = Math.round(300 * scale);
   const small = await probe(`${place}; $a = ${pull(PLACES['bottom right'], -far, -far, 2)}; ${place}; $b = ${pull(PLACES['top left'], far, far, 2)}; Out-Json @{a = $a; b = $b}`, 'smallest');
   const [a, b] = [small?.a?.[2], small?.b?.[2]];
   check(!!a && near(a[2] - a[0], min[0], 1) && near(a[3] - a[1], min[1], 1) && a[0] === R0[0] && a[1] === R0[1],
@@ -184,9 +217,40 @@ for (const scale of [1, 1.5]) {
   const back = await probe(`$r = [LoaferSizer]::Rect(); ${place}; Out-Json @{r = $r; o = ${pull(PLACES.right, N, 0, 2)}}`, 'restored');
   check(`${back?.r}` === `${R0}` && sideOk(back?.o?.[2], pulled(R0, PLACES.right, N, 0), PLACES.right), `restored, where it was (${back?.r}), and its side goes again (${back?.o?.[2]})`);
 
+  // Snapped (LOAF-669), each from where it was, and Snap's other windows put away.
+  const [wl, wt, wr, wb] = start.work, mid = (wl + wr) / 2;
+  const top = [Math.round(R0[0] + border[0] + 330 * scale), Math.round(R0[1] + 10 * scale)];
+  const inner = r => r && [r[0] + border[0], r[1] + border[1], r[2] - border[2], r[3] - border[3]];
+  const middle = Math.round((wt + wb) / 2);
+  const snaps = await probe(`$o = @{}; ${[['left', wl, middle], ['right', start.screen[0] - 1, middle], ['top', Math.round(mid), 0]].map(([n, x, y]) =>
+      `${place}; $o['${n}'] = [LoaferSizer]::Drag(${[...top, x, y].join(', ')}); $o['${n} zoomed'] = [LoaferSizer]::Zoomed(); [LoaferProbe]::Key(0x1B); Start-Sleep -Milliseconds 500; ` +
+      `$r = [LoaferSizer]::Rect(); $o['${n} off'] = [LoaferSizer]::Drag([int](($r[0] + $r[2]) / 2), [Math]::Max($r[1], 0) + ${Math.round(12 * scale)}, ${Math.round(mid)}, ${Math.round(middle / 2)})`).join('; ')}; Out-Json $o`, 'snaps');
+  // The scale is Loafer's own (--force-device-scale-factor): Windows still
+  // counts with the border of its real one, 8 px at 100 %.
+  const edges = (r, want) => !!r && r.every((v, i) => near(v, want[i], 2 + Math.abs(border[0] - 8)));
+  // Halves no smaller than its smallest size.
+  const half = Math.max((wr - wl) / 2, MIN[0] * scale);
+  check(edges(inner(snaps?.left), [wl, wt, wl + half, wb]) && snaps['left zoomed'] === false, `dragged to the left side it takes that half (${inner(snaps?.left)}, of ${start.work})`);
+  check(edges(inner(snaps?.right), [wr - half, wt, wr, wb]) && snaps['right zoomed'] === false, `to the right side, that one (${inner(snaps?.right)})`);
+  check(snaps?.['top zoomed'] === true, `to the top, the whole screen (${snaps?.top})`);
+  const sizeOf = r => r && [r[2] - r[0], r[3] - r[1]];
+  for (const n of ['left', 'right', 'top']) {
+    check(`${sizeOf(snaps?.[`${n} off`])}` === `${sizeOf(R0)}`, `dragged off the ${n} again, its own size (${sizeOf(snaps?.[`${n} off`])})`);
+  }
+
+  // Its own maximise button, pressed with the pointer: the middle of the
+  // three, 46 wide and 32 tall, and the top edge over it still resizes.
+  const inMax = [Math.round(R0[2] - border[2] - 69 * scale), Math.round(R0[1] + 18 * scale)];
+  const pressed = await probe(`${place}; [void][LoaferSizer]::Pull(${inMax.join(', ')}, 0, 0); Start-Sleep -Milliseconds 900; $z = [LoaferSizer]::Zoomed(); ` +
+      `[void][LoaferSizer]::Pull(${Math.round(wr - 69 * scale)}, ${Math.round(wt + 18 * scale)}, 0, 0); Start-Sleep -Milliseconds 900; $b = [LoaferSizer]::Rect(); ` +
+      `${place}; Out-Json @{z = $z; b = $b; edge = [LoaferSizer]::Pull(${inMax[0]}, ${R0[1] + Math.round(2 * scale)}, 0, ${-N})}`, 'maximise');
+  check(pressed?.z === true && `${pressed.b}` === `${R0}`, `its maximise button, pressed, fills the screen and puts it back (${pressed?.z}, ${pressed?.b})`);
+  check(sideOk(pressed?.edge?.[2], pulled(R0, PLACES.top, 0, -N), PLACES.top), `the top edge over it resizes (${pressed?.edge?.[2]})`);
+
   await quitCleanly(child, LOG, check, `the browser at ${scale * 100} %`, () => br.send('Browser.close'));
   await until(() => exited, 60000);
 }
-fs.rmSync(TMP, {recursive: true, force: true});
+if (failures) console.log(`  (profiles and logs kept in ${TMP})`);
+else fs.rmSync(TMP, {recursive: true, force: true});
 console.log(failures ? `${failures} failed` : 'all ok');
 process.exit(failures ? 1 : 0);

@@ -19,7 +19,15 @@
 //      search bar and in the site controls;
 //   5. what Loafer puts inside pages, the picture-in-picture button: a page
 //      can't read it, press it, or find Loafer's own script;
-//   6. another space's profile: nothing stored there can be read.
+//   6. another space's profile: nothing stored there can be read;
+//   7. an extension without any permission asking for the pages Chromium keeps
+//      from it, or out of private windows, by their loafer:// names; and
+//      those typed in a private window (LOAF-679);
+//   8. going to another site while the site controls are open: they close, and
+//      a press meant for the site before changes nothing on this one
+//      (LOAF-680);
+//   9. code as an address: a pin or favourite with one is dropped, and one
+//      pasted into the command bar loses its "javascript:" (LOAF-682).
 //
 //   node scripts/verify-hostile-pages.mjs <chrome binary> <port>
 //
@@ -83,18 +91,27 @@ const downloaded = () => !WIN ? fs.readdirSync(DL) :
     JSON.parse(ssh(`powershell -NoProfile -Command "[Console]::OutputEncoding=[Text.Encoding]::UTF8; ConvertTo-Json -Compress @([IO.Directory]::GetFiles('${DL}') | ForEach-Object { [IO.Path]::GetFileName($_) })"`).stdout.trim() || '[]');
 fs.mkdirSync(path.join(PROFILE, 'Default'), {recursive: true});
 if (WIN) ssh(`rmdir /s /q ${DL} 2>nul & mkdir ${DL}`); else fs.mkdirSync(DL);
+const CODE = `javascript:void(new Image().src='http://caught.test/ran?address')`;
 fs.writeFileSync(path.join(PROFILE, 'Default', 'Preferences'), JSON.stringify({
   download: {default_directory: DL, prompt_for_download: false},
-  loafer: {spaces: {folders_v2: true, next_id: 5, favorites: [], next_profile_id: 2, profiles: [{id: 1, name: 'Work'}],
-    spaces: [{id: 1, name: 'Home', emoji: '', color: '#1e2b4a', folders: [], pins: []}, {id: 2, name: 'Work', emoji: '', color: '#4fb286', profile: 1, folders: [], pins: []}]}}}));
+  loafer: {spaces: {folders_v2: true, next_id: 10, favorites: [{url: CODE, title: 'Code'}, {url: 'http://fav.test/', title: 'Fav'}], next_profile_id: 2, profiles: [{id: 1, name: 'Work'}],
+    spaces: [{id: 1, name: 'Home', emoji: '', color: '#1e2b4a', folders: [], pins: [{id: 5, url: CODE, title: 'Offer', folder: 0, pos: 0}, {id: 6, url: 'http://pin.test/', title: 'Real pin', folder: 0, pos: 1}]}, {id: 2, name: 'Work', emoji: '', color: '#4fb286', profile: 1, folders: [], pins: []}]}}}));
 // An extension whose name is code: one a person was talked into adding.
 const EXT = path.join(TMP, 'ext');
 fs.mkdirSync(EXT);
 fs.writeFileSync(path.join(EXT, 'manifest.json'), JSON.stringify({manifest_version: 3, version: '1.0', name: `Ext ${RUN('ext')}`.slice(0, 70), action: {default_title: `Ext ${RUN('ext')}`}, host_permissions: ['<all_urls>']}));
+// And one that asks for nothing, and opens whatever address it's told to.
+const EXT2 = path.join(TMP, 'ext2');
+fs.mkdirSync(EXT2);
+fs.writeFileSync(path.join(EXT2, 'manifest.json'), JSON.stringify({manifest_version: 3, version: '1.0', name: 'Opener', background: {service_worker: 'opener.js'}}));
+fs.writeFileSync(path.join(EXT2, 'opener.js'), `const said = p => Promise.race([p.then(() => 'opened', e => 'refused: ' + e.message), new Promise(r => setTimeout(r, 4000, 'no answer'))]);
+  self.newTab = url => said(chrome.tabs.create({url}));
+  self.thisTab = url => said(chrome.tabs.query({active: true}).then(([t]) => chrome.tabs.update(t.id, {url})));
+  self.privately = url => said(chrome.windows.create({url, incognito: true}));`);
 const log = fs.openSync(LOG, 'w');
 const child = spawn(BIN, [
   '--ozone-platform=headless', '--no-sandbox', '--disable-gpu', '--test-type', '--disable-audio-output',
-  '--enable-features=LoaferShell', '--disable-features=OptimizationHints,MediaRouter,DisableLoadExtensionCommandLineSwitch', `--load-extension=${EXT}`, '--password-store=basic', '--loafer-no-animations',
+  '--enable-features=LoaferShell', '--disable-features=OptimizationHints,MediaRouter,DisableLoadExtensionCommandLineSwitch', `--load-extension=${EXT},${EXT2}`, '--password-store=basic', '--loafer-no-animations',
   `--user-data-dir=${PROFILE}`, `--remote-debugging-port=${PORT}`, '--no-first-run', '--no-default-browser-check', '--window-size=1400,900',
   '--autoplay-policy=no-user-gesture-required', `--host-resolver-rules=MAP *.test:80 127.0.0.1:${server.address().port}, MAP * ~NOTFOUND, EXCLUDE 127.0.0.1`,
   at('start.test'),
@@ -125,6 +142,8 @@ const targets = async () => (await (await fetch(`http://127.0.0.1:${PORT}/json/l
 const attach = async t => { const c = cdp(t.webSocketDebuggerUrl); await c.ready; c.id = t.id; return c; };
 const sb = await attach(await until(async () => (await targets()).find(t => t.url.startsWith('chrome://loafer-sidebar')), 15000));
 await until(() => sb.eval(`document.querySelectorAll('.sp').length === 2`));
+// EXT2's worker, held from the start: left alone it's gone after 30 seconds.
+const opener = await attach(await until(async () => (await targets()).find(t => t.type === 'service_worker' && t.url.endsWith('/opener.js')), 15000));
 // Stays open throughout, so the window does.
 const shopStart = await until(async () => (await targets()).find(t => t.url === at('start.test')));
 async function tab(url) {
@@ -197,7 +216,16 @@ console.log('>> code hidden in what Loafer shows');
   const became = await sb.eval(BECAME), files = downloaded();
   check(files.length === 2 && became === '', `a download's name in the downloads sheet: nothing made of it (${files.length} files${became ? `, became ${became}` : ''})`);
   const turned = await sb.eval(`document.documentElement.textContent.includes('\\u202E')`);
-  check(files.some(f => /holiday/.test(f)) && !turned && !files.some(f => f.includes('\u202E')), `a name that turns its letters round, so .exe reads as .png, doesn't keep the turn (${files.map(f => JSON.stringify(f)).find(f => /holiday/.test(f))})`);
+  // A program waits for Keep (LOAF-671), on Windows under a name that says
+  // nothing: the one it asks by, and the one it gets, are what count.
+  const asked = await until(() => sb.eval(`(() => { const row = [...document.querySelectorAll('#dl-list .dl')].find(r => /holiday/.test(r.textContent) && r.querySelector('.dl-ask'));
+      return row ? row.querySelector('.dl-name').textContent : ''; })()`), 5000) || '';
+  await sleep(1000);  // an answer given at once isn't taken
+  await sb.eval(`(() => { const row = [...document.querySelectorAll('#dl-list .dl')].find(r => /holiday/.test(r.textContent));
+      [...row?.querySelectorAll('.dl-ask') || []].find(b => b.textContent === 'Keep')?.click(); return 1; })()`);
+  const kept = await until(() => downloaded().find(f => /holiday/.test(f) && !f.endsWith('.crdownload')), 8000);
+  check(asked === 'holiday_gnp.exe' && !turned, `a name that turns its letters round, so .exe reads as .png, is asked about without the turn (${JSON.stringify(asked)})`);
+  check(kept === 'holiday_gnp.exe', `and kept without it (${JSON.stringify(kept || downloaded())})`);
   await sb.eval(`document.querySelector('#downloads').click(), 1`);
   await sleep(500);
   check(!ran.length, `none of it ran anywhere (${ran.join(', ') || 'nothing'})`);
@@ -365,6 +393,128 @@ console.log('>> another space\'s profile');
   check(own === 'who=home home who', `a site stored a cookie, a value and a database in one space (${own})`);
   check(where === at('shared.test', '/work') && same?.cookie === '' && !same.local && !same.databases && !same.heard, `in a space with its own profile the same site finds none, and hears nothing (${JSON.stringify(same)})`);
   await shut(work); await shut(home);
+}
+
+// --- 7. pages Chromium keeps from extensions and private windows --------------
+console.log('>> kept from extensions and private windows');
+const alive = async () => child.exitCode === null && !!await fetch(`http://127.0.0.1:${PORT}/json/version`).then(r => r.ok, () => false);
+{
+  await sb.eval(`document.querySelector('.sp[data-space="1"]').click(), 1`);
+  await sleep(500);
+  const page = await tab(at('shop.test'));
+  await page.send('Page.bringToFront');
+  check(await opener.eval(`newTab('loafer://version/')`) === 'opened', 'an extension may open loafer://version');
+  // chrome:// is the control: Chromium's own answer.
+  for (const [how, what, urls] of [['newTab', 'a new tab on', ['quit/', 'restart/', 'crash/']], ['thisTab', 'your tab sent to', ['crash/', 'hang/', 'kill/']],
+                                   ['privately', 'a private window on', ['settings/', 'extensions/', 'password-manager/']]]) {
+    const got = [];
+    for (const u of urls) for (const scheme of ['chrome', 'loafer']) {
+      got.push(`${scheme}://${u} ${String(await opener.eval(`${how}('${scheme}://${u}')`)).slice(0, 7)}`);
+      if (!await alive()) break;
+    }
+    check(got.length === urls.length * 2 && got.every(g => g.endsWith('refused')), `${what} ${urls.join(', ')}: refused by either name (${got.filter(g => !g.endsWith('refused')).join('; ') || 'all'})`);
+    if (!await alive()) { check(false, 'the browser is still running'); process.exit(1); }
+  }
+  opener.close();
+  // Typed in a private window's command bar.
+  const context = async id => (await br.send('Target.getTargetInfo', {targetId: id})).result?.targetInfo?.browserContextId;
+  const had = new Set((await targets()).map(t => t.id));
+  for (const type of ['rawKeyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', {type, modifiers: 10, key: 'N', code: 'KeyN', windowsVirtualKeyCode: 78, nativeVirtualKeyCode: 78});
+  const psT = await until(async () => (await targets()).find(t => !had.has(t.id) && t.url.startsWith('chrome://loafer-sidebar')));
+  check(!!psT, 'a private window opened');
+  if (psT) {
+    const ps = await attach(psT), mine = await context(psT.id);
+    await sleep(1200);
+    for (const u of ['loafer://extensions/', 'loafer://settings/', 'loafer://password-manager/']) {
+      await ps.eval(`document.querySelector('#urlopen').click(), 1`);
+      let bar = null;
+      await until(async () => { for (const t of (await targets()).filter(t => t.url.startsWith('chrome://loafer-commandbar'))) if (await context(t.id) === mine) { bar = await attach(t); return true; } });
+      await until(() => bar?.eval(`document.visibilityState === 'visible'`));
+      await sleep(600);
+      await bar?.eval(`document.getElementById('input').select()`);
+      await bar?.send('Input.insertText', {text: u});
+      await sleep(500);
+      for (const type of ['keyDown', 'keyUp']) await bar?.send('Input.dispatchKeyEvent', {type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: type === 'keyDown' ? '\r' : undefined});
+      await sleep(1200);
+      bar?.close();
+      if (!await alive()) { check(false, `${u} typed in a private window: the browser is still running`); process.exit(1); }
+      const inside = [];
+      for (const t of await targets()) if (t.type === 'page' && /^(chrome|loafer):\/\/(extensions|settings|password-manager)/.test(t.url) && await context(t.id) === mine) inside.push(t.url);
+      check(!!bar && !inside.length, `${u} typed in a private window doesn't open in it (${inside.join(', ') || 'not there'})`);
+    }
+    for (const t of await targets()) if (t.type === 'page' && !/loafer-/.test(t.url) && await context(t.id) === mine) await br.send('Target.closeTarget', {targetId: t.id});
+    ps.close();
+  }
+  for (const t of await targets()) if (t.type === 'page' && t.id !== shopStart.id && /^(chrome|loafer):\/\/(?!loafer-)/.test(t.url)) await br.send('Target.closeTarget', {targetId: t.id});
+  await shut(page);
+}
+
+// --- 8. another site under the open site controls ------------------------------
+console.log('>> another site under the open site controls');
+{
+  const page = await tab(at('good.test'));
+  await page.send('Page.bringToFront'); await sleep(700);
+  let sc = await controls();
+  const up = () => sc.eval(`document.visibilityState === 'visible'`), who = () => sc.eval(`document.querySelector('#host').textContent`);
+  const allow = `(() => { document.querySelector('#ab-row').click(); document.querySelector('#ab-seg button[data-value=allow_both]').click(); return 1; })()`;
+  await page.eval(`location.href = '/another', 1`);
+  await sleep(1200);
+  check(await up() && /good\.test/.test(await who()), `another page of the same site leaves them open (${await who()})`);
+  await page.eval(`location.href = ${JSON.stringify(at('evil.test'))}, 1`);
+  const gone = await until(async () => !await up(), 4000);
+  check(!!gone, 'another site: they close');
+  // The press that was already on its way.
+  await sc.eval(allow);
+  await sleep(800);
+  sc.close();
+  if (!gone) await sb.eval(`document.querySelector('#site-controls').click(), 1`);
+  await sleep(500);
+  sc = await controls();
+  await until(async () => (await who()) === 'evil.test', 3000);
+  const now = await sc.eval(`document.querySelector('#ab-seg button.on')?.dataset.value + ' / ' + document.querySelector('#ab-sub').textContent`);
+  check(await who() === 'evil.test' && !/^allow_both/.test(now), `a press meant for the site before changed nothing here (${await who()}: ${now})`);
+  // The control: the same press, for the site it shows.
+  await sc.eval(allow);
+  check(!!await until(() => sc.eval(`document.querySelector('#ab-seg button.on')?.dataset.value === 'allow_both'`), 3000), 'pressed for the site they show, it changes it');
+  await controlsShut(sc);
+  await shut(page);
+}
+
+// --- 9. code as an address -------------------------------------------------------
+console.log('>> code as an address');
+{
+  const rows = await sb.eval(`[...document.querySelectorAll('.pinned-list .tab .t')].map(e => e.textContent.trim()).join(', ')`);
+  const favs = await sb.eval(`document.querySelectorAll('.fav:not(.add)').length`);
+  check(/Real pin/.test(rows) && !/Offer/.test(rows), `a saved pin with code for its address is dropped, the others kept (${rows})`);
+  check(favs === 1, `a favourite the same (${favs} left of 2)`);
+  const page = await tab(at('bank.test'));
+  await page.send('Page.bringToFront');
+  for (const [text, want] of [[CODE, CODE.slice(11)], ['  JaVaScript:javascript:void(0)', 'void(0)'], ['java\nscript:void(1)', 'void(1)'], ['about javascript: links', 'about javascript: links']]) {
+    // Copied from a page and pasted, as a person talked into it would.
+    await page.eval(`(() => { document.body.innerHTML = '<textarea id="x"></textarea>'; const x = document.getElementById('x'); x.value = ${JSON.stringify(text)}; x.focus(); x.select(); return 1; })()`);
+    await page.send('Input.dispatchKeyEvent', {type: 'keyDown', modifiers: 2, key: 'c', code: 'KeyC', windowsVirtualKeyCode: 67, commands: ['copy']});
+    await sleep(300);
+    await sb.eval(`document.querySelector('#urlopen').click(), 1`);
+    let bar = null;
+    await until(async () => { for (const t of (await targets()).filter(t => t.url.startsWith('chrome://loafer-commandbar'))) { const c = await attach(t); if (await c.eval(`document.visibilityState === 'visible'`)) { bar = c; return true; } c.close(); } });
+    await sleep(700);
+    await bar?.eval(`(() => { const i = document.getElementById('input'); i.focus(); i.select(); return 1; })()`);
+    await bar?.send('Input.dispatchKeyEvent', {type: 'keyDown', modifiers: 2, key: 'v', code: 'KeyV', windowsVirtualKeyCode: 86, commands: ['paste']});
+    await sleep(500);
+    const field = await bar?.eval(`(() => { const i = document.getElementById('input'); return i.value.slice(0, i.selectionStart); })()`);
+    check(field === want, `${JSON.stringify(text.slice(0, 30))} pasted into the command bar: ${want === text ? 'as it is' : 'without its "javascript:"'} (${JSON.stringify(field)})`);
+    if (text === CODE) {
+      for (const type of ['keyDown', 'keyUp']) await bar?.send('Input.dispatchKeyEvent', {type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: type === 'keyDown' ? '\r' : undefined});
+      await sleep(900);
+      check(!ran.includes('?address'), `Enter runs nothing on the page (${ran.filter(r => r.includes('address')).join() || 'nothing'})`);
+    }
+    await bar?.eval(`document.getElementById('input').dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true})), 1`);
+    bar?.close();
+    await sleep(400);
+    await page.send('Page.navigate', {url: at('bank.test')});
+    await until(() => page.eval(`location.host === 'bank.test' && document.readyState === 'complete'`));
+  }
+  await shut(page);
 }
 
 for (const c of open) if (c !== br) c.close();

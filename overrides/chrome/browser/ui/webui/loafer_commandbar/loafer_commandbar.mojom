@@ -103,6 +103,24 @@ struct WhatsNewNote {
   string icon;
   // The Release it came in, "0.9.0"; "" while unreleased: this build's.
   string release;
+  // The setting it brought (LOAF-670), as WhatsNewSettings() takes it, and a
+  // line on it; "" for none.
+  string setting;
+  string setting_text;
+  // A button on its page, and the place in Settings it opens; "" for none.
+  string button;
+  string route;
+};
+
+// A note's setting as it is now (LOAF-670).
+struct WhatsNewSetting {
+  string key;
+  // Its name in Settings.
+  string label;
+  // A few choices, or none for a switch.
+  array<string> options;
+  // The switch on (1) or off (0), or which of the choices.
+  int32 value;
 };
 
 interface PageHandlerFactory {
@@ -154,6 +172,7 @@ interface PageHandler {
   // A command the bar offers by name, as its key runs it: "pip", the video
   // on screen into picture in picture and back (LOAF-390); "screenshot" and
   // "screenshotFull", the page as shown and the whole page (LOAF-395);
+  // "reader", its article alone, or back (LOAF-600);
   // "unloadOthers" and "unloadSpace", every tab but the one on screen and the
   // space's (LOAF-401); "checkUpdates" and "restartUpdate" (LOAF-498);
   // "reportProblem", the form for one on GitHub in a new tab (LOAF-518).
@@ -191,7 +210,7 @@ interface PageHandler {
   // Archive unused tabs after |hours|, every space's (0: never).
   QuickStartSetArchive(int32 hours);
   // The common search engines this profile has, to choose the command bar's
-  // from -- a new profile has none chosen (Alec, 2026-10-15) -- and whether
+  // from -- a new profile has none chosen (2026-10-15) -- and whether
   // the engine's suggestions as you type are on.
   // A default that isn't one of them comes back as |custom_name| and
   // |custom_url| (with %s for the words).
@@ -239,6 +258,12 @@ interface PageHandler {
   // note up to this build, for "Earlier Releases"; empty for the update's.
   WhatsNew() => (string version, string from, string chromium_line,
                  array<WhatsNewNote> notes, array<WhatsNewNote> all);
+  // The settings |keys| name, as they are now (LOAF-670): those that can be
+  // changed here -- not one this system hasn't, nor one an administrator
+  // locked.
+  WhatsNewSettings(array<string> keys) => (array<WhatsNewSetting> settings);
+  // One of them set; |value| what it is now, |ok| false if it can't be.
+  WhatsNewSet(string key, int32 value) => (bool ok, int32 value);
   // Its pages are done with: the popup closes.
   WhatsNewDone();
 };

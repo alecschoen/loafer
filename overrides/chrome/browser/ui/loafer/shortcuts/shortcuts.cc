@@ -162,18 +162,31 @@ void ResetAll() {
   }
 }
 
+std::u16string KeyText(const ui::Accelerator& key) {
+  const int f = key.key_code() - ui::VKEY_F1 + 1;
+  if (f < 1 || f > 24) {
+    return key.GetShortcutText();
+  }
+  // F1's, its last figure put right.
+  std::u16string text =
+      ui::Accelerator(ui::VKEY_F1, key.modifiers()).GetShortcutText();
+  if (!text.empty()) {
+    text.pop_back();
+  }
+  return text + base::NumberToString16(f);
+}
+
 std::u16string ShortcutText(int command_id) {
   if (std::optional<ui::Accelerator> key = GetOverride(command_id)) {
     // An empty override is a key switched off.
-    return key->key_code() != ui::VKEY_UNKNOWN ? key->GetShortcutText()
+    return key->key_code() != ui::VKEY_UNKNOWN ? KeyText(*key)
                                                : std::u16string();
   }
   // The first default with something to read: a command's first entry can
   // be a media key with none (New Tab's, before Ctrl+T).
   for (const AcceleratorMapping& m : GetDefaultAcceleratorList()) {
     if (m.command_id == command_id) {
-      std::u16string text =
-          ui::Accelerator(m.keycode, m.modifiers).GetShortcutText();
+      std::u16string text = KeyText(ui::Accelerator(m.keycode, m.modifiers));
       if (!text.empty()) {
         return text;
       }

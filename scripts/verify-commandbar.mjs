@@ -24,7 +24,9 @@
 // in place with Space -- not one that asks first -- and Enter opening
 // Settings on its row. On a gradient space the bar paints the window's
 // gradient (LOAF-216). A site search is answered by a stand-in over
-// DevTools' Fetch, so the suite reaches no one.
+// DevTools' Fetch, so the suite reaches no one. Given a tab's number, it goes
+// only to one its own list has: never from a private window to another or
+// back (LOAF-699).
 //
 //   node scripts/verify-commandbar.mjs <devtools-port> <origin> <ui-devtools-port> <dump-dir>
 // Run by verify-sidebar.sh against a launch on <origin>/json/version?cb,
@@ -736,6 +738,77 @@ function solidPng(w, h, [r, g, b]) {
   st = await until(async () => { const v = await state(); return v?.pref === false && v; });
   check(st?.pref === false, 'and off again');
   await closeSettingsWindow(s);
+}
+
+// --- a tab by its number: only the ones the bar's own list has (LOAF-699) -----
+// Asked through a second handler, as the bar's page itself would. Last: it
+// leaves a private window open.
+{
+  const pages = await new Promise(r => { const s = http.createServer((q, a) => {
+    a.writeHead(200, {'content-type': 'text/html'});
+    a.end(`<!doctype html><link rel="icon" href="data:,"><title>${q.url.slice(1)}</title>`);
+  }).listen(0, '127.0.0.1', () => r(s)); });
+  const site = `http://127.0.0.1:${pages.address().port}`;
+  const br = cdp((await (await fetch(`${base}/json/version`)).json()).webSocketDebuggerUrl); await br.ready;
+  const infos = async () => (await br.send('Target.getTargets')).result.targetInfos;
+  const at = async id => { const c = cdp((await targets()).find(t => t.id === id).webSocketDebuggerUrl); await c.ready; return c; };
+  const open = async name => {
+    const id = (await br.send('Target.createTarget', {url: `${site}/${name}`})).result.targetId;
+    await until(async () => (await infos()).find(i => i.targetId === id)?.title === name);
+    return id;
+  };
+  const one = await open('normal-one'), two = await open('normal-two');
+  const c = await at(two);
+  for (const type of ['rawKeyDown', 'keyUp']) await c.send('Input.dispatchKeyEvent', {type, modifiers: 10, key: 'N', code: 'KeyN', windowsVirtualKeyCode: 78, nativeVirtualKeyCode: 78});
+  const context = (await infos()).find(i => i.targetId === one).browserContextId;
+  const side = await until(async () => (await infos()).find(i => i.url.startsWith('chrome://loafer-sidebar') && i.browserContextId !== context), 10000);
+  check(!!side, 'a private window opened');
+  const inPrivate = i => i.browserContextId === side?.browserContextId;
+  await sleep(1500);
+  const first = (await infos()).find(i => i.type === 'page' && inPrivate(i) && !i.url.startsWith('chrome://loafer-'));
+  const p = first && await at(first.targetId);
+  await p?.send('Page.navigate', {url: `${site}/private-one`});
+  await sleep(1000);
+  await p?.send('Runtime.evaluate', {expression: `window.open('${site}/private-two', '_blank', 'noopener'), 1`, userGesture: true});
+  await sleep(1500);
+
+  const bars = {};
+  for (const kind of ['normal', 'private']) {
+    const s = kind === 'normal' ? sidebar : await at(side.targetId);
+    await s.eval(`document.querySelector('#urlopen').click(), 1`);
+    const t = await until(async () => (await infos()).find(i => i.url.startsWith('chrome://loafer-commandbar') && inPrivate(i) === (kind === 'private')));
+    bars[kind] = await at(t.targetId);
+    await sleep(800);
+    await bars[kind].eval(`(async () => { const m = await import('./loafer_commandbar.mojom-webui.js');
+        const router = new m.PageCallbackRouter(), h = new m.PageHandlerRemote();
+        m.PageHandlerFactory.getRemote().createPageHandler(router.$.bindNewPipeAndPassRemote(), h.$.bindNewPipeAndPassReceiver());
+        window.byNumber = h; return 1; })()`);
+  }
+  const list = async kind => JSON.parse(await bars[kind].eval(`window.byNumber.queryScope('tabs', '').then(r => JSON.stringify(Object.values(r)[0].map(i => ({id: i.id, title: i.title}))))`));
+  const tabs = {normal: await list('normal'), private: await list('private')};
+  const names = l => l.map(t => t.title).filter(t => /^(normal|private)-/.test(t)).sort().join();
+  check(names(tabs.normal) === 'normal-one,normal-two' && names(tabs.private) === 'private-one,private-two',
+        `@tabs lists each window's own kind (${names(tabs.normal)} / ${names(tabs.private)})`);
+  const visible = async () => {
+    const out = [];
+    for (const t of (await targets()).filter(t => t.type === 'page' && t.url.startsWith(site))) {
+      const c = cdp(t.webSocketDebuggerUrl); await c.ready;
+      if (await c.eval('document.visibilityState') === 'visible') out.push(t.title);
+      c.close();
+    }
+    return out.sort().join();
+  };
+  const start = await visible();
+  check(start === 'normal-two,private-two', `the newest of each on screen to start (${start})`);
+  for (const [from, to, title, then] of [['normal', 'private', 'private-one', start], ['private', 'normal', 'normal-one', start],
+                                         ['normal', 'normal', 'normal-one', 'normal-one,private-two'], ['private', 'private', 'private-one', 'normal-one,private-one']]) {
+    const id = tabs[to].find(t => t.title === title)?.id;
+    await bars[from].eval(`window.byNumber.openScopeItem('tabs', ${JSON.stringify(id ?? '')}, false), 1`);
+    await sleep(1200);
+    const on = await visible();
+    check(!!id && on === then, `a ${from} window's bar given the number of ${title}: ${from === to ? 'goes there' : 'stays'} (${on})`);
+  }
+  pages.close();
 }
 
 process.exit(failures ? 1 : 0);

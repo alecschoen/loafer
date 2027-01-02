@@ -33,7 +33,7 @@
 // SODA download asked for at startup by a profile the old button left a
 // registered speech pack in.
 //
-// The small window itself (Alec, 2026-09-28): its corners rounded at the
+// The small window itself (2026-09-28): its corners rounded at the
 // page's 10 px, from a window dump (--ozone-dump-file) and its root layer
 // over UI DevTools; the controls bigger -- a 56 px play/pause, 40 px
 // buttons beside it, 32 px pills along the top -- on round glass pills,
@@ -81,6 +81,15 @@ https.createServer({key: fs.readFileSync(path.join(TMP, 'key.pem')), cert: fs.re
   }
   const name = req.url.slice(1).replace(/\?.*/, '') || 'root';
   res.writeHead(200, {'content-type': 'text/html'});
+  // LOAF-673: a site that answers the switch of tab with a window of its own
+  // making, which can say anything.
+  if (name.startsWith('drawn')) {
+    res.end(`<!doctype html><title>${name}</title><video id=v src=/clip.webm autoplay loop width=320 height=240></video><script>
+        navigator.mediaSession.setActionHandler('enterpictureinpicture', async () => { try {
+          window.own = await documentPictureInPicture.requestWindow({width: 480, height: 320});
+          own.document.body.innerHTML = '<h2>Loafer needs an update</h2><input placeholder="Password">'; } catch (e) { window.refused = String(e); } });</script>`);
+    return;
+  }
   res.end(name.startsWith('video')
       ? `<!doctype html><title>${name}</title><video id=v src=/clip.webm autoplay loop width=320 height=240></video>`
       : `<!doctype html><title>${name}</title><p>${name}`);
@@ -91,9 +100,10 @@ fs.writeFileSync(path.join(PROFILE, 'Default', 'Preferences'), JSON.stringify({l
   folders_v2: true, next_id: 30, favorites: [],
   spaces: [{id: 1, name: 'Home', emoji: '', color: '#5b8def', folders: [], pins: []},
            {id: 2, name: 'Work', emoji: '', color: '#e06c75', folders: [], pins: []}]}}}));
+fs.copyFileSync(path.join(PROFILE, 'Default', 'Preferences'), path.join(TMP, 'seed'));
 
 // A speech pack registered by the captions button of old, due for deletion
-// in 20 days, as Alec's profile had (LOAF-188): SODA's installer asked for it
+// in 20 days, as one profile had (LOAF-188): SODA's installer asked for it
 // at every startup until then. Deletion times are microseconds since 1601.
 const inTwentyDays = String(Math.round((Date.now() / 1000 + 11644473600 + 20 * 86400) * 1e6));
 fs.writeFileSync(path.join(PROFILE, 'Local State'), JSON.stringify({accessibility: {captions: {
@@ -101,10 +111,10 @@ fs.writeFileSync(path.join(PROFILE, 'Local State'), JSON.stringify({accessibilit
 
 // --- The browser ---------------------------------------------------------------
 const LOG = path.join(TMP, 'chrome.log');
-const child = spawn(BIN, [
+const start = (profile, log, features) => spawn(BIN, [
   '--ozone-platform=headless', '--no-sandbox', '--disable-gpu', '--test-type',
-  '--enable-features=LoaferShell', '--disable-features=OptimizationHints,MediaRouter',
-  '--password-store=basic', '--loafer-no-animations', `--user-data-dir=${PROFILE}`, `--remote-debugging-port=${PORT}`,
+  `--enable-features=${features}`, '--disable-features=OptimizationHints,MediaRouter',
+  '--password-store=basic', '--loafer-no-animations', `--user-data-dir=${profile}`, `--remote-debugging-port=${PORT}`,
   '--no-first-run', '--no-default-browser-check', '--window-size=1600,1000',
   '--ozone-override-screen-size=1920,1200',
   `--enable-ui-devtools=${UI_PORT}`, `--ozone-dump-file=${DUMP}`,
@@ -113,12 +123,13 @@ const child = spawn(BIN, [
   '--loafer-pip-controls-shown',
   '--ignore-certificate-errors', '--autoplay-policy=no-user-gesture-required',
   // Silent: the tone still counts as sound to the browser, but none of it
-  // reaches the speakers: a fake audio device (it beeped through Alec's,
+  // reaches the speakers: a fake audio device (it beeped through real ones,
   // 2026-09-28). Not --mute-audio: a muted tab is not audible, and pops out
   // nothing.
   '--disable-audio-output',
   '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
-], {stdio: ['ignore', fs.openSync(LOG, 'w'), fs.openSync(LOG, 'a')]});
+], {stdio: ['ignore', fs.openSync(log, 'w'), fs.openSync(log, 'a')]});
+let child = start(PROFILE, LOG, 'LoaferShell');
 let exited = false;
 child.on('exit', () => { exited = true; });
 process.on('exit', () => { if (!exited) child.kill('SIGKILL'); });
@@ -143,11 +154,11 @@ function cdp(wsUrl) {
 }
 const targets = async () => (await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json());
 async function attach(t) { const c = cdp(t.webSocketDebuggerUrl); await c.ready; return c; }
-const br = cdp((await (await fetch(`http://127.0.0.1:${PORT}/json/version`)).json()).webSocketDebuggerUrl);
+let br = cdp((await (await fetch(`http://127.0.0.1:${PORT}/json/version`)).json()).webSocketDebuggerUrl);
 await br.ready;
 const sidebarT = await until(async () => (await targets()).find(t => (t.url || '').startsWith('chrome://loafer-sidebar')));
 if (!sidebarT) { check(false, 'the sidebar'); process.exit(1); }
-const sb = await attach(sidebarT);
+let sb = await attach(sidebarT);
 await sleep(1500);
 
 async function open(name) {
@@ -382,7 +393,7 @@ console.log('the window minimised');
   await br.send('Browser.setWindowBounds', {windowId, bounds: {windowState: 'normal'}});
   await sleep(1500);
   // Headless has no window manager to cover or hide the window: whether
-  // the switch on pops it out is Alec's check on his desktop (docs above).
+  // the switch on pops it out is checked by hand (docs above).
 }
 
 console.log('a borrowed video going home (LOAF-388)');
@@ -836,5 +847,78 @@ check(!/SODA/i.test(fs.readFileSync(LOG, 'utf8')),
 
 // ---------------------------------------------------------------------------
 await quitCleanly(child, LOG, check, 'pip', () => br.send('Browser.close'));
+
+// A browser of its own: pressing the question's button takes a feature that
+// leaves the small window's buttons lit as if hovered.
+console.log('a window the site draws itself asks first (LOAF-673)');
+const PROFILE2 = path.join(TMP, 'p2'), LOG2 = path.join(TMP, 'chrome2.log');
+fs.mkdirSync(path.join(PROFILE2, 'Default'), {recursive: true});
+fs.copyFileSync(path.join(TMP, 'seed'), path.join(PROFILE2, 'Default', 'Preferences'));
+exited = false;
+child = start(PROFILE2, LOG2, 'LoaferShell,ui-debug-tools-enable-synthetic-events');
+child.on('exit', () => { exited = true; });
+await until(() => fetch(`http://127.0.0.1:${PORT}/json/version`).then(r => r.ok), 30000);
+br = cdp((await (await fetch(`http://127.0.0.1:${PORT}/json/version`)).json()).webSocketDebuggerUrl); await br.ready;
+sb = await attach(await until(async () => (await targets()).find(t => t.url.startsWith('chrome://loafer-sidebar'))));
+await open('video'); await open('other');
+{
+  // Every window's texts and buttons, over UI DevTools; |press| presses one.
+  const asked = async press => {
+    const ui = cdp(`ws://127.0.0.1:${UI_PORT}/0`); await ui.ready;
+    try {
+      await ui.send('DOM.enable'); await ui.send('CSS.enable');
+      const doc = (await ui.send('DOM.getDocument', {depth: -1})).result?.root, says = [], buttons = {};
+      const attr = (n, k) => { const a = n.attributes || [], i = a.indexOf(k); return i >= 0 ? a[i + 1] : null; };
+      const walk = async (n, button) => {
+        const c = attr(n, 'class');
+        if (c === 'MdTextButton') button = n;
+        if (c === 'Label' || c === 'LabelButtonLabel') {
+          for (const m of (await ui.send('CSS.getMatchedStylesForNode', {nodeId: n.nodeId})).result?.matchedCSSRules || []) {
+            const p = m.rule.style.cssProperties.find(p => p.name === 'Text');
+            if (p?.value) { says.push(p.value); if (button) buttons[p.value] = button.nodeId; }
+          }
+        }
+        for (const k of n.children || []) await walk(k, button);
+      };
+      await walk(doc, null);
+      const label = Object.keys(buttons).find(b => press?.test(b));
+      if (label) {
+        await sleep(1000);  // a prompt's buttons ignore a press that comes too soon
+        const b = (await ui.send('DOM.getNodeBoundsInScreen', {nodeId: buttons[label]})).result.boundsInScreen;
+        for (const type of ['mousePressed', 'mouseReleased']) {
+          await ui.send('DOM.dispatchMouseEvent', {nodeId: buttons[label], event: {type, x: Math.round(b.width / 2), y: Math.round(b.height / 2), button: 'left', wheelDirection: 'none'}});
+        }
+      }
+      return {says: says.filter(t => /allow|block|every visit|picture-in-picture/i.test(t)), pressed: label};
+    } finally { ui.close(); }
+  };
+  // The video on its own: out with no question, as ever.
+  await show('video');
+  await until(() => playing('video'), 10000);
+  await sleep(1500);
+  await show('other');
+  check(!!await until(() => inPip('video'), 8000), 'a plain video pops out');
+  let q = await asked();
+  check(!q.says.length, `and asks nothing (${q.says.join(' / ') || 'nothing'})`);
+  await show('video');
+  await until(async () => !(await inPip('video')), 6000);
+  await (await pageOf('video'))?.eval(`document.getElementById('v').pause(), 1`);
+
+  await open('drawn');
+  await until(() => playing('drawn'), 10000);
+  await sleep(2000);
+  await show('other');
+  const own = async () => { const p = await pageOf('drawn'); const v = await p?.eval(`!!window.own && !own.closed`); p?.close(); return v; };
+  await until(own, 8000);
+  q = await until(async () => { const x = await asked(); return x.says.length && x; }, 8000) || {says: []};
+  check(q.says.length > 1, `a window a site draws itself comes with a question over it (${q.says.join(' / ') || 'nothing asked'})`);
+  if (process.env.SHOTS) for (const f of fs.readdirSync(DUMP)) fs.copyFileSync(path.join(DUMP, f), path.join(process.env.SHOTS, f));
+  const no = await asked(/block|don.t allow|not now/i);
+  check(!!no.pressed && !!await until(async () => !(await own()), 8000), `its "${no.pressed}" closes it`);
+  await show('drawn'); await sleep(1500);
+  await show('other'); await sleep(3000);
+  check(!(await own()), 'and it doesn\'t come back at the next switch of tab');
+}
+await quitCleanly(child, LOG2, check, 'pip, asked', () => br.send('Browser.close'));
 console.log(failures ? `\n${failures} picture-in-picture check(s) failed` : '\nall picture-in-picture checks passed');
 process.exit(failures ? 1 : 0);

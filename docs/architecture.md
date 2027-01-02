@@ -102,7 +102,7 @@ All in `overrides/chrome/browser/ui/loafer/`, unless a path is given.
 | Themes | The one list of themes, and Chromium's menus and dialogs in a space's colours | `overrides/chrome/browser/ui/color/`; the ones people make, `shell/own_themes` |
 | Shortcuts | The keys people changed, laid over Chromium's own | `shortcuts/` |
 | Ad blocker | Checks what a page asks for against its lists, hides what is left of the ads, and keeps the lists current | `adblock/`; the part inside the page, `overrides/chrome/renderer/loafer/` |
-| Cancelled certificates | Keeps Mozilla's list of them, checks its signature, and has a site whose certificate is on it refused | `certs/`; the check itself, `overrides/net/cert/`; the copy on GitHub, `server/cancelled-certificates/` |
+| Cancelled certificates | Keeps Mozilla's two lists of them, checks their signatures, and has a site refused whose certificate, or an authority's behind it, is on one | `certs/`; the check itself, `overrides/net/cert/`; the copy on GitHub, `server/cancelled-certificates/` |
 | Secure DNS | The names that skip it, and "Retry without private DNS" | `dns/` |
 | Sync | The device's key, the paired devices, and merging what arrives | `sync/`; the meeting point, `server/sync/` |
 | Export and import | A profile as one file, for another device | `data/` |
@@ -118,7 +118,9 @@ All in `overrides/chrome/browser/ui/loafer/`, unless a path is given.
 - **A space's profile isn't a Chromium profile.** It is a separate store for
   cookies, site data and logins inside the same one. History, saved passwords,
   autofill and site settings are shared by all spaces. A tab can't change its
-  store, so moving it to a space with another profile reopens it.
+  store, so moving it to a space with another profile reopens it. A
+  notification's id names the store it came from, so a press finds its way
+  back.
 - **Sync's page does the talking, the service decides.** The hidden page
   connects to the other device. The service holds the key, signs, checks the
   other side, and chooses what is sent and what is accepted.
@@ -129,7 +131,7 @@ All in `overrides/chrome/browser/ui/loafer/`, unless a path is given.
 |---|---|
 | **The profile** (`Preferences`) | Spaces, pins, folders and favourites; the ad blocker's switch and its choice for each site; sync's devices and what it sends |
 | **The whole browser** (`Local State`) | Window look, theme and font, themes people made, shortcuts, how updates are checked for, the Widevine choice, names that skip secure DNS, the switch for cancelled certificates |
-| **A folder beside them** (`Loafer Certificates`) | Mozilla's list of cancelled certificates; switched off, it is deleted |
+| **A folder beside them** (`Loafer Certificates`) | Mozilla's lists of cancelled certificates; switched off, they are deleted |
 | **Chromium's session files** | The open tabs, each with its space and pin, so they come back after a restart |
 | **Chromium's own files** | History, cookies, passwords, bookmarks |
 

@@ -60,9 +60,8 @@ html.pv .tab.active .acts .x {
   opacity: 1;
 }
 
-html.pv .wn-time {
+html.pv .dl-line {
   width: 64%;
-  animation: none;
 }
 
 html.pv .ctx {

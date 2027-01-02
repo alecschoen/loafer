@@ -23,6 +23,10 @@ rust_static_library("adblock_rust") {
 # include check is off; the deps below are the generated headers it needs.
 source_set("adblock") {
   sources = [
+    # Whose address a check's stand-in may have (LOAF-698): here, as this is
+    # built everywhere; the updates and the certificate lists use it too.
+    "../stand_in.cc",
+    "../stand_in.h",
     "adblock_cosmetic.cc",
     "adblock_cosmetic.h",
     "adblock_factory.cc",

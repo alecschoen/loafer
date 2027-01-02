@@ -1,0 +1,36 @@
+--- a/content/browser/file_system_access/file_system_access_safe_move_helper.cc
++++ b/content/browser/file_system_access/file_system_access_safe_move_helper.cc
+@@ -34,6 +34,10 @@
+ #include "storage/browser/file_system/file_system_operation_runner.h"
+ #include "storage/common/file_system/file_system_util.h"
+ 
++#if BUILDFLAG(IS_WIN)
++#include "components/services/quarantine/quarantine.h"
++#endif
++
+ namespace content {
+ 
+ namespace {
+@@ -263,6 +267,22 @@
+ void FileSystemAccessSafeMoveHelper::DidFileSkipQuarantine(
+     base::File::Error result) {
+   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
++#if BUILDFLAG(IS_WIN)
++  // Loafer (LOAF-671): Windows' mark, as on a download.
++  if (result == base::File::FILE_OK && RequireQuarantine() &&
++      dest_url().type() == storage::kFileSystemTypeLocal) {
++    base::ThreadPool::PostTaskAndReply(
++        FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
++        base::BindOnce(
++            [](const base::FilePath& path) {
++              quarantine::SetInternetZoneIdentifierDirectly(path, GURL(),
++                                                            GURL());
++            },
++            dest_url().path()),
++        base::BindOnce(std::move(callback_), file_system_access_error::Ok()));
++    return;
++  }
++#endif
+   std::move(callback_).Run(file_system_access_error::FromFileError(result));
+ }
+ 

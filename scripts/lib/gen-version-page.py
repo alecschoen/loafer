@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""loafer://version in Loafer's look (LOAF-308; Alec's pick, "B, everything
+"""loafer://version in Loafer's look (LOAF-308; the maintainer's pick, "B, everything
 shown", from the mockups).
 
   gen-version-page.py <chromium work tree>

@@ -1,0 +1,41 @@
+--- a/extensions/browser/extension_registrar.cc
++++ b/extensions/browser/extension_registrar.cc
+@@ -893,10 +893,38 @@
+ 
+ void ExtensionRegistrar::OnBlocklistStateRemoved(
+     const std::string& extension_id) {
++  // Loafer (LOAF-675): back, for the store's own marks.
++  if (blocklist_prefs::IsExtensionBlocklisted(extension_id, extension_prefs_)) {
++    return;
++  }
++
++  // Clear acknowledged state.
++  blocklist_prefs::RemoveAcknowledgedBlocklistState(
++      extension_id, BitMapBlocklistState::BLOCKLISTED_MALWARE,
++      extension_prefs_);
++
++  scoped_refptr<const Extension> extension =
++      registry_->blocklisted_extensions().GetByID(extension_id);
++  if (!extension) {
++    return;
++  }
++  registry_->RemoveBlocklisted(extension_id);
++  AddExtension(extension.get());
+ }
+ 
+ void ExtensionRegistrar::OnBlocklistStateAdded(
+     const std::string& extension_id) {
++  // Loafer (LOAF-675): back, for the store's own marks.
++  DCHECK(
++      blocklist_prefs::IsExtensionBlocklisted(extension_id, extension_prefs_));
++  scoped_refptr<const Extension> extension =
++      registry_->GetInstalledExtension(extension_id);
++  if (!extension ||
++      registry_->blocklisted_extensions().Contains(extension_id)) {
++    return;
++  }
++  registry_->AddBlocklisted(extension);
++  RemoveExtension(extension_id, UnloadedExtensionReason::BLOCKLIST);
+ }
+ 
+ void ExtensionRegistrar::OnGreylistStateRemoved(

@@ -39,6 +39,22 @@ inline GURL BrandInternalUrl(const GURL& url) {
   return url.ReplaceComponents(replacements);
 }
 
+// The way back, for a check made before the navigation's own rewrite
+// (HandleProductSchemeRewrite, gen-scheme.py, which does the same):
+// loafer://x -> chrome://x. A check that knows only chrome:// let the same
+// page through under its other name (LOAF-679).
+inline GURL InternalUrlFromBranded(const GURL& url) {
+  if (!url.SchemeIs(kProductInternalScheme)) {
+    return url;
+  }
+  GURL::Replacements replacements;
+  replacements.SetSchemeStr(kChromeInternalScheme);
+  if (url.host() == "history") {
+    replacements.SetHostStr("loafer-history");
+  }
+  return url.ReplaceComponents(replacements);
+}
+
 // In-place variant for already formatted text whose first characters are the
 // scheme of |url|. Offset-neutral by the static_assert above.
 inline void BrandInternalSchemeText(const GURL& url, std::u16string* text) {

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The Rust crates Loafer adds to Chromium (LOAF-381: adblock-rust and its
-# dependencies), brought in with Chromium's own tool, gnrt, as Alec chose
+# dependencies), brought in with Chromium's own tool, gnrt, as the maintainer chose
 # (option A, 2026-10-27): nothing of them is kept in Loafer's repository but
 # the settings (scripts/lib/gen-crates.py) and three patches to the crates
 # (overrides/third_party/rust/chromium_crates_io/patches/: two upstream

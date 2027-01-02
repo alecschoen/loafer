@@ -3,7 +3,7 @@
 // bubbles take the sidebar's text colour as it is -- the space's own "light"
 // or "dark", or for "auto" the sidebar's rule on its colour -- rather than a
 // colour pushed to 4.5:1, which turned white on a mid blue near-black beside
-// a white-text sidebar (LOAF-131's rule, dropped at Alec's choice).
+// a white-text sidebar (LOAF-131's rule, dropped at the maintainer's choice).
 // The popup is a real one that needs no network: the Widevine offer a page
 // gets while Widevine is off (verify-widevine-prompt.mjs). Its title's colour
 // is read from the headless window dump.

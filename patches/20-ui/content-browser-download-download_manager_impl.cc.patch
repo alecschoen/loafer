@@ -1,0 +1,15 @@
+--- a/content/browser/download/download_manager_impl.cc
++++ b/content/browser/download/download_manager_impl.cc
+@@ -1303,9 +1303,10 @@
+   download::RecordDownloadCountWithSource(
+       download::DownloadCountTypes::DOWNLOAD_TRIGGERED_COUNT,
+       params->download_source());
++  // Loafer (LOAF-681): a Retry names the storage; else the page's.
++  const std::string loafer_data = params->loafer_embedder_download_data();
+   BeginDownloadInternal(std::move(params), std::move(blob_url_loader_factory),
+-                        /*is_new_download=*/true,
+-                        /*serialized_embedder_download_data=*/std::string());
++                        /*is_new_download=*/true, loafer_data);
+ }
+ 
+ void DownloadManagerImpl::AddObserver(Observer* observer) {

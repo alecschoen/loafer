@@ -1,0 +1,63 @@
+--- a/extensions/browser/updater/safe_manifest_parser.cc
++++ b/extensions/browser/updater/safe_manifest_parser.cc
+@@ -37,7 +37,8 @@
+ bool ParseSingleAppTag(const base::Value& app_element,
+                        const std::string& xml_namespace,
+                        UpdateManifestResult* result,
+-                       int* prodversionmin_count) {
++                       int* prodversionmin_count,
++                       bool from_store) {
+   // Read the extension id.
+   result->extension_id = GetXmlElementAttribute(app_element, "appid");
+   if (result->extension_id.empty()) {
+@@ -74,6 +75,17 @@
+   const base::Value* updatecheck =
+       data_decoder::GetXmlElementChildWithTag(app_element, updatecheck_name);
+ 
++  // Loafer (LOAF-675): beside an update as well as beside "noupdate".
++  if (from_store) {
++    const auto marked = [&](const char* name) {
++      return GetXmlElementAttribute(*updatecheck, name) == "true";
++    };
++    result->loafer_marks = LoaferStoreMarks{
++        .malware = marked("_malware"),
++        .policy_violation = marked("_policy_violation"),
++        .potentially_unwanted = marked("_potentially_uws")};
++  }
++
+   result->status = GetXmlElementAttribute(*updatecheck, "status");
+   if (result->status == "noupdate") {
+     result->info = GetXmlElementAttribute(*updatecheck, "info");
+@@ -162,6 +174,7 @@
+ }
+ 
+ void ParseXmlDone(ParseUpdateManifestCallback callback,
++                  bool from_store,
+                   data_decoder::DataDecoder::ValueOrError result) {
+   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+   std::string gupdate_ns;
+@@ -224,7 +237,7 @@
+   for (const auto* app : apps) {
+     UpdateManifestResult manifest_result;
+     ParseSingleAppTag(*app, gupdate_ns, &manifest_result,
+-                      &prodversionmin_count);
++                      &prodversionmin_count, from_store);
+     results->update_list.push_back(manifest_result);
+   }
+   // Parsing error corresponding to each extension are stored in the results.
+@@ -270,12 +283,13 @@
+ }
+ 
+ void ParseUpdateManifest(const std::string& xml,
+-                         ParseUpdateManifestCallback callback) {
++                         ParseUpdateManifestCallback callback,
++                         bool from_store) {
+   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+   DCHECK(callback);
+   data_decoder::DataDecoder::ParseXmlIsolated(
+       xml, data_decoder::mojom::XmlParser::WhitespaceBehavior::kIgnore,
+-      base::BindOnce(&ParseXmlDone, std::move(callback)));
++      base::BindOnce(&ParseXmlDone, std::move(callback), from_store));
+ }
+ 
+ }  // namespace extensions

@@ -51,7 +51,7 @@ scripts/               sync · build · run · upgrade · generators · verify-*
   watch/                 Chromium bugs re-tested on each upgrade
 packaging/             the desktop entry and the Arch package
 server/sync/           the sync meeting point, a small server you can run yourself
-server/cancelled-certificates/  the job that copies Mozilla's list to GitHub
+server/cancelled-certificates/  the job that copies Mozilla's lists to GitHub
 brand/                 mark development, the asset renderer, and its proofs
 docs/                  how to build and test, and the reasoning behind the decisions
 ```
@@ -219,6 +219,15 @@ change one there and here together, then run it.
   in the *old* binary: quit it fully before relaunching after a build, or
   you test the previous build -- and never rebuild out/Dev under a running
   one.
+- **Debugging over DevTools** (`--remote-debugging-port` or `-pipe`) needs a
+  profile folder of its own, `--user-data-dir=<folder>`: on the default one,
+  `~/.config/loafer`, Loafer says so on stderr and opens nothing, as Chrome
+  does (LOAF-697). The same goes for the daily `~/.local/share/loafer-dev`.
+- **The switches that point a check at its own server**
+  (`--loafer-update-url`, `--loafer-certs-url`, `--loafer-adblock-lists-url`)
+  take http or https on localhost, 127.x.x.x or [::1], in every build; any
+  other address is as if not given, and so is the key or root that goes with
+  it (LOAF-698).
 
 ## Memory and leaks
 

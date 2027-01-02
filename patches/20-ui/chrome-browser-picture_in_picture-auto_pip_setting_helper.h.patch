@@ -1,0 +1,12 @@
+--- a/chrome/browser/picture_in_picture/auto_pip_setting_helper.h
++++ b/chrome/browser/picture_in_picture/auto_pip_setting_helper.h
+@@ -117,7 +117,8 @@
+       media::PictureInPictureEventsInfo::AutoPipReason auto_pip_reason,
+       std::optional<ukm::SourceId> source_id,
+       views::View* anchor_view,
+-      views::BubbleBorder::Arrow arrow);
++      views::BubbleBorder::Arrow arrow,
++      bool loafer_own_window = false);
+ #endif  // !BUILDFLAG(IS_ANDROID)
+ 
+   // Called by the AutoPictureInPictureTabHelper when automatic

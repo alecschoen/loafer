@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Windows' frame in Loafer's window (LOAF-471, Alec's option B).
+"""Windows' frame in Loafer's window (LOAF-471, the maintainer's option B).
 
   win/gen-frame.py <chromium work tree>
 
@@ -18,7 +18,7 @@ offset under the strip is common code (gen-shell.py 12f, 19).
   - browser_frame_view_win.cc, a website's popup (LOAF-481): Loafer's bar
     with no title bar of Windows', its buttons at the bar's right end.
   - windows_caption_button.cc: close hovers with the same soft tint as
-    minimise and maximise, not Windows' red (Alec, 2026-12-01, LOAF-481).
+    minimise and maximise, not Windows' red (2026-12-01, LOAF-481).
   - browser_caption_button_container_win.cc: the buttons paint to a layer
     of their own, see-through, so they draw above BrowserView's -- as
     upstream does for window controls overlay.
@@ -323,7 +323,7 @@ def main():
          "browser_caption_button_container_win.cc: AddedToWidget")
 
     # --- close hovers soft, as the other two do (LOAF-481) ---------------------
-    # Alec, 2026-12-01, after a hover test of both on the mockups: Windows'
+    # 2026-12-01, after a hover test of both on the mockups: Windows'
     # red on close spoilt the space's colours; the glyph's own colour at 10%
     # (20% pressed), as minimise and maximise, and the glyph keeps its colour.
     wcb = frame + "/windows_caption_button.cc"
@@ -368,13 +368,12 @@ def main():
          '      "loafer_caption_strip_win.cc",\n'
          '      "loafer_caption_strip_win.h",\n'
          '\n'
-         '      # Loafer (LOAF-481): Windows\' buttons for the Settings window.\n'
+         '      # Loafer (LOAF-481, LOAF-669): the Settings window\'s border, and\n'
+         '      # Windows\' buttons for it.\n'
+         '      "loafer_settings_host_win.cc",\n'
+         '      "loafer_settings_host_win.h",\n'
          '      "loafer_window_buttons_win.cc",\n'
          '      "loafer_window_buttons_win.h",\n'
-         '\n'
-         '      # Loafer (LOAF-662): the edges of a see-through window.\n'
-         '      "loafer_window_resizer_win.cc",\n'
-         '      "loafer_window_resizer_win.h",\n'
          '    ]\n',
          "frame BUILD.gn: the strip")
     edit(gn,

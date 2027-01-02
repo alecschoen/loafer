@@ -5,7 +5,7 @@
 // explains and asks for one, and nothing connects. The browser's side:
 // loafer::sync::SyncService.
 //
-// Laid out as Alec picked (LOAF-436, "B"): a short card -- the switch and
+// Laid out as the maintainer picked (LOAF-436, "B"): a short card -- the switch and
 // status, the paired devices with what their last sync brought, pairing,
 // the buttons -- and two pages of their own: "What syncs" and "Meeting
 // point and home network". Pairing ends by choosing whose setup to keep,

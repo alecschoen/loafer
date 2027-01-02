@@ -243,7 +243,8 @@ def main():
          "  }\n",
          "pdf_viewer.ts: the well's colour")
 
-    # --- The PDF viewer's layout (LOAF-261, Alec's 1B with T1) -----------
+    # --- The PDF viewer's layout (LOAF-261, the maintainer's 1B with T1)
+    # -----------
     viewer_layout(pdf)
 
     # --- The pages' drop shadow, soft on the page's colour (LOAF-261) -----
@@ -336,7 +337,8 @@ def main():
          'body,\n',
          "plugin_response_writer.cc: the viewer's colour scheme")
 
-    # --- Print preview's frame and look (LOAF-255, Alec's 3A) ------------
+    # --- Print preview's frame and look (LOAF-255, the maintainer's 3A)
+    # ------------
     print_preview_frame(root)
     print_preview_look(pp)
 

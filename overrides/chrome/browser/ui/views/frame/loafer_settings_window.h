@@ -1,9 +1,10 @@
 // Loafer: the Settings window (LOAF-92, LOAF-190). Loafer's own Settings
-// page in a window of its own, as Arc's is (Alec, 2026-09-29): no sidebar,
+// page in a window of its own, as Arc's is (2026-09-29): no sidebar,
 // no tabs, no frame -- the page draws the window, in the colours of the
 // space it was opened from, its buttons and its drag strip included, as the
 // sidebar draws its own. One per profile. On Windows its buttons are
-// Windows' own, drawn natively over the card's top right (LOAF-481).
+// Windows' own, drawn natively over the card's top right (LOAF-481), and so
+// are its border, corners and shadow (LOAF-669).
 #ifndef CHROME_BROWSER_UI_VIEWS_FRAME_LOAFER_SETTINGS_WINDOW_H_
 #define CHROME_BROWSER_UI_VIEWS_FRAME_LOAFER_SETTINGS_WINDOW_H_
 
@@ -38,7 +39,6 @@ class Widget;
 class LoaferSettingsWebView;
 #if BUILDFLAG(IS_WIN)
 class LoaferWindowButtons;
-class LoaferWindowResizer;
 #endif
 
 class LoaferSettingsWindow : public views::WidgetDelegate,
@@ -81,7 +81,8 @@ class LoaferSettingsWindow : public views::WidgetDelegate,
   void SetMaximizedCallback(base::RepeatingCallback<void(bool)> callback);
   bool IsMaximized() const;
   // The see-through margin round the page's card, where it draws its shadow
-  // (LOAF-204), in DIPs: 0 maximised, or where windows can't be see-through.
+  // (LOAF-204), in DIPs: 0 maximised, on Windows (LOAF-669), or where windows
+  // can't be see-through.
   int ShadowMargin() const;
 
   // The page has its space's colours (LOAF-407): a window opening shows now.
@@ -114,7 +115,6 @@ class LoaferSettingsWindow : public views::WidgetDelegate,
   // The width of the resize edge round the window, in DIPs: inside the
   // card, and as far again out into its shadow.
   static constexpr int kResizeEdge = 6;
-  static constexpr int kCornerRadius = 12;
   // The shadow's room round the card (LOAF-204), in DIPs. The page's
   // box-shadow reaches no further: settings.css keeps inside it.
   static constexpr int kShadow = 36;
@@ -151,11 +151,7 @@ class LoaferSettingsWindow : public views::WidgetDelegate,
   raw_ptr<LoaferSettingsWebView> web_view_ = nullptr;
 #if BUILDFLAG(IS_WIN)
   // Over the card's top right, above the page (LOAF-481).
-  raw_ptr<views::View> root_ = nullptr;
   raw_ptr<LoaferWindowButtons> buttons_ = nullptr;
-  // Pulls the window by its edges, which Windows won't (LOAF-662). Goes
-  // before the widget does.
-  std::unique_ptr<LoaferWindowResizer> resizer_;
 #endif
   base::RepeatingClosure opener_changed_;
   base::RepeatingCallback<void(const std::string&)> route_changed_;

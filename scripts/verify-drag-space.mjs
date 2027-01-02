@@ -228,7 +228,7 @@ check(await until(async () => (await today()).some(t => t.endsWith('?link'))), `
 check((await space()) === 'Two', `and Two stays (${await space()})`);
 
 // A link held on a space's icon until it switches, then let go there -- no
-// drop and no leave reach the page, as in Alec's test -- ends when the
+// drop and no leave reach the page, as in a test -- ends when the
 // pointer moves again: its slot and marks go, and the window goes back.
 await switchTo('One');
 const icon3 = await sb.eval(`(() => { const b = [...document.querySelectorAll('#spaces .sp')].find(b => b.title === 'Three').getBoundingClientRect();

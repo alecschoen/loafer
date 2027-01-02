@@ -387,10 +387,16 @@ source_set("loafer_sidebar_ui") {
 
     # 2b. the wrapper host view and the rest join core's desktop sources.
     anchor = '      "repost_form_warning_controller.cc",\n    ]\n'
-    add = ('      "loafer/data/loafer_profile_transfer.cc",\n'
+    add = ('      "loafer/data/import_privacy.cc",\n'
+           '      "loafer/data/import_privacy.h",\n'
+           '      "loafer/data/kept_sites.cc",\n'
+           '      "loafer/data/kept_sites.h",\n'
+           '      "loafer/data/loafer_profile_transfer.cc",\n'
            '      "loafer/data/loafer_profile_transfer.h",\n'
            '      "loafer/extensions/extension_access_prompt.cc",\n'
            '      "loafer/extensions/extension_access_prompt.h",\n'
+           '      "loafer/extensions/malware_notice.cc",\n'
+           '      "loafer/extensions/malware_notice.h",\n'
            '      "loafer/search/site_searches.cc",\n'
            '      "loafer/search/site_searches.h",\n'
            '      "loafer/shell/blocked_pages.cc",\n'
@@ -415,6 +421,8 @@ source_set("loafer_sidebar_ui") {
            '      "loafer/shell/space_pattern.h",\n'
            '      "loafer/shell/link_window.cc",\n'
            '      "loafer/shell/link_window.h",\n'
+           '      "loafer/shell/copy_link.cc",\n'
+           '      "loafer/shell/copy_link.h",\n'
            '      "loafer/widevine/widevine_prompt.cc",\n'
            '      "loafer/widevine/widevine_prompt.h",\n'
            '      "loafer/shell/placeholder_tab.cc",\n'
@@ -469,6 +477,10 @@ source_set("loafer_sidebar_ui") {
            '      "loafer/sync/sync_lan.h",\n'
            '      "loafer/adblock/tracker_warning.cc",\n'
            '      "loafer/adblock/tracker_warning.h",\n'
+           '      "loafer/shell/reader.cc",\n'
+           '      "loafer/shell/reader.h",\n'
+           '      "loafer/shell/recognise.cc",\n'
+           '      "loafer/shell/recognise.h",\n'
            '      "loafer/sync/own_themes_sync.cc",\n'
            '      "loafer/sync/own_themes_sync.h",\n'
            '      "loafer/sync/sync_parts.cc",\n'
@@ -497,6 +509,7 @@ source_set("loafer_sidebar_ui") {
                        "    deps += [\n"
                        '      "//chrome/browser/ui/loafer/adblock:adblock_rust",\n'
                        '      "//chrome/browser/ui/loafer/adblock:lists",\n'
+                       '      "//chrome/browser/resources/loafer_reader:resources",\n'
                        '      "//components/os_crypt/async/browser",\n'
                        '      "//components/os_crypt/async/common",\n'
                        "    ]\n" + anchor,
@@ -536,6 +549,7 @@ source_set("loafer_sidebar_ui") {
     print("   " + edit(root + "/chrome/browser/resources/BUILD.gn",
                        anchor,
                        '"loafer_commandbar:resources",\n    "loafer_history:resources",\n'
+                       '    "loafer_reader:resources",\n'
                        '    "loafer_settings:resources",\n'
                        '    "loafer_sidebar:resources",\n'
                        '    "loafer_sitecontrols:resources",\n    "loafer_sync:resources",\n    ' + anchor,
@@ -547,6 +561,7 @@ source_set("loafer_sidebar_ui") {
                        anchor,
                        '"$root_gen_dir/chrome/loafer_commandbar_resources.pak",\n    '
                        '"$root_gen_dir/chrome/loafer_history_resources.pak",\n    '
+                       '"$root_gen_dir/chrome/loafer_reader_resources.pak",\n    '
                        '"$root_gen_dir/chrome/loafer_settings_resources.pak",\n    '
                        '"$root_gen_dir/chrome/loafer_sidebar_resources.pak",\n    '
                        '"$root_gen_dir/chrome/loafer_sitecontrols_resources.pak",\n    '
@@ -653,12 +668,16 @@ source_set("loafer_sidebar_ui") {
     #    engines' icons (LOAF-181) and the ready-made sites' (LOAF-573):
     #    80, first, in the free run above Chromium's last range (~10240),
     #    as the run from 11900 is full.
-    #    The history page's (LOAF-283) goes next.
+    #    The reader view's scripts (LOAF-600) go right after, the history
+    #    page's (LOAF-283) next.
     block = ('  # Loafer.\n'
              '  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/'
              'loafer_commandbar/resources.grd": {\n'
              '    "META": {"sizes": {"includes": [80]}},\n'
              '    "includes": [11800],\n'
+             '  },\n'
+             '  "chrome/browser/resources/loafer_reader/loafer_reader_resources.grd": {\n'
+             '    "includes": [11880],\n'
              '  },\n'
              '  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/'
              'loafer_history/resources.grd": {\n'
@@ -839,6 +858,55 @@ source_set("loafer_sidebar_ui") {
                        ind + swap_anchor.format(i=ind) + swap_block,
                        "navigator storage swap"))
 
+    # 8b1. LOAF-679: incognito_allowed_url.cc includes product_scheme.h.
+    print("   " + edit(root + "/chrome/browser/ui/BUILD.gn",
+                       '    "//components/password_manager/content/common",\n'
+                       '    "//components/signin/public/base",\n'
+                       '    "//url",\n'
+                       '  ]\n'
+                       '  if (is_chromeos) {\n'
+                       '    deps += [ "//ash/constants" ]\n',
+                       '    "//components/password_manager/content/common",\n'
+                       '    "//components/signin/public/base",\n'
+                       '    "//components/url_formatter",\n'
+                       '    "//url",\n'
+                       '  ]\n'
+                       '  if (is_chromeos) {\n'
+                       '    deps += [ "//ash/constants" ]\n',
+                       "ui/BUILD.gn: incognito_allowed_url's dep"))
+
+    # 8b2. LOAF-681: a download asked for again (Retry) in the storage it was
+    #      first asked for in, whichever page asks. Chromium takes it from the
+    #      page: the sidebar's, the default one.
+    dup = root + "/components/download/public/common/download_url_parameters.h"
+    print("   " + edit(dup,
+                       "  void set_has_user_gesture(bool has_user_gesture) {\n",
+                       "  // Loafer (LOAF-681): another download's embedder data, for its storage.\n"
+                       "  void set_loafer_embedder_download_data(const std::string& data) {\n"
+                       "    loafer_embedder_download_data_ = data;\n"
+                       "  }\n"
+                       "  const std::string& loafer_embedder_download_data() const {\n"
+                       "    return loafer_embedder_download_data_;\n"
+                       "  }\n"
+                       "\n"
+                       "  void set_has_user_gesture(bool has_user_gesture) {\n",
+                       "download parameters: storage"))
+    print("   " + edit(dup,
+                       "  bool has_user_gesture_;\n",
+                       "  bool has_user_gesture_;\n"
+                       "  std::string loafer_embedder_download_data_;\n",
+                       "download parameters: its member"))
+    dmi = root + "/content/browser/download/download_manager_impl.cc"
+    print("   " + edit(dmi,
+                       "  BeginDownloadInternal(std::move(params), std::move(blob_url_loader_factory),\n"
+                       "                        /*is_new_download=*/true,\n"
+                       "                        /*serialized_embedder_download_data=*/std::string());\n",
+                       "  // Loafer (LOAF-681): a Retry names the storage; else the page's.\n"
+                       "  const std::string loafer_data = params->loafer_embedder_download_data();\n"
+                       "  BeginDownloadInternal(std::move(params), std::move(blob_url_loader_factory),\n"
+                       "                        /*is_new_download=*/true, loafer_data);\n",
+                       "download manager: a retry's storage"))
+
     # 8c. LOAF-301: a tab Chromium unloads (memory saver, Loafer's own after a
     #     space's been away) is replaced by an empty one -- in the default
     #     storage, so a space profile's tab came back signed in as the default.
@@ -966,7 +1034,9 @@ source_set("loafer_sidebar_ui") {
                        "#define IDC_LOAFER_OPEN_IN_MAIN_WINDOW  34969\n"
                        "// Loafer's own updates (LOAF-498); no default keys.\n"
                        "#define IDC_LOAFER_CHECK_FOR_UPDATES    34968\n"
-                       "#define IDC_LOAFER_RESTART_TO_UPDATE    34967\n",
+                       "#define IDC_LOAFER_RESTART_TO_UPDATE    34967\n"
+                       "// The reader view (LOAF-600); no default key.\n"
+                       "#define IDC_LOAFER_READER_VIEW          34966\n",
                        "command ids"))
     # Windows' window menu, as Windows has it (LOAF-471): right-clicking the
     # caption strip showed Chromium's horizontal-tab-strip items inserted on
@@ -1013,7 +1083,7 @@ source_set("loafer_sidebar_ui") {
                        "page menu: Save as's key"))
     accel = root + "/chrome/browser/ui/accelerator_table.cc"
     print("   " + edit(accel, "    {ui::VKEY_S, ui::EF_PLATFORM_ACCELERATOR, IDC_SAVE_PAGE},\n",
-                       "    // Loafer's defaults are Arc for Windows' keys (LOAF-186, Alec\n"
+                       "    // Loafer's defaults are Arc for Windows' keys (LOAF-186,\n"
                        "    // 2026-09-29): Ctrl+S shows and hides the sidebar; Save Page stays on\n"
                        "    // Ctrl+Alt+S, where it went when Ctrl+S cycled spaces (2026-09-02).\n"
                        "    // Every one is rebindable (Settings > Shortcuts).\n"
@@ -1064,6 +1134,9 @@ source_set("loafer_sidebar_ui") {
                        "    // has no default key. Ctrl+Shift+S was free.\n"
                        "    {ui::VKEY_S, ui::EF_SHIFT_DOWN | ui::EF_CONTROL_DOWN,\n"
                        "     IDC_LOAFER_SCREENSHOT},\n"
+                       "    // The reader view and back (LOAF-600), Edge's key for its own; F9\n"
+                       "    // was free. A page that uses F9 itself keeps it.\n"
+                       "    {ui::VKEY_F9, ui::EF_NONE, IDC_LOAFER_READER_VIEW},\n"
                        "    // An empty small window (LOAF-504). Ctrl+Alt+N is ChromeOS's\n"
                        "    // alone upstream; on Windows Ctrl+Alt is AltGr and Alt+Shift+N\n"
                        "    // split view, so Alt+Shift+L there.\n"
@@ -1081,7 +1154,7 @@ source_set("loafer_sidebar_ui") {
                        "    {ui::VKEY_L, ui::EF_PLATFORM_ACCELERATOR, IDC_LOAFER_COMMAND_BAR},\n"
                        "    // Loafer: Chromium's toolbar stays hidden -- the sidebar and the\n"
                        "    // command bar do its work -- so it has no key of its own (LOAF-191,\n"
-                       "    // Alec 2026-09-29; it was Alt+T). Its command can still be given\n"
+                       "    // 2026-09-29; it was Alt+T). Its command can still be given\n"
                        "    // one in Settings > Shortcuts.\n",
                        "accelerator Ctrl+L"))
     # The keys Arc's take over (LOAF-186): Chromium's bookmark on Ctrl+D (no
@@ -1115,6 +1188,7 @@ source_set("loafer_sidebar_ui") {
                        '#include "chrome/browser/ui/loafer/shell/link_window.h"\n'
                        '#include "chrome/browser/ui/loafer/shell/pip_toggle.h"\n'
                        '#include "chrome/browser/ui/loafer/shell/placeholder_tab.h"\n'
+                       '#include "chrome/browser/ui/loafer/shell/reader.h"\n'
                        '#include "chrome/browser/ui/loafer/shell/screenshot.h"\n'
                        '#include "chrome/browser/ui/loafer/shell/shell_prefs.h"\n'
                        '#include "chrome/browser/ui/loafer/spaces/spaces_service.h"\n'
@@ -1125,7 +1199,7 @@ source_set("loafer_sidebar_ui") {
                        '#include "chrome/browser/ui/views/frame/loafer_sidebar_peek.h"\n',
                        "command controller include"))
     # Ctrl+J and the menu's Downloads open the sidebar's downloads sheet, not
-    # chrome://downloads (Alec, 2026-09-29, LOAF-83), and shut it again. A
+    # chrome://downloads (2026-09-29, LOAF-83), and shut it again. A
     # hidden sidebar peeks out for it, held while the sheet is open. The page
     # stays, reachable by its address only; a window without the sidebar
     # keeps it.
@@ -1424,7 +1498,7 @@ source_set("loafer_sidebar_ui") {
                        "      ShowDownloads(webui::GetBrowserForOpeningWebUi(browser_));\n"
                        "      break;\n",
                        "command controller downloads sheet"))
-    # Ctrl+H searches history in the command bar (LOAF-312, Alec
+    # Ctrl+H searches history in the command bar (LOAF-312,
     # 2026-10-18; the sidebar's history sheet before, LOAF-283), Loafer's
     # history page (loafer://history) from there. A window without the
     # sidebar gets the page; Chromium's stays at chrome://history, by its
@@ -1446,7 +1520,7 @@ source_set("loafer_sidebar_ui") {
 
     # Chromium's download bubble (LOAF-83) never opens: it hangs off the
     # toolbar's download icon, and with no toolbar it floated at the page's
-    # top left (Alec didn't like it). ShowBubble is where every one of them
+    # top left. ShowBubble is where every one of them
     # goes through -- the partial view a download starting or finishing
     # opens, the full one, a dangerous file's warning. The sidebar's sheet
     # has all of it, Keep and Discard included, and its button's ring and dot
@@ -1514,6 +1588,9 @@ source_set("loafer_sidebar_ui") {
                        "      loafer::TakeScreenshot(browser_,\n"
                        "                             id == IDC_LOAFER_SCREENSHOT_FULL_PAGE);\n"
                        "      break;\n"
+                       "    case IDC_LOAFER_READER_VIEW:  // LOAF-600\n"
+                       "      loafer::reader::Toggle(browser_);\n"
+                       "      break;\n"
                        "    case IDC_LOAFER_NEW_LINK_WINDOW:  // LOAF-504\n"
                        "      loafer::shell::OpenEmptyLinkWindow(browser_->GetProfile());\n"
                        "      break;\n"
@@ -1534,7 +1611,7 @@ source_set("loafer_sidebar_ui") {
                        "    case IDC_SELECT_NEXT_TAB:\n",
                        "command controller case"))
     # Ctrl+O in a small window sends its page into its space, as Arc's
-    # Little Arc does (LOAF-504, Alec 2026-12-04); elsewhere it opens a file.
+    # Little Arc does (LOAF-504, 2026-12-04); elsewhere it opens a file.
     print("   " + edit(ctl, "    case IDC_OPEN_FILE:\n"
                             "      BrowserSelectFileDialogController::From(browser_)->OpenFile();\n",
                        "    case IDC_OPEN_FILE:\n"
@@ -1564,6 +1641,8 @@ source_set("loafer_sidebar_ui") {
                        "  command_updater_->UpdateCommandEnabled(IDC_LOAFER_NEW_LINK_WINDOW, true);\n"
                        "  command_updater_->UpdateCommandEnabled(IDC_LOAFER_OPEN_IN_MAIN_WINDOW,\n"
                        "                                         true);\n"
+                       "  command_updater_->UpdateCommandEnabled(IDC_LOAFER_READER_VIEW,\n"
+                       "                                         supports_tabs);\n"
                        "  // Loafer's own updates (LOAF-498): each does nothing where it\n"
                        "  // has nothing to do.\n"
                        "  command_updater_->UpdateCommandEnabled(IDC_LOAFER_CHECK_FOR_UPDATES,\n"
@@ -1572,7 +1651,7 @@ source_set("loafer_sidebar_ui") {
                        "                                         true);\n",
                        "command controller enable"))
 
-    # New tab opens the command bar instead of an empty tab (Alec, 2026-09-22):
+    # New tab opens the command bar instead of an empty tab (2026-09-22):
     # the tab is created only once something is actually chosen, so a browser
     # never fills up with identical blank tabs.
     print("   " + edit(ctl, "    case IDC_NEW_TAB: {\n"
@@ -1596,8 +1675,8 @@ source_set("loafer_sidebar_ui") {
                        "    }\n",
                        "command controller new tab"))
 
-    # Alt+Shift+N (IDC_NEW_SPLIT_TAB) opens the command bar first (Alec,
-    # 2026-09-28, LOAF-112): the split is made once something is chosen and
+    # Alt+Shift+N (IDC_NEW_SPLIT_TAB) opens the command bar first
+    # (2026-09-28, LOAF-112): the split is made once something is chosen and
     # starts loading, never with Chromium's "Choose a tab" page in an empty
     # half. Over the empty window there is nothing to split with, so it is
     # New Tab; a split already on screen keeps upstream's no-op.
@@ -1730,7 +1809,7 @@ source_set("loafer_sidebar_ui") {
                        "class BookmarkBarView;\nclass LoaferCommandBarHost;\n",
                        "browser_view.h fwd decl"))
     bvc = root + "/chrome/browser/ui/views/frame/browser_view.cc"
-    # The sidebar's key twice (LOAF-186, Alec 2026-09-29), as in Arc. A page
+    # The sidebar's key twice (LOAF-186, 2026-09-29), as in Arc. A page
     # sees a non-reserved shortcut before the browser does, and one that uses
     # it -- a web app's own Ctrl+S "save" -- keeps it: the sidebar doesn't
     # move. A second press within half a second, the sidebar still as it was,
@@ -1928,7 +2007,7 @@ source_set("loafer_sidebar_ui") {
                        "browser_view.cc teardown"))
 
     # 12b. Closing the last tab leaves an empty window rather than quitting
-    #      (Alec, 2026-09-22). Chromium closes a window whose strip empties;
+    #      (2026-09-22). Chromium closes a window whose strip empties;
     #      a blank placeholder keeps the window alive, and the sidebar leaves
     #      it out of the tab list so the window really does look empty.
     br = root + "/chrome/browser/ui/browser.cc"
@@ -2001,7 +2080,7 @@ source_set("loafer_sidebar_ui") {
                        "browser.cc keep window on last tab"))
 
     # 12c. The system title bar does not match the shell; let Chromium draw
-    #      the frame so the window is one piece (Alec, 2026-09-22).
+    #      the frame so the window is one piece (2026-09-22).
     bvp = root + "/chrome/browser/ui/browser_view_prefs.cc"
     print("   " + edit(bvp, "  registry->RegisterBooleanPref(prefs::kUseCustomChromeFrame,\n"
                             "                                GetCustomFramePrefDefault());\n",
@@ -2096,8 +2175,8 @@ source_set("loafer_sidebar_ui") {
     #      creation; they live with the margin in 12f now, which knows
     #      fullscreen -- LOAF-97.)
 
-    # 12i. Two things made the margin read as a foreign border (Alec,
-    #      2026-09-22): the widget's own background is painted with the
+    # 12i. Two things made the margin read as a foreign border
+    #      (2026-09-22): the widget's own background is painted with the
     #      toolbar colour, and a separator line is drawn across the top of the
     #      contents -- a seam from a layout that still had a toolbar above it.
     print("   " + edit(bvc, "  GetWidget()->SetBackgroundColor(kColorToolbar);\n",
@@ -2168,7 +2247,7 @@ source_set("loafer_sidebar_ui") {
                        "    // The sidebar's resize handle, over its end by the page (LOAF-86,\n"
                        "    // LOAF-597); away while a menu reaches over the page there. Laid\n"
                        "    // out with the region, in the same pass, so it keeps up with a drag.\n"
-                       "    // Placed a task later, it trailed the sidebar's edge (Alec's test).\n"
+                       "    // Placed a task later, it trailed the sidebar's edge (seen in a test).\n"
                        "    if (LoaferSidebarPeek* peek =\n"
                        "            views().vertical_tab_strip_region_view->loafer_peek();\n"
                        "        peek && peek->resize_handle()) {\n"
@@ -2240,7 +2319,7 @@ source_set("loafer_sidebar_ui") {
                        "see-through sidebar region"))
 
     # 12j. The margin the page floats in behaves like a title bar: dragging it
-    #      moves the window, double-click maximises (Alec, 2026-09-22). It is
+    #      moves the window, double-click maximises (2026-09-22). It is
     #      inside the client area, so without this it is just dead space.
     print("   " + edit(bvc, "int BrowserView::NonClientHitTest(const gfx::Point& point) {\n",
                        "int BrowserView::NonClientHitTest(const gfx::Point& point) {\n"
@@ -2392,8 +2471,8 @@ source_set("loafer_sidebar_ui") {
                            f"        layout_data_->tab_strip_type == TabStripType::kVertical &&\n",
                            f"tabbed layout no {which} floating corner"))
 
-    # 12l. Start with an empty window, not a "New tab" tab (Alec,
-    #      2026-09-23, LOAF-65). Startup needs at least one tab and uses the
+    # 12l. Start with an empty window, not a "New tab" tab
+    #      (2026-09-23, LOAF-65). Startup needs at least one tab and uses the
     #      new tab page twice over -- as the tab when no session is restored,
     #      and as the fallback when the list comes out empty. Under the shell
     #      that becomes the same blank placeholder a window keeps when its
@@ -2475,7 +2554,7 @@ source_set("loafer_sidebar_ui") {
                        "            launch_result};\n",
                        "post-crash startup: placeholder"))
 
-    # 12m. Continue where you left off, by default (Alec, 2026-09-23,
+    # 12m. Continue where you left off, by default (2026-09-23,
     #      LOAF-59). A default, not a forced value: it applies only until the
     #      user picks a startup option in Settings. The file sits in a low
     #      layer (chrome/browser/prefs), so no Loafer include here.
@@ -2533,7 +2612,7 @@ source_set("loafer_sidebar_ui") {
                        "  }\n"
                        "  return active_tab->GetURL() == chrome::ChromeUINewTabURLAsGURL() ||\n",
                        "crash restore: replaces a lone placeholder"))
-    #      A restart opens one window (Alec, 2026-09-25, LOAF-129). Normal
+    #      A restart opens one window (2026-09-25, LOAF-129). Normal
     #      windows share one list of tabs, so however many were open, the
     #      next launch merges them: every tab into the window that was
     #      active (or the first), in the shared order each tab saved as
@@ -3056,7 +3135,7 @@ source_set("loafer_sidebar_ui") {
                        "app menu button GetAnchor"))
 
     # 15b. After a crash, reopen the last session as an ordinary launch would
-    #      (Alec, 2026-09-24) -- unless the last automatic reopen itself crashed
+    #      (2026-09-24) -- unless the last automatic reopen itself crashed
     #      within a minute, when Chrome's way (no restore, and ask) stands so a
     #      tab that crashes the browser cannot crash every launch. Asked last,
     #      so only about a launch after a crash.
@@ -3383,8 +3462,9 @@ source_set("loafer_sidebar_ui") {
     #       (LOAF-166): the sidebar's text, which AddLoaferSpaceColorMixer
     #       hands every popup. Chromium pushes a label's colour until it
     #       reads at 4.5:1, which turned white on a mid blue near-black beside
-    #       a white-text sidebar. Alec chose the sidebar's look, knowing the
-    #       contrast. Windows without a space colour keep Chromium's rule.
+    #       a white-text sidebar. The maintainer chose the sidebar's look,
+    #       knowing the contrast. Windows without a space colour keep Chromium's
+    #       rule.
     lbl = root + "/ui/views/controls/label.cc"
     print("   " + edit(lbl, '#include "ui/gfx/color_utils.h"\n',
                        '#include "ui/gfx/color_utils.h"\n'
@@ -3568,6 +3648,7 @@ source_set("loafer_sidebar_ui") {
     th = root + "/chrome/browser/ui/tabs/tab_features.cc"
     print("   " + edit(th, '#include "chrome/browser/ui/tab_contents/core_tab_helper.h"\n',
                        '#include "chrome/browser/ui/loafer/shell/pip_toggle.h"\n'
+                       '#include "chrome/browser/ui/loafer/shell/reader.h"\n'
                        '#include "chrome/browser/ui/tab_contents/core_tab_helper.h"\n',
                        "tab features: pip toggle include"))
     for contents in ("tab.GetContents()", "new_contents"):
@@ -3576,7 +3657,9 @@ source_set("loafer_sidebar_ui") {
                            "#if !BUILDFLAG(IS_ANDROID)  // desktop for now (LOAF-426)\n"
                            "  // Loafer (LOAF-390): the picture-in-picture toggle on its videos.\n"
                            "  loafer::WatchPipToggle(%s);\n"
-                           "#endif\n" % (contents, contents),
+                           "  // The reader view (LOAF-600): is there an article on its page.\n"
+                           "  loafer::reader::Watch(%s);\n"
+                           "#endif\n" % (contents, contents, contents),
                            "tab features: pip toggle, " + contents))
     # Screenshots' toasts (LOAF-395): saved and copied, with Show opening
     # the downloads sheet; or copied only, in a private window, and what
@@ -3591,8 +3674,10 @@ source_set("loafer_sidebar_ui") {
                        "  // Loafer's own, far above Chromium's so none of its new ones meets them.\n"
                        "  kLoaferScreenshotSaved = 900,\n"
                        "  kLoaferScreenshotCopied = 901,\n"
-                       "  kMaxValue = kLoaferScreenshotCopied,\n",
-                       "toast ids: screenshots"))
+                       "  kLoaferMalwareSwitchedOff = 902,\n"
+                       "  kLoaferNoArticle = 903,\n"
+                       "  kMaxValue = kLoaferNoArticle,\n",
+                       "toast ids: Loafer's"))
     tidc = root + "/chrome/browser/ui/toasts/api/toast_id.cc"
     print("   " + edit(tidc, "    case ToastId::kAutofillAiSuggestionRemoved:\n"
                              "      return \"AutofillAiSuggestionRemoved\";\n",
@@ -3601,13 +3686,18 @@ source_set("loafer_sidebar_ui") {
                        "    case ToastId::kLoaferScreenshotSaved:\n"
                        "      return \"LoaferScreenshotSaved\";\n"
                        "    case ToastId::kLoaferScreenshotCopied:\n"
-                       "      return \"LoaferScreenshotCopied\";\n",
-                       "toast id names: screenshots"))
+                       "      return \"LoaferScreenshotCopied\";\n"
+                       "    case ToastId::kLoaferMalwareSwitchedOff:\n"
+                       "      return \"LoaferMalwareSwitchedOff\";\n"
+                       "    case ToastId::kLoaferNoArticle:\n"
+                       "      return \"LoaferNoArticle\";\n",
+                       "toast id names: Loafer's"))
     ts = root + "/chrome/browser/ui/toasts/toast_service.cc"
     print("   " + edit(ts, '#include "chrome/browser/ui/commerce/commerce_ui_tab_helper.h"\n',
                        '#include "chrome/browser/ui/commerce/commerce_ui_tab_helper.h"\n'
+                       '#include "chrome/browser/ui/loafer/extensions/malware_notice.h"\n'
                        '#include "chrome/browser/ui/loafer/shell/screenshot.h"\n',
-                       "toast service: screenshot include"))
+                       "toast service: Loafer's includes"))
     print("   " + edit(ts, "  toast_registry_->RegisterToast(\n"
                              "      ToastId::kImageCopied,\n",
                        "  // Loafer (LOAF-395).\n"
@@ -3627,9 +3717,29 @@ source_set("loafer_sidebar_ui") {
                        "                                  IDS_COPIED_TO_CLIPBOARD_TOAST_BODY)\n"
                        "          .Build());\n"
                        "\n"
+                       "  // Loafer (LOAF-600).\n"
+                       "  toast_registry_->RegisterToast(\n"
+                       "      ToastId::kLoaferNoArticle,\n"
+                       "      ToastSpecification::Builder(vector_icons::kInfoIcon,\n"
+                       "                                  IDS_COPIED_TO_CLIPBOARD_TOAST_BODY)\n"
+                       "          .Build());\n"
+                       "\n"
+                       "  // Loafer (LOAF-675). It stays while the page under it loads.\n"
+                       "  toast_registry_->RegisterToast(\n"
+                       "      ToastId::kLoaferMalwareSwitchedOff,\n"
+                       "      ToastSpecification::Builder(features::IsRoundedIconsEnabled()\n"
+                       "                                      ? vector_icons::kWarningIcon\n"
+                       "                                      : vector_icons::kWarningOldIcon)\n"
+                       "          .AddActionButton(\n"
+                       "              IDS_PRICE_INSIGHTS_SNACKBAR_BUTTON_TITLE,\n"
+                       "              base::BindRepeating(&loafer::OpenMalwareInSettings))\n"
+                       "          .AddCloseButton()\n"
+                       "          .SetPersistOnNavigation()\n"
+                       "          .Build());\n"
+                       "\n"
                        "  toast_registry_->RegisterToast(\n"
                        "      ToastId::kImageCopied,\n",
-                       "toast service: screenshots"))
+                       "toast service: Loafer's"))
     pw = root + "/chrome/browser/ui/prefs/pref_watcher.cc"
     print("   " + edit(pw, '#include "chrome/common/pref_names.h"\n',
                        '#include "chrome/browser/ui/loafer/shell/shell_prefs.h"\n'
@@ -3722,7 +3832,7 @@ source_set("loafer_sidebar_ui") {
                        "               : 0);\n",
                        "no overlap against a strip with no width"))
 
-    # 23. Ctrl+Shift+C copies the page's link, as in Arc (LOAF-108; Alec's
+    # 23. Ctrl+Shift+C copies the page's link, as in Arc (LOAF-108; the maintainer's
     #     option A). Inspect element, upstream's Ctrl+Shift+C, moves to
     #     Ctrl+Alt+C, which nothing else uses -- Ctrl+Shift+X on Windows,
     #     where Ctrl+Alt is AltGr (LOAF-478). Inside DevTools its own
@@ -3765,6 +3875,7 @@ source_set("loafer_sidebar_ui") {
     cmds = root + "/chrome/browser/ui/browser_commands.cc"
     print("   " + edit(cmds, '#include "chrome/browser/ui/toasts/toast_features.h"\n',
                        '#include "chrome/browser/ui/toasts/toast_features.h"\n'
+                       '#include "chrome/browser/ui/loafer/shell/copy_link.h"\n'
                        '#include "chrome/browser/ui/loafer/shell/placeholder_tab.h"\n'
                        '#include "chrome/browser/ui/loafer/shell/shell_prefs.h"\n'
                        '#include "components/url_formatter/product_scheme.h"\n',
@@ -3780,11 +3891,60 @@ source_set("loafer_sidebar_ui") {
                        "  scw.WriteText(base::UTF8ToUTF16(web_contents->GetVisibleURL().spec()));\n",
                        "copy link: not from the empty window"))
     print("   " + edit(cmds, "  scw.WriteText(base::UTF8ToUTF16(web_contents->GetVisibleURL().spec()));\n",
-                       "  // Loafer: loafer://, as the address shows it (LOAF-108).\n"
-                       "  scw.WriteText(base::UTF8ToUTF16(\n"
-                       "      url_formatter::BrandInternalUrl(web_contents->GetVisibleURL())\n"
-                       "          .spec()));\n",
+                       "  // Loafer: loafer://, as the address shows it (LOAF-108), and without\n"
+                       "  // what only tracks where it came from (LOAF-601).\n"
+                       "  const loafer::shell::LinkToCopy link = loafer::shell::GetLinkToCopy(\n"
+                       "      web_contents->GetBrowserContext(),\n"
+                       "      url_formatter::BrandInternalUrl(web_contents->GetVisibleURL()));\n"
+                       "  scw.WriteText(base::UTF8ToUTF16(link.url.spec()));\n",
                        "copy link: loafer://"))
+    print("   " + edit(cmds, "      toast_controller->MaybeShowToast(ToastParams(ToastId::kLinkCopied));\n",
+                       "      toast_controller->MaybeShowToast(\n"
+                       "          loafer::shell::LinkCopiedToast(link.cleaned));\n",
+                       "copy link: its message"))
+    #     The same for a link's own "Copy link address", and for the links
+    #     Chromium makes to a passage of the page and in its history panel,
+    #     which keep the messages they have (LOAF-601). An image's or a
+    #     video's address stays as it is.
+    copied = '#include "chrome/browser/ui/loafer/shell/copy_link.h"\n'
+    rvcm = root + "/chrome/browser/renderer_context_menu/render_view_context_menu.cc"
+    print("   " + edit(rvcm, '#include "chrome/browser/ui/views/frame/loafer_settings_window.h"\n',
+                       copied + '#include "chrome/browser/ui/views/frame/loafer_settings_window.h"\n',
+                       "context menu: copied links include"))
+    print("   " + edit(rvcm, "  scw.WriteText(FormatURLForClipboard(url));\n",
+                       "  // Loafer (LOAF-601): a link without what only tracks it.\n"
+                       "  const loafer::shell::LinkToCopy link =\n"
+                       "      id == IDC_CONTENT_CONTEXT_COPYLINKLOCATION\n"
+                       "          ? loafer::shell::GetLinkToCopy(browser_context_, url)\n"
+                       "          : loafer::shell::LinkToCopy{url};\n"
+                       "  scw.WriteText(FormatURLForClipboard(link.url));\n",
+                       "context menu: a link without tracking"))
+    print("   " + edit(rvcm, "      toast_controller->MaybeShowToast(ToastParams(ToastId::kLinkCopied));\n",
+                       "      toast_controller->MaybeShowToast(\n"
+                       "          loafer::shell::LinkCopiedToast(link.cleaned));\n",
+                       "context menu: its message"))
+    passage = root + "/chrome/browser/renderer_context_menu/link_to_text_menu_observer.cc"
+    print("   " + edit(passage, '#include "chrome/browser/ui/toasts/api/toast_id.h"\n',
+                       copied + '#include "chrome/browser/ui/toasts/api/toast_id.h"\n',
+                       "link to a passage: include"))
+    print("   " + edit(passage, "  enterprise_data_protection::CopyTextToClipboard(rfh, base::UTF8ToUTF16(text));\n",
+                       "  // Loafer (LOAF-601): without what only tracks where it came from.\n"
+                       "  const loafer::shell::LinkToCopy link =\n"
+                       "      loafer::shell::GetLinkToCopy(rfh->GetBrowserContext(), GURL(text));\n"
+                       "  enterprise_data_protection::CopyTextToClipboard(\n"
+                       "      rfh, base::UTF8ToUTF16(link.cleaned ? link.url.spec() : text));\n",
+                       "link to a passage: without tracking"))
+    clusters = root + "/chrome/browser/ui/webui/history_clusters/history_clusters_handler.cc"
+    print("   " + edit(clusters, '#include "chrome/browser/profiles/profile.h"\n',
+                       '#include "chrome/browser/profiles/profile.h"\n' + copied,
+                       "history panel: include"))
+    print("   " + edit(clusters, "        scw.WriteText(base::UTF8ToUTF16(url_.spec()));\n",
+                       "        // Loafer (LOAF-601): without what only tracks it.\n"
+                       "        scw.WriteText(base::UTF8ToUTF16(\n"
+                       "            loafer::shell::GetLinkToCopy(\n"
+                       "                GetBrowserWindowInterface(interface_)->GetProfile(), url_)\n"
+                       "                .url.spec()));\n",
+                       "history panel: without tracking"))
     #     A new window (Ctrl+N, a second launch) opens on the empty window,
     #     as startup does (LOAF-65), not on chrome://newtab/ -- which a
     #     normal profile refuses to load ("incorrect profile type", LOAF-58),
@@ -3805,7 +3965,7 @@ source_set("loafer_sidebar_ui") {
 
     # 23b. A normal window closing hands its tabs to another one first: normal
     #      windows share one list of tabs, and closing a window isn't closing
-    #      them (Alec, 2026-09-25, LOAF-129). After the before-close checks,
+    #      them (2026-09-25, LOAF-129). After the before-close checks,
     #      which may still keep the window, and before the tabs close. The
     #      service decides: nothing while quitting, or with no other window.
     uc = root + "/chrome/browser/ui/unload_controller.cc"
@@ -3848,8 +4008,8 @@ source_set("loafer_sidebar_ui") {
                        "  }\n",
                        "window closing: tabs handed over before asking"))
 
-    # 24. Toasts over a page sit inside it, at its bottom left (Alec,
-    #     2026-09-24, LOAF-108). Upstream hangs them across the page's top
+    # 24. Toasts over a page sit inside it, at its bottom left
+    #     (2026-09-24, LOAF-108). Upstream hangs them across the page's top
     #     edge -- the "line of death" under the toolbar -- which in Loafer,
     #     with no toolbar, is the window's edge: "Link copied" came out half
     #     off the screen. Global toasts, anchored to the top container, keep
@@ -3888,7 +4048,7 @@ source_set("loafer_sidebar_ui") {
                        "    if (global_scope) {\n",
                        "toast: F11 on the page too"))
 
-    # 25. ...in its space's colours (Alec, 2026-09-24, LOAF-108): the ones the
+    # 25. ...in its space's colours (2026-09-24, LOAF-108): the ones the
     #     sidebar reports for its window, as the command bar uses (LOAF-88).
     #     Chromium's toast is the theme palette's inverse surface -- a tint of
     #     the space's hue, and on a white space Material's default blue-grey.
@@ -3984,6 +4144,16 @@ source_set("loafer_sidebar_ui") {
                        "    label_->SetEnabledColor(ui::kColorToastForeground);\n"
                        "  }\n",
                        "toast: Loafer colour on the label"))
+    # Its button as the space's other ones (LOAF-675), not Chromium's dark blue.
+    # The x is kColorToastForeground, in loafer_space_color_mixer.cc.
+    print("   " + edit(tv, "    action_button_->SetStrokeColorOverride(ui::kColorToastButton);\n",
+                       "    action_button_->SetStrokeColorOverride(ui::kColorToastButton);\n"
+                       "    if (loafer_colors_) {\n"
+                       "      action_button_->SetEnabledTextColors(ui::kColorButtonForeground);\n"
+                       "      action_button_->SetBgColorOverride(ui::kColorButtonBackground);\n"
+                       "      action_button_->SetStrokeColorOverride(ui::kColorButtonBorder);\n"
+                       "    }\n",
+                       "toast: Loafer colours on the action button"))
     print("   " + edit(tc, "  if (spec->has_close_button()) {\n"
                            "    toast_view->AddCloseButton(\n",
                        "  // Loafer: the window's space colours (LOAF-108).\n"
@@ -3993,7 +4163,7 @@ source_set("loafer_sidebar_ui") {
                        "    toast_view->AddCloseButton(\n",
                        "toast: Loafer colours from the window"))
 
-    # 26. Dialogs placed against the toolbar (LOAF-93, Alec 2026-09-30):
+    # 26. Dialogs placed against the toolbar (LOAF-93, 2026-09-30):
     #     Chromium puts a window-modal dialog 3 px under the toolbar's
     #     bottom, and a tab-modal one the same way. Loafer has no toolbar, so
     #     the dialog's top landed at the window's top less its frame inset:
@@ -4026,7 +4196,7 @@ source_set("loafer_sidebar_ui") {
                        "  }\n",
                        "tab-modal dialogs below the page's top"))
 
-    # 27. No shadowed disc on a held-back extension's icon (LOAF-94, Alec
+    # 27. No shadowed disc on a held-back extension's icon (LOAF-94,
     #     2026-09-30: "a weird circle around the extension"). Chromium paints
     #     it on the toolbar button of an extension whose scripts were held
     #     back; Loafer's panel and search bar draw those icons, and ask in
@@ -4039,7 +4209,7 @@ source_set("loafer_sidebar_ui") {
                        "  image_source->set_paint_blocked_actions_decoration(false);\n",
                        "no blocked-actions disc"))
 
-    # 28. Extension dialogs where the prompts are (LOAF-201, Alec 2026-09-30:
+    # 28. Extension dialogs where the prompts are (LOAF-201, 2026-09-30:
     #     the reload dialog "sticks out on the left side of the screen").
     #     Chromium hangs them off the toolbar's extensions button, which
     #     calls itself visible inside Loafer's hidden toolbar, so the bubble
@@ -4123,7 +4293,7 @@ source_set("loafer_sidebar_ui") {
                        "      GetExtensionsContainerViews(web_contents);\n",
                        "extension dialog, from a page"))
 
-    # 29. Embedded options in Loafer's Extensions page (LOAF-203, Alec
+    # 29. Embedded options in Loafer's Extensions page (LOAF-203,
     #     2026-09-30: his Declutter's options "opened on this page, instead
     #     of in the menu"). An extension whose options_ui doesn't open in a
     #     tab gets them embedded, and Chromium shows those only on
@@ -4588,6 +4758,34 @@ source_set("loafer_sidebar_ui") {
                        "      break;\n"
                        "    case ui::EventType::kMouseEntered:\n",
                        "window_event_dispatcher.cc: the platform's leave"))
+
+    # The warning pages say Loafer (LOAF-668). Their texts are shared with
+    # Chrome and name Chromium outright, in files gen-identity.py leaves
+    # alone; rewriting those would lose or have to carry every translation.
+    # The name is replaced in the page's strings as it is made instead, in
+    # whatever language they are.
+    sip = root + "/components/security_interstitials/content/security_interstitial_page.cc"
+    print("   " + edit(sip,
+                       '#include "base/i18n/rtl.h"\n',
+                       '#include "base/i18n/rtl.h"\n'
+                       '#include "base/strings/string_util.h"\n',
+                       "security_interstitial_page.cc: string_util"))
+    print("   " + edit(sip,
+                       '#include "components/security_interstitials/core/metrics_helper.h"\n',
+                       '#include "components/security_interstitials/core/metrics_helper.h"\n'
+                       '#include "components/version_info/version_info.h"\n',
+                       "security_interstitial_page.cc: version_info"))
+    print("   " + edit(sip,
+                       "  PopulateInterstitialStrings(load_time_data);\n",
+                       "  PopulateInterstitialStrings(load_time_data);\n"
+                       "  // Loafer (LOAF-668): the shared texts name Chromium.\n"
+                       "  for (auto [key, value] : load_time_data) {\n"
+                       "    if (std::string* text = value.GetIfString()) {\n"
+                       "      base::ReplaceSubstringsAfterOffset(\n"
+                       '          text, 0, "Chromium", version_info::GetProductName());\n'
+                       "    }\n"
+                       "  }\n",
+                       "security_interstitial_page.cc: the product's name"))
 
 
 if __name__ == "__main__":

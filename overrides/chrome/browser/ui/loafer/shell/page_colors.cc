@@ -104,9 +104,9 @@ std::optional<ui::ColorProviderKey> WindowKey(content::WebContents* contents) {
 // tinted glass -- the colour lightened as the sidebar's fields are, 72%
 // opaque -- and the accent for what's pressed or chosen on it: the colour
 // deepened on a light space, a light tint of it on a dark one, whose text is
-// then the colour itself, darker. As Alec chose them in the playground. The
-// dock's own pressed button and number boxes take the accent at 28%: set
-// apart from the glass, not a hard colour on it (Alec, 2026-10-15).
+// then the colour itself, darker. As the maintainer chose them in the
+// playground. The dock's own pressed button and number boxes take the accent at
+// 28%: set apart from the glass, not a hard colour on it (2026-10-15).
 SkColor Glass(SkColor c, bool light) {
   return SkColorSetA(color_utils::AlphaBlend(SK_ColorWHITE, c, light ? 0.55f : 0.16f),
                      0xB8);

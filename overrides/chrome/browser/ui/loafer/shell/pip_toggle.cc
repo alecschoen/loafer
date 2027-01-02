@@ -108,7 +108,7 @@ constexpr char kToggle[] = R"JS((() => {
   // Where on the video (LOAF-425): the top right corner, or -- one of the
   // player's own buttons there, as Plex's fullscreen is -- the first spot
   // down the right edge with none. Chosen once, as the pointer comes onto
-  // the video, then pinned there: a scroll never moves it (Alec, 2026-11-02:
+  // the video, then pinned there: a scroll never moves it (2026-11-02:
   // it hopped down the edge as YouTube's top bar slid over the video). What
   // of the page's own lies over the pinned spot hides it instead, as the
   // video beneath is hidden: drawn in its own layer above everything, it

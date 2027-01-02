@@ -55,6 +55,9 @@ std::optional<ui::Accelerator> GetDefault(int command_id);
 // Whether |command_id| can be given a key: one with a default, or one of
 // Loafer's commands made to have none until the user picks one (LOAF-401).
 bool IsBindable(int command_id);
+// |key| as text ("Ctrl+F9"). Chromium names F1, F4, F6 and F11 alone, and the
+// others came out empty (LOAF-600).
+std::u16string KeyText(const ui::Accelerator& key);
 // The key |command_id| is on now, as text ("Ctrl+Shift+N"): the user's own
 // binding, else the first default with something to read; "" for one
 // switched off or with none. For the quick start's chips and the sidebar's

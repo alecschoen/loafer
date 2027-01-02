@@ -42,7 +42,7 @@ export function mixHex(a: string, b: string): string {
 }
 
 // Auto's rule for one colour: dark text once its luminance passes 0.45. It
-// favours light text on mid colours on purpose, and Alec likes it as it is.
+// favours light text on mid colours on purpose, and it is liked as it is.
 export function takesDarkText(color: string): boolean {
   return luminance(color) > 0.45;
 }
@@ -57,7 +57,7 @@ function worstContrast(text: string, color: string, color2: string): number {
 // Auto on a gradient (LOAF-73). It used to be judged by its midpoint alone;
 // when its two ends fall on opposite sides of the line the midpoint says
 // little about either end, and the text could be unreadable at one of them
-// (Alec, 2026-09-23). Now: ends on the same side keep the one-colour rule;
+// (2026-09-23). Now: ends on the same side keep the one-colour rule;
 // ends on opposite sides get whichever text reads better at its worst spot,
 // by contrast ratio.
 export function autoDarkText(color: string, color2: string): boolean {

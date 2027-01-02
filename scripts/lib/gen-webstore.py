@@ -20,12 +20,24 @@ first "Add to Chrome" (a dialog in the store tab), automatic or on request.
     navigation, which must carry credentials, and it comes straight from the
     store page, which already sends them.
   - ExtensionDownloader runs update checks again; the store's update URL is
-    the default for store extensions, over https; Google never gets cookies.
+    the default for store extensions, over https; no update ever gets cookies
+    or a login.
   - ExtensionUpdater: store extensions update on the downloader's track, not
     update_client's (still blocked). One gate in CheckNow(), which every
-    check passes: all of them when automatic, only the user's own
-    (foreground) when on request, none when off. And no ping data
-    (roll-call and active days).
+    check passes: store extensions all of them when automatic, only on the
+    user's own check (foreground) when on request, never when off. And no
+    ping data (roll-call and active days).
+  - An extension from elsewhere, with an update address of its own, isn't the
+    store's (LOAF-675): it is checked whatever the mode is, at its own site,
+    only over https. While the store may not be used, that fetch's traffic
+    annotation is one the network service lets nowhere near Google, a redirect
+    included (services/network/loafer_google_guard.cc).
+  - The store's marks (LOAF-675): _malware, _policy_violation and
+    _potentially_uws in its answer to an update check. The parser keeps them
+    from the store's own address only; ExtensionUpdater remembers them, and
+    switches one marked as malware off and back on, through the extension
+    registrar's two functions for it, which ungoogled emptied. A marked one
+    isn't updated.
   - webstorePrivate's begin-install asks first, through its delegate.
   - A .crx opened from a link (LOAF-93) installs after the usual prompt: one
     from the store asks first while the store is off; one from elsewhere
@@ -63,7 +75,9 @@ def main():
                        "  registry->RegisterDictionaryPref(pref_names::kExtensions);\n"
                        "  // Loafer (LOAF-91): how the Chrome Web Store may be used.\n"
                        "  registry->RegisterIntegerPref(loafer_webstore::kModePref, 0);\n"
-                       "  registry->RegisterTimePref(loafer_webstore::kLastCheckPref, base::Time());\n",
+                       "  registry->RegisterTimePref(loafer_webstore::kLastCheckPref, base::Time());\n"
+                       "  registry->RegisterTimePref(loafer_webstore::kLastElsewhereCheckPref,\n"
+                       "                             base::Time());\n",
                        "mode pref"))
 
     # 2. WebstoreInstaller: the download and the install, back.
@@ -197,9 +211,76 @@ def main():
                        "    return extension_urls::GetWebstoreUpdateUrl();\n"
                        "  }\n"
                        "\n"
+                       "  // Loafer (LOAF-675): from elsewhere, only over https.\n"
+                       "  if (!extension_urls::IsWebstoreUpdateUrl(update_url) &&\n"
+                       "      !update_url.SchemeIs(url::kHttpsScheme)) {\n"
+                       "    return std::nullopt;\n"
+                       "  }\n"
+                       "\n"
                        "  return update_url;\n"
+                       "}\n"
+                       "\n"
+                       "// Loafer (LOAF-675): whether a fetched .crx is the store's: by the address\n"
+                       "// the update was asked at, not by what the answer says.\n"
+                       "bool LoaferIsFromStore(const std::vector<ExtensionDownloaderTask>& tasks) {\n"
+                       "  return std::ranges::any_of(tasks, [](const ExtensionDownloaderTask& task) {\n"
+                       "    return extension_urls::IsWebstoreUpdateUrl(task.update_url);\n"
+                       "  });\n"
+                       "}\n"
+                       "\n"
+                       "// Loafer (LOAF-675): the name a fetch goes by. The network service's Google\n"
+                       "// guard goes by it (services/network/loafer_google_guard.cc): |upstream|\n"
+                       "// is the store's own, for while it may be used. The two here only go over\n"
+                       "// https, and the first, for while the store may not be used, never to\n"
+                       "// Google. Redirects included.\n"
+                       "net::NetworkTrafficAnnotationTag LoaferTrafficAnnotation(\n"
+                       "    const net::NetworkTrafficAnnotationTag& upstream,\n"
+                       "    bool from_store,\n"
+                       "    bool store_allowed) {\n"
+                       "  if (!store_allowed) {\n"
+                       "    return net::DefineNetworkTrafficAnnotation(\"loafer_extension_elsewhere\",\n"
+                       "                                               R\"(\n"
+                       "        semantics {\n"
+                       "          sender: \"Extension Downloader\"\n"
+                       "          description:\n"
+                       "            \"Updates an extension that isn't from the Chrome Web Store, at \"\n"
+                       "            \"its own update address.\"\n"
+                       "          trigger: \"The update timer, or a check asked for.\"\n"
+                       "          data:\n"
+                       "            \"The extension's id and version, the system and the browser's \"\n"
+                       "            \"version and language. No cookies or logins.\"\n"
+                       "          destination: WEBSITE\n"
+                       "        }\n"
+                       "        policy {\n"
+                       "          cookies_allowed: NO\n"
+                       "          setting: \"Removing the extension.\"\n"
+                       "          policy_exception_justification: \"Not implemented.\"\n"
+                       "        })\");\n"
+                       "  }\n"
+                       "  if (from_store) {\n"
+                       "    return upstream;\n"
+                       "  }\n"
+                       "  return net::DefineNetworkTrafficAnnotation(\n"
+                       "      \"loafer_extension_elsewhere_store_on\", R\"(\n"
+                       "        semantics {\n"
+                       "          sender: \"Extension Downloader\"\n"
+                       "          description:\n"
+                       "            \"The same as loafer_extension_elsewhere, while the Chrome Web \"\n"
+                       "            \"Store may be used: the extension's own site may then be one \"\n"
+                       "            \"of Google's.\"\n"
+                       "          trigger: \"The update timer, or a check asked for.\"\n"
+                       "          data:\n"
+                       "            \"The extension's id and version, the system and the browser's \"\n"
+                       "            \"version and language. No cookies or logins.\"\n"
+                       "          destination: WEBSITE\n"
+                       "        }\n"
+                       "        policy {\n"
+                       "          cookies_allowed: NO\n"
+                       "          setting: \"Removing the extension.\"\n"
+                       "          policy_exception_justification: \"Not implemented.\"\n"
+                       "        })\");\n"
                        "}\n",
-                       "downloader https for the store"))
+                       "downloader https, and whose fetch it is"))
     print("   " + edit(dl,
                        "  switch (fetch->credentials) {\n"
                        "    case ExtensionFetch::CREDENTIALS_NONE:\n"
@@ -207,49 +288,263 @@ def main():
                        "      return true;\n",
                        "  switch (fetch->credentials) {\n"
                        "    case ExtensionFetch::CREDENTIALS_NONE:\n"
-                       "      // Loafer (LOAF-91): Google never gets cookies. A refusal from the\n"
-                       "      // store is the end of that fetch, not a retry with them.\n"
-                       "      if (extension_urls::IsWebstoreUpdateUrl(fetch->url) ||\n"
-                       "          extension_urls::IsWebstoreDomain(fetch->url)) {\n"
-                       "        return false;\n"
-                       "      }\n"
-                       "      fetch->credentials = ExtensionFetch::CREDENTIALS_COOKIES;\n"
-                       "      return true;\n",
-                       "downloader no cookies for Google"))
+                       "      // Loafer (LOAF-91, LOAF-675): no update gets cookies or a login, the\n"
+                       "      // store's or another's. A refusal is the end of that fetch.\n"
+                       "      return false;\n",
+                       "downloader no cookies"))
+    print("   " + edit(dl,
+                       "    // Non-webstore sources may require HTTP auth.\n"
+                       "    resource_request->credentials_mode =\n"
+                       "        network::mojom::CredentialsMode::kInclude;\n"
+                       "    resource_request->site_for_cookies =\n"
+                       "        net::SiteForCookies::FromUrl(active_request->full_url());\n",
+                       "    // Loafer (LOAF-675): no cookies, no login and no client certificate for\n"
+                       "    // a check nobody sees.\n"
+                       "    resource_request->credentials_mode =\n"
+                       "        network::mojom::CredentialsMode::kOmitBug_775438_Workaround;\n",
+                       "downloader no login elsewhere"))
+    print("   " + edit(dl,
+                       "  std::unique_ptr<network::SimpleURLLoader> loader =\n"
+                       "      network::SimpleURLLoader::Create(std::move(resource_request),\n"
+                       "                                       traffic_annotation);\n",
+                       "  std::unique_ptr<network::SimpleURLLoader> loader =\n"
+                       "      network::SimpleURLLoader::Create(\n"
+                       "          std::move(resource_request),\n"
+                       "          LoaferTrafficAnnotation(\n"
+                       "              traffic_annotation,\n"
+                       "              extension_urls::IsWebstoreUpdateUrl(active_request->full_url()),\n"
+                       "              delegate_->LoaferStoreAllowed(\n"
+                       "                  active_request->fetch_priority())));\n",
+                       "downloader manifest annotation"))
+    print("   " + edit(dl,
+                       "  extension_loader_ = network::SimpleURLLoader::Create(\n"
+                       "      std::move(extension_loader_resource_request_), traffic_annotation);\n",
+                       "  extension_loader_ = network::SimpleURLLoader::Create(\n"
+                       "      std::move(extension_loader_resource_request_),\n"
+                       "      LoaferTrafficAnnotation(\n"
+                       "          traffic_annotation,\n"
+                       "          LoaferIsFromStore(active_request->associated_tasks),\n"
+                       "          delegate_->LoaferStoreAllowed(active_request->fetch_priority)));\n",
+                       "downloader crx annotation"))
+    print("   " + edit(dl,
+                       "  if (!fetch_data->url.is_valid()) {\n",
+                       "  // Loafer (LOAF-675): from elsewhere, only over https.\n"
+                       "  if (!fetch_data->url.is_valid() ||\n"
+                       "      (!LoaferIsFromStore(fetch_data->associated_tasks) &&\n"
+                       "       !fetch_data->url.SchemeIs(url::kHttpsScheme))) {\n",
+                       "downloader https for a crx from elsewhere"))
+    print("   " + edit(dl,
+                       "  if (loader->NetError() == net::OK)\n"
+                       "    return false;\n",
+                       "  if (loader->NetError() == net::OK)\n"
+                       "    return false;\n"
+                       "\n"
+                       "  // Loafer (LOAF-675): refused by the network service, as it will be again.\n"
+                       "  if (loader->NetError() == net::ERR_BLOCKED_BY_CLIENT) {\n"
+                       "    return false;\n"
+                       "  }\n",
+                       "downloader no retry of a refusal"))
+
+    # The store's marks: kept by the parser, passed on by the downloader, and a
+    # marked extension isn't updated.
+    ph = root + "/extensions/browser/updater/safe_manifest_parser.h"
+    print("   " + edit(ph,
+                       '#include "base/functional/callback_forward.h"\n',
+                       '#include "base/functional/callback_forward.h"\n'
+                       '#include "extensions/browser/updater/loafer_store_marks.h"\n',
+                       "parser include"))
+    print("   " + edit(ph,
+                       "  // Indicates the outcome of the update check.\n"
+                       "  std::string status;\n",
+                       "  // Indicates the outcome of the update check.\n"
+                       "  std::string status;\n"
+                       "\n"
+                       "  // Loafer (LOAF-675): what the Chrome Web Store marked it with; nothing\n"
+                       "  // when the answer isn't the store's.\n"
+                       "  std::optional<LoaferStoreMarks> loafer_marks;\n",
+                       "parser marks"))
+    print("   " + edit(ph,
+                       "void ParseUpdateManifest(const std::string& xml,\n"
+                       "                         ParseUpdateManifestCallback callback);\n",
+                       "// Loafer (LOAF-675): |from_store| says the Chrome Web Store itself gave this\n"
+                       "// answer; only then are its marks kept.\n"
+                       "void ParseUpdateManifest(const std::string& xml,\n"
+                       "                         ParseUpdateManifestCallback callback,\n"
+                       "                         bool from_store = false);\n",
+                       "parser from the store"))
+    pc = root + "/extensions/browser/updater/safe_manifest_parser.cc"
+    print("   " + edit(pc,
+                       "                       UpdateManifestResult* result,\n"
+                       "                       int* prodversionmin_count) {\n",
+                       "                       UpdateManifestResult* result,\n"
+                       "                       int* prodversionmin_count,\n"
+                       "                       bool from_store) {\n",
+                       "parser app tag"))
+    print("   " + edit(pc,
+                       '  result->status = GetXmlElementAttribute(*updatecheck, "status");\n',
+                       "  // Loafer (LOAF-675): beside an update as well as beside \"noupdate\".\n"
+                       "  if (from_store) {\n"
+                       "    const auto marked = [&](const char* name) {\n"
+                       '      return GetXmlElementAttribute(*updatecheck, name) == "true";\n'
+                       "    };\n"
+                       "    result->loafer_marks = LoaferStoreMarks{\n"
+                       '        .malware = marked("_malware"),\n'
+                       '        .policy_violation = marked("_policy_violation"),\n'
+                       '        .potentially_unwanted = marked("_potentially_uws")};\n'
+                       "  }\n"
+                       "\n"
+                       '  result->status = GetXmlElementAttribute(*updatecheck, "status");\n',
+                       "parser reads the marks"))
+    print("   " + edit(pc,
+                       "void ParseXmlDone(ParseUpdateManifestCallback callback,\n"
+                       "                  data_decoder::DataDecoder::ValueOrError result) {\n",
+                       "void ParseXmlDone(ParseUpdateManifestCallback callback,\n"
+                       "                  bool from_store,\n"
+                       "                  data_decoder::DataDecoder::ValueOrError result) {\n",
+                       "parser done"))
+    print("   " + edit(pc,
+                       "    ParseSingleAppTag(*app, gupdate_ns, &manifest_result,\n"
+                       "                      &prodversionmin_count);\n",
+                       "    ParseSingleAppTag(*app, gupdate_ns, &manifest_result,\n"
+                       "                      &prodversionmin_count, from_store);\n",
+                       "parser each app"))
+    print("   " + edit(pc,
+                       "void ParseUpdateManifest(const std::string& xml,\n"
+                       "                         ParseUpdateManifestCallback callback) {\n",
+                       "void ParseUpdateManifest(const std::string& xml,\n"
+                       "                         ParseUpdateManifestCallback callback,\n"
+                       "                         bool from_store) {\n",
+                       "parser entry"))
+    print("   " + edit(pc,
+                       "      base::BindOnce(&ParseXmlDone, std::move(callback)));\n",
+                       "      base::BindOnce(&ParseXmlDone, std::move(callback), from_store));\n",
+                       "parser binds"))
+    print("   " + edit(dl,
+                       "    ParseUpdateManifest(*response_body, std::move(callback));\n",
+                       "    // Loafer (LOAF-675): the store's own answer, asked of it and given by it.\n"
+                       "    const auto is_store = [](const GURL& address) {\n"
+                       "      return extension_urls::IsWebstoreUpdateUrl(address) &&\n"
+                       "             address.SchemeIsCryptographic();\n"
+                       "    };\n"
+                       "    ParseUpdateManifest(*response_body, std::move(callback),\n"
+                       "                        is_store(asked_url) && is_store(url));\n",
+                       "downloader parses for the store"))
+    print("   " + edit(dl,
+                       "  const int request_failure_count = request.failure_count();\n"
+                       "\n"
+                       "  // We want to try parsing the manifest,",
+                       "  const int request_failure_count = request.failure_count();\n"
+                       "  const GURL asked_url = request.fetch->full_url();\n"
+                       "\n"
+                       "  // We want to try parsing the manifest,",
+                       "downloader asked address"))
+    print("   " + edit(dl,
+                       "      extension_ids, ExtensionDownloaderDelegate::Stage::MANIFEST_LOADED);\n",
+                       "      extension_ids, ExtensionDownloaderDelegate::Stage::MANIFEST_LOADED);\n"
+                       "\n"
+                       "  // Loafer (LOAF-675): what the store marked, and what it no longer marks. An\n"
+                       "  // extension its answer doesn't have, or only has an error for, stays as it\n"
+                       "  // is; a mark counts either way.\n"
+                       "  std::map<ExtensionId, LoaferStoreMarks> store_marks;\n"
+                       "  for (const UpdateManifestResult& result : results->update_list) {\n"
+                       "    if (!result.loafer_marks || !extension_ids.contains(result.extension_id) ||\n"
+                       "        (result.parse_error && !result.loafer_marks->any())) {\n"
+                       "      continue;\n"
+                       "    }\n"
+                       "    LoaferStoreMarks& marks = store_marks[result.extension_id];\n"
+                       "    marks.malware |= result.loafer_marks->malware;\n"
+                       "    marks.policy_violation |= result.loafer_marks->policy_violation;\n"
+                       "    marks.potentially_unwanted |= result.loafer_marks->potentially_unwanted;\n"
+                       "  }\n"
+                       "  for (const auto& [id, marks] : store_marks) {\n"
+                       "    delegate_->OnLoaferStoreMarks(id, marks);\n"
+                       "  }\n",
+                       "downloader passes the marks on"))
+    print("   " + edit(dl,
+                       "    UpdateManifestResult** update_result_out) const {\n",
+                       "    UpdateManifestResult** update_result_out) const {\n"
+                       "  // Loafer (LOAF-675): one the store marked isn't updated or installed.\n"
+                       "  if (std::ranges::any_of(\n"
+                       "          possible_candidates, [](const UpdateManifestResult* update) {\n"
+                       "            return update->loafer_marks && update->loafer_marks->any();\n"
+                       "          })) {\n"
+                       "    return UpdateAvailability::kNoUpdate;\n"
+                       "  }\n"
+                       "\n",
+                       "downloader no update for a marked one"))
+    dd = root + "/extensions/browser/updater/extension_downloader_delegate.h"
+    print("   " + edit(dd,
+                       '#include "extensions/browser/updater/extension_downloader_types.h"\n',
+                       '#include "extensions/browser/updater/extension_downloader_types.h"\n'
+                       '#include "extensions/browser/updater/loafer_store_marks.h"\n',
+                       "downloader delegate include"))
+    print("   " + edit(dd,
+                       "  // Invoked when an update is found for an extension, but before any attempt\n"
+                       "  // to download it is made.\n",
+                       "  // Loafer (LOAF-675): the Chrome Web Store's marks on an extension it was\n"
+                       "  // asked about, or that it has none; before anything is done with its update.\n"
+                       "  virtual void OnLoaferStoreMarks(const ExtensionId& id,\n"
+                       "                                  const LoaferStoreMarks& marks) {}\n"
+                       "\n"
+                       "  // Loafer (LOAF-675): whether a fetch of this priority may go to the Chrome\n"
+                       "  // Web Store, and so to Google.\n"
+                       "  virtual bool LoaferStoreAllowed(DownloadFetchPriority priority) const;\n"
+                       "\n"
+                       "  // Invoked when an update is found for an extension, but before any attempt\n"
+                       "  // to download it is made.\n",
+                       "downloader delegate methods"))
+    dc = root + "/extensions/browser/updater/extension_downloader_delegate.cc"
+    print("   " + edit(dc,
+                       "void ExtensionDownloaderDelegate::OnExtensionUpdateFound(\n",
+                       "bool ExtensionDownloaderDelegate::LoaferStoreAllowed(\n"
+                       "    DownloadFetchPriority priority) const {\n"
+                       "  return false;\n"
+                       "}\n"
+                       "\n"
+                       "void ExtensionDownloaderDelegate::OnExtensionUpdateFound(\n",
+                       "downloader delegate default"))
 
     # 4. ExtensionUpdater: which track, when, and no ping data.
     up = root + "/chrome/browser/extensions/updater/extension_updater.cc"
     print("   " + edit(up,
                        '#include "chrome/browser/extensions/updater/extension_updater.h"\n',
                        '#include "chrome/browser/extensions/updater/extension_updater.h"\n'
+                       '#include "chrome/browser/ui/loafer/extensions/malware_notice.h"\n'
                        + mode_h, "updater include"))
+    uh = root + "/chrome/browser/extensions/updater/extension_updater.h"
+    print("   " + edit(uh,
+                       "  void EraseUnupdatableIds(std::set<ExtensionId>& ids) const;\n",
+                       "  void EraseUnupdatableIds(std::set<ExtensionId>& ids) const;\n"
+                       "\n"
+                       "  // Loafer (LOAF-675): an update check just got an answer about |id|: from\n"
+                       "  // the store, or from its own site.\n"
+                       "  void SetLoaferLastCheck(const ExtensionId& id);\n",
+                       "updater last check declaration"))
+    print("   " + edit(uh,
+                       "  // Implementation of ExtensionDownloaderDelegate.\n",
+                       "  // Implementation of ExtensionDownloaderDelegate.\n"
+                       "  void OnLoaferStoreMarks(const ExtensionId& id,\n"
+                       "                          const LoaferStoreMarks& marks) override;\n"
+                       "  bool LoaferStoreAllowed(DownloadFetchPriority priority) const override;\n",
+                       "updater delegate declarations"))
     print("   " + edit(up,
-                       "  CHECK(enabled_);\n"
-                       "  CHECK(alive_);\n"
-                       "  CHECK(pending_extension_manager_);\n"
+                       "  // Filter out extensions that can't or shouldn't be updated.\n"
+                       "  EraseUnupdatableIds(ids_to_update);\n",
+                       "  // Filter out extensions that can't or shouldn't be updated.\n"
+                       "  EraseUnupdatableIds(ids_to_update);\n"
                        "\n"
-                       "  int request_id = next_request_id_++;\n",
-                       "  CHECK(enabled_);\n"
-                       "  CHECK(alive_);\n"
-                       "  CHECK(pending_extension_manager_);\n"
-                       "\n"
-                       "  // Loafer (LOAF-91): every check comes through here -- the timer,\n"
-                       "  // the one at startup, the external providers' once they are ready,\n"
-                       "  // an extension's requestUpdateCheck, the Update button. Automatic:\n"
-                       "  // all of them. On request: only one the user started, which Chrome\n"
-                       "  // marks as a foreground fetch. Off: none at all.\n"
-                       "  const loafer_webstore::Mode loafer_mode =\n"
-                       "      loafer_webstore::GetMode(profile_);\n"
-                       "  if (loafer_mode == loafer_webstore::Mode::kOff ||\n"
-                       "      (loafer_mode == loafer_webstore::Mode::kOnRequest &&\n"
-                       "       params.fetch_priority != DownloadFetchPriority::kForeground)) {\n"
-                       "    if (params.callback) {\n"
-                       "      std::move(params.callback).Run();\n"
-                       "    }\n"
-                       "    return;\n"
-                       "  }\n"
-                       "\n"
-                       "  int request_id = next_request_id_++;\n",
+                       "  // Loafer (LOAF-91, LOAF-675): every check comes through here -- the timer,\n"
+                       "  // the one at startup, the external providers' once they are ready, an\n"
+                       "  // extension's requestUpdateCheck, the Update button. While the store may\n"
+                       "  // not be used for it, what is left are the installed extensions from\n"
+                       "  // elsewhere; nothing pending is fetched either.\n"
+                       "  if (!LoaferStoreAllowed(params.fetch_priority)) {\n"
+                       "    std::erase_if(ids_to_update, [&](const ExtensionId& id) {\n"
+                       "      const Extension* extension = registry_->GetInstalledExtension(id);\n"
+                       "      return !extension || pending_extension_manager_->IsIdPending(id) ||\n"
+                       "             loafer_webstore::IsFromStore(GetEffectiveUpdateURL(*extension));\n"
+                       "    });\n"
+                       "  }\n",
                        "updater checks by mode"))
     # When a check last reached an update service, for Settings (step 2):
     # a manifest answered, whether with an update or without one.
@@ -258,7 +553,7 @@ def main():
                        "  for (const int request_id : request_ids) {\n",
                        "                                              const base::Version& version) {\n"
                        "  // Loafer (LOAF-91): the update service answered.\n"
-                       "  loafer_webstore::SetLastCheck(profile_, base::Time::Now());\n"
+                       "  SetLoaferLastCheck(id);\n"
                        "  for (const int request_id : request_ids) {\n",
                        "updater last check on an update"))
     print("   " + edit(up,
@@ -270,7 +565,7 @@ def main():
                        "      error == Error::CRX_FETCH_FAILED ||\n"
                        "      error == Error::CRX_FETCH_URL_EMPTY ||\n"
                        "      error == Error::CRX_FETCH_URL_INVALID) {\n"
-                       "    loafer_webstore::SetLastCheck(profile_, base::Time::Now());\n"
+                       "    SetLoaferLastCheck(id);\n"
                        "  }\n"
                        "  UpdatePingData(id, ping);\n"
                        "  bool install_immediately = false;\n",
@@ -300,6 +595,117 @@ def main():
                        "  return false;\n"
                        "}\n",
                        "updater one track"))
+    print("   " + edit(up,
+                       "GURL ExtensionUpdater::GetEffectiveUpdateURL(const Extension& extension) const {\n",
+                       "// Loafer (LOAF-91): automatic, all; on request, only what the user started,\n"
+                       "// which Chrome marks as a foreground fetch; off, nothing.\n"
+                       "bool ExtensionUpdater::LoaferStoreAllowed(\n"
+                       "    DownloadFetchPriority priority) const {\n"
+                       "  switch (loafer_webstore::GetMode(profile_)) {\n"
+                       "    case loafer_webstore::Mode::kAutomatic:\n"
+                       "      return true;\n"
+                       "    case loafer_webstore::Mode::kOnRequest:\n"
+                       "      return priority == DownloadFetchPriority::kForeground;\n"
+                       "    case loafer_webstore::Mode::kOff:\n"
+                       "      return false;\n"
+                       "  }\n"
+                       "}\n"
+                       "\n"
+                       "// Loafer (LOAF-675): remembered for Settings; one marked as malware is also\n"
+                       "// switched off, and stays off until the store takes the mark back.\n"
+                       "void ExtensionUpdater::OnLoaferStoreMarks(const ExtensionId& id,\n"
+                       "                                          const LoaferStoreMarks& marks) {\n"
+                       "  const Extension* extension = registry_->GetInstalledExtension(id);\n"
+                       "  if (!extension ||\n"
+                       "      !loafer_webstore::IsFromStore(GetEffectiveUpdateURL(*extension))) {\n"
+                       "    return;\n"
+                       "  }\n"
+                       "  if (loafer_webstore::GetMarks(extension_prefs_, id) != marks) {\n"
+                       "    loafer_webstore::SetMarks(extension_prefs_, id, marks);\n"
+                       "  }\n"
+                       "  const bool was_marked = blocklist_prefs::HasOmahaBlocklistState(\n"
+                       "      id, BitMapBlocklistState::BLOCKLISTED_MALWARE, extension_prefs_);\n"
+                       "  if (marks.malware == was_marked) {\n"
+                       "    return;\n"
+                       "  }\n"
+                       "  if (marks.malware) {\n"
+                       "    const bool was_on = !registry_->disabled_extensions().Contains(id);\n"
+                       "    blocklist_prefs::AddOmahaBlocklistState(\n"
+                       "        id, BitMapBlocklistState::BLOCKLISTED_MALWARE, extension_prefs_);\n"
+                       "    // Loafer says it itself, not in Chromium's own alert.\n"
+                       "    extension_prefs_->AcknowledgeBlocklistedExtension(id);\n"
+                       "    registrar_->OnBlocklistStateAdded(id);\n"
+                       "    // One that was off already isn't switched off now.\n"
+                       "    if (was_on) {\n"
+                       "      loafer_webstore::SetMalwareUnsaid(extension_prefs_, id, true);\n"
+                       "      loafer::SayMalwareSwitchedOff(profile_);\n"
+                       "    }\n"
+                       "  } else {\n"
+                       "    loafer_webstore::SetMalwareUnsaid(extension_prefs_, id, false);\n"
+                       "    blocklist_prefs::RemoveOmahaBlocklistState(\n"
+                       "        id, BitMapBlocklistState::BLOCKLISTED_MALWARE, extension_prefs_);\n"
+                       "    registrar_->OnBlocklistStateRemoved(id);\n"
+                       "  }\n"
+                       "}\n"
+                       "\n"
+                       "void ExtensionUpdater::SetLoaferLastCheck(const ExtensionId& id) {\n"
+                       "  const Extension* extension = registry_->GetInstalledExtension(id);\n"
+                       "  loafer_webstore::SetLastCheck(\n"
+                       "      profile_, base::Time::Now(),\n"
+                       "      !extension ||\n"
+                       "          loafer_webstore::IsFromStore(GetEffectiveUpdateURL(*extension)));\n"
+                       "}\n"
+                       "\n"
+                       "GURL ExtensionUpdater::GetEffectiveUpdateURL(const Extension& extension) const {\n",
+                       "updater store marks"))
+    # The registrar's part of switching a marked one off and on, which ungoogled
+    # emptied with Safe Browsing: upstream's, but for the checks at the start,
+    # which are DCHECKs there.
+    rg = root + "/extensions/browser/extension_registrar.cc"
+    print("   " + edit(rg,
+                       "void ExtensionRegistrar::OnBlocklistStateRemoved(\n"
+                       "    const std::string& extension_id) {\n"
+                       "}\n",
+                       "void ExtensionRegistrar::OnBlocklistStateRemoved(\n"
+                       "    const std::string& extension_id) {\n"
+                       "  // Loafer (LOAF-675): back, for the store's own marks.\n"
+                       "  if (blocklist_prefs::IsExtensionBlocklisted(extension_id, extension_prefs_)) {\n"
+                       "    return;\n"
+                       "  }\n"
+                       "\n"
+                       "  // Clear acknowledged state.\n"
+                       "  blocklist_prefs::RemoveAcknowledgedBlocklistState(\n"
+                       "      extension_id, BitMapBlocklistState::BLOCKLISTED_MALWARE,\n"
+                       "      extension_prefs_);\n"
+                       "\n"
+                       "  scoped_refptr<const Extension> extension =\n"
+                       "      registry_->blocklisted_extensions().GetByID(extension_id);\n"
+                       "  if (!extension) {\n"
+                       "    return;\n"
+                       "  }\n"
+                       "  registry_->RemoveBlocklisted(extension_id);\n"
+                       "  AddExtension(extension.get());\n"
+                       "}\n",
+                       "registrar mark taken back"))
+    print("   " + edit(rg,
+                       "void ExtensionRegistrar::OnBlocklistStateAdded(\n"
+                       "    const std::string& extension_id) {\n"
+                       "}\n",
+                       "void ExtensionRegistrar::OnBlocklistStateAdded(\n"
+                       "    const std::string& extension_id) {\n"
+                       "  // Loafer (LOAF-675): back, for the store's own marks.\n"
+                       "  DCHECK(\n"
+                       "      blocklist_prefs::IsExtensionBlocklisted(extension_id, extension_prefs_));\n"
+                       "  scoped_refptr<const Extension> extension =\n"
+                       "      registry_->GetInstalledExtension(extension_id);\n"
+                       "  if (!extension ||\n"
+                       "      registry_->blocklisted_extensions().Contains(extension_id)) {\n"
+                       "    return;\n"
+                       "  }\n"
+                       "  registry_->AddBlocklisted(extension);\n"
+                       "  RemoveExtension(extension_id, UnloadedExtensionReason::BLOCKLIST);\n"
+                       "}\n",
+                       "registrar mark"))
 
     # 5. begin-install asks first, through the API's delegate.
     dh = root + "/extensions/browser/api/webstore_private/webstore_private_api_delegate.h"
@@ -503,15 +909,43 @@ def main():
 
     cu = root + "/chrome/browser/download/download_crx_util.cc"
     print("   " + edit(cu,
+                       "#include <memory>\n\n",
+                       "#include <algorithm>\n#include <memory>\n#include <vector>\n\n",
+                       "crx util standard includes"))
+    print("   " + edit(cu,
+                       '#include "extensions/common/user_script.h"\n',
+                       '#include "extensions/common/user_script.h"\n'
+                       '#include "url/gurl.h"\n'
+                       '#include "url/url_constants.h"\n',
+                       "crx util url includes"))
+    print("   " + edit(cu,
+                       "// Called to get an extension install UI object.  In tests, will return\n",
+                       "// Loafer (LOAF-699): whether every address the file came by is the Chrome Web\n"
+                       "// Store's, redirects included. The store's own files come from an address of\n"
+                       "// their own, the one in IsSupportedChromeExtensionURL()\n"
+                       "// (supervised_user_browser_utils.cc).\n"
+                       "bool LoaferCameFromStore(const DownloadItem& item) {\n"
+                       "  const std::vector<GURL>& addresses = item.GetUrlChain();\n"
+                       "  return !addresses.empty() &&\n"
+                       "         std::ranges::all_of(addresses, [](const GURL& url) {\n"
+                       "           return extension_urls::IsWebstoreUpdateUrl(url) ||\n"
+                       "                  extension_urls::IsWebstoreDomain(url) ||\n"
+                       "                  (url.SchemeIs(url::kHttpsScheme) &&\n"
+                       "                   url.host() == \"clients2.googleusercontent.com\" &&\n"
+                       "                   url.path().starts_with(\"/crx/blobs/\"));\n"
+                       "         });\n"
+                       "}\n"
+                       "\n"
+                       "// Called to get an extension install UI object.  In tests, will return\n",
+                       "every address the store's"))
+    print("   " + edit(cu,
                        "  return std::make_unique<ExtensionInstallPrompt>(\n"
                        "      web_contents, std::make_unique<extensions::InstallPromptData>(\n"
                        "                        extensions::InstallPromptData::UNSET_PROMPT_TYPE));\n",
                        "  auto data = std::make_unique<extensions::InstallPromptData>(\n"
                        "      extensions::InstallPromptData::UNSET_PROMPT_TYPE);\n"
                        "  // Loafer (LOAF-93): the prompt says when it isn't from the store.\n"
-                       "  const GURL& from = download_item.GetOriginalUrl();\n"
-                       "  data->set_loafer_off_store(!extension_urls::IsWebstoreUpdateUrl(from) &&\n"
-                       "                             !extension_urls::IsWebstoreDomain(from));\n"
+                       "  data->set_loafer_off_store(!LoaferCameFromStore(download_item));\n"
                        "  return std::make_unique<ExtensionInstallPrompt>(web_contents,\n"
                        "                                                  std::move(data));\n",
                        "prompt knows off-store"))
@@ -546,6 +980,42 @@ def main():
                        + mode_h +
                        '#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)\n',
                        "crx link includes"))
+    # LOAF-674: only for a .crx a person asked for. A page can start a download
+    # by itself, and "Add extension?" came up over whatever was on screen.
+    # That file is kept like any other, and opening it from the downloads
+    # asks then -- where Chromium handed it to the system.
+    print("   " + edit(dm,
+                       "    content::DownloadOpenDelayedCallback callback) {\n"
+                       "#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)\n",
+                       "    content::DownloadOpenDelayedCallback callback) {\n"
+                       "#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)\n"
+                       "  // Loafer (LOAF-674): a page sent this by itself, without a click: a file\n"
+                       "  // like any other, until it's opened from the downloads (OpenDownload,\n"
+                       "  // which has it complete).\n"
+                       "  if (extensions::util::IsExtensionDownload(*item) &&\n"
+                       "      !extensions::WebstoreInstaller::GetAssociatedApproval(*item) &&\n"
+                       "      item->GetState() != DownloadItem::COMPLETE &&\n"
+                       "      !item->HasUserGesture() &&\n"
+                       "      ui::PageTransitionIsWebTriggerable(item->GetTransitionType())) {\n"
+                       "    return true;\n"
+                       "  }\n",
+                       "crx without a click"))
+    print("   " + edit(dm,
+                       "  MaybeSendDangerousDownloadOpenedReport(download,\n"
+                       "                                         false /* show_download_in_folder */);\n",
+                       "  MaybeSendDangerousDownloadOpenedReport(download,\n"
+                       "                                         false /* show_download_in_folder */);\n"
+                       "\n"
+                       "#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)\n"
+                       "  // Loafer (LOAF-674): an extension that came without a click, opened now.\n"
+                       "  if (extensions::util::IsExtensionDownload(*download) &&\n"
+                       "      !extensions::WebstoreInstaller::GetAssociatedApproval(*download) &&\n"
+                       "      !profile_->IsOffTheRecord()) {\n"
+                       "    ShouldOpenDownload(download, base::DoNothing());\n"
+                       "    return;\n"
+                       "  }\n"
+                       "#endif\n",
+                       "crx opened from the downloads"))
     print("   " + edit(dm,
                        "    scoped_refptr<CrxInstaller> installer(\n"
                        "        download_crx_util::CreateCrxInstaller(profile_, *item));\n"
@@ -584,9 +1054,12 @@ def main():
                        "                               ? self->download_manager_->GetDownload(id)\n"
                        "                               : nullptr;\n"
                        "      if (!item || !allowed) {\n"
-                       "        // Cancelled: nothing installed, and no file left behind.\n"
+                       "        // Cancelled: nothing installed, and no file left behind -- but\n"
+                       "        // for one opened from the downloads. The callback completes it.\n"
+                       "        const bool kept =\n"
+                       "            item && item->GetState() == DownloadItem::COMPLETE;\n"
                        "        std::move(callback).Run(false);\n"
-                       "        if (item) {\n"
+                       "        if (item && !kept) {\n"
                        "          item->DeleteFile(base::DoNothing());\n"
                        "        }\n"
                        "        return;\n"
@@ -595,6 +1068,9 @@ def main():
                        "          download_crx_util::CreateCrxInstaller(self->profile_, *item));\n"
                        "      installer->set_off_store_install_allow_reason(\n"
                        "          CrxInstaller::OffStoreInstallAllowedBecausePref);\n"
+                       "      // One opened from the downloads stays there, whatever is answered.\n"
+                       "      installer->set_delete_source(item->GetState() !=\n"
+                       "                                   DownloadItem::COMPLETE);\n"
                        "      auto token = base::UnguessableToken::Create();\n"
                        "      self->running_crx_installs_[token] = installer;\n"
                        "      installer->AddInstallerCallback(base::BindOnce(\n"
@@ -644,7 +1120,7 @@ def main():
                        "crx link installs"))
 
 
-    # 9. The install prompt's permission lines closer together (LOAF-93, Alec
+    # 9. The install prompt's permission lines closer together (LOAF-93,
     #    2026-09-30): Chromium's related-control gap, on top of a line height
     #    Loafer's font makes taller, read as a spaced-out list.
     pv = root + "/chrome/browser/ui/views/extensions/extension_permissions_view.cc"
@@ -657,7 +1133,7 @@ def main():
 
 
     # 10. Where a new extension may run, chosen in its install prompt (LOAF-94,
-    #     Alec 2026-09-30): "Ask on each site" (selected) or "On all sites".
+    #     2026-09-30): "Ask on each site" (selected) or "On all sites".
     #     Chromium can install with host access withheld
     #     (ACCEPTED_WITH_WITHHELD_PERMISSIONS), behind a feature that's off,
     #     offered as a checkbox in the prompt's extra-view slot -- which the

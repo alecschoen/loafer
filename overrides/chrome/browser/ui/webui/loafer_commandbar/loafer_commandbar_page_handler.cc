@@ -36,6 +36,7 @@
 #include "chrome/browser/ui/loafer/shell/link_window.h"
 #include "chrome/browser/ui/loafer/shell/pip_toggle.h"
 #include "chrome/browser/ui/loafer/shell/placeholder_tab.h"
+#include "chrome/browser/ui/loafer/shell/reader.h"
 #include "chrome/browser/ui/loafer/shell/screenshot.h"
 #include "chrome/browser/ui/loafer/spaces/spaces_service.h"
 #include "chrome/browser/ui/loafer/spaces/spaces_service_factory.h"
@@ -274,6 +275,11 @@ void LoaferCommandBarPageHandler::ShowTab(BrowserWindowInterface* window,
   }
 }
 
+bool LoaferCommandBarPageHandler::ListsTabsOf(BrowserWindowInterface* window) {
+  return window->GetProfile() == profile() &&
+         window->GetType() == BrowserWindowInterface::TYPE_NORMAL;
+}
+
 bool LoaferCommandBarPageHandler::GoToOpenTab(const GURL& url) {
   // Arc/Chrome "switch to this tab": if the page is already open in this
   // window, go there instead of loading it again.
@@ -490,6 +496,7 @@ int QuickStartCommand(const std::string& name) {
           {"private", IDC_NEW_INCOGNITO_WINDOW},
           {"settings", IDC_OPTIONS},
           {"pip", IDC_LOAFER_PICTURE_IN_PICTURE},
+          {"reader", IDC_LOAFER_READER_VIEW},
           {"screenshot", IDC_LOAFER_SCREENSHOT},
           {"screenshotFull", IDC_LOAFER_SCREENSHOT_FULL_PAGE},
           {"unloadOthers", IDC_LOAFER_UNLOAD_OTHER_TABS},
@@ -565,7 +572,7 @@ void LoaferCommandBarPageHandler::QuickStartSetLook(const std::string& look) {
 }
 
 namespace {
-// The engines the quick start offers, in its order (Alec, 2026-10-15): the
+// The engines the quick start offers, in its order (2026-10-15): the
 // private ones, then Google. Their addresses are Chromium's own definitions
 // (prepopulated_engines.json), but Google's, which ungoogled replaces with
 // "No Search". |host| is how one the profile already has is recognised.
@@ -867,6 +874,10 @@ std::vector<loafer_commandbar::mojom::WhatsNewNotePtr> WhatsNewNotes(
     n->text = note.text;
     n->icon = note.icon;
     n->release = note.release;
+    n->setting = note.setting;
+    n->setting_text = note.setting_text;
+    n->button = note.button;
+    n->route = note.route;
     notes.push_back(std::move(n));
   }
   return notes;
@@ -887,6 +898,50 @@ void LoaferCommandBarPageHandler::WhatsNew(WhatsNewCallback callback) {
       WhatsNewNotes(update.notes),
       WhatsNewNotes(update_run ? std::vector<loafer::whats_new::Note>()
                                : loafer::whats_new::AllNotes()));
+}
+
+void LoaferCommandBarPageHandler::WhatsNewSettings(
+    const std::vector<std::string>& keys,
+    WhatsNewSettingsCallback callback) {
+  // Asked of Settings' own page, loaded hidden, as @settings is (LOAF-315):
+  // each setting's name, whether it's there and whether it's locked are its.
+  LoaferSettingsIndex* index = LoaferSettingsIndex::Get(profile());
+  if (!index) {
+    std::move(callback).Run({});
+    return;
+  }
+  index->GetIndex(base::BindOnce(
+      [](const std::vector<std::string>& keys,
+         WhatsNewSettingsCallback callback,
+         std::vector<loafer_settings::mojom::SettingGroupPtr> groups,
+         std::vector<loafer_settings::mojom::SettingRowPtr> rows) {
+        std::vector<loafer_commandbar::mojom::WhatsNewSettingPtr> out;
+        for (const auto& row : rows) {
+          if (!std::ranges::contains(keys, row->key) ||
+              (!row->flip && row->options.empty())) {
+            continue;
+          }
+          auto setting = loafer_commandbar::mojom::WhatsNewSetting::New();
+          setting->key = row->key;
+          setting->label = row->label;
+          setting->options = row->options;
+          setting->value = row->flip ? (row->on ? 1 : 0) : row->option;
+          out.push_back(std::move(setting));
+        }
+        std::move(callback).Run(std::move(out));
+      },
+      keys, std::move(callback)));
+}
+
+void LoaferCommandBarPageHandler::WhatsNewSet(const std::string& key,
+                                              int32_t value,
+                                              WhatsNewSetCallback callback) {
+  LoaferSettingsIndex* index = LoaferSettingsIndex::Get(profile());
+  if (!index || !loafer::whats_new::NamesSetting(key)) {
+    std::move(callback).Run(false, 0);
+    return;
+  }
+  index->Set(key, value, std::move(callback));
 }
 
 void LoaferCommandBarPageHandler::WhatsNewDone() {
@@ -975,8 +1030,7 @@ void LoaferCommandBarPageHandler::QueryScope(const std::string& scope,
     // Every normal window's tabs, the one on screen first.
     ForEachCurrentBrowserWindowInterfaceOrderedByActivation(
         [&](BrowserWindowInterface* window) {
-          if (window->GetProfile() != profile() ||
-              window->GetType() != BrowserWindowInterface::TYPE_NORMAL) {
+          if (!ListsTabsOf(window)) {
             return true;
           }
           TabStripModel* model = window->GetTabStripModel();
@@ -1129,6 +1183,8 @@ void LoaferCommandBarPageHandler::RunCommand(const std::string& name) {
   Close();
   if (name == "pip") {
     loafer::TogglePictureInPicture(window);
+  } else if (name == "reader") {
+    loafer::reader::Toggle(window);
   } else if (name == "newLinkWindow") {
     // An empty small window (LOAF-504), as its key opens one.
     if (window) {
@@ -1246,8 +1302,9 @@ void LoaferCommandBarPageHandler::OpenScopeItem(const std::string& scope,
   if (scope == "tabs") {
     tabs::TabInterface* tab =
         tabs::TabHandle(static_cast<int32_t>(value)).Get();
-    if (BrowserWindowInterface* window =
-            tab ? tab->GetBrowserWindowInterface() : nullptr) {
+    BrowserWindowInterface* window =
+        tab ? tab->GetBrowserWindowInterface() : nullptr;
+    if (window && ListsTabsOf(window)) {
       ShowTab(window, tab->GetContents());
     }
     Close();

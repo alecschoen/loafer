@@ -13,8 +13,12 @@
 //     for the name stays -- and the new error page, an ordinary failure now
 //     (the network's resolver doesn't know the name either), has no button.
 //     A second visit skips DoH too; another name still asks it.
-//   - Another browser context (as a private window is) still asks DoH for
-//     nas.home.arpa: the list is the profile's own.
+//   - LOAF-689: only that name. A page of nas.home.arpa -- answered here,
+//     over DevTools, as nothing on the network has it -- asks for a file of
+//     another name, and DoH is asked for that one; for one of its own it
+//     isn't.
+//   - A retry from another browser context (as a private window is) holds
+//     until that context goes, and then DoH is asked for its name again.
 //   - After a restart the list is empty: DoH is asked again.
 //   - LOAF-360: a name whose A query answers and whose AAAA gets a server
 //     failure (SERVFAIL, as Quad9 gives *.plex.direct) resolves -- its page
@@ -27,8 +31,6 @@
 //     page's or a fetch()'s, never reaches DoH, while skip.home.arpa itself
 //     and other names still do; a private context the same; Remove takes
 //     one off; and the list survives a restart.
-// What isn't checked: that a listed host's subresources skip DoH too (the
-// factory flag), which would need a name the local resolver can answer.
 //
 // The DoH server does answer Chromium's own probe name, www.gstatic.com:
 // unresolved, the network service DCHECKs. The error page's button is
@@ -130,6 +132,7 @@ function cdp(wsUrl) {
   ws.addEventListener('message', ev => {
     const m = JSON.parse(ev.data);
     if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); }
+    else if (m.method) c.onEvent?.(m);
   });
   ws.addEventListener('close', () => { for (const r of pending.values()) r({}); pending.clear(); });
   const c = {ready: new Promise(r => ws.addEventListener('open', r)), close: () => ws.close(),
@@ -237,13 +240,43 @@ await page.go(`http://${OTHER}/`);
 s = await errorPage(page, OTHER);
 check(askedFor(OTHER) > 0 && s?.button === 'Retry without private DNS', `another name still asks DoH, and gets the button (${askedFor(OTHER)} queries)`);
 
-console.log('the list is the profile\'s, for this session');
+console.log('that name alone (LOAF-689)');
+{
+  page.onEvent = m => {
+    if (m.method !== 'Fetch.requestPaused') return;
+    page.send('Fetch.fulfillRequest', {requestId: m.params.requestId, responseCode: 200,
+      responseHeaders: [{name: 'content-type', value: 'text/html'}], body: Buffer.from('<!doctype html><title>the nas</title>nas').toString('base64')});
+  };
+  // https too: that is tried first.
+  await page.send('Fetch.enable', {patterns: [{urlPattern: `*://${NAS}/`}]});
+  await page.go(`http://${NAS}/`);
+  check(!!await until(async () => (await state(page))?.title === 'the nas'), `a page of ${NAS} is there`);
+  const nasBefore = askedFor(NAS);
+  await page.eval(`Promise.all(['https://stranger.home.arpa/x', 'https://${NAS}:${DOH_PORT + 1}/y'].map(u => fetch(u, {mode: 'no-cors'}).catch(() => 0))).then(() => 1)`);
+  await sleep(1000);
+  check(askedFor('stranger.home.arpa') > 0, `another name its page loads from is still asked over DoH (${askedFor('stranger.home.arpa')} queries)`);
+  check(askedFor(NAS) === nasBefore, `its own isn't (${nasBefore} -> ${askedFor(NAS)})`);
+  await page.send('Fetch.disable');
+  await page.go('about:blank');
+}
+
+console.log('the list is for this session');
 const {result: ctx} = await b.br.send('Target.createBrowserContext');
-const otr = await openTab(b.br, `http://${NAS}/`, ctx.browserContextId);
-s = await errorPage(otr, NAS);
-check(askedFor(NAS) > before && s?.button === 'Retry without private DNS', `another browser context still asks DoH for ${NAS} (${before} -> ${askedFor(NAS)})`);
+const AWAY = 'camera.home.arpa';
+const otr = await openTab(b.br, `http://${AWAY}/`, ctx.browserContextId);
+s = await errorPage(otr, AWAY);
+const awayBefore = askedFor(AWAY);
+check(awayBefore > 0 && s?.button === 'Retry without private DNS', `another browser context: DoH is asked for ${AWAY}, and its page has the button (${awayBefore} queries)`);
+await otr.eval(`document.getElementById('secure-dns-retry-button').click(), 1`);
+s = await until(async () => { const x = await state(otr); return x?.error && x.code && !x.button ? x : null; }, 20000);
+await sleep(800);
+check(!!s && askedFor(AWAY) === awayBefore, `pressed there, DoH isn't asked again (${awayBefore} -> ${askedFor(AWAY)})`);
 otr.close();
 await b.br.send('Target.disposeBrowserContext', {browserContextId: ctx.browserContextId});
+await sleep(1000);
+await page.go(`http://${AWAY}/`);
+s = await errorPage(page, AWAY);
+check(askedFor(AWAY) > awayBefore && s?.button === 'Retry without private DNS', `once that context is gone, so is its retry: DoH is asked for ${AWAY} again (${awayBefore} -> ${askedFor(AWAY)})`);
 page.close();
 await b.quit();
 

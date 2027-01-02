@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Platforms: linux win
-// Timeout: 600
+// Timeout: 900
 // Sites whose certificate was cancelled don't open (LOAF-614), against a
 // stand-in for the list's place on GitHub: --loafer-certs-url points Loafer at
 // a local server, --loafer-certs-root at a signer made for this run in place
@@ -27,6 +27,20 @@
 //   - A kept file damaged on disk: not used, and fetched again.
 //   - Off from the start: nothing is asked for.
 //   - Mozilla's next format (v4) works.
+//   - Only a server on this computer stands in (LOAF-698): with another
+//     address nothing is asked for, and a list sent on to one isn't used.
+//
+// Mozilla's other list, OneCRL (LOAF-676), of cancelled authorities in between,
+// on root > authority > site chains made here:
+//
+//   - Not there: nothing is said of it and everything goes on as before.
+//   - A site whose authority is on it, by its serial or by its key, gets the
+//     same page; one whose authority isn't, and with the switch off, opens.
+//   - It is kept: still in use after a relaunch that asks for nothing.
+//   - The last good one stays when the next is altered, older, signed by
+//     someone else or by the right root for another signer, or not there.
+//   - One damaged on disk isn't used, and is fetched again.
+//   - It works without the first list.
 //
 //   node scripts/verify-cancelled-certs.mjs <binary> <port> [folder for pictures]
 import {execFileSync, spawn} from 'node:child_process';
@@ -80,6 +94,24 @@ const SITES = {'cancelled.test': [0x11, true], 'later.test': [0x12, true], 'good
                'uncovered.test': [0x11, false]};
 const contexts = {};
 const {createSecureContext} = await import('node:tls');
+// Sites by way of an authority in between, each with one of its own.
+const BETWEEN = {'serial.test': 'serial authority', 'key.test': 'key authority', 'free.test': 'free authority'};
+const authorities = {};
+for (const [i, [host, name]] of Object.entries(BETWEEN).entries()) {
+  const f = part => at(`between-${i}.${part}`);
+  openssl('ecparam', '-name', 'prime256v1', '-genkey', '-noout', '-out', f('key'));
+  fs.writeFileSync(at('ext'), 'basicConstraints=critical,CA:TRUE\nkeyUsage=critical,keyCertSign\n');
+  openssl('req', '-new', '-key', f('key'), '-subj', `/CN=${name}`, '-out', at('csr'));
+  openssl('x509', '-req', '-in', at('csr'), '-CA', at('ca.pem'), '-CAkey', at('ca.key'), '-set_serial', `${0x80 + i}`,
+          '-sha256', '-days', '20', '-extfile', at('ext'), '-out', f('pem'));
+  fs.writeFileSync(at('ext'), `subjectAltName=DNS:${host}\nextendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\n`);
+  openssl('req', '-new', '-key', at('site.key'), '-subj', `/CN=${host}`, '-out', at('csr'));
+  openssl('x509', '-req', '-in', at('csr'), '-CA', f('pem'), '-CAkey', f('key'), '-set_serial', '5',
+          '-sha256', '-days', '20', '-extfile', at('ext'), '-out', at(`${host}.pem`));
+  contexts[host] = createSecureContext({key: fs.readFileSync(at('site.key')),
+      cert: Buffer.concat([fs.readFileSync(at(`${host}.pem`)), fs.readFileSync(f('pem'))])});
+  authorities[host] = new crypto.X509Certificate(fs.readFileSync(f('pem')));
+}
 for (const [host, [serial, stamped]] of Object.entries(SITES)) {
   fs.writeFileSync(at('ext'), `subjectAltName=DNS:${host}\nextendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\n` +
       (stamped ? `1.3.6.1.4.1.11129.2.4.2=DER:04${Buffer.from([stamps.length]).toString('hex')}${stamps.toString('hex')}\n` : ''));
@@ -135,12 +167,46 @@ function serve(timestamp, files, {signer = SIGNER, damage = null} = {}) {
     chains: [STRANGER.chain, signer.chain]}))]]);
   for (const f of files) served.set(`${sha256(f)}.filter`, f === damage ? Buffer.alloc(f.length, 1) : f);
 }
+let headers = [];
+let sendOn = false;  // everything is sent on to elsewhere.test, this server too
 http.createServer((req, res) => {
-  asked.push({url: req.url, headers: req.headers});
-  const body = served.get(req.url.replace('/list/', ''));
+  if (sendOn && !req.headers.host.startsWith('elsewhere.test')) {
+    res.writeHead(302, {location: `http://elsewhere.test:${LIST_PORT}${req.url}`});
+    return res.end();
+  }
+  const second = req.url === '/list/onecrl.json';
+  if (second) askedOneCrl++; else asked.push({url: req.url});
+  headers.push(...Object.keys(req.headers));
+  const body = second ? oneCrl : served.get(req.url.replace('/list/', ''));
   res.writeHead(body ? 200 : 404);
   res.end(body);
 }).listen(LIST_PORT, '127.0.0.1');
+// OneCRL, served beside it; null: not there. Its records name an authority by
+// its issuer and serial or by its subject and key.
+let oneCrl = null, askedOneCrl = 0;
+const der = (cert, field) => {  // The names in a certificate, as they are in it.
+  const parts = [];
+  const step = (b, i) => {  // Where the content at `i` starts and ends.
+    let n = b[i + 1], h = 2;
+    if (n & 0x80) { h += n & 0x7f; n = parseInt(b.subarray(i + 2, i + h).toString('hex'), 16); }
+    return [i + h, i + h + n];
+  };
+  let [i, end] = step(cert.raw, step(cert.raw, 0)[0]);
+  while (i < end) { const next = step(cert.raw, i)[1]; parts.push(cert.raw.subarray(i, next)); i = next; }
+  return parts[{issuer: 3, subject: 5}[field]].toString('base64');  // After the version, serial and algorithm; the dates.
+};
+const BY_SERIAL = {issuerName: der(authorities['serial.test'], 'issuer'),
+                   serialNumber: Buffer.from([0, 0x80]).toString('base64')};
+const BY_KEY = {subject: der(authorities['key.test'], 'subject'),
+                pubKeyHash: crypto.createHash('sha256').update(authorities['key.test'].publicKey.export({type: 'spki', format: 'der'})).digest('base64')};
+function makeOneCrl(timestamp, records, {signer = SIGNER, alter = v => v} = {}) {
+  // Most of Mozilla's say enabled: false, and one of their names has an accent.
+  const changes = records.map((record, i) => ({id: `${9 - i}`, enabled: false, schema: 1552493012878, last_modified: timestamp - 5000 + i,
+                                               details: {name: 'Représentación \u{1f600}', bug: '', why: '"\u007f"'}, ...record}));
+  const text = Buffer.from(`Content-Signature:\0${canon({data: [...changes].sort((a, b) => a.id < b.id ? -1 : 1), last_modified: `${timestamp}`})}`);
+  const signature = crypto.sign('sha384', text, {key: signer.key, dsaEncoding: 'ieee-p1363'}).toString('base64url');
+  return Buffer.from(JSON.stringify({changeset: {timestamp, changes: alter(changes), metadata: {signatures: [{signature}]}}, chains: [signer.chain]}));
+}
 const files = () => asked.filter(a => a.url.endsWith('.filter')).length;
 
 // --- the issuer trusted ---------------------------------------------------------
@@ -186,7 +252,7 @@ const PAGE = `(() => {
           learn: !!document.querySelector('#learn-more-link'), body: document.body.innerText};
 })()`;
 
-async function withLoafer(label, profile, body, {forget = false} = {}) {
+async function withLoafer(label, profile, body, {forget = false, base = `http://127.0.0.1:${LIST_PORT}/list/`} = {}) {
   console.log(`>> ${label}`);
   if (forget) {  // The last look, so that this launch looks again.
     const p = path.join(profile, 'Local State');
@@ -198,13 +264,14 @@ async function withLoafer(label, profile, body, {forget = false} = {}) {
   // out of step with itself, which stops a Dev build's network service.
   fs.rmSync(path.join(profile, 'Default', 'Cache'), {recursive: true, force: true});
   asked = [];
+  askedOneCrl = 0;
   const log = at(`log-${label.replace(/\W+/g, '-')}.txt`);
   child = spawn(BIN, [
     '--ozone-platform=headless', '--no-sandbox', '--disable-gpu', '--test-type', '--disable-audio-output',
     '--enable-features=LoaferShell', '--disable-features=OptimizationHints,MediaRouter', '--password-store=basic',
     '--loafer-no-animations', `--user-data-dir=${profile}`, `--remote-debugging-port=${PORT}`, '--no-first-run',
     '--no-default-browser-check', '--window-size=1200,800', '--disable-crash-reporter',
-    '--host-resolver-rules=MAP *.test 127.0.0.1', `--loafer-certs-url=http://127.0.0.1:${LIST_PORT}/list/`,
+    '--host-resolver-rules=MAP *.test 127.0.0.1', `--loafer-certs-url=${base}`,
     `--loafer-certs-root=${SIGNER.root}`, '--loafer-certs-update-delay=1', WINDOWS ? '--enable-logging' : '--enable-logging=stderr', '--log-level=0', 'about:blank',
   ], {stdio: ['ignore', fs.openSync(log, 'w'), fs.openSync(log, 'a')], env: {...process.env, ...(WINDOWS ? {} : {HOME, XDG_DATA_HOME: path.join(HOME, 'data')})}});
   if (!await until(() => fetch(`http://127.0.0.1:${PORT}/json/version`).then(r => r.ok), 60000)) { check(false, 'Loafer came up'); process.exit(1); }
@@ -243,10 +310,10 @@ async function withLoafer(label, profile, body, {forget = false} = {}) {
 
 const profile = fs.mkdtempSync(at('profile-'));
 serve(DAY1, [FULL]);
-await withLoafer('a new profile', profile, async ({c, visit, settings, row, blocked, shot}) => {
+await withLoafer('a new profile', profile, async ({c, visit, settings, row, blocked, shot, log}) => {
   check(!!await until(async () => /^Updated today at /.test(await row())), `Settings says the list came: "${await row()}"`);
   check(asked.length === 2 && asked[0].url === '/list/list.json' && files() === 1, `the index and its one file were asked for (${asked.map(a => a.url.slice(0, 20))})`);
-  const odd = asked.flatMap(a => Object.keys(a.headers)).filter(h => /cookie|sec-ch-ua|x-client|authorization|referer|if-/.test(h));
+  const odd = headers.filter(h => /cookie|sec-ch-ua|x-client|authorization|referer|if-/.test(h));
   check(!odd.length, `with nothing that tells Loafers apart (${odd})`);
   await settings.eval(`document.querySelector('#cancelled-certs-row').scrollIntoView(), 1`);
   await sleep(400);
@@ -271,6 +338,8 @@ await withLoafer('a new profile', profile, async ({c, visit, settings, row, bloc
   for (const [host, why] of [['good.test', 'a good certificate'], ['later.test', 'one not cancelled yet'], ['uncovered.test', 'one the list doesn\'t cover']]) {
     check((await visit(host)).opened === true, `${why} opens`);
   }
+  check(askedOneCrl === 1 && (await visit('serial.test')).opened === true && /^Updated today/.test(await row()) &&
+        (WINDOWS || !/OneCRL/.test(fs.readFileSync(log, 'utf8'))), `OneCRL was asked for, isn't there, and nothing is said of it (${askedOneCrl})`);
 
   await settings.eval(`document.querySelector('#cancelled-certs').click(), 1`);
   check((await until(async () => { const v = await visit('cancelled.test'); return v.opened && v; }, 6000))?.opened === true, 'switched off, the cancelled site opens at once');
@@ -287,15 +356,42 @@ await withLoafer('relaunched the same day', profile, async ({visit, row}) => {
 });
 
 serve(DAY2, [FULL, PART]);
-await withLoafer('a newer list', profile, async ({visit, blocked}) => {
+oneCrl = makeOneCrl(DAY1, [BY_SERIAL]);
+await withLoafer('a newer list', profile, async ({c, visit, blocked, settings, shot}) => {
   const later = await blocked('later.test');
   check(files() === 1 && asked.some(a => a.url.includes(sha256(PART))), `only the new part is fetched (${files()})`);
   check(!!later && (await visit('cancelled.test')).opened === false, 'its site is blocked, and the first one still');
   check((await visit('good.test')).opened === true, 'the good one opens');
+
+  check(!!await blocked('serial.test'), 'a site whose authority is on OneCRL doesn\'t open');
+  const r = await visit('serial.test');
+  check(/^net::ERR_CERT_REVOKED$/i.test(r.code) && r.heading === 'This site\'s certificate was cancelled' && r.button === 'Go back' && !r.past && !r.learn,
+        `it gets the same page, with no way past it ("${r.heading}", ${r.code})`);
+  await shot(c, 'cancelled-authority');
+  for (const host of ['key.test', 'free.test']) check((await visit(host)).opened === true, `${BETWEEN[host]} isn't on it: its site opens`);
+  await settings.eval(`document.querySelector('#cancelled-certs').click(), 1`);
+  check((await until(async () => { const v = await visit('serial.test'); return v.opened && v; }, 6000))?.opened === true, 'switched off, it opens at once');
+  check(!!await until(async () => !await inProfile(PORT, profile, FOLDER)), 'and both lists are gone from the disk');
+  await settings.eval(`document.querySelector('#cancelled-certs').click(), 1`);
+  check(!!await blocked('serial.test') && !!await blocked('later.test'), 'switched on again, both lists are back');
+}, {forget: true});
+
+oneCrl = null;
+await withLoafer('OneCRL after a relaunch', profile, async ({visit}) => {
+  check((await visit('serial.test')).opened === false && (await visit('free.test')).opened === true, 'the kept one is in use');
+  await sleep(1500);
+  check(asked.length === 0 && askedOneCrl === 0, `nothing is asked for (${asked.length}, ${askedOneCrl})`);
+});
+
+oneCrl = makeOneCrl(DAY2, [BY_KEY, BY_SERIAL, {domain: 'a kind of its own'}]);
+await withLoafer('a newer OneCRL', profile, async ({visit, blocked}) => {
+  check(!!await blocked('key.test'), 'an authority named by its key: its site is blocked');
+  check((await visit('serial.test')).opened === false && (await visit('free.test')).opened === true, 'the first one still is, the free one opens');
+  check(files() === 0 && askedOneCrl === 1, `only OneCRL was new (${files()}, ${askedOneCrl})`);
 }, {forget: true});
 
 // Each a newer list without the part, so a list that got in would let
-// later.test open.
+// later.test open. The OneCRL beside it doesn't name key.test's authority.
 const NEXT = DAY2 + 1000, JUNK = Buffer.concat([Buffer.from([9, 0]), crypto.randomBytes(200)]);
 const otherName = {...SIGNER, ...(() => {
   // The same root, another name: Mozilla's also signs Firefox's add-ons.
@@ -305,45 +401,87 @@ const otherName = {...SIGNER, ...(() => {
   openssl('x509', '-req', '-in', at('csr'), '-CA', f('mid.pem'), '-CAkey', f('mid.key'), '-set_serial', '9', '-sha384', '-days', '20', '-extfile', at('ext'), '-out', at('addons.pem'));
   return {chain: fs.readFileSync(at('addons.pem'), 'utf8') + ['mid', 'root'].map(w => fs.readFileSync(f(`${w}.pem`), 'utf8')).join('')};
 })()};
-for (const [label, set, asks, why] of [
-  ['signed by a stranger', () => serve(NEXT, [FULL], {signer: STRANGER}), 1, /not signed by Mozilla/],
-  ['signed under the right root for something else', () => serve(NEXT, [FULL], {signer: otherName}), 1, /not signed by Mozilla/],
-  ['an older one', () => serve(DAY1, [FULL]), 1, /an older list/],
-  ['a damaged file', () => serve(NEXT, [V4], {damage: V4}), 2, /isn't the one Mozilla signed/],
-  ['a file the reader can\'t read', () => serve(NEXT, [JUNK]), 2, /version/],
-  ['not there', () => { served = new Map(); }, 1, /couldn't be reached/],
+for (const [label, set, asks, why, second, whySecond] of [
+  ['signed by a stranger', () => serve(NEXT, [FULL], {signer: STRANGER}), 1, /new list, not signed by Mozilla/,
+   () => makeOneCrl(NEXT, [BY_SERIAL], {signer: STRANGER}), /OneCRL isn't used, not signed by Mozilla/],
+  ['signed under the right root for something else', () => serve(NEXT, [FULL], {signer: otherName}), 1, /new list, not signed by Mozilla/,
+   () => makeOneCrl(NEXT, [BY_SERIAL], {signer: otherName}), /OneCRL isn't used, not signed by Mozilla/],
+  ['an older one', () => serve(DAY1, [FULL]), 1, /new list, an older list/,
+   () => makeOneCrl(DAY1, [BY_SERIAL]), /OneCRL isn't used, an older list/],
+  ['a damaged file', () => serve(NEXT, [V4], {damage: V4}), 2, /isn't the one Mozilla signed/,
+   () => makeOneCrl(NEXT, [BY_KEY, BY_SERIAL], {alter: all => all.slice(1)}), /OneCRL isn't used, not signed by Mozilla/],
+  ['a file the reader can\'t read', () => serve(NEXT, [JUNK]), 2, /version/,
+   () => makeOneCrl(NEXT, []), /OneCRL isn't used, there are no records/],
+  ['not there', () => { served = new Map(); }, 1, /couldn't be reached/, () => null, null],
 ]) {
   set();
+  oneCrl = second();
   let log = '';
   await withLoafer(label, profile, async ({visit, looked, row, log: l}) => {
     log = l;
     await looked(asks);
     // Windows' log comes only once Loafer has quit.
-    if (WINDOWS) await sleep(8000); else await until(() => why.test(fs.readFileSync(log, 'utf8')), 20000);
+    if (WINDOWS) await sleep(8000); else await until(() => [why, whySecond].every(w => !w || w.test(fs.readFileSync(log, 'utf8'))), 20000);
     check(asked.length === asks, `the look is made (${asked.length} asked for)`);
     const later = (await visit('later.test')).opened, good = (await visit('good.test')).opened, says = await row();
     check(later === false && good === true && /^Updated today/.test(says), `the last good list stays in use (${later}, ${good}, "${says?.slice(0, 40)}")`);
+    const key = (await visit('key.test')).opened, free = (await visit('free.test')).opened;
+    check(askedOneCrl === 1 && key === false && free === true, `and so does the last good OneCRL (${askedOneCrl}, ${key}, ${free})`);
   }, {forget: true});
-  check(why.test(fs.readFileSync(log, 'utf8')), `and it was refused for that: ${why.source}`);
+  const said = fs.readFileSync(log, 'utf8');
+  check(why.test(said), `and it was refused for that: ${why.source}`);
+  check(whySecond ? whySecond.test(said) : !/OneCRL/.test(said), whySecond ? `OneCRL too: ${whySecond.source}` : 'nothing is said of a OneCRL that isn\'t there');
 }
 
 serve(DAY2, [FULL, PART]);
+oneCrl = makeOneCrl(DAY2, [BY_KEY]);
 const kept = path.join(profile, FOLDER, `${sha256(FULL)}.filter`);
 if (check(fs.existsSync(kept), 'the kept list is in the profile\'s folder')) fs.writeFileSync(kept, 'x');
 await withLoafer('a kept file damaged on disk', profile, async ({blocked}) => {
   check(!!await blocked('cancelled.test') && files() === 1, `that file is fetched again and the site is blocked (${files()})`);
 });
 
+// The look just now was all right, so only the damage brings another today.
+const keptOneCrl = path.join(profile, FOLDER, 'onecrl.json');
+if (check(fs.existsSync(keptOneCrl), 'OneCRL is in the profile\'s folder')) fs.writeFileSync(keptOneCrl, 'x');
+await withLoafer('OneCRL damaged on disk', profile, async ({visit, blocked}) => {
+  check(!!await blocked('key.test') && askedOneCrl === 1 && files() === 0, `it's fetched again the same day (${askedOneCrl}, ${files()})`);
+  check((await visit('later.test')).opened === false, 'the first list was in use all along');
+});
+
 const off = fs.mkdtempSync(at('off-'));
 fs.writeFileSync(path.join(off, 'Local State'), JSON.stringify({loafer: {certs: {block_cancelled: false}}}));
 await withLoafer('off from the start', off, async ({visit}) => {
   await sleep(2000);
-  check(asked.length === 0 && (await visit('cancelled.test')).opened === true, 'nothing is asked for, and the site opens');
+  check(asked.length === 0 && askedOneCrl === 0 && (await visit('cancelled.test')).opened === true, 'nothing is asked for, and the site opens');
 });
 
 serve(DAY1, [V4]);
 await withLoafer('the next format', fs.mkdtempSync(at('v4-')), async ({visit, blocked}) => {
   check(!!await blocked('cancelled.test') && (await visit('good.test')).opened === true, 'Mozilla\'s next format (v4) works');
+});
+
+serve(DAY1, [FULL]);
+await withLoafer('a list at another address', fs.mkdtempSync(at('elsewhere-')), async ({visit}) => {
+  await sleep(3000);
+  check(asked.length === 0 && askedOneCrl === 0 && (await visit('cancelled.test')).opened === true, `nothing is asked for (${asked.length}, ${askedOneCrl})`);
+}, {base: `http://elsewhere.test:${LIST_PORT}/list/`});
+sendOn = true;
+await withLoafer('a list sent on to another address', fs.mkdtempSync(at('sent-on-')), async ({visit, looked}) => {
+  await looked(1);
+  await until(() => askedOneCrl > 0);
+  await sleep(3000);
+  check(asked.length > 0 && askedOneCrl > 0 && (await visit('cancelled.test')).opened === true && (await visit('key.test')).opened === true,
+        `it's followed there and not used (${asked.length}, ${askedOneCrl})`);
+});
+sendOn = false;
+
+served = new Map();
+await withLoafer('OneCRL alone', fs.mkdtempSync(at('alone-')), async ({c, visit, blocked}) => {
+  check(!!await blocked('key.test') && (await visit('free.test')).opened === true && (await visit('cancelled.test')).opened === true,
+        'it works while the first list can\'t be had');
+  await visit('key.test');
+  check(/with Mozilla's list\./.test(await c.eval(`document.querySelector('#details').textContent`)), 'and the page names Mozilla\'s list');
 });
 
 untrust();

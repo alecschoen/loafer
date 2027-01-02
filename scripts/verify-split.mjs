@@ -11,7 +11,7 @@
 //     (a dashed outline), and, let go, joins on the right; on the
 //     left edge, on the left; on the bottom edge, below -- a stacked split.
 //     A closed pin dropped there opens as its tab, bound to it.
-//   - The framing (Alec, 2026-09-28): each half its own card, as the single
+//   - The framing (2026-09-28): each half its own card, as the single
 //     page is -- the margin on the outside, a gap of the margin's width
 //     between them, the page's corners on each, square in fullscreen; no
 //     outline or mini toolbar on either; the gap the space's colour in the
@@ -440,7 +440,7 @@ check(!!seen && seen.x + seen.w === card.x + card.w, `Chromium's drop target sho
 check(!!look && diff(look.gap, look.margin) <= 12 && diff(look.card, look.margin) > 12 &&
       diff(look.edge, look.card) <= 12,
       `it's a card a gap from the page, flush with the margin, in the space's shades (${look ? `gap ${hex(look.gap)}, card ${hex(look.card)} to ${hex(look.edge)}, margin ${hex(look.margin)}` : 'no dump'})`);
-// Dressed as the sidebar's own drop slot (Alec's ask): a dashed outline.
+// Dressed as the sidebar's own drop slot (the maintainer's ask): a dashed outline.
 check(!!look && look.dash >= 10 && look.dashGap >= 10,
       `with the sidebar's dashed outline (${look ? `${look.dash}px of dash, ${look.dashGap}px between` : 'no dump'})`);
 s = await split();
@@ -538,13 +538,13 @@ console.log('the pill (LOAF-113)');
 check(JSON.stringify(await pillRows('a')) === '["a","b"]' && !(await plainRow('a')) && !(await plainRow('b')),
       `a split is one pill with both tabs, in its order, and no rows of their own (${JSON.stringify(await pillRows('a'))})`);
 {
-  // Side by side, as Arc has it (Alec, 2026-09-28): one row high, the first
+  // Side by side, as Arc has it (2026-09-28): one row high, the first
   // half on the left, both within the pill.
   const lay = await sb.eval(`(() => { const p = ${pillWith('a')}; const [x, y] = [...p.querySelectorAll(':scope > .tab')].map(r => r.getBoundingClientRect()); const b = p.getBoundingClientRect();
       return {top: [Math.round(x.top), Math.round(y.top)], left: [Math.round(x.left), Math.round(y.left)], right: Math.round(y.right), pill: [Math.round(b.left), Math.round(b.right), Math.round(b.height)]}; })()`);
   check(!!lay && lay.top[0] === lay.top[1] && lay.left[0] < lay.left[1] && lay.right <= lay.pill[1] && lay.pill[2] <= 40,
         `side by side in one row, the first half on the left (${JSON.stringify(lay)})`);
-  // Two plain rows, a little room between, no card or outline (Alec's
+  // Two plain rows, a little room between, no card or outline (the maintainer's
   // second look).
   const look = await sb.eval(`(() => { const p = ${pillWith('a')}; const [x, y] = [...p.querySelectorAll(':scope > .tab')];
       const cs = getComputedStyle(p);
@@ -790,7 +790,7 @@ const mainWindow = await windowOf('d');
     const w2 = await windowOf('w2');
     check(await until(async () => await windowOf('i') === w2 && await windowOf('j') === w2),
           'a split half clicked in another window brings the whole split there');
-    // The picture it leaves is the split (Alec, 2026-09-28): both halves,
+    // The picture it leaves is the split (2026-09-28): both halves,
     // dimmed, each a card of its own, the space colour between them. The
     // halves painted red (i, below) and blue (j, above) to tell them apart.
     await splitPicture(sb, 'the window it left shows a picture of the split, both halves, the space between');
@@ -827,7 +827,7 @@ const mainWindow = await windowOf('d');
 }
 // A space switched to shows its splits already side by side while it slides
 // in -- its still picture's pills, a pin's too -- not rows that jump once it
-// lands (Alec, 2026-09-28).
+// lands (2026-09-28).
 {
   await sb.eval(`(() => { window.__ghosts = []; new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) {
       if (n.classList?.contains('swipe-ghost')) window.__ghosts.push({

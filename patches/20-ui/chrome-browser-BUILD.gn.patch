@@ -9,17 +9,23 @@
      ":active_use_util",
      ":after_startup_task_utils",
      ":bad_message",
-@@ -1556,7 +1558,113 @@
+@@ -1556,7 +1558,126 @@
        "chrome_process_singleton.cc",
        "process_singleton_startup_lock.cc",
        "repost_form_warning_controller.cc",
 -    ]
 +      "ui/loafer/shell/ui_font.cc",
 +      "ui/loafer/shell/ui_font.h",
++      "ui/loafer/data/import_privacy.cc",
++      "ui/loafer/data/import_privacy.h",
++      "ui/loafer/data/kept_sites.cc",
++      "ui/loafer/data/kept_sites.h",
 +      "ui/loafer/data/loafer_profile_transfer.cc",
 +      "ui/loafer/data/loafer_profile_transfer.h",
 +      "ui/loafer/extensions/extension_access_prompt.cc",
 +      "ui/loafer/extensions/extension_access_prompt.h",
++      "ui/loafer/extensions/malware_notice.cc",
++      "ui/loafer/extensions/malware_notice.h",
 +      "ui/loafer/search/site_searches.cc",
 +      "ui/loafer/search/site_searches.h",
 +      "ui/loafer/shell/blocked_pages.cc",
@@ -44,6 +50,8 @@
 +      "ui/loafer/shell/space_pattern.h",
 +      "ui/loafer/shell/link_window.cc",
 +      "ui/loafer/shell/link_window.h",
++      "ui/loafer/shell/copy_link.cc",
++      "ui/loafer/shell/copy_link.h",
 +      "ui/loafer/widevine/widevine_prompt.cc",
 +      "ui/loafer/widevine/widevine_prompt.h",
 +      "ui/loafer/shell/placeholder_tab.cc",
@@ -98,6 +106,10 @@
 +      "ui/loafer/sync/sync_lan.h",
 +      "ui/loafer/adblock/tracker_warning.cc",
 +      "ui/loafer/adblock/tracker_warning.h",
++      "ui/loafer/shell/reader.cc",
++      "ui/loafer/shell/reader.h",
++      "ui/loafer/shell/recognise.cc",
++      "ui/loafer/shell/recognise.h",
 +      "ui/loafer/sync/own_themes_sync.cc",
 +      "ui/loafer/sync/own_themes_sync.h",
 +      "ui/loafer/sync/sync_parts.cc",
@@ -115,6 +127,7 @@
 +    deps += [
 +      "//chrome/browser/ui/loafer/adblock:adblock_rust",
 +      "//chrome/browser/ui/loafer/adblock:lists",
++      "//chrome/browser/resources/loafer_reader:resources",
 +      "//components/os_crypt/async/browser",
 +      "//components/os_crypt/async/common",
 +    ]
@@ -124,7 +137,7 @@
      deps += [
        ":chrome_process_singleton",
        ":repost_form_warning_controller",
-@@ -2266,6 +2374,17 @@
+@@ -2266,6 +2387,17 @@
      "//components/webui/chrome_urls/mojom:mojo_bindings",
    ]
  

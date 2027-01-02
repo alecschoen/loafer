@@ -2,7 +2,7 @@
 // Normal windows share one list of tabs, as Arc's do (LOAF-129, from
 // LOAF-111): every window's sidebar lists the tabs of all of them, in one
 // order; a tab lives in one window at a time, listed in the others as any
-// other tab (nothing dimmed, Alec 2026-09-25); used there, it moves over,
+// other tab (nothing dimmed, 2026-09-25); used there, it moves over,
 // its page as it was. A pin has one tab across
 // windows. The window a tab is pulled out of keeps a dimmed picture of it,
 // which brings it back when clicked. A new window opens on the space of the

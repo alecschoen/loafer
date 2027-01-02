@@ -10,6 +10,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {gzipSync} from 'node:zlib';
 
+// How much of a file's packed text fits in one command, with the rest of it.
+const PIECE = 2400;
+
 export async function browserFile(bin, dir, name) {
   const local = path.join(dir, name);
   if (!bin.endsWith('loafer-vm.mjs')) {
@@ -39,8 +42,17 @@ export async function browserFile(bin, dir, name) {
   return {
     path: there,
     read: () => Buffer.from(ps(`[Convert]::ToBase64String([IO.File]::ReadAllBytes('${there}'))`).trim(), 'base64').toString('utf8'),
-    write: s => ps(`$z=New-Object IO.Compression.GZipStream((New-Object IO.MemoryStream(,[Convert]::FromBase64String('${gzipSync(s).toString('base64')}'))), [IO.Compression.CompressionMode]::Decompress); ` +
-        `$f=[IO.File]::Create('${there}'); $z.CopyTo($f); $f.Close()`),
+    write: s => {
+      const data = gzipSync(s).toString('base64');
+      const unpack = from => `$z=New-Object IO.Compression.GZipStream((New-Object IO.MemoryStream(,[Convert]::FromBase64String(${from}))), [IO.Compression.CompressionMode]::Decompress); ` +
+          `$f=[IO.File]::Create('${there}'); $z.CopyTo($f); $f.Close()`;
+      if (data.length <= PIECE) return ps(unpack(`'${data}'`));
+      // Too much for one command: in numbered pieces, put together there. Each
+      // a file of its own, so one sent twice after a drop doesn't double.
+      const count = Math.ceil(data.length / PIECE);
+      for (let i = 0; i < count; i++) ps(`[IO.File]::WriteAllText('${there}.${i}', '${data.slice(i * PIECE, (i + 1) * PIECE)}')`);
+      return ps(unpack(`(-join (0..${count - 1} | ForEach-Object { [IO.File]::ReadAllText('${there}.' + $_) }))`));
+    },
     remove: () => ps(`Remove-Item -LiteralPath '${there}' -ErrorAction Stop`),
   };
 }

@@ -107,6 +107,9 @@ verifier follows them too.
   verifier with a browser of its own exits on SIGTERM, so its exit handler
   takes that browser down. One lost reply once held a suite, and the Release
   build behind it, for a night.
+- **No notification reaches the desktop**: a check that has some shown gives
+  its browser a session bus of its own, with a stand-in for the desktop's
+  service, from `scripts/lib/stand-in-notifier.mjs`.
 - **The binary** is `loafer`, the build target still `chrome`; scripts take
   an out dir's binary from `loafer_bin` (config.sh). See DEVELOPING.md,
   "The binary".
@@ -280,7 +283,11 @@ its detail there.**
 - **`verify-space-head.mjs`**: The space's name shrinks before it's cut
   short, and shows its profile's letter.
 - **`verify-space-profiles.mjs`**: Each profile's cookies and favourites
-  apart, a tab moved between two, and Settings > Profiles.
+  apart, however a page is opened, a tab moved between two, and Settings >
+  Profiles.
+- **`verify-notifications.mjs`**: A site's notifications in two spaces with
+  their own logins: pressed, answered and closed, each reaches its own, and
+  opens there. On a bus of its own; none shows on the desktop. Linux only.
 - **`verify-white-space.mjs`**: On a white space the search field, hover and
   the chosen tab still show.
 - **`verify-popup-text.mjs`**: A popup's text is its sidebar's, light or
@@ -291,6 +298,9 @@ its detail there.**
 - **`verify-keys.mjs`**: The default keys, Arc for Windows'.
 - **`verify-sidebar-keys.mjs`**: Shortcuts work with the focus in the
   sidebar; copying a link.
+- **`verify-copy-link.mjs`**: A copied link without what only tracks it, by
+  each command that copies one, the rest of it untouched; both messages, and
+  the switch in Settings.
 - **`verify-shortcuts.mjs`**: Settings > Shortcuts: its groups, chips, the
   folded spaces and the search.
 - **`verify-settings-keys.mjs`**: The Settings window has the keyboard from
@@ -323,6 +333,11 @@ its detail there.**
   space it came from.
 - **`verify-identity.mjs`**: The names the desktop sees: processes, folders,
   the systemd scope; a second launch joins the first.
+- **`verify-debug-port.mjs`**: The everyday profile can't be debugged, however
+  its folder is named; any other can. Nor the folder of a Loafer installed from
+  its own build.
+- **`verify-proxy-file.mjs`**: The file that sets the proxy is used up to a
+  size, and one without an end isn't.
 
 ### The window's frame, colour and layout
 
@@ -345,7 +360,7 @@ its detail there.**
 - **`verify-split.mjs`**: A split made, framed, moved, resized and taken
   apart, and kept over a restart.
 - **`verify-pip.mjs`**: A playing video pops out and comes back; its buttons
-  on the page, and the small window's own.
+  on the page, and the small window's own; a site's own window asks first.
 - **`verify-pip-resize.mjs`**: The small window keeps the video's shape as
   it's resized. Nested KWin.
 - **`verify-screenshot.mjs`**: The page alone, or the whole of it, saved,
@@ -360,10 +375,15 @@ its detail there.**
 - **`verify-reload-stop.mjs`**: Reload is Stop while the page loads.
 - **`verify-loading-line.mjs`**: The loading line's place, size and colours,
   and when it stays away.
-- **`verify-dns-retry.mjs`**: "Retry without private DNS", and names that
-  skip secure DNS.
+- **`verify-dns-retry.mjs`**: "Retry without private DNS", for that name alone,
+  and names that skip secure DNS.
 - **`verify-error-page.mjs`**: The error page, certificate warnings and the
-  crashed page in the space's colours, and the offline page's dinosaur.
+  crashed page in the space's colours, the offline page's dinosaur, and the
+  search bar's padlock; pages that name the browser say Loafer, in Finnish and
+  Korean too.
+- **`verify-reader.mjs`**: The reader view: which pages have its book, an
+  article read in the space's colours with nothing of the site running in it,
+  "Aa", and the way back.
 - **`verify-app-links.mjs`**: A page's link for another app reaches the app,
   and leaves no empty window.
 - **`verify-scrollbars.mjs`**: The overlay scrollbar takes no room; a page's
@@ -373,7 +393,8 @@ its detail there.**
 ### The command bar, history and downloads
 
 - **`verify-commandbar.mjs`**: What the bar opens with, how it looks, site
-  searches, and @tabs, @spaces and @settings.
+  searches, and @tabs, @spaces and @settings; a tab by its number only from
+  its own kind of window.
 - **`verify-bar-toggle.mjs`**: Its key pressed again closes it, and twice at
   once never crashes.
 - **`verify-site-dupes.mjs`**: A site is offered once, after a visit too.
@@ -382,7 +403,9 @@ its detail there.**
 - **`verify-history.mjs`**: History in the command bar, and Loafer's history
   page.
 - **`verify-downloads.mjs`**: The downloads sheet, its button in the footer,
-  and no download bubble of Chromium's.
+  the card while something downloads, and no download bubble of Chromium's.
+- **`verify-keep.mjs`**: A program asks before it's kept: which files, on which
+  sites, Keep and Delete in the card and the list, and two at once.
 - **`verify-download-drag.mjs`**: A download dragged out to a folder, and
   "Moved" after. Nested KWin.
 
@@ -393,7 +416,7 @@ its detail there.**
 - **`verify-quick-start-import.mjs`**: "Moving in": the default browser, and
   bringing things over from another one.
 - **`verify-whats-new.mjs`**: The card after an update and its pages, after
-  skipped updates too.
+  skipped updates too, and the switches on them, the same as Settings'.
 
 ### Settings and your data
 
@@ -404,11 +427,15 @@ its detail there.**
 - **`verify-memory-saver.mjs`**: Unloading tabs, by time, by space or by
   hand, and what is kept loaded.
 - **`verify-profile-transfer.mjs`**: Export and import: what is in the file,
-  its password, merging and replacing.
+  its password, one that asks for too much or can't be stored, merging and
+  replacing, and what a stranger's file would change of your privacy. Site
+  searches only picked up from a site stay out of it.
 - **`verify-sync.mjs`**: Devices paired and kept in step, through a meeting
   point and on the home network; each keeps its own order of pins and folders,
-  and a relayed link comes back after its pass ran out. Skipped without Go; the
-  relay part without Docker.
+  a site search changed on one changes on the other, a page removed from the
+  history doesn't come back from a device that hadn't heard, one sent before
+  its title was known gets it later, and a relayed link comes back after its
+  pass ran out. Skipped without Go; the relay part without Docker.
 - **`verify-spellcheck.mjs`**: Dictionaries from the system's own files, none
   downloaded.
 - **`verify-ui-font.mjs`**: The font each surface is really drawn in, and
@@ -433,32 +460,46 @@ its detail there.**
 - **`verify-sandbox.mjs`**: Web pages are locked in by the system, and no port
   is open, on a Loafer started as a person does.
 - **`verify-hostile-pages.mjs`**: Pages that try to reach Loafer's own, fake an
-  address, or read another profile.
+  address, read another profile, or change the wrong site's controls; and an
+  extension asking for pages it can't have.
 - **`verify-network.mjs`**: An idle launch asks no Google host for anything,
   read from the net log.
 - **`verify-google.mjs`**: Loafer itself asks Google nothing while it is used,
   but for Widevine once it's on; websites still can.
 - **`verify-cancelled-certs.mjs`**: A site whose certificate was cancelled
-  doesn't open; the list fetched, kept, and a bad one refused.
+  doesn't open, nor one whose authority's was; both lists fetched, kept, and a
+  bad one refused.
 - **`verify-location.mjs`**: A site allowed the location hears it isn't
   available, and Google isn't asked.
 - **`verify-webstore.mjs`**: The Web Store's three modes, what each sends,
-  and links to extension files.
+  and extension files: from a link, sent by a page itself, and sent on from
+  one site to another.
+- **`verify-extension-updates.mjs`**: What the store marks as malware goes off
+  and comes back with the store's word, and Loafer says so once, and in
+  Settings; an extension from elsewhere updates from its own site with the
+  store off, and nothing goes to Google.
 - **`verify-clear-on-quit.mjs`**: Cookies cleared on quit, but for the sites
-  kept.
+  kept; what isn't a site can't be.
+- **`verify-recognise.mjs`**: What a page reads back of a picture it drew: exact
+  with the setting off, and on a little different by site, by space, in a
+  private window and after a restart; its switches.
 - **`verify-third-party-cookies.mjs`**: Blocked, and allowed for one site.
 - **`verify-widevine.mjs`**: Widevine's three modes against a stand-in
   service; the real download is checked by hand ([widevine.md](widevine.md)).
 - **`verify-widevine-prompt.mjs`**: The prompt for a site that asks for
   Widevine, and for a module that no longer works.
 - **`verify-adblock.mjs`**: What is blocked and hidden, frames from listed
-  sites too, each site's own choice, and the warning before a tracker's site.
-- **`verify-adblock-updates.mjs`**: The lists kept current, a bad one
-  refused, and scriptlets.
+  sites too, each site's own choice, and the warning before a tracker's site,
+  which isn't connected to ahead with "Preload pages" on. The same choices for
+  files a site names before its page (HTTP 103).
+- **`verify-adblock-updates.mjs`**: The lists kept current, a bad or damaged
+  one refused, and scriptlets.
 - **`verify-report-problem.mjs`**: The forms on GitHub, and that nothing is
   sent before a person asks.
 - **`verify-updates.mjs`**: Loafer's own updates against a stand-in release:
-  signatures, the card, the three modes.
+  signatures, the card, the three modes, and an old Loafer saying so.
+- **`verify-lists.sh`**: The newest certificate log list and key pins are taken
+  for a Release, and damaged, old or shrunken ones refused. Offline.
 
 ### Chromium's own surfaces in the space's colours
 
@@ -514,18 +555,23 @@ its detail there.**
 These run only in the VM.
 
 - **`verify-win-frame.mjs`**: Windows' buttons and the strip they are in,
-  with the sidebar shown, hidden and in F11, and the page's corners under it.
+  with the sidebar shown, hidden and in F11, the page's corners under it, each
+  half's in a split and the page's beside DevTools, and one line, never two,
+  while it slides.
 - **`verify-win-identity.mjs`**: The names Windows sees, and the profile's
   folder.
+- **`verify-win-mark.mjs`**: Windows' mark on a file from the internet, without
+  an address, and the question before a program is kept.
 - **`verify-win-look.mjs`**: The screen's own pixels, at 100% and 150%.
 - **`verify-win-settings-drag.mjs`**: The Settings window moves by its whole
   top, the theme maker's too, and its title lines up with the page's.
 - **`verify-win-settings-resize.mjs`**: The Settings window resizes by every
-  edge and corner.
+  edge and corner, and snaps to the screen's sides.
 - **`verify-win-sandbox.mjs`**: Web pages are locked in by Windows, and no
   port is open.
 - **`verify-win-tab-drag.mjs`**: A tab dragged out of the sidebar and back,
-  and into a split.
+  into a split and out to a window of its own; the card that follows the
+  pointer is solid and keeps up.
 - **`verify-win-touchpad.mjs`**: Two-finger swipes with Windows' own glide.
 - **`verify-win-installer.mjs`**: The installer's card, from a first install
   to uninstalling.

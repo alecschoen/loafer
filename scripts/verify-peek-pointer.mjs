@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The hidden sidebar's peek with a real pointer (LOAF-298). The peek stayed
-// out after the tab on screen was closed from it: Alec peeked, pressed x on
+// out after the tab on screen was closed from it: someone peeked, pressed x on
 // that tab's row, the next tab came up, and the pointer moved onto the page
 // -- the card stayed, until the sidebar was hidden and shown again. The
 // region had been told the pointer entered it -- views, laying out under a

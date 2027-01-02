@@ -19,13 +19,20 @@
 //    stays on A (only towards stronger).
 //  - Site settings: a site blocked on A is blocked on B; one allowed on A
 //    isn't allowed on B.
+//  - Site searches (LOAF-691, LOAF-693, LOAF-701): one added, changed or
+//    removed reaches the other by itself, the newest change winning, and then
+//    both are quiet; one Chromium picked up from a site visited stays on its
+//    own device, unless it's the default.
 //  - Open tabs: A's tab in B's @tabs under "On Laptop", opened as a copy.
 //  - The same tabs everywhere (LOAF-437), off to start: switched on on
 //    both, a tab opened on one opens on the other asleep, never loaded
 //    there; closed, it closes there; the one on screen there waits, with
 //    its note, and closes once it's left.
 //  - History, off to start: A's pages not on B; switched on on both, they
-//    are, and a page removed on A goes on B.
+//    are, and a page removed on A goes on B. It stays out when a device
+//    that hadn't heard sends its list, also with three devices, and when
+//    only one day's visits were removed (LOAF-703). A page sent before its
+//    title was known gets it with a later sync (LOAF-704).
 //  - An unpaired device C on the same meeting point gets nothing; A
 //    removing B stops their sync.
 //  - The order of a space's pins and folders stays each device's own (LOAF-628):
@@ -49,7 +56,7 @@
 //   - a pin's icon comes over, and B never fetches it (LOAF-435);
 //   - the sidebar's width stays each device's own, and a private window's
 //     tab is never sent.
-// VERIFY_SYNC_ONLY=lan, order or relay runs that part alone, VERIFY_SYNC_DEBUG=1
+// VERIFY_SYNC_ONLY=lan, order, history or relay runs that part alone, VERIFY_SYNC_DEBUG=1
 // logs more. Skipped without Go; the relay part without Docker.
 //
 //   node scripts/verify-sync.mjs <loafer binary> <port>
@@ -94,6 +101,7 @@ async function until(fn, ms = 15000) {
 const ICON = encodePng(blank(16, 16, [255, 0, 0, 255]));
 let iconFetches = 0;
 const pageHits = new Map();
+let lateDone = () => {};
 http.createServer((req, res) => {
   pageHits.set(req.url, (pageHits.get(req.url) || 0) + 1);
   if (req.url === '/icon.png') {
@@ -102,8 +110,21 @@ http.createServer((req, res) => {
     res.end(ICON);
     return;
   }
+  // The site's own search, for Chromium to pick up from its front page.
+  if (req.url === '/search.xml') {
+    res.writeHead(200, {'content-type': 'application/opensearchdescription+xml'});
+    res.end(`<?xml version="1.0"?><OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/"><ShortName>Picked up</ShortName>
+        <Url type="text/html" template="${SITE}/find?q={searchTerms}"/></OpenSearchDescription>`);
+    return;
+  }
   res.writeHead(200, {'content-type': 'text/html'});
-  res.end(`<!doctype html><title>Page ${req.url.slice(1)}</title><link rel="icon" href="/icon.png"><p>${req.url}`);
+  // Loading until lateDone(): the history takes a title only until 5 s after.
+  if (req.url === '/late') {
+    res.write(`<!doctype html><p>${req.url}${' '.repeat(2048)}`);
+    lateDone = () => res.end();
+    return;
+  }
+  res.end(`<!doctype html><title>Page ${req.url.slice(1)}</title>${req.url === '/' ? '<link rel="search" type="application/opensearchdescription+xml" href="/search.xml">' : ''}<link rel="icon" href="/icon.png"><p>${req.url}`);
 }).listen(PORT + 6, '127.0.0.1');
 
 // --- the meeting point, and the relay -------------------------------------------------
@@ -369,6 +390,9 @@ async function importMerge(b, data) {
   await click(b, '#data-import');
   await until(() => shown(b, '#data-preview-what'), 20000);
   await click(b, '#data-mode-merge');
+  // What it changes of the privacy here is wanted too: left off, the check
+  // would set nothing up, and what must not sync couldn't fail (LOAF-685).
+  await ev(b, `document.querySelectorAll('[id^="data-privacy-"].toggle').forEach(x => x.click()), 1`);
   await click(b, '#data-apply');
   const r = await until(async () => { const t = await text(b, '#data-import-result'); return /^(Imported|Nothing)/.test(t) && t; }, 20000);
   await ev(b, `document.querySelector('#data-import-result').textContent = '', 1`);
@@ -406,7 +430,7 @@ async function openPage(b, url) {
   return t;
 }
 
-// VERIFY_SYNC_ONLY=lan, order or relay runs that section alone.
+// VERIFY_SYNC_ONLY=lan, order, history or relay runs that section alone.
 const only = process.env.VERIFY_SYNC_ONLY || '';
 let p, w, st;
 if (!only) {
@@ -558,6 +582,89 @@ if (!only) {
   st = await state(A);
   check(st.settings?.profile?.adblock_enabled === true, 'the ad blocker switched off on B stays on on A: only towards stronger');
   await importMerge(B, {settings: {profile: {adblock_enabled: true}}});
+
+  console.log('>> site searches');
+  // Settings' own fields can't make such a keyword (LOAF-691): sent past them.
+  // Not a zero, which the import check has: removing it again, as a later step
+  // here does on A, stops a Dev build.
+  for (const [name, keyword] of [['Bell', 'bell\x07'], ['Fine', 'fine.test']]) {
+    await ev(A, `chrome.send('searchEngineEditStarted', [null]), chrome.send('searchEngineEditCompleted',
+        ${JSON.stringify([name, keyword, 'https://search.test/?q=%s', ''])}), 1`);
+  }
+  const searches = st => (st.search?.engines || []).map(e => e.name);
+  w = await waitState(A, st => searches(st).includes('Bell') && searches(st).includes('Fine'));
+  check(w.ok, 'A has two site searches more');
+  await click(A, '#sync-now');  // by itself it waits for the next setting changed
+  w = await waitState(B, st => searches(st).includes('Fine'));
+  check(w.ok && !searches(w.st).includes('Bell'), `the one whose keyword nobody can type doesn't reach B, the other does (${searches(w.st).filter(n => /Bell|Fine/.test(n))})`);
+
+  // By themselves (LOAF-693): nothing else changes and Sync now isn't pressed.
+  // Added and changed the way Settings' own form does, removed by its button.
+  const engineList = st => (st.search?.engines || []).map(e => e.name);
+  const saveSearch = (b, name, keyword) => ev(b, `chrome.send('searchEngineEditStarted', [null]), chrome.send('searchEngineEditCompleted',
+      ${JSON.stringify([name, keyword, 'https://search.test/?q=%s', ''])}), 1`);
+  await sleep(4000);  // what came before has gone out
+  await saveSearch(A, 'Alone', 'alone.test');
+  w = await waitState(B, st => engineList(st).includes('Alone'));
+  check(w.ok, 'a site search added on A reaches B by itself');
+  await ev(B, `document.querySelector('.group[data-group="search"]').click(), 1`);
+  const removed = await until(() => ev(B, `(() => { const x = [...document.querySelectorAll('.search-remove')]
+      .find(x => /Alone/.test(x.title + x.ariaLabel)); if (!x) return false; x.click(); return true; })()`));
+  await ev(B, `document.querySelector('.group[data-group="data"]').click(), 1`);
+  w = await waitState(A, st => !engineList(st).includes('Alone'));
+  check(removed && w.ok, 'removed on B, it goes on A by itself');
+  await sleep(4000);
+  const [onA, onB] = [engineList(await state(A)), engineList(await state(B))];
+  check(!onA.includes('Alone') && !onB.includes('Alone'), 'and it stays gone on both');
+
+  // Changed, its keyword kept (LOAF-701). All of a device's searches, as
+  // Settings has them: the export leaves out the ones picked up.
+  const all = async b => JSON.parse(await ev(b, `import('chrome://resources/js/cr.js').then(m => m.sendWithPromise('getSearchEnginesList'))
+      .then(l => JSON.stringify([...l.defaults, ...l.actives, ...l.others]))`));
+  const one = async (b, keyword) => (await all(b)).find(e => e.keyword === keyword);
+  const says = e => e ? `${e.name} ${e.url}` : 'none';
+  const change = async (b, keyword, name, url) => {
+    const {id} = await one(b, keyword);
+    await ev(b, `chrome.send('searchEngineEditStarted', [${JSON.stringify(id)}]), chrome.send('searchEngineEditCompleted',
+        ${JSON.stringify([name, keyword, url, ''])}), 1`);
+  };
+  const both = (name, url) => until(async () => (await Promise.all([A, B].map(b => one(b, 'fine.test')))).every(e => says(e) === `${name} ${url}`), 20000);
+  const now = async () => (await Promise.all([A, B].map(async b => says(await one(b, 'fine.test'))))).join(' | ');
+  await change(A, 'fine.test', 'Finer', 'https://search.test/?q=%s');
+  check(!!await both('Finer', 'https://search.test/?q=%s'), `a new name given on A reaches B (${await now()})`);
+  await change(B, 'fine.test', 'Finer', 'https://new.search.test/find?q=%s');
+  check(!!await both('Finer', 'https://new.search.test/find?q=%s'), `a new address given on B reaches A (${await now()})`);
+  // On both before either hears of the other's: the later one, on both.
+  await Promise.all([change(A, 'fine.test', 'From A', 'https://a.search.test/?q=%s'),
+                     sleep(150).then(() => change(B, 'fine.test', 'From B', 'https://b.search.test/?q=%s'))]);
+  check(!!await both('From B', 'https://b.search.test/?q=%s'), `changed on both, the later change is on both (${await now()})`);
+  // And then nothing more goes back and forth: what each notes of the change
+  // is the same, and stays.
+  const noted = b => { try { return JSON.parse(fs.readFileSync(path.join(TMP, b.name, 'Default', 'Preferences'), 'utf8')).loafer.sync.engines['fine.test']; } catch { return null; } };
+  await sleep(12000);  // Preferences are written every 10 seconds: until then they still say the change before
+  const same = await until(() => { const [a, b] = [noted(A), noted(B)]; return a?.t && Math.abs(a.t - b?.t) < 1 && a.h === b.h && a.t; }, 30000);
+  await sleep(12000);
+  check(!!same && [A, B].every(b => Math.abs(noted(b)?.t - same) < 1), `and both are quiet (${same || 'never the same'}, then ${JSON.stringify([noted(A), noted(B)])})`);
+
+  // Picked up from a site visited on A.
+  const PICKED = '127.0.0.1';
+  const front = await openPage(A, `${SITE}/`);
+  const picked = await until(() => one(A, PICKED), 10000);
+  await fetch(`http://127.0.0.1:${A.port}/json/close/${front.id}`);
+  await click(A, '#sync-now');
+  await sleep(5000);
+  check(!!picked && !await one(B, PICKED), `a site's search Chromium picked up on A stays there (A: ${says(picked)}, B: ${says(await one(B, PICKED))})`);
+  check(!(await state(A)).search.engines.some(e => e.keyword === PICKED), 'and out of the exported file');
+  // Searching with it, it's wanted: B needs it to search with it too.
+  const before = (await all(A)).find(e => e.default);
+  const setDefault = e => ev(A, `chrome.send('setDefaultSearchEngine', [${JSON.stringify(e.id)}, 1, null]), 1`);
+  if (picked) await setDefault(picked);
+  await click(A, '#sync-now');  // a default alone waits for the next change
+  check(!!await until(async () => (await one(B, PICKED))?.default, 20000), `made A's default, it is B's too (${says(await one(B, PICKED))})`);
+  await setDefault(before);
+  await click(A, '#sync-now');
+  check(!!await until(async () => (await all(B)).find(e => e.default)?.keyword === before.keyword, 20000) && !!await one(A, PICKED),
+        `${before.keyword} the default again, on both, and A keeps the other`);
 
   console.log('>> site settings');
   await importMerge(A, {sites: [
@@ -843,6 +950,113 @@ if (!only || only === 'order') {
     await quit(F);
     await quit(G);
   }
+}
+
+if (!only || only === 'history') {
+  console.log('>> what was removed from the history stays out');
+  // Each device sends its list as it comes on, before it can have heard of a
+  // removal (LOAF-703): so they are started one after the other.
+  const names = ['h1', 'h2', 'h3'], homes = names.map(n => seed([space(n, '#2fda85')]));
+  const start = i => launch(names[i], PORT + i, homes[i]);
+  let [H1, H2, H3] = await Promise.all([0, 1, 2].map(start));
+  await Promise.all([[H1, 'One'], [H2, 'Two'], [H3, 'Three']].map(([b, name]) => setUp(b, {name})));
+  for (const b of [H1, H2, H3]) await connected(b);
+  for (const [x, y] of [[H1, H2], [H1, H3], [H2, H3]]) {
+    const r = await pair(x, y);
+    check(r.a && r.b, `${x.name} and ${y.name} paired (${r.code} ${r.da}/${r.db}, ${r.asked}, ${r.a}/${r.b})`);
+    await sleep(3000);
+  }
+  for (const b of [H1, H2, H3]) await click(b, '#sync-part-history-row');
+  // The titles on the History page, one for each day a page was visited; not a
+  // fold's own row, which repeats its first.
+  const ROWS = `[...document.querySelectorAll('.row:not(.folded)')].map(r => r.querySelector('.t')?.textContent)`;
+  const history = async (b, then = async () => {}) => {
+    const t = await openPage(b, 'chrome://loafer-history'), hp = cdp(t.webSocketDebuggerUrl); await hp.ready;
+    await until(async () => (await hp.eval(ROWS))?.length);
+    // One site's pages in a row are folded into one.
+    await until(async () => { await hp.eval(`document.querySelectorAll('.fold[aria-expanded="false"]').forEach(f => f.click()), 1`);
+                              return !await hp.eval(`!!document.querySelector('.fold[aria-expanded="false"]')`); });
+    const rows = await hp.eval(ROWS) || [];
+    await then(hp);
+    hp.close();
+    await fetch(`http://127.0.0.1:${b.port}/json/close/${t.id}`);
+    return rows;
+  };
+  const count = (rows, name) => rows.filter(r => r === `Page ${name}`).length;
+  const has = (b, ...pages) => until(async () => { const r = await history(b); return pages.every(p => count(r, p)); }, 40000);
+  const says = rows => `gone ${count(rows, 'gone')}, twice ${count(rows, 'twice')}`;
+  await openPage(H1, `${SITE}/gone`);
+  await openPage(H1, `${SITE}/twice`);
+  await click(H1, '#sync-now');
+  // Sent once more: a page goes out as it opens, which can be before its title
+  // is known, and the title then comes with the next sync (LOAF-704).
+  await sleep(3000);
+  await click(H1, '#sync-now');
+  for (const b of [H2, H3]) check(!!await has(b, 'gone', 'twice'), `both pages reach ${b.name} (${await history(b)})`);
+  {
+    const late = await openPage(H1, `${SITE}/late`), page = cdp(late.webSocketDebuggerUrl); await page.ready;
+    const reads = (b, text) => until(async () => (await history(b)).includes(text), 20000);
+    const said = async b => (await history(b)).filter(r => /late|Late/.test(r)).join() || 'nothing';
+    await click(H1, '#sync-now');
+    check(!!await reads(H2, `${SITE}/late`), `a page without a title yet reaches h2 by its address (${await said(H2)})`);
+    await page.eval(`document.title = 'Late title', 1`);
+    check(!!await reads(H1, 'Late title'), `it gets one here (${await said(H1)})`);
+    await click(H1, '#sync-now');
+    check(!!await reads(H2, 'Late title'), `and gets its title once it has one (${await said(H2)})`);
+    await page.eval(`document.title = 'Later title', 1`);
+    check(!!await reads(H1, 'Later title'), `and another (${await said(H1)})`);
+    await click(H1, '#sync-now');
+    await sleep(4000);
+    check(await said(H2) === 'Late title', `a title that is there stays (${await said(H2)})`);
+    lateDone();
+    page.close();
+  }
+  for (const b of [H3, H2, H1]) await quit(b);
+  // "twice" was visited two days earlier as well, on the first alone.
+  {
+    const {DatabaseSync} = await import('node:sqlite');
+    const db = new DatabaseSync(path.join(TMP, 'h1', 'Default', 'History'));
+    const cols = db.prepare("SELECT name FROM pragma_table_info('visits')").all().map(c => c.name);
+    const from = cols.map(c => c === 'id' ? '(SELECT MAX(id) + 1 FROM visits)' : c === 'visit_time' ? 'visit_time - 172800000000' : c);
+    db.prepare(`INSERT INTO visits (${cols.join()}) SELECT ${from.join()} FROM visits
+        WHERE url = (SELECT id FROM urls WHERE url = ?) ORDER BY visit_time DESC LIMIT 1`).run(`${SITE}/twice`);
+    db.close();
+  }
+  H1 = await start(0);
+  let rows = await history(H1);
+  check(count(rows, 'gone') === 1 && count(rows, 'twice') === 2, `on the first, before: ${says(rows)}`);
+  await history(H1, async hp => {
+    for (const name of ['gone', 'twice']) {
+      await hp.eval(`(() => { const r = [...document.querySelectorAll('.row')].find(r => r.querySelector('.t').textContent === 'Page ${name}');
+          [...r.querySelectorAll('.acts .x')].find(b => b.title === 'Remove from history').click(); })()`);
+      await sleep(1000);
+    }
+  });
+  rows = await history(H1);
+  check(count(rows, 'gone') === 0 && count(rows, 'twice') === 1, `removed there, today's visits only: ${says(rows)}`);
+  H2 = await start(1);
+  await connected(H2);
+  await openPage(H2, `${SITE}/from-two`);
+  await click(H2, '#sync-now');
+  check(!!await has(H1, 'from-two'), 'the second comes on, and its list reaches the first');
+  rows = await history(H1);
+  check(count(rows, 'gone') === 0 && count(rows, 'twice') === 1, `the removed ones stay out on the first: ${says(rows)}`);
+  rows = await until(async () => { const r = await history(H2); return count(r, 'gone') + count(r, 'twice') === 0 && r; }) || await history(H2);
+  check(count(rows, 'gone') === 0 && count(rows, 'twice') === 0, `and go from the second: ${says(rows)}`);
+  await quit(H1);
+  H3 = await start(2);
+  await connected(H3);
+  await openPage(H3, `${SITE}/from-three`);
+  await click(H3, '#sync-now');
+  check(!!await has(H2, 'from-three'), 'the first off, the third comes on: its list reaches the second');
+  rows = await history(H2);
+  check(count(rows, 'gone') === 0 && count(rows, 'twice') === 0, `which keeps them out too: ${says(rows)}`);
+  // Visited again, it's a new visit.
+  await openPage(H3, `${SITE}/gone`);
+  await click(H3, '#sync-now');
+  check(!!await has(H2, 'gone'), 'a visit after the removal does come over');
+  await quit(H2);
+  await quit(H3);
 }
 
 if (docker && (!only || only === 'relay')) {

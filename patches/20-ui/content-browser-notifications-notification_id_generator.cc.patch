@@ -1,0 +1,24 @@
+--- a/content/browser/notifications/notification_id_generator.cc
++++ b/content/browser/notifications/notification_id_generator.cc
+@@ -55,6 +55,8 @@
+   if (is_shown_by_browser)
+     stream << kNotificationShownByBrowserFlag;
+ 
++  stream << loafer_mark_;  // Loafer (LOAF-696)
++
+   stream << kNotificationTagSeparator;
+   stream << origin;
+   stream << kNotificationTagSeparator;
+@@ -76,8 +78,10 @@
+   CHECK(!origin.opaque(), base::NotFatalUntil::M159);
+   CHECK(!token.empty(), base::NotFatalUntil::M159);
+   return base::StringPrintf(
+-      "%c%c%s%c%s", kNonPersistentNotificationPrefix, kNotificationTagSeparator,
+-      origin.Serialize().c_str(), kNotificationTagSeparator, token.c_str());
++      "%c%s%c%s%c%s", kNonPersistentNotificationPrefix,
++      loafer_mark_.c_str(),  // Loafer (LOAF-696)
++      kNotificationTagSeparator, origin.Serialize().c_str(),
++      kNotificationTagSeparator, token.c_str());
+ }
+ 
+ }  // namespace content

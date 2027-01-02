@@ -43,6 +43,7 @@ Not Loafer's:
 | `overrides/ui/webui/resources/fonts/loafer/` | Archivo Black, Atkinson Hyperlegible Next, Caveat, DM Serif Display, Fredoka, Instrument Serif, Inter, Inter Tight, JetBrains Mono, Nunito, Open Sans, Source Sans 3 | SIL Open Font License 1.1, `OFL.txt` beside each |
 | `overrides/chrome/browser/resources/loafer_{commandbar,history,settings,sidebar,sitecontrols}/lucide_icons.ts`, `overrides/chrome/browser/ui/loafer/shell/lucide_icons.h`, `scripts/lib/devtools-panel-icons.json` | Lucide's icons, generated from lucide-static by `scripts/gen-space-icons.py` | ISC; the ones derived from Feather (about 115 of Lucide's, listed there) MIT. Both in the `LICENSE.lucide` beside each `.ts` file, which the `.h` points to; the JSON carries both |
 | `overrides/chrome/browser/resources/loafer_commandbar/engines/*.png` | the search engines' icons | their owners' trademarks, used only to identify each engine; see the `README.md` there |
+| `overrides/components/certificate_transparency/data/log_list.json`, `overrides/net/http/transport_security_state_static{.pins,_pins.json}` | Chromium's list of certificate logs and its key pins, newer copies of its own files | Chromium's, see [Built on](#built-on) |
 | `overrides/third_party/rust/chromium_crates_io/patches/*/0001-Add-upstream-LICENSE.patch` | the licence files of the flatbuffers and seahash crates | Apache-2.0 and MIT, their own |
 | `docs/screenshots/` | pictures of Loafer, on made-up websites | see [In the screenshots](#in-the-screenshots) |
 | `patches/05-ungoogled/`, `patches/05-ungoogled-win/` | ungoogled-chromium's patches | see [Built on](#built-on) |
@@ -82,6 +83,9 @@ Not Loafer's:
   certificates ([CRLite](https://github.com/mozilla/crlite)); fetched from
   crates.io in the same way. The list itself isn't in this repository:
   Loafer downloads an unchanged copy of it. Mozilla has no part in Loafer.
+- **OneCRL** — by Mozilla. Their list of cancelled certificates of
+  authorities, as Firefox uses it. It isn't in this repository either: Loafer
+  downloads an unchanged copy of it in the same way.
 
 ## Bundled
 

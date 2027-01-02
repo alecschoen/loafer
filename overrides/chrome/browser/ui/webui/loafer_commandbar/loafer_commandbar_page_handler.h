@@ -95,6 +95,11 @@ class LoaferCommandBarPageHandler
   void QuickStartImportFile(const std::string& kind, int32_t source) override;
   void QuickStartDone(bool start_browsing) override;
   void WhatsNew(WhatsNewCallback callback) override;
+  void WhatsNewSettings(const std::vector<std::string>& keys,
+                        WhatsNewSettingsCallback callback) override;
+  void WhatsNewSet(const std::string& key,
+                   int32_t value,
+                   WhatsNewSetCallback callback) override;
   void WhatsNewDone() override;
 
   // The window's colours changed: the page takes them (LOAF-181).
@@ -115,6 +120,10 @@ class LoaferCommandBarPageHandler
   // split, joins it to the page on screen) and closes the bar. False when
   // it isn't open, or can't be split with.
   bool GoToOpenTab(const GURL& url);
+  // Whether @tabs lists |window|'s tabs, the only ones the bar goes to: a
+  // normal window of this one's profile, so never private ones and others
+  // together.
+  bool ListsTabsOf(BrowserWindowInterface* window);
   // Shows |contents|, a tab of |window|: its space on screen first when it
   // is in another one (LOAF-208, LOAF-514), then the tab, then the window.
   void ShowTab(BrowserWindowInterface* window, content::WebContents* contents);

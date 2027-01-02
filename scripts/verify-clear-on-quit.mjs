@@ -3,7 +3,8 @@
 // Clear cookies and site data when Loafer quits, but for the sites you keep
 // (LOAF-69). Off to start. Switched on in the Settings window's Privacy, a
 // site kept from its site-controls panel or typed into Settings' list, each
-// showing the other's change; after a clean quit and a relaunch the kept
+// showing the other's change; what isn't a site (".com", "co.uk") is
+// refused (LOAF-699); after a clean quit and a relaunch the kept
 // site still has its cookie and local storage, the other has neither -- not
 // even as its restored tab first loads -- both tabs come back and history
 // keeps both. A restart (chrome::AttemptRestart, as an update's relaunch --
@@ -185,6 +186,29 @@ check(!!block, `a site typed in is kept, its subdomains too ([*.]c.test from htt
 await removeInSettings(s, '[*.]c.test');
 block = await until(async () => { const v = await readBlock(s); return v && !v.sites.includes('[*.]c.test') && v; });
 check(!!block, 'Remove takes it off the list');
+// What isn't a site is refused, by the field and by the browser behind it: it
+// stays in the field, as anything wrong does (LOAF-699).
+const type = async typed => {
+  await s.eval(`(() => { const i = document.querySelector('#kept-add-input'); i.value = ${JSON.stringify(typed)};
+      document.querySelector('#kept-add').click(); return 1; })()`);
+  const kept = await until(async () => (await readBlock(s))?.sites.find(x => x !== '[*.]a.test'), 1500);
+  if (kept) { await removeInSettings(s, kept); await until(async () => !(await readBlock(s))?.sites.includes(kept)); }
+  return {kept: kept || '', left: await s.eval(`document.querySelector('#kept-add-input').value`)};
+};
+const REFUSED = ['co.uk', 'gov.uk', 'com', '.com', '.example.com', 'a..com', '*.com'];
+const KEPT = [['loafer.co.uk', '[*.]loafer.co.uk'], ['localhost', '[*.]localhost'], ['192.168.1.5', '192.168.1.5'],
+              ['www.gov.uk', '[*.]www.gov.uk'], ['me.github.io', '[*.]me.github.io'],
+              // A page of its own, but the sites under it are other people's.
+              ['github.io', 'github.io']];
+for (const typed of REFUSED) {
+  const r = await type(typed);
+  check(!r.kept && r.left === typed, `"${typed}" isn't kept, and stays in the field (${JSON.stringify(r)})`);
+}
+for (const [typed, want] of KEPT) {
+  const r = await type(typed);
+  check(r.kept === want && r.left === '', `"${typed}" is kept as ${want} (${JSON.stringify(r)})`);
+}
+await s.eval(`document.querySelector('#kept-add-input').value = '', 1`);
 // Removed in Settings, the panel follows; kept again from the panel.
 await removeInSettings(s, '[*.]a.test');
 await until(async () => !(await readBlock(s))?.sites.includes('[*.]a.test'));

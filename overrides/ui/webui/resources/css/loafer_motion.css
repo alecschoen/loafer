@@ -9,7 +9,7 @@
  *
  * When the system asks for less motion (prefers-reduced-motion), an
  * animation keeps only a short fade of --loafer-motion-reduced: reduced, not
- * off (Alec, LOAF-176). Each page's CSS says what its fade is, under the same
+ * off (LOAF-176). Each page's CSS says what its fade is, under the same
  * media query. */
 :root {
   --loafer-motion-press: calc(90ms * var(--loafer-motion-scale, 1));    /* a button giving under the pointer */

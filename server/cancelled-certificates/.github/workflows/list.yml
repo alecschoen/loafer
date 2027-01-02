@@ -1,7 +1,7 @@
 name: The list
 # Twice a day, some time after Mozilla's own runs. A run that finds something
-# wrong fails, publishes nothing, and GitHub mails whoever last changed the
-# schedule here.
+# wrong with one of the two lists leaves that one as it was and fails, and GitHub
+# mails whoever last changed the schedule here.
 on:
   schedule:
     - cron: "17 4,16 * * *"
@@ -20,13 +20,15 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build Mozilla's reader
         run: cargo build --release --locked --manifest-path reader/Cargo.toml
-      - name: Check Mozilla's list and publish it
+      - name: Check Mozilla's lists and publish them
+        shell: bash  # Named, it has pipefail: else tee's end would hide a failure.
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 update.py --reader reader/target/release/reader --github "$GITHUB_REPOSITORY" | tee result.txt
       # GitHub stops a schedule after 60 days without a commit: one a week,
       # with what was published last, keeps it going.
       - name: Keep the schedule going
+        if: ${{ !cancelled() }}
         run: |
           if [ -n "$(git log --since='7 days ago' --format=%h -1)" ]; then exit 0; fi
           { date -u +%F; tail -1 result.txt; } > last-run.txt

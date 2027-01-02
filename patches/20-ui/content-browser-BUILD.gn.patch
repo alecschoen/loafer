@@ -9,7 +9,17 @@
      "web_contents/file_chooser_impl.cc",
      "web_contents/file_chooser_impl.h",
      "web_contents/java_script_dialog_commit_deferring_condition.cc",
-@@ -3539,6 +3541,8 @@
+@@ -2525,6 +2527,9 @@
+ 
+   if (is_win) {
+     deps += [ "//components/stylus_handwriting/win" ]
++
++    # Loafer (LOAF-671): the mark on a file a page saves.
++    deps += [ "//components/services/quarantine" ]
+   }
+ 
+   if (is_win || is_linux || is_chromeos) {
+@@ -3539,6 +3544,8 @@
        "renderer_host/render_widget_host_view_aura.h",
        "web_contents/aura/gesture_nav_simple.cc",
        "web_contents/aura/gesture_nav_simple.h",

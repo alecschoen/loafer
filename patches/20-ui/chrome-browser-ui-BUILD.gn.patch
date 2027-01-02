@@ -1,0 +1,10 @@
+--- a/chrome/browser/ui/BUILD.gn
++++ b/chrome/browser/ui/BUILD.gn
+@@ -1034,6 +1034,7 @@
+     "//chrome/common",
+     "//components/password_manager/content/common",
+     "//components/signin/public/base",
++    "//components/url_formatter",
+     "//url",
+   ]
+   if (is_chromeos) {

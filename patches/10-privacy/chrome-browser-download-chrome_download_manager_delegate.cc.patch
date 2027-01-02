@@ -23,7 +23,20 @@
  #include "components/safe_search_api/safe_search_util.h"
  #include "components/saved_tab_groups/public/features.h"
  #include "components/services/quarantine/public/mojom/quarantine.mojom.h"
-@@ -1209,27 +1218,77 @@
+@@ -1206,30 +1215,96 @@
+     DownloadItem* item,
+     content::DownloadOpenDelayedCallback callback) {
+ #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
++  // Loafer (LOAF-674): a page sent this by itself, without a click: a file
++  // like any other, until it's opened from the downloads (OpenDownload,
++  // which has it complete).
++  if (extensions::util::IsExtensionDownload(*item) &&
++      !extensions::WebstoreInstaller::GetAssociatedApproval(*item) &&
++      item->GetState() != DownloadItem::COMPLETE &&
++      !item->HasUserGesture() &&
++      ui::PageTransitionIsWebTriggerable(item->GetTransitionType())) {
++    return true;
++  }
    if (extensions::util::IsExtensionDownload(*item) &&
        !extensions::WebstoreInstaller::GetAssociatedApproval(*item) &&
        !profile_->IsOffTheRecord()) {
@@ -46,9 +59,12 @@
 +                               ? self->download_manager_->GetDownload(id)
 +                               : nullptr;
 +      if (!item || !allowed) {
-+        // Cancelled: nothing installed, and no file left behind.
++        // Cancelled: nothing installed, and no file left behind -- but
++        // for one opened from the downloads. The callback completes it.
++        const bool kept =
++            item && item->GetState() == DownloadItem::COMPLETE;
 +        std::move(callback).Run(false);
-+        if (item) {
++        if (item && !kept) {
 +          item->DeleteFile(base::DoNothing());
 +        }
 +        return;
@@ -57,6 +73,9 @@
 +          download_crx_util::CreateCrxInstaller(self->profile_, *item));
        installer->set_off_store_install_allow_reason(
            CrxInstaller::OffStoreInstallAllowedBecausePref);
++      // One opened from the downloads stays there, whatever is answered.
++      installer->set_delete_source(item->GetState() !=
++                                   DownloadItem::COMPLETE);
 +      auto token = base::UnguessableToken::Create();
 +      self->running_crx_installs_[token] = installer;
 +      installer->AddInstallerCallback(base::BindOnce(
@@ -119,7 +138,7 @@
      return false;
    }
  #endif
-@@ -1239,7 +1298,8 @@
+@@ -1239,7 +1314,8 @@
  
  bool ChromeDownloadManagerDelegate::ShouldObfuscateDownload(
      download::DownloadItem* item) {
@@ -129,3 +148,20 @@
    if (!base::FeatureList::IsEnabled(
            enterprise_obfuscation::kEnterpriseFileObfuscation)) {
      return false;
+@@ -1486,6 +1562,16 @@
+   MaybeSendDangerousDownloadOpenedReport(download,
+                                          false /* show_download_in_folder */);
+ 
++#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
++  // Loafer (LOAF-674): an extension that came without a click, opened now.
++  if (extensions::util::IsExtensionDownload(*download) &&
++      !extensions::WebstoreInstaller::GetAssociatedApproval(*download) &&
++      !profile_->IsOffTheRecord()) {
++    ShouldOpenDownload(download, base::DoNothing());
++    return;
++  }
++#endif
++
+ #if BUILDFLAG(IS_ANDROID)
+   DownloadUtils::OpenDownload(download, DownloadOpenSource::kUnknown);
+ #else

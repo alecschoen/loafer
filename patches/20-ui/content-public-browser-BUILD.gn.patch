@@ -1,0 +1,13 @@
+--- a/content/public/browser/BUILD.gn
++++ b/content/public/browser/BUILD.gn
+@@ -323,6 +323,10 @@
+     "popup_menu.h",
+     "pre_prefetch_handle.h",
+     "pre_prefetch_service.h",
++    "loafer_connect_ahead.cc",  # Loafer (LOAF-694)
++    "loafer_connect_ahead.h",
++    "loafer_space_storage.cc",  # Loafer (LOAF-696)
++    "loafer_space_storage.h",
+     "preconnect_manager.h",
+     "preconnect_request.cc",
+     "preconnect_request.h",

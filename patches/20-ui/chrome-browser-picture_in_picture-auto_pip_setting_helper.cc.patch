@@ -1,0 +1,31 @@
+--- a/chrome/browser/picture_in_picture/auto_pip_setting_helper.cc
++++ b/chrome/browser/picture_in_picture/auto_pip_setting_helper.cc
+@@ -128,8 +128,26 @@
+     media::PictureInPictureEventsInfo::AutoPipReason auto_pip_reason,
+     std::optional<ukm::SourceId> source_id,
+     views::View* anchor_view,
+-    views::BubbleBorder::Arrow arrow) {
+-  switch (GetEffectiveContentSetting()) {
++    views::BubbleBorder::Arrow arrow,
++    bool loafer_own_window) {
++  ContentSetting setting = GetEffectiveContentSetting();
++  // Loafer (LOAF-673): the default Allow (LOAF-116) is for a video. A
++  // window the site draws itself can look like anything, so it asks,
++  // unless the person has answered for this site before.
++  if (loafer_own_window && setting == CONTENT_SETTING_ALLOW) {
++    content_settings::SettingInfo info;
++    settings_map_->GetContentSetting(
++        origin_, GURL(), ContentSettingsType::AUTO_PICTURE_IN_PICTURE, &info);
++    if (info.primary_pattern == ContentSettingsPattern::Wildcard()) {
++      setting = auto_blocker_ &&
++                        auto_blocker_->IsEmbargoed(
++                            origin_,
++                            ContentSettingsType::AUTO_PICTURE_IN_PICTURE)
++                    ? CONTENT_SETTING_BLOCK
++                    : CONTENT_SETTING_ASK;
++    }
++  }
++  switch (setting) {
+     case CONTENT_SETTING_ASK:
+       // If the user already said to allow once, then continue allowing.  It's
+       // assumed that we're used for at most one visit to a site.

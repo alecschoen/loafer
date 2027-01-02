@@ -8,7 +8,7 @@
  #include "net/cert/internal/cert_issuer_source_aia.h"
  #include "net/cert/internal/revocation_checker.h"
  #include "net/cert/internal/system_trust_store.h"
-@@ -667,6 +668,15 @@
+@@ -667,6 +668,24 @@
          break;
      }
  
@@ -19,6 +19,15 @@
 +      path->errors.GetErrorsForCert(0)->AddError(
 +          bssl::cert_errors::kCertificateRevoked);
 +      return;
++    }
++    // Loafer (LOAF-676): and their list of cancelled authorities.
++    if (!path->trust_anchor.MTCAnchor()) {
++      if (const std::optional<size_t> cancelled =
++              loafer::crlite::FindOnOneCrl(path->certs)) {
++        path->errors.GetErrorsForCert(*cancelled)
++            ->AddError(bssl::cert_errors::kCertificateRevoked);
++        return;
++      }
 +    }
 +
      if (path->trust_anchor.MTCAnchor()) {

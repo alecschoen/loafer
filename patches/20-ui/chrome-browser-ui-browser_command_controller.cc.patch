@@ -1,12 +1,13 @@
 --- a/chrome/browser/ui/browser_command_controller.cc
 +++ b/chrome/browser/ui/browser_command_controller.cc
-@@ -63,6 +63,17 @@
+@@ -63,6 +63,18 @@
  #include "chrome/browser/ui/actions/command_action_updater.h"
  #include "chrome/browser/ui/browser_actions.h"
  #include "chrome/browser/ui/browser_commands.h"
 +#include "chrome/browser/ui/loafer/shell/link_window.h"
 +#include "chrome/browser/ui/loafer/shell/pip_toggle.h"
 +#include "chrome/browser/ui/loafer/shell/placeholder_tab.h"
++#include "chrome/browser/ui/loafer/shell/reader.h"
 +#include "chrome/browser/ui/loafer/shell/screenshot.h"
 +#include "chrome/browser/ui/loafer/shell/shell_prefs.h"
 +#include "chrome/browser/ui/loafer/spaces/spaces_service.h"
@@ -18,7 +19,7 @@
  #include "chrome/browser/ui/browser_element_identifiers.h"
  #include "chrome/browser/ui/browser_select_file_dialog_controller.h"
  #include "chrome/browser/ui/browser_window.h"
-@@ -698,6 +709,18 @@
+@@ -698,6 +710,18 @@
    //    E(kActionFoo, IDC_FOO)
    // 2. Wire callback in BrowserActions::Initialize...() (browser_actions.cc).
    // ===========================================================================
@@ -37,7 +38,7 @@
    // The order of commands in this switch statement must match the function
    // declaration order in browser.h!
    switch (id) {
-@@ -784,6 +807,17 @@
+@@ -784,6 +808,17 @@
        CloseWindow(browser_);
        break;
      case IDC_NEW_TAB: {
@@ -55,7 +56,7 @@
        NewTab(browser_, NewTabTypes::kNewTabCommand);
        break;
      }
-@@ -795,6 +829,72 @@
+@@ -795,6 +830,75 @@
        base::RecordAction(base::UserMetricsAction("CloseTabByKey"));
        CloseTab(browser_);
        break;
@@ -108,6 +109,9 @@
 +      loafer::TakeScreenshot(browser_,
 +                             id == IDC_LOAFER_SCREENSHOT_FULL_PAGE);
 +      break;
++    case IDC_LOAFER_READER_VIEW:  // LOAF-600
++      loafer::reader::Toggle(browser_);
++      break;
 +    case IDC_LOAFER_NEW_LINK_WINDOW:  // LOAF-504
 +      loafer::shell::OpenEmptyLinkWindow(browser_->GetProfile());
 +      break;
@@ -128,7 +132,7 @@
      case IDC_SELECT_NEXT_TAB:
        base::RecordAction(base::UserMetricsAction("Accel_SelectNextTab"));
        SelectNextTab(
-@@ -886,6 +986,18 @@
+@@ -886,6 +990,18 @@
        MoveActiveTabToNewWindow(browser_);
        break;
      case IDC_NEW_SPLIT_TAB:
@@ -147,7 +151,7 @@
        if (!browser_->tab_strip_model()->GetActiveTab()->IsSplit()) {
          NewSplitTab(browser_, split_tabs::SplitTabLayout::kSideBySide,
                      split_tabs::SplitTabCreatedSource::kKeyboardShortcut);
-@@ -1181,6 +1293,13 @@
+@@ -1181,6 +1297,13 @@
  
      // Show various bits of UI
      case IDC_OPEN_FILE:
@@ -161,7 +165,7 @@
        BrowserSelectFileDialogController::From(browser_)->OpenFile();
        break;
      case IDC_CREATE_SHORTCUT:
-@@ -1315,7 +1434,14 @@
+@@ -1315,7 +1438,14 @@
        ShowAvatarMenu(browser_);
        break;
      case IDC_SHOW_HISTORY:
@@ -177,7 +181,7 @@
        break;
      case IDC_SHOW_HISTORY_CLUSTERS_SIDE_PANEL:
        SidePanelUI::From(browser_)->Show(SidePanelEntryId::kHistoryClusters,
-@@ -1326,6 +1452,11 @@
+@@ -1326,6 +1456,11 @@
                                          SidePanelOpenTrigger::kAppMenu);
        break;
      case IDC_SHOW_DOWNLOADS:
@@ -189,7 +193,7 @@
        ShowDownloads(webui::GetBrowserForOpeningWebUi(browser_));
        break;
      case IDC_SHOW_COMMENTS_SIDE_PANEL:
-@@ -1334,6 +1465,12 @@
+@@ -1334,6 +1469,12 @@
        break;
      case IDC_MANAGE_EXTENSIONS:
      case IDC_SAFETY_HUB_MANAGE_EXTENSIONS:
@@ -202,7 +206,7 @@
        ShowExtensions(webui::GetBrowserForOpeningWebUi(browser_));
        break;
      case IDC_EXTENSIONS_SUBMENU_MANAGE_EXTENSIONS:
-@@ -1348,6 +1485,12 @@
+@@ -1348,6 +1489,12 @@
                            chrome::kPerformanceSubPage);
        break;
      case IDC_OPTIONS:
@@ -215,7 +219,7 @@
        ShowSettings(webui::GetBrowserForOpeningWebUi(browser_));
        break;
      case IDC_EDIT_SEARCH_ENGINES:
-@@ -2046,6 +2189,27 @@
+@@ -2046,6 +2193,29 @@
        WindowFeatureController::From(browser_)->SupportsWindowFeature(
            WindowFeatureController::WindowFeature::kFeatureTabStrip);
    command_updater_->UpdateCommandEnabled(IDC_SELECT_NEXT_TAB, supports_tabs);
@@ -234,6 +238,8 @@
 +  command_updater_->UpdateCommandEnabled(IDC_LOAFER_NEW_LINK_WINDOW, true);
 +  command_updater_->UpdateCommandEnabled(IDC_LOAFER_OPEN_IN_MAIN_WINDOW,
 +                                         true);
++  command_updater_->UpdateCommandEnabled(IDC_LOAFER_READER_VIEW,
++                                         supports_tabs);
 +  // Loafer's own updates (LOAF-498): each does nothing where it
 +  // has nothing to do.
 +  command_updater_->UpdateCommandEnabled(IDC_LOAFER_CHECK_FOR_UPDATES,

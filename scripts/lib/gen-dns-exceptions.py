@@ -119,6 +119,12 @@ def main():
     # --- the browser: the list, sent ----------------------------------------------------
     reader = root + "chrome/browser/net/stub_resolver_config_reader.cc"
     edit(reader,
+         '#include "chrome/browser/policy/chrome_browser_policy_connector.h"\n',
+         '#include "chrome/browser/lifetime/browser_shutdown.h"\n'
+         '#include "chrome/browser/policy/chrome_browser_policy_connector.h"\n'
+         '#include "chrome/browser/ui/loafer/dns/dns_retry.h"\n',
+         "stub_resolver_config_reader.cc: include")
+    edit(reader,
          "  registry->RegisterBooleanPref(prefs::kHappyEyeballsV3Enabled, false);\n"
          "}\n",
          "  registry->RegisterBooleanPref(prefs::kHappyEyeballsV3Enabled, false);\n"
@@ -129,8 +135,23 @@ def main():
     edit(reader,
          "  pref_change_registrar_.Add(prefs::kHappyEyeballsV3Enabled, pref_callback);\n",
          "  pref_change_registrar_.Add(prefs::kHappyEyeballsV3Enabled, pref_callback);\n"
-         "  pref_change_registrar_.Add(\"loafer.dns.insecure_names\", pref_callback);\n",
+         "  pref_change_registrar_.Add(\"loafer.dns.insecure_names\", pref_callback);\n"
+         "  // Loafer (LOAF-689): \"Retry without private DNS\" listed a host, or a\n"
+         "  // private window took its own with it. Not as Loafer quits.\n"
+         "  loafer::dns_retry::SetChangedCallback(base::BindRepeating(\n"
+         "      [](const base::RepeatingClosure& send) {\n"
+         "        if (!browser_shutdown::HasShutdownStarted()) {\n"
+         "          send.Run();\n"
+         "        }\n"
+         "      },\n"
+         "      pref_callback));\n",
          "stub_resolver_config_reader.cc: watching it")
+    edit(reader,
+         "StubResolverConfigReader::~StubResolverConfigReader() = default;\n",
+         "StubResolverConfigReader::~StubResolverConfigReader() {\n"
+         "  loafer::dns_retry::SetChangedCallback({});  // Loafer (LOAF-689)\n"
+         "}\n",
+         "stub_resolver_config_reader.cc: its end")
     edit(reader,
          "        doh_config, additional_dns_query_types_enabled,\n"
          "        fallback_doh_nameservers);\n",
@@ -144,6 +165,11 @@ def main():
          "      if (v.is_string()) {\n"
          "        loafer_names.push_back(v.GetString());\n"
          "      }\n"
+         "    }\n"
+         "    // And this session's \"Retry without private DNS\" (LOAF-9): those\n"
+         "    // names alone, not all their pages ask for (LOAF-689).\n"
+         "    for (std::string& name : loafer::dns_retry::Names()) {\n"
+         "      loafer_names.push_back(std::move(name));\n"
          "    }\n"
          "    content::GetNetworkService()->LoaferSetInsecureDnsNames(loafer_names);\n",
          "stub_resolver_config_reader.cc: sending it")

@@ -67,6 +67,8 @@ const kit = (id, parts, values) => ({loafer_theme: 1, id, name: id, parts, value
 const KIT = [
   kit('kit-dots', {names: 'large', chosen: 'accent', tiles: 'outlined', fields: 'box', rows: 'lined'},
       {font: 'inter', heading_font: 'fredoka', corners: 14, lines: 2, shadow: 50, shadow_kind: 'hard', spacing: 'tight', pattern: 'dots'}),
+  // The widest line and the longest hard shadow (LOAF-665).
+  kit('kit-hard', {chosen: 'accent', tiles: 'outlined', rows: 'lined'}, {lines: 4, shadow: 100, shadow_kind: 'hard'}),
   kit('kit-grid', {names: 'banner', chosen: 'bar', tiles: 'round'}, {lines: 3, caps: true, pattern: 'grid'}),
 ];
 const NEW = ['pastel', 'notebook', 'poster'].map(themeById);
@@ -76,6 +78,7 @@ const SPACES = [
   {name: 'Ops', ...LOAFER, theme: 'terminal'},
   ...NEW.flatMap(theme => theme.looks.map(look => ({name: `${theme.name} ${look.name}`, ...LOAFER, theme: theme.id, look: look.id}))),
   {name: 'Own dark', color: '#1e6b4a', color2: '', text: 'auto', theme: 'kit-dots'},
+  {name: 'Own hard', color: '#ffd400', color2: '', text: 'dark', theme: 'kit-hard'},
   {name: 'Own light', color: '#ffe9a8', color2: '#bfe3ff', text: 'auto', theme: 'kit-grid'},
   {name: 'Own forced', color: '#7a9be0', color2: '', text: 'dark', theme: 'kit-grid'},
 ].map((s, i) => ({id: i + 1, emoji: 'icon:house', ...s, ...pins(20 + i * 10)}));
@@ -202,8 +205,8 @@ const READ = `(() => { const r = document.documentElement, q = s => document.que
   const past = [...document.querySelectorAll('.urlchip, .favs .fav, #space-head, .lists .tab, .lists .folder, footer')].filter(e => e.getClientRects().length && (e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().left < -1)).map(e => e.className || e.tagName);
   return {text: face(q('.pin-slot .t')), name: face(q('.space-name')), row: q('.pin-slot').offsetHeight, round: parseFloat(cs(q('.urlchip')).borderTopLeftRadius), line: parseFloat(v('--loafer-line-width')),
     caps: cs(q('.space-name')).textTransform, shadow: on ? cs(on).boxShadow : '', chosen: on ? cs(on).backgroundColor : '', head: cs(q('#space-head')).backgroundColor,
-    navy: v('--navy').toLowerCase(), ink: v('--text').toLowerCase(), theme: v('--theme'), rule: v('--line'), accent: v('--theme-accent'), parts: r.dataset.parts, bg2: v('--grad2'),
-    scroll: document.body.scrollWidth - innerWidth, past}; })()`;
+    navy: v('--navy').toLowerCase(), ink: v('--text').toLowerCase(), theme: v('--theme'), rule: v('--line'), favs: Math.max(...[...document.querySelectorAll('.favs .fav')].map(e => e.getBoundingClientRect().right)), newtab: q('.newtab').getBoundingClientRect().right, hard: parseFloat(v('--loafer-hard')) || 0, accent: v('--theme-accent'), parts: r.dataset.parts, bg2: v('--grad2'),
+    width: innerWidth, scroll: document.body.scrollWidth - innerWidth, past}; })()`;
 // A page open in every space, so each has its chosen row.
 await start();
 console.log('>> each wears its own values');
@@ -240,6 +243,13 @@ for (const s of SPACES) {
   if (theme.parts.chosen === 'accent' && got.chosen !== css(got.accent)) bad.push(`chosen ${got.chosen}`);
   if (theme.parts.chosen === 'bar' && !got.shadow.includes('4px 0px 0px 0px inset')) bad.push(`bar ${got.shadow}`);
   if (v.shadow_kind === 'hard' && !got.shadow.includes(`${Math.round(v.shadow * .07)}px ${Math.round(v.shadow * .07)}px 0px 0px`)) bad.push(`shadow ${got.shadow}`);
+  // A tile's shadow has its own room: it ends before the page (LOAF-665).
+  if (v.shadow_kind === 'hard' && theme.parts.tiles === 'outlined') {
+    const end = got.favs + (got.hard || Math.round(v.shadow * .07));
+    console.log(`       ${s.name}'s last tile ends at ${got.favs}, its shadow at ${end}, of ${got.width}`);
+    // The page's own line is the last of the sidebar's width.
+    if (end > got.width - v.lines - 4) bad.push(`a tile's shadow to ${end}, against the page at ${got.width}`);
+  }
   if (got.scroll > 0 || got.past.length) bad.push(`past the edge: ${got.past.join(', ')}`);
   check(!bad.length, `${s.name}: ${got.name} and ${got.text}, rows of ${got.row}, lines of ${got.line}${bad.length ? `; but ${bad.join('; ')}` : ''}`);
   await shot(look?.id || s.name.toLowerCase().replace(' ', '-'));

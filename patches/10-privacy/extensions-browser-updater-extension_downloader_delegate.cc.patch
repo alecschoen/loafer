@@ -1,0 +1,14 @@
+--- a/extensions/browser/updater/extension_downloader_delegate.cc
++++ b/extensions/browser/updater/extension_downloader_delegate.cc
+@@ -67,6 +67,11 @@
+     const ExtensionId& id,
+     Stage stage) {}
+ 
++bool ExtensionDownloaderDelegate::LoaferStoreAllowed(
++    DownloadFetchPriority priority) const {
++  return false;
++}
++
+ void ExtensionDownloaderDelegate::OnExtensionUpdateFound(
+     const ExtensionId& id,
+     const std::set<int>& request_ids,

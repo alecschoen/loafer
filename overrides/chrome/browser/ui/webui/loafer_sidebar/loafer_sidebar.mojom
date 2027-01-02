@@ -4,6 +4,17 @@ module loafer_sidebar.mojom;
 
 import "url/mojom/url.mojom";
 
+// What Chromium says about the connection the page on screen came over
+// (LOAF-678): the padlock goes by it, never by the address alone.
+enum Connection {
+  // Nothing to say: no page has come yet, or it's an error page.
+  kNone,
+  kSecure,
+  // A wrong certificate the person went past, or its warning; or a page with
+  // parts that came over an insecure connection.
+  kNotSecure,
+};
+
 struct Tab {
   // Stable tab handle (survives reordering), not an index.
   int32 id;
@@ -68,6 +79,8 @@ struct Tab {
   // while it loads -- knows to ask chrome://favicon2 again; by then the
   // icon is in the favicon database.
   string favicon_key;
+  // The padlock's (LOAF-678).
+  Connection connection;
 };
 
 // What an "Unload" item takes (LOAF-401).
@@ -241,6 +254,12 @@ struct Download {
   bool resumable;
   // When it started, in JavaScript milliseconds: the sheet groups by day.
   double start_time;
+  // Waiting for an answer (kDangerous, LOAF-671): a kind of file that can
+  // harm the computer, one sent without encryption from a page that was, or
+  // both; and the site it is from, empty when it has none.
+  bool program;
+  bool insecure;
+  string site;
 };
 
 // What is playing (LOAF-206): the browser's most recent media session --
@@ -479,6 +498,9 @@ interface PageHandler {
   // run's update (|update|, from the card) or this minor version's notes
   // (⋯ > What's new).
   OpenWhatsNew(bool update);
+  // The card is pointed at (LOAF-670): Settings' hidden page, which says how
+  // the notes' settings are set, starts loading, to be there by the click.
+  PrepareWhatsNew();
   // Loafer's own update (LOAF-498): the "Update ready" card's click
   // restarts into it, windows and tabs kept; its x puts it away until the
   // next start, in every window. Where Loafer only tells (Linux's package,
@@ -507,6 +529,8 @@ interface PageHandler {
   // custom property -> value); or closes it if it is open.
   ToggleSiteControls(int32 x, int32 y, int32 width, int32 height,
                      map<string, string> look);
+  // The search bar's book (LOAF-600): the page's article alone, or back.
+  ToggleReader();
   // The same resolved colours, whenever they change, for the command bar to
   // open in (LOAF-88): it is opened by Ctrl+L and Ctrl+T, not from here.
   SetLook(map<string, string> look);
@@ -528,6 +552,9 @@ interface PageHandler {
   // doesn't see into -- and whether something here is open that the peek
   // stays out for (a menu, the space sheet, a name being typed, a drag).
   SetPeekState(bool pointer_inside, bool hold);
+  // The hidden sidebar comes out by itself, in the window last used: a
+  // download asks something (LOAF-671).
+  PeekOut();
   // A menu that doesn't fit the sidebar reaches this far past its right
   // edge, over the page (LOAF-142); 0 when it closes. The browser widens
   // this page's view by that much, without moving the page.
@@ -600,6 +627,9 @@ interface Page {
   OnFavoritesChanged(array<Favorite> favorites);
   // The site-controls panel appeared or went, so the button can show it.
   OnSiteControlsShown(bool shown);
+  // Whether the page on screen has an article for the reader view, and
+  // whether it is being read (LOAF-600). |key|: the command's, or empty.
+  OnReader(bool offered, bool shown, string key);
   // The pinned extensions, in their order, whenever any of it changes; and
   // whether some extension wants the page on screen (LOAF-94), a dot on the
   // site-controls button.
@@ -639,8 +669,11 @@ interface Page {
   // An update is installed and waits for a restart (LOAF-498): the card
   // shows "Restart for Loafer |version|" above the players while |shown|.
   // |out|: nothing is installed, a newer version is there to be fetched
-  // (LOAF-602).
-  OnUpdateReady(bool shown, string version, bool out);
+  // (LOAF-602). |old_months|: this Loafer's own lists are that many months
+  // old and part of what it protects with stops at |ends|, in JavaScript
+  // milliseconds (LOAF-672); 0 while they are fresh.
+  OnUpdateReady(bool shown, string version, bool out, int32 old_months,
+                double ends);
   // The quick start (LOAF-181) rings the part of the sidebar a step is
   // about: "spaces", "address", "pins", "player", "sidebar", "downloads",
   // "sitecontrols", "menu"; "" takes the ring away.

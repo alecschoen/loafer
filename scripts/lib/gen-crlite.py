@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Mozilla's list of cancelled certificates, asked in Chromium's certificate
-check (LOAF-614): overrides/net/cert/loafer_crlite.h.
+"""Mozilla's lists of cancelled certificates, asked in Chromium's certificate
+check (LOAF-614, LOAF-676): overrides/net/cert/loafer_crlite.h.
 
   gen-crlite.py <chromium work tree>
 
@@ -9,7 +9,9 @@ only the old one in the tree, as nothing is fetched from Google. Mozilla's is
 asked right after it, for the site's own certificate, and a cancelled one gets
 the same error, so the same warning page, with words of its own there
 (SSLErrorUI): Chromium's said a visit was worth another try and linked to
-Google's help. When the list changes, or goes, LoaferListChanged() makes the
+Google's help. After it their other one, OneCRL, for every certificate of the
+chain but the anchor; one on it rules out that chain, not another that leads to
+the same site's certificate. When a list changes, or goes, LoaferListChanged() makes the
 verifiers forget the answers they kept, up to half an hour old.
 """
 import sys
@@ -52,9 +54,18 @@ def main():
          "          bssl::cert_errors::kCertificateRevoked);\n"
          "      return;\n"
          "    }\n"
+         "    // Loafer (LOAF-676): and their list of cancelled authorities.\n"
+         "    if (!path->trust_anchor.MTCAnchor()) {\n"
+         "      if (const std::optional<size_t> cancelled =\n"
+         "              loafer::crlite::FindOnOneCrl(path->certs)) {\n"
+         "        path->errors.GetErrorsForCert(*cancelled)\n"
+         "            ->AddError(bssl::cert_errors::kCertificateRevoked);\n"
+         "        return;\n"
+         "      }\n"
+         "    }\n"
          "\n"
          "    if (path->trust_anchor.MTCAnchor()) {\n",
-         "certificate check: Mozilla's list")
+         "certificate check: Mozilla's lists")
 
     gn = net + "BUILD.gn"
     edit(gn, 'component("net") {\n',

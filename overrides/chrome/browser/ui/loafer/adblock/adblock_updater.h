@@ -1,7 +1,7 @@
 // The blocker's list updates between Loafer releases (LOAF-385). Three modes,
 // as the Web Store's and Widevine's (Settings > Privacy, under the blocker's
 // switch): off, only the shipped lists and nothing downloaded; on request,
-// a check when asked; automatic, the default (Alec, 2026-10-27), each list
+// a check when asked; automatic, the default (2026-10-27), each list
 // checked once it's due -- its own "! Expires:", never more often than once
 // a day -- the first look five minutes after launch, then hourly.
 //
@@ -12,7 +12,8 @@
 // the profiles, never over the shipped file, and the engines are rebuilt
 // from it. Lists are rules, never code.
 //
-// Tests: --loafer-adblock-lists-url=<base> fetches <base><file> instead, and
+// Tests: --loafer-adblock-lists-url=<base> fetches <base><file> instead, from
+// this computer only (stand_in.h), and
 // --loafer-adblock-update-delay=<seconds> shortens the first look. A launch
 // with --test-type checks automatically only with the first: the suite's
 // browsers never reach the lists' hosts.
